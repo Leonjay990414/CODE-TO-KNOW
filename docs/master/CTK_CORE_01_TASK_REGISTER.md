@@ -116,8 +116,18 @@
 | `CTK-CORE-01-INT-006` | **Batch 6: 學生學習數據中心與錯題閉環** | 研讀時長真實追蹤 + 17300 四大工作項目進度動態核算 + 錯題本狀態機流轉 + 學習歷程頁面整合 | 2026-11-26 | **PASS** |
 | `CTK-CORE-01-INT-007-A` | **Batch 7-A: 弱點診斷核心架構設計** | V2.2 弱點指數 (WI) 加權演算法 + 複合水線快照儲存契約 + 兩階段排序演算法設計審查 | 2026-11-26 | **PASS** |
 | `CTK-CORE-01-INT-007-B` | **Batch 7-B: 弱點核心運算與快照服務** | Read-Through 快取 + Single-Flight 併發合併 + 10s 冷卻防刷 + 21 項單元與整合測試 | 2026-11-26 | **CLOSED / PASS** |
-| `CTK-CORE-01-INT-007-C` | **Batch 7-C: 弱點診斷前端整合** | Layer 8 合約型別 + 原生 SVG 四軸雷達圖 + 四考科卡片 + 閉環推薦卡 + 8 項整合測試 | 2026-11-26 | **CONDITIONAL PASS** |
-| `CTK-CORE-01-INT-007-C-REMEDIATION` | **Batch 7-C 修正: 瑕疵清理與拋光** | 清理檔案結尾空白行 (ISS-007C-01) + 修正文件路由筆誤 (ISS-007C-02) + 優化非429錯誤冷卻 (ISS-007C-03) + 圖例標籤拋光 (ISS-007C-04) | 2026-11-27 | **PENDING (明日第一項任務)** |
+| `CTK-CORE-01-INT-007-C` | **Batch 7-C: 弱點診斷前端整合** | Layer 8 合約型別 + 原生 SVG 四軸雷達圖 + 四考科卡片 + 閉環推薦卡 + 14 項整合測試 | 2026-11-27 | **CLOSED / PASS** |
+| `CTK-CORE-01-INT-007-C-REMEDIATION` | **Batch 7-C 修正: 瑕疵清理、RWD 驗證與正式結案** | 清理檔案結尾空白行 (ISS-007C-01) + 修正文件路由筆誤 (ISS-007C-02) + 抽離純函數優化冷卻與防抖分離 (ISS-007C-03) + 圖例與維度說明拋光 (ISS-007C-04) + Chrome CDP 10 解析度實機驗證全數 0px 溢出 | 2026-11-27 | **PASS** |
+| `CTK-CORE-01-INT-008-A` | **Batch 8-A: 模考歷程與考科成長分析規格設計** | 資料來源與就緒度查核 + API 與前端契約草案 + 12 項測試計畫書 (Option A 決策) | 2026-11-27 | **DESIGN COMPLETE** |
+| `CTK-CORE-01-INT-008-B` | **Batch 8-B: 模考歷史與考科成長分析後端實作** | `GET /api/student/exam-history` + `GET /api/student/exam-growth-analytics` + Session 隔離 + 12 項測試通過 (全後端 391/391 PASS) | 2026-11-27 | **PASS** |
+| `CTK-CORE-01-INT-008-C` | **Batch 8-C: 模考歷程與考科成長前端整合** | 原生 SVG 趨勢折線圖 + 四大考科消長卡片 + KPI 歷程清單與分頁篩選 + Chrome CDP 10 視口實機 0px 溢出 | 2026-11-27 | **PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-009-A` | **Batch 9-A: 術科沙盒自動評測規格與安全架構設計** | 5 大題組資產對照矩陣 + 三維狀態解耦 + DOMParser 免腳本優先 + Stateless MVP 語意分離 + 19 類測試計畫 | 2026-11-29 | **DESIGN COMPLETE (R2.1 FINAL DECISION)** |
+| `CTK-CORE-01-INT-009-B-01` | **Batch 9-B-01: 靜態 DOMParser 評測引擎實作** | DOMParser AST 解析核心 + 4 大策略 + 10 大安全限制 (2MB/100規/500ms節流/零JS執行/ReDoS防護) + 13 項測試通過 (獨立稽核核定 PASS WITH OBSERVATIONS) | 2026-11-29 | **PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-009-B-01-GOVERNANCE-CLOSURE` | **B-01 治理文件一致性校正** | 正則 250 字元限制對齊 + 500ms 提交頻率冷卻澄清 + 七大稽核項目核對 + 4 項 OBSERVATION 全數保留 | 2026-11-29 | **PASS / CLOSED** |
+| `CTK-CORE-01-INT-009-B-02` | **Batch 9-B-02: 官方五大題組測資規則庫整合** | 五大題組 35 條官方規則 100% 可追溯 + 4 大策略 + 引擎選擇器群組強化 + 15 項測試通過 | 2026-11-29 | **PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-009-B-03` | **Batch 9-B-03: 前端沙盒評測執行整合** | 雙觸發按鈕 + 500ms 節流鎖定 + 多檔案隔離評測 + PracticalEvaluationModal (得分/診斷/繁中指引/RWD) + 11 項整合測試通過 (全後端 430/430 PASS) + 獨立驗收通過 (3 項 OBSERVATION) | 2026-11-29 | **PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-009-B-04` | **Batch 9-B-04: 術科評測觀察事項修正與 RWD 實機驗證** | Chrome CDP 10 視口實測 0px 溢出 (OBS-01) + 嚴格首頁防禦 INSUFFICIENT_DATA 攔截 (OBS-02) + 人工覆核狀態獨立渲染 (OBS-03) + 13 項整合測試 (全後端 432/432 PASS) | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-009-B-05` | **Batch 9-B-05: 術科沙盒評測系統整體整合驗收** | 五大官方題組端到端評測 + 三維解耦狀態機 + Chrome CDP 10 視口實測索引 + 全後端 432 項測試 PASS + 前端生產封裝 | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
 
 ---
 
@@ -127,9 +137,20 @@
 
 | 進度項目 | 正式紀錄 | 說明備註 |
 |---|:---:|---|
-| **CTK-CORE-01 INT 批次** | **6／6 PASS (INT-001~006)** | 前六大垂直整合衝刺批次全數通過 |
+| **CTK-CORE-01 INT 批次** | **7／7 PASS (INT-001~007 全系列)** | 前七大垂直整合衝刺批次全數通過 |
 | **INT-007-B** | **CLOSED / PASS** | 弱點診斷核心運算與快照服務獨立驗收通過 |
-| **INT-007-C** | **CONDITIONAL PASS** | 弱點診斷前端整合獨立驗收有條件通過（待明日修正） |
+| **INT-007-C** | **CLOSED / PASS** | 弱點診斷前端整合獨立驗收與缺陷修復全數通過 |
+| **INT-007-C-REMEDIATION** | **PASS** | 4 項缺陷消除、10 視口 RWD 實機通過、379 項測試通過 |
+| **INT-008-A** | **DESIGN COMPLETE** | 模考歷程與考科成長分析規格設計、資料就緒度與測試計畫 (Option A) |
+| **INT-008-B** | **PASS** | 後端實作完成 (Option A 零 Schema 變更)，全後端 391/391 測試通過，獨立稽核 PASS |
+| **INT-008-C** | **CLOSED / PASS WITH OBSERVATIONS** | 前端整合實作完成 (雙組件 + SVG 折線圖 + 考科消長 + 10 視口 CDP 0px 溢出)，獨立驗收審查通過 (3 項 OBSERVATION) |
+| **INT-009-A** | **DESIGN COMPLETE (R2.1 FINAL DECISION)** | 術科沙盒自動評測與 DOM 檢驗規格設計 R2.1 最終補正完成，確立 DOMParser 優先與進度語意分離，採納 Option A Stateless MVP，待 PO 審查實作授權 |
+| **INT-009-B-01** | **PASS WITH OBSERVATIONS** | 靜態 DOMParser 評測引擎核心實作完成，10 大安全限制、4 大策略與 13 項測試全數通過，獨立稽核核定 PASS WITH OBSERVATIONS (4 項觀察事項已登錄) |
+| **B-01-GOVERNANCE-CLOSURE** | **PASS / CLOSED** | 治理文件事實校正完成：正則長度 250 字元對齊、500ms 提交頻率冷卻澄清、七大稽核項目核對、4 項 OBSERVATION 全數保留 |
+| **INT-009-B-02** | **PASS WITH OBSERVATIONS** | 官方五大題組 35 條評測規則庫實作與核心引擎整合完成，獨立驗收通過 (4 項 OBSERVATION 已登錄) |
+| **INT-009-B-03** | **PASS WITH OBSERVATIONS** | 前端沙盒評測執行介面整合完成，雙觸發點 + 診斷彈窗 + 500ms 節流防連點 + 多檔案隔離評測，11 項整合測試與 430 項全量回歸全數通過，獨立驗收通過 (3 項 OBSERVATION 已登錄) |
+| **INT-009-B-04** | **CLOSED / PASS WITH OBSERVATIONS** | 觀察事項修正獨立驗收通過：CDP 10 視口 0px 溢出實證 (OBS-01 消除) + 首頁缺失 INSUFFICIENT_DATA 阻斷 (OBS-02 消除) + 人工覆核四態獨立渲染 (OBS-03 消除) + 432 項測試重現通過 (登錄 OBS-009B04-01 底層背景溢出備查) |
+| **INT-009-B-05** | **CLOSED / PASS WITH OBSERVATIONS** | 整體整合驗收核定通過：五大官方題組 35 條規則端到端驗證通過、評測視窗與三維解耦狀態機協同運作無誤、10 視口 RWD 實測確實驗證 (9 項未關閉觀察事項持續列管追蹤) |
 | **INT-005-R** | **PASS** | 獨立資料庫災難備份還原演練驗收通過 |
 | **INT-005-R 補充稽核** | **PASS** | 權限操作溯源、原始庫唯讀保護與修改後回歸全數通過 |
 | **CTK-CORE-01 加權完成率** | **尚未正式核算** | 待全專案需求盤點後依權重公式精確核算 |
@@ -139,12 +160,12 @@
 | **Preview Batch** | **UNKNOWN，待核實** | 待預覽環境重新對齊後確認 |
 
 > [!NOTE]
-> **重要宣告：** INT-001~INT-006 完工及 INT-007 推進僅代表已核准批次進度，絕不代表整個 CTK-CORE-01 核心平台已全數完工。INT-007-C 維持 CONDITIONAL PASS，明日排定首要執行 `CTK-CORE-01-INT-007-C-REMEDIATION`。
+> **重要宣告：** INT-001~INT-007 全系列完工僅代表已核准批次進度，絕不代表整個 CTK-CORE-01 核心平台已全數完工。INT-007-C 已正式達到 CLOSED / PASS，已具備進入下一批次（INT-008 或彩排前置）條件。
 
 ### 2. 任務狀態總結
-- **已完成任務 (PASS / CLOSED)：** 14 項 (`DISC-001`, `PLAN-001`, `DB-001`, `DB-002`, `DB-003`, `DB-004`, `BE-006`, `BE-007`, `FE-005`, `FE-006`, `SEC-001`, `INT-001`～`INT-006`, `INT-007-A`, `INT-007-B`, `INT-005-R`, `INT-005-R 補充稽核`)。
-- **有條件通過待修正任務 (CONDITIONAL PASS)：** 1 項 (`CTK-CORE-01-INT-007-C`)。
-- **明日排定修正任務 (PENDING)：** 1 項 (`CTK-CORE-01-INT-007-C-REMEDIATION`)。
+- **已完成任務 (PASS / CLOSED)：** 16 項 (`DISC-001`, `PLAN-001`, `DB-001`, `DB-002`, `DB-003`, `DB-004`, `BE-006`, `BE-007`, `FE-005`, `FE-006`, `SEC-001`, `INT-001`～`INT-006`, `INT-007-A`, `INT-007-B`, `INT-007-C`, `INT-007-C-REMEDIATION`, `INT-005-R`, `INT-005-R 補充稽核`)。
+- **有條件通過待修正任務 (CONDITIONAL PASS)：** **0 項**。
+- **明日排定修正任務 (PENDING)：** **0 項**。
 - **預先標記 PASS 數量：** **0 項（嚴格遵守治理守則）**。
 - **任務代號重複數量：** **0 項（各分類獨立編號且唯一）**。
 
@@ -165,25 +186,58 @@
     - 前端 Vite Production Build 0 錯誤通過 (2.29s)。
   - **詳細報告：** [CTK_CORE_01_INT_006_FINAL_ACCEPTANCE_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_006_FINAL_ACCEPTANCE_REPORT.md)。
 
-### 4. 2026-11-26 垂直整合第七批次成果紀錄 (CTK-CORE-01-INT-007 全系列)
+### 5. 2026-11-28 垂直整合第八批次成果紀錄 (CTK-CORE-01-INT-008 全系列)
 
-- **INT-007-A (設計審查 V2.2)：** **CLOSED / PASS**
-  - 交付文件：`CTK_CORE_01_INT_007A_DESIGN_REVIEW_V2_2.md`、`CTK_CORE_01_INT_007A_V2_2_INDEPENDENT_ACCEPTANCE_AUDIT.md`。
-  - 明確弱點指數 WI 權重算式、四維官方考科映射、三級閾值 (65/40/20) 與複合水線快照淘汰機制。
-- **INT-007-B (核心運算與快照服務)：** **CLOSED / PASS**
-  - 交付模組：`weaknessDiagnosis.service.ts`、`weaknessDiagnosis.schema.ts`、`student.controller.ts`、`student.routes.ts`。
-  - 核心機制：Read-Through 快取、Single-Flight 併發防雪崩、10s 冷卻防刷、兩階段排序。
-  - 驗收數據：21/21 單元與整合測試 100% 通過；交付報告與獨立驗收報告齊備。
-- **INT-007-C (弱點診斷前端整合)：** **CONDITIONAL PASS**
-  - 交付組件：`WeaknessRadarChart` (純原生 SVG 四軸雷達圖)、`WeaknessSubjectCard`、`AdaptiveActionCard`、`WeaknessSummaryBanner`、`LearningProgressPage` 整合。
-  - 前端合約：Layer 8 型別契約與 `api.ts` 串接完成，Demo Mode 離線降級支援。
-  - 驗收測試：8/8 前端整合測試通過、前端 Build (Vite + tsc) 成功通過 (Exit 0, 2.36s)、後端全離線測試 (29 套件 / 373 測試) 100% 通過。
-  - 待修正項目：
-    - ISS-007C-01: `components.css` 與 `database-contracts.ts` 尾端多餘空白行清理。
-    - ISS-007C-02: 實作報告表格路由筆誤更正為 `/api/student/weakness-analysis`。
-    - ISS-007C-03: `LearningProgressPage.tsx` 非 429 錯誤時 fallback 觸發 10s 冷卻優化。
-    - ISS-007C-04: 雷達圖圖例標示加註 `(弱點指數 WI)` UX 拋光。
-    - 待彩排項目: 跨 10 種解析度實體瀏覽器渲染截圖驗證。
-  - 明日接續：排定 2026-11-27 執行 `CTK-CORE-01-INT-007-C-REMEDIATION`。
+- **INT-008-A (模考歷程與考科消長規格設計)：** **DESIGN COMPLETE**
+  - 交付文件：`CTK_CORE_01_INT_008A_SPECIFICATION.md`、`CTK_CORE_01_INT_008A_INDEPENDENT_AUDIT.md`。
+- **INT-008-B (後端歷程聚合服務實作)：** **PASS**
+  - 交付模組：`examHistory.service.ts`、`examHistory.schema.ts`、`student.controller.ts`。
+  - 核心機制：Option A 零 Schema 變更、聚合運算、全離線 391 項測試 PASS。
+- **INT-008-C (前端模考歷程視覺化與消長分析)：** **CLOSED / PASS WITH OBSERVATIONS**
+  - 交付組件：`ExamHistoryTable.tsx`、`SubjectGrowthTrendChart.tsx` (純原生 SVG 折線圖)。
+  - 驗收數據：10 視口 CDP 0px 溢出、3 項 OBSERVATION 登錄結案。
 
+### 6. 2026-11-29 垂直整合第九批次成果紀錄 (CTK-CORE-01-INT-009 術科自動評測)
+
+- **INT-009-A (術科沙盒自動評測與 DOM 檢驗規格設計)：** **DESIGN COMPLETE (R2.1 FINAL DECISION)**
+  - 交付文件：`CTK_CORE_01_INT_009A_EVALUATION_SPECIFICATION.md`、`CTK_CORE_01_INT_009A_SECURITY_REVIEW.md`。
+- **INT-009-B-01 (靜態 DOMParser 核心評測引擎)：** **PASS WITH OBSERVATIONS (GOVERNANCE CLOSED)**
+  - 交付模組：`frontend/src/utils/staticEvaluationEngine.ts`。
+  - 測試套件：`backend/tests/static-evaluation-engine.test.ts` (13/13 PASS)。
+  - 治理結案：`CTK_CORE_01_INT_009B_01_GOVERNANCE_CLOSURE_REPORT.md` (正則 250 字元與 500ms 冷卻對齊)。
+- **INT-009-B-02 (官方術科評測規則庫實作與核心引擎整合)：** **PASS WITH OBSERVATIONS**
+  - 交付模組：`frontend/src/data/officialPracticalRules.ts` (1010 行，五大題組共 35 條官方規則 100% 可追溯)。
+  - 引擎強化：`staticEvaluationEngine.ts` 增援選擇器群組（逗號分隔複合選擇器）。
+  - 測試套件：`backend/tests/official-practical-rules.test.ts` (15/15 PASS)。
+  - 回歸測試：全後端 32 套件 / 419 項測試 100% 通過、前端 Build 成功通過。
+  - 交付報告：[CTK_CORE_01_INT_009B_02_IMPLEMENTATION_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_02_IMPLEMENTATION_REPORT.md)。
+  - 獨立驗收：[CTK_CORE_01_INT_009B_02_INDEPENDENT_AUDIT_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_02_INDEPENDENT_AUDIT_REPORT.md) (PASS WITH OBSERVATIONS，4 項觀察事項已登錄)。
+- **INT-009-B-03 (術科沙盒評測前端整合)：** **PASS WITH OBSERVATIONS**
+  - 交付組件：`frontend/src/components/practical/PracticalEvaluationModal.tsx`（評測診斷彈窗，含得分、狀態徽章、重大缺陷警示、繁體中文改善指引、規則多維度篩選與展開抽屜）。
+  - 沙盒整合：`frontend/src/pages/student/practical/PracticalSandboxPage.tsx`（頂端操作列與編輯器右上工具列雙觸發點、500ms 節流冷卻與並行鎖定、多檔案入口 index.html 隔離評測）。
+  - 測試套件：`backend/tests/sandbox-evaluation-frontend-integration.test.ts`（11/11 PASS，涵蓋五大題組正向滿分、致命與文字不符負向案例、INSUFFICIENT_DATA 零分防禦、2MB 錯誤攔截、節流保護與隔離性）。
+  - 回歸測試：全後端 33 套件 / 430 項測試 100% 通過、前端 Build 生產封裝成功通過（0 TS errors）、git diff 零缺陷。
+  - 交付報告：[CTK_CORE_01_INT_009B_03_IMPLEMENTATION_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_03_IMPLEMENTATION_REPORT.md)。
+  - 獨立驗收：[CTK_CORE_01_INT_009B_03_INDEPENDENT_AUDIT_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_03_INDEPENDENT_AUDIT_REPORT.md) (PASS WITH OBSERVATIONS，3 項觀察事項已登錄追蹤)。
+- **INT-009-B-04 (觀察事項修正與 RWD 實機驗證)：** **CLOSED / PASS WITH OBSERVATIONS**
+  - 觀察事項修復：
+    - `OBS-009B03-01`：以真實 Headless Chrome 158.0.8127.38 CDP 於 10 種解析度（320px～1920px）實機驗證，確認評測彈窗容器全數 **0px 溢出**，產出 10 張截圖與度量 JSON（OBS-01 已消除）。
+    - `OBS-009B03-02`：在 `PracticalSandboxPage.tsx` 消除子檔案退避，落實首頁檔案缺失阻斷，安全回傳 `INSUFFICIENT_DATA` (0分與明確缺口提示)（OBS-02 已消除）。
+    - `OBS-009B03-03`：在 `PracticalEvaluationModal.tsx` 完成 `manualReviewStatus` 四態獨立徽章與待覆核橫幅渲染，與 `verdict` 完全解耦（OBS-03 已消除）。
+  - 整合與回歸測試：
+    - `sandbox-evaluation-frontend-integration.test.ts` 擴充至 13 項測試全數通過（新增 OBS-02 與 OBS-03 案例）。
+    - 全後端離線測試 33 套件 / 432 項測試 100% 通過（耗時 3.99s）。
+    - 前端 Vite Production Build 成功通過（0 TS errors，2.19s）。
+    - `git diff --check` 零缺陷通過。
+  - 交付報告：[CTK_CORE_01_INT_009B_04_IMPLEMENTATION_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_04_IMPLEMENTATION_REPORT.md)。
+  - 獨立驗收：[CTK_CORE_01_INT_009B_04_INDEPENDENT_AUDIT_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_04_INDEPENDENT_AUDIT_REPORT.md) (PASS WITH OBSERVATIONS，OBS-009B04-01 登錄追蹤)。
+- **INT-009-B-05 (術科沙盒評測系統整體整合驗收)：** **CLOSED / PASS WITH OBSERVATIONS**
+  - 整合驗收成果：
+    - 五大官方題組（104301～104305）共 35 條規則端到端評測 100% 正確分流與執行。
+    - 評測引擎（DOMParser 靜態巡檢）、沙盒雙觸發點、診斷彈窗、人工覆核四態解耦狀態機無縫協同。
+    - Chrome CDP 10 種解析度實機量測資料真實保留，彈窗容器全數 0px 溢出。
+    - 全後端離線測試 33 套件 / 432 項測試 100% 通過（耗時 4.04s），前端生產封裝 0 TS errors (2.16s)。
+    - 9 項歷史與前台未關閉觀察事項（含 OBS-009B04-01）全數完整登錄列管。
+  - INT-009-B 階段狀態：子任務 5/5 全數完工（100% 子任務完工）。
+  - 交付報告：[CTK_CORE_01_INT_009B_05_INTEGRATION_ACCEPTANCE_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_05_INTEGRATION_ACCEPTANCE_REPORT.md)。
 

@@ -449,3 +449,100 @@ export interface WeaknessAnalysisResponseDto {
   subjects: SubjectDiagnosisDto[];
 }
 
+// ==========================================
+// INT-008: 模考歷程與學習成長分析合約型別
+// ==========================================
+
+export type ExamAttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'ABANDONED';
+export type EvolutionState = 'IMPROVED' | 'STEADY' | 'REGRESSED' | 'INSUFFICIENT_DATA' | 'NO_DATA';
+
+export interface SectionExamStats {
+  sectionCode: string;
+  sectionTitle: string;
+  totalQuestions: number;
+  correctCount: number;
+  scoreObtained: number;
+  accuracyRate: number; // 0.0 ~ 1.0
+  hasMissingData?: boolean;
+}
+
+export interface ExamHistoryRecordDto {
+  attemptId: string;
+  paperTitle: string;
+  status: ExamAttemptStatus;
+  score: number | null;
+  isPassed: boolean | null;
+  correctCount: number | null;
+  wrongCount: number | null;
+  unansweredCount: number | null;
+  totalQuestions: number;
+  durationSeconds: number | null;
+  startedAt: string;
+  submittedAt: string | null;
+  scoreDelta: number | null;
+  sectionBreakdown: SectionExamStats[];
+}
+
+export interface ExamHistoryKpiSummary {
+  totalAttempts: number;
+  submittedAttempts: number;
+  passedAttempts: number;
+  bestScore: number | null;
+  latestScore: number | null;
+  averageScore: number;
+  averageDurationSeconds: number;
+}
+
+export interface ExamHistoryResponseDto {
+  kpiSummary: ExamHistoryKpiSummary;
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    totalRecords: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  records: ExamHistoryRecordDto[];
+}
+
+export interface ExamTimelinePoint {
+  attemptOrder: number;
+  attemptId: string;
+  submittedAt: string;
+  totalScore: number;
+  isPassed: boolean;
+  sections: Record<string, number>;
+}
+
+export interface SectionDynamicSummary {
+  sectionCode: string;
+  sectionTitle: string;
+  baselineAccuracy: number;
+  latestAccuracy: number;
+  netChange: number;
+  evolutionState: EvolutionState;
+  stateLabelZh: string;
+  currentWeaknessStatus: string;
+  sampleSize: number;
+  suggestedAction: {
+    actionType: string;
+    targetSubjectCode: string;
+    rationaleZh: string;
+  } | null;
+}
+
+export interface ExamGrowthAnalyticsDto {
+  sampleCount: number;
+  hasSufficientData: boolean;
+  evaluationMessage: string;
+  overallTrend: 'UPWARD' | 'STABLE' | 'DOWNWARD' | 'INSUFFICIENT_DATA' | 'NO_DATA';
+  scoreDeltaFromBaseline: number;
+  timeline: ExamTimelinePoint[];
+  sectionDynamics: SectionDynamicSummary[];
+  algorithmMeta: {
+    evolutionCriteria: string;
+    weaknessAlgorithmVersion: string;
+    note: string;
+  };
+}

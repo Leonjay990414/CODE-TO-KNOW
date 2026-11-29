@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { studentController } from './student.controller.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { validateBody } from '../../middleware/validate.js';
+import { validateBody, validateQuery } from '../../middleware/validate.js';
 import { updateStudentProfileSchema, recordStudyTimeSchema } from './student.schema.js';
+import { examHistoryQuerySchema, examGrowthAnalyticsQuerySchema } from './examHistory.schema.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
 const router = Router();
@@ -48,6 +49,20 @@ router.post(
   '/weakness-analysis/recalculate',
   rejectForgedOwnerFields(['id', 'userId', 'user'], { resourceName: '弱點診斷' }),
   (req, res, next) => studentController.recalculateWeaknessAnalysis(req, res, next)
+);
+
+// 9. Get paginated mock exam history with KPI summary and work-item breakdown (INT-008-B)
+router.get(
+  '/exam-history',
+  validateQuery(examHistoryQuerySchema),
+  (req, res, next) => studentController.getExamHistory(req, res, next)
+);
+
+// 10. Get longitudinal mock exam growth analytics and section dynamics (INT-008-B)
+router.get(
+  '/exam-growth-analytics',
+  validateQuery(examGrowthAnalyticsQuerySchema),
+  (req, res, next) => studentController.getExamGrowthAnalytics(req, res, next)
 );
 
 export const studentRoutes = router;

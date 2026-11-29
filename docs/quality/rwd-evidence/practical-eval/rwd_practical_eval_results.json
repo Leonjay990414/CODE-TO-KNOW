@@ -1,0 +1,202 @@
+[
+  {
+    "viewport": "320px",
+    "width": 320,
+    "height": 720,
+    "label": "極窄手機 (320px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 320,
+      "scrollWidth": 405,
+      "modalClientWidth": 286,
+      "modalScrollWidth": 286,
+      "modalOverflow": 0,
+      "horizontalOverflow": 85
+    },
+    "fileSize": 43700,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_320px_practical_eval.png"
+  },
+  {
+    "viewport": "360px",
+    "width": 360,
+    "height": 800,
+    "label": "主流 Android (360px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 360,
+      "scrollWidth": 405,
+      "modalClientWidth": 326,
+      "modalScrollWidth": 326,
+      "modalOverflow": 0,
+      "horizontalOverflow": 45
+    },
+    "fileSize": 75766,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_360px_practical_eval.png"
+  },
+  {
+    "viewport": "375px",
+    "width": 375,
+    "height": 812,
+    "label": "標準 iOS (iPhone SE / mini 375px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 375,
+      "scrollWidth": 405,
+      "modalClientWidth": 341,
+      "modalScrollWidth": 341,
+      "modalOverflow": 0,
+      "horizontalOverflow": 30
+    },
+    "fileSize": 78178,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_375px_practical_eval.png"
+  },
+  {
+    "viewport": "390px",
+    "width": 390,
+    "height": 844,
+    "label": "標準 iOS (iPhone 14/15/16 390px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 390,
+      "scrollWidth": 405,
+      "modalClientWidth": 356,
+      "modalScrollWidth": 356,
+      "modalOverflow": 0,
+      "horizontalOverflow": 15
+    },
+    "fileSize": 83192,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_390px_practical_eval.png"
+  },
+  {
+    "viewport": "430px",
+    "width": 430,
+    "height": 932,
+    "label": "大螢幕旗艦手機 (iPhone Pro Max 430px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 430,
+      "scrollWidth": 430,
+      "modalClientWidth": 396,
+      "modalScrollWidth": 396,
+      "modalOverflow": 0,
+      "horizontalOverflow": 0
+    },
+    "fileSize": 102474,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "PASS",
+    "artifact": "audit_rwd_430px_practical_eval.png"
+  },
+  {
+    "viewport": "768px",
+    "width": 768,
+    "height": 1024,
+    "label": "平板直向 (iPad Portrait 768px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 768,
+      "scrollWidth": 768,
+      "modalClientWidth": 734,
+      "modalScrollWidth": 734,
+      "modalOverflow": 0,
+      "horizontalOverflow": 0
+    },
+    "fileSize": 133649,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "PASS",
+    "artifact": "audit_rwd_768px_practical_eval.png"
+  },
+  {
+    "viewport": "1024px",
+    "width": 1024,
+    "height": 768,
+    "label": "平板橫向 / 小筆電 (1024px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 1024,
+      "scrollWidth": 1009,
+      "modalClientWidth": 818,
+      "modalScrollWidth": 818,
+      "modalOverflow": 0,
+      "horizontalOverflow": 0
+    },
+    "fileSize": 165153,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "PASS",
+    "artifact": "audit_rwd_1024px_practical_eval.png"
+  },
+  {
+    "viewport": "1280px",
+    "width": 1280,
+    "height": 800,
+    "label": "標準筆記型電腦 (HD 1280px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 1280,
+      "scrollWidth": 1438,
+      "modalClientWidth": 818,
+      "modalScrollWidth": 818,
+      "modalOverflow": 0,
+      "horizontalOverflow": 158
+    },
+    "fileSize": 233587,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_1280px_practical_eval.png"
+  },
+  {
+    "viewport": "1440px",
+    "width": 1440,
+    "height": 900,
+    "label": "高解析度筆記型電腦 (1440px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 1440,
+      "scrollWidth": 1518,
+      "modalClientWidth": 818,
+      "modalScrollWidth": 818,
+      "modalOverflow": 0,
+      "horizontalOverflow": 78
+    },
+    "fileSize": 266788,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "artifact": "audit_rwd_1440px_practical_eval.png"
+  },
+  {
+    "viewport": "1920px",
+    "width": 1920,
+    "height": 1080,
+    "label": "全高畫質大螢幕 (FHD 1920px)",
+    "metrics": {
+      "modalFound": true,
+      "clientWidth": 1920,
+      "scrollWidth": 1905,
+      "modalClientWidth": 818,
+      "modalScrollWidth": 818,
+      "modalOverflow": 0,
+      "horizontalOverflow": 0
+    },
+    "fileSize": 302200,
+    "status": "PASS",
+    "modalStatus": "PASS",
+    "backgroundPageStatus": "PASS",
+    "artifact": "audit_rwd_1920px_practical_eval.png"
+  }
+]

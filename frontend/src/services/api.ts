@@ -1680,7 +1680,7 @@ export interface StudentProgressAnalyticsResponse {
   } | null;
 }
 
-// Re-export Layer 8 Weakness Diagnosis Types (INT-007-C)
+// Re-export Layer 8 Weakness Diagnosis Types (INT-007-C) & Exam History Types (INT-008-C)
 export type {
   WeaknessStatus,
   ActionType,
@@ -1688,11 +1688,22 @@ export type {
   SubjectDiagnosisDto,
   StudentWeaknessSummaryDto,
   WeaknessAnalysisResponseDto,
+  ExamAttemptStatus,
+  EvolutionState,
+  SectionExamStats,
+  ExamHistoryRecordDto,
+  ExamHistoryKpiSummary,
+  ExamHistoryResponseDto,
+  ExamTimelinePoint,
+  SectionDynamicSummary,
+  ExamGrowthAnalyticsDto,
 } from '../types/database-contracts';
 
 import type {
   WeaknessAnalysisResponseDto,
   SubjectDiagnosisDto,
+  ExamHistoryResponseDto,
+  ExamGrowthAnalyticsDto,
 } from '../types/database-contracts';
 
 /**
@@ -1912,4 +1923,252 @@ export const studentApi = {
       body: JSON.stringify(data || {}),
     });
   },
+
+  getExamHistory: async (params?: {
+    page?: number;
+    pageSize?: number;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: string;
+  }): Promise<ApiResponse<ExamHistoryResponseDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoExamHistory(),
+      };
+    }
+    const searchParams = new URLSearchParams();
+    if (params?.page) searchParams.set('page', String(params.page));
+    if (params?.pageSize) searchParams.set('pageSize', String(params.pageSize));
+    if (params?.status) searchParams.set('status', params.status);
+    if (params?.sortBy) searchParams.set('sortBy', params.sortBy);
+    if (params?.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+
+    const queryStr = searchParams.toString();
+    const endpoint = queryStr ? `/student/exam-history?${queryStr}` : '/student/exam-history';
+
+    return request<ExamHistoryResponseDto>(endpoint, {
+      method: 'GET',
+    });
+  },
+
+  getExamGrowthAnalytics: async (params?: {
+    limit?: number;
+  }): Promise<ApiResponse<ExamGrowthAnalyticsDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoExamGrowthAnalytics(),
+      };
+    }
+    const searchParams = new URLSearchParams();
+    if (params?.limit) searchParams.set('limit', String(params.limit));
+
+    const queryStr = searchParams.toString();
+    const endpoint = queryStr ? `/student/exam-growth-analytics?${queryStr}` : '/student/exam-growth-analytics';
+
+    return request<ExamGrowthAnalyticsDto>(endpoint, {
+      method: 'GET',
+    });
+  },
 };
+
+/**
+ * Standard Demo Mock generator for Exam History in Demo Mode
+ */
+export function getDemoExamHistory(): ExamHistoryResponseDto {
+  return {
+    kpiSummary: {
+      totalAttempts: 3,
+      submittedAttempts: 3,
+      passedAttempts: 3,
+      bestScore: 82.5,
+      latestScore: 82.5,
+      averageScore: 73.33,
+      averageDurationSeconds: 2450,
+    },
+    pagination: {
+      currentPage: 1,
+      pageSize: 10,
+      totalRecords: 3,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+    records: [
+      {
+        attemptId: 'demo-att-003',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 82.5,
+        isPassed: true,
+        correctCount: 66,
+        wrongCount: 14,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2340,
+        startedAt: new Date(Date.now() - 86400000).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 + 2340000).toISOString(),
+        scoreDelta: 7.5,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 29, scoreObtained: 36.25, accuracyRate: 0.935 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 24, scoreObtained: 30.0, accuracyRate: 0.774 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 6, scoreObtained: 7.5, accuracyRate: 0.667 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 7, scoreObtained: 8.75, accuracyRate: 0.778 },
+        ],
+      },
+      {
+        attemptId: 'demo-att-002',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 75.0,
+        isPassed: true,
+        correctCount: 60,
+        wrongCount: 20,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2460,
+        startedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 * 3 + 2460000).toISOString(),
+        scoreDelta: 12.5,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 26, scoreObtained: 32.5, accuracyRate: 0.839 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 21, scoreObtained: 26.25, accuracyRate: 0.677 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 6, scoreObtained: 7.5, accuracyRate: 0.667 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 7, scoreObtained: 8.75, accuracyRate: 0.778 },
+        ],
+      },
+      {
+        attemptId: 'demo-att-001',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 62.5,
+        isPassed: true,
+        correctCount: 50,
+        wrongCount: 30,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2550,
+        startedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 * 7 + 2550000).toISOString(),
+        scoreDelta: null,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 22, scoreObtained: 27.5, accuracyRate: 0.710 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 18, scoreObtained: 22.5, accuracyRate: 0.581 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 5, scoreObtained: 6.25, accuracyRate: 0.556 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 5, scoreObtained: 6.25, accuracyRate: 0.556 },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Standard Demo Mock generator for Exam Growth Analytics in Demo Mode
+ */
+export function getDemoExamGrowthAnalytics(): ExamGrowthAnalyticsDto {
+  return {
+    sampleCount: 3,
+    hasSufficientData: true,
+    evaluationMessage: '累計完成 3 次全真模考，成績相較基準進步 20.0 分，整體呈現上升趨勢。',
+    overallTrend: 'UPWARD',
+    scoreDeltaFromBaseline: 20.0,
+    timeline: [
+      {
+        attemptOrder: 1,
+        attemptId: 'demo-att-001',
+        submittedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+        totalScore: 62.5,
+        isPassed: true,
+        sections: { '01': 0.710, '02': 0.581, '03': 0.556, '04': 0.556 },
+      },
+      {
+        attemptOrder: 2,
+        attemptId: 'demo-att-002',
+        submittedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        totalScore: 75.0,
+        isPassed: true,
+        sections: { '01': 0.839, '02': 0.677, '03': 0.667, '04': 0.778 },
+      },
+      {
+        attemptOrder: 3,
+        attemptId: 'demo-att-003',
+        submittedAt: new Date(Date.now() - 86400000).toISOString(),
+        totalScore: 82.5,
+        isPassed: true,
+        sections: { '01': 0.935, '02': 0.774, '03': 0.667, '04': 0.778 },
+      },
+    ],
+    sectionDynamics: [
+      {
+        sectionCode: '01',
+        sectionTitle: '作業準備',
+        baselineAccuracy: 0.710,
+        latestAccuracy: 0.935,
+        netChange: 0.225,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'STEADY_PROGRESS',
+        sampleSize: 31,
+        suggestedAction: {
+          actionType: 'GENERAL_REVIEW',
+          targetSubjectCode: '17300-01',
+          rationaleZh: '作業準備 掌握度提升良好（93.5%），請定期複習以鞏固成果。',
+        },
+      },
+      {
+        sectionCode: '02',
+        sectionTitle: '應用軟體安裝及使用',
+        baselineAccuracy: 0.581,
+        latestAccuracy: 0.774,
+        netChange: 0.193,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'CRITICAL_WEAKNESS',
+        sampleSize: 31,
+        suggestedAction: {
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-02',
+          rationaleZh: '應用軟體已顯著進步，但仍有特定進階考題需多加複習。',
+        },
+      },
+      {
+        sectionCode: '03',
+        sectionTitle: '系統軟體安裝及使用',
+        baselineAccuracy: 0.556,
+        latestAccuracy: 0.667,
+        netChange: 0.111,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'MODERATE_WEAKNESS',
+        sampleSize: 9,
+        suggestedAction: {
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-03',
+          rationaleZh: '系統軟體已脫離低分危險區，建議繼續攻克剩餘錯題。',
+        },
+      },
+      {
+        sectionCode: '04',
+        sectionTitle: '資訊及網路安全',
+        baselineAccuracy: 0.556,
+        latestAccuracy: 0.778,
+        netChange: 0.222,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'EXCELLENT_MASTERY',
+        sampleSize: 9,
+        suggestedAction: {
+          actionType: 'MOCK_EXAM_SPRINT',
+          targetSubjectCode: '17300-04',
+          rationaleZh: '資訊安全表現優良，建議繼續維持。',
+        },
+      },
+    ],
+    algorithmMeta: {
+      evolutionCriteria: 'ACCURACY_TREND_V1',
+      weaknessAlgorithmVersion: 'V2.2',
+      note: '目前弱點狀態引用最新診斷快照，非歷史弱點時間序列（遵循 Option A 零 Schema 變更規格）。',
+    },
+  };
+}

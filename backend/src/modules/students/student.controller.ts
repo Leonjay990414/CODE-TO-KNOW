@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { studentService } from './student.service.js';
 import { weaknessDiagnosisService } from './weaknessDiagnosis.service.js';
+import { examHistoryService } from './examHistory.service.js';
 import { OwnershipActor } from '../../utils/ownership.js';
 
 export class StudentController {
@@ -145,6 +146,40 @@ export class StudentController {
         success: true,
         data: result,
         message: '弱點診斷已完成重新分析並更新快照',
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getExamHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+
+      const result = await examHistoryService.getExamHistory(actor, req.query as any);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getExamGrowthAnalytics(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+
+      const result = await examHistoryService.getExamGrowthAnalytics(actor, req.query as any);
+      return res.status(200).json({
+        success: true,
+        data: result,
       });
     } catch (err) {
       next(err);

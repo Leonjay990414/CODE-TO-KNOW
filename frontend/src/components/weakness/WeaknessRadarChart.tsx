@@ -340,35 +340,48 @@ export const WeaknessRadarChart: React.FC<WeaknessRadarChartProps> = ({
         })}
       </svg>
 
-      {/* Legend below chart */}
+      {/* Legend & Dimension Guidance below chart (ISS-007C-04) */}
       <div
         style={{
           display: 'flex',
-          justifyContent: 'center',
+          flexDirection: 'column',
           alignItems: 'center',
-          gap: '16px',
-          flexWrap: 'wrap',
-          marginTop: '8px',
-          fontSize: '11px',
-          color: 'var(--text-muted)',
+          gap: '6px',
+          marginTop: '10px',
+          width: '100%',
         }}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#059669' }} />
-          精通 (&lt;20)
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2563EB' }} />
-          穩步 (20-40)
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#D97706' }} />
-          中度 (40-65)
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
-          重度 (&ge;65)
-        </span>
+        <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', textAlign: 'center' }}>
+          多邊形半徑：掌握度 (0–100%) · 頂點色彩與圖例：弱點指數 (WI)
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '14px',
+            flexWrap: 'wrap',
+            fontSize: '11px',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#059669' }} />
+            精通 (WI &lt; 20)
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2563EB' }} />
+            良好 (WI 20–40)
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#D97706' }} />
+            待加強 (WI 40–65)
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
+            弱點 (WI &ge; 65)
+          </span>
+        </div>
       </div>
     </div>
   );

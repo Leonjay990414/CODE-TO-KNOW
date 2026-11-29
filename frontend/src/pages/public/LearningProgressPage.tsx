@@ -26,13 +26,21 @@ import {
   WrongQuestionRecordItem,
   isDemoMode,
   WeaknessAnalysisResponseDto,
+  ExamHistoryResponseDto,
+  ExamGrowthAnalyticsDto,
+  ExamAttemptStatus,
 } from '../../services/api';
 import {
   WeaknessRadarChart,
   WeaknessSubjectCard,
   AdaptiveActionCard,
   WeaknessSummaryBanner,
+  evaluateRecalculateError,
 } from '../../components/weakness';
+import {
+  ExamGrowthChart,
+  ExamHistoryList,
+} from '../../components/exam-history';
 import {
   getWrongQuestionsStats,
   getWrongQuestionsList,
@@ -73,6 +81,61 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
     }, 1000);
     return () => clearInterval(timer);
   }, [cooldownSeconds]);
+
+  // INT-008 Exam History & Growth Analytics State
+  const [examHistory, setExamHistory] = useState<ExamHistoryResponseDto | null>(null);
+  const [examGrowth, setExamGrowth] = useState<ExamGrowthAnalyticsDto | null>(null);
+  const [examHistoryLoading, setExamHistoryLoading] = useState<boolean>(true);
+  const [examGrowthLoading, setExamGrowthLoading] = useState<boolean>(true);
+  const [examHistoryError, setExamHistoryError] = useState<string | null>(null);
+  const [examGrowthError, setExamGrowthError] = useState<string | null>(null);
+  const [examHistoryPage, setExamHistoryPage] = useState<number>(1);
+  const [examHistoryStatus, setExamHistoryStatus] = useState<ExamAttemptStatus | 'ALL'>('SUBMITTED');
+
+  // Fetch Exam History
+  const fetchExamHistory = useCallback(async (page: number, status: ExamAttemptStatus | 'ALL') => {
+    setExamHistoryLoading(true);
+    setExamHistoryError(null);
+    try {
+      const res = await studentApi.getExamHistory({ page, pageSize: 5, status });
+      if (res.success && res.data) {
+        setExamHistory(res.data);
+      } else {
+        setExamHistoryError(res.error?.message || '無法取得模考歷程紀錄');
+      }
+    } catch (err: any) {
+      setExamHistoryError(err?.message || '取得模考歷程發生異常');
+    } finally {
+      setExamHistoryLoading(false);
+    }
+  }, []);
+
+  // Fetch Exam Growth Analytics
+  const fetchExamGrowth = useCallback(async () => {
+    setExamGrowthLoading(true);
+    setExamGrowthError(null);
+    try {
+      const res = await studentApi.getExamGrowthAnalytics({ limit: 10 });
+      if (res.success && res.data) {
+        setExamGrowth(res.data);
+      } else {
+        setExamGrowthError(res.error?.message || '無法取得模考成長分析數據');
+      }
+    } catch (err: any) {
+      setExamGrowthError(err?.message || '取得成長分析發生異常');
+    } finally {
+      setExamGrowthLoading(false);
+    }
+  }, []);
+
+  // Initial load and filter change effects
+  useEffect(() => {
+    fetchExamHistory(examHistoryPage, examHistoryStatus);
+  }, [fetchExamHistory, examHistoryPage, examHistoryStatus]);
+
+  useEffect(() => {
+    fetchExamGrowth();
+  }, [fetchExamGrowth]);
 
   // Review modal state for in-place quick practice
   const [activeReviewItem, setActiveReviewItem] = useState<WrongQuestionRecordItem | null>(null);
@@ -134,7 +197,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
     }
   }, [isGuestOrDemo, userId]);
 
-  // Handler for manual weakness diagnosis recalculation with 10s cooldown guard
+  // Handler for manual weakness diagnosis recalculation with 10s cooldown guard and debounce (ISS-007C-03)
   const handleRecalculateWeakness = async () => {
     if (recalculating || cooldownSeconds > 0) return;
     setRecalculating(true);
@@ -146,16 +209,17 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
           setWeaknessData(res.data as WeaknessAnalysisResponseDto);
         }
         setCooldownSeconds(10);
+        setError(null);
       } else {
-        const errMsg = res.error?.message || '';
-        const match = errMsg.match(/剩餘\s*(\d+)\s*秒/);
-        setCooldownSeconds(match ? parseInt(match[1], 10) : 10);
+        const evaluation = evaluateRecalculateError(res.error);
+        setCooldownSeconds(evaluation.cooldownSeconds);
+        setError(evaluation.errorMessage);
       }
     } catch (err: any) {
       console.error('重新診斷失敗：', err);
-      const errMsg = err?.message || '';
-      const match = errMsg.match(/剩餘\s*(\d+)\s*秒/);
-      setCooldownSeconds(match ? parseInt(match[1], 10) : 10);
+      const evaluation = evaluateRecalculateError(err);
+      setCooldownSeconds(evaluation.cooldownSeconds);
+      setError(evaluation.errorMessage);
     } finally {
       setRecalculating(false);
     }
@@ -508,6 +572,32 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   </div>
                 </section>
               )}
+
+              {/* INT-008 Exam Growth Analytics & Exam History Sections */}
+              <section aria-label="模考學習成長與歷程分析" style={{ marginBottom: '40px' }}>
+                <ExamGrowthChart
+                  data={examGrowth}
+                  loading={examGrowthLoading}
+                  error={examGrowthError}
+                  onRetry={fetchExamGrowth}
+                  onTakeMockExam={() => goToMockExam('web-design-c')}
+                />
+
+                <ExamHistoryList
+                  data={examHistory}
+                  loading={examHistoryLoading}
+                  error={examHistoryError}
+                  currentPage={examHistoryPage}
+                  selectedStatus={examHistoryStatus}
+                  onStatusChange={(newStatus) => {
+                    setExamHistoryStatus(newStatus as ExamAttemptStatus | 'ALL');
+                    setExamHistoryPage(1);
+                  }}
+                  onPageChange={(newPage) => setExamHistoryPage(newPage)}
+                  onRetry={() => fetchExamHistory(examHistoryPage, examHistoryStatus)}
+                  onTakeExam={() => goToMockExam('web-design-c')}
+                />
+              </section>
 
               {/* Chapter Mastery Breakdown & Review Recommendations */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'start' }} className="progress-dual-grid">

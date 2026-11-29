@@ -1157,3 +1157,18 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
+/* ==========================================================================
+   Exam Growth & History RWD Layout (INT-008-C)
+   ========================================================================== */
+.exam-growth-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  align-items: stretch;
+}
+
+@media (max-width: 884px) {
+  .exam-growth-dual-grid {
+    grid-template-columns: 1fr;
+  }
+}

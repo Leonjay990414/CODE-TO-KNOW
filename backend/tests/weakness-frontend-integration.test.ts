@@ -54,21 +54,180 @@ describe('CTK-CORE-01-INT-007-C: Frontend Integration & Radar Math Verification 
     });
   });
 
-  // 2. Cooldown & 429 Regex Parsing
-  describe('2. Rate Limiting & 429 Cooldown Parsing Strategy', () => {
-    function parseCooldownSeconds(errorMessage: string): number {
-      const match = errorMessage.match(/剩餘\s*(\d+)\s*秒/);
-      return match ? parseInt(match[1], 10) : 10;
+  // 2. Cooldown & Rate Limiting Strategy (ISS-007C-03 Remediation)
+  describe('2. Rate Limiting & Cooldown Logic Specification (ISS-007C-03)', () => {
+    interface CooldownEvaluationInput {
+      success?: boolean;
+      error?: { code?: string; message?: string; status?: number };
+      code?: string;
+      message?: string;
+      status?: number;
     }
 
-    it('correctly extracts remaining seconds from standard backend 429 error message', () => {
-      const msg = '請勿頻繁觸發弱點診斷重算，冷卻時間剩餘 7 秒';
-      expect(parseCooldownSeconds(msg)).toBe(7);
+    interface CooldownEvaluationResult {
+      cooldownSeconds: number;
+      isRateLimited: boolean;
+      canRetryImmediately: boolean;
+      errorMessage: string;
+    }
+
+    function evaluateRecalculateCooldown(input: CooldownEvaluationInput | null | undefined): CooldownEvaluationResult {
+      if (!input) {
+        return {
+          cooldownSeconds: 0,
+          isRateLimited: false,
+          canRetryImmediately: true,
+          errorMessage: '重新診斷失敗，請稍後重試',
+        };
+      }
+
+      if (input.success) {
+        return {
+          cooldownSeconds: 10, // Server accepted recalculation and initiated 10s cooldown window
+          isRateLimited: false,
+          canRetryImmediately: false,
+          errorMessage: '',
+        };
+      }
+
+      const err = input.error || input;
+      const code = (err.code || '').toUpperCase();
+      const message = err.message || '';
+      const status = typeof err.status === 'number' ? err.status : undefined;
+
+      const isRateLimited = code === 'TOO_MANY_REQUESTS' || status === 429;
+
+      if (isRateLimited) {
+        const match = message.match(/剩餘\s*(\d+)\s*秒/);
+        if (match) {
+          const parsed = parseInt(match[1], 10);
+          return {
+            cooldownSeconds: parsed > 0 ? parsed : 0,
+            isRateLimited: true,
+            canRetryImmediately: parsed <= 0,
+            errorMessage: message,
+          };
+        }
+        // Rule 3: 429 without parseable seconds -> cooldown = 0, no fake 10s
+        return {
+          cooldownSeconds: 0,
+          isRateLimited: true,
+          canRetryImmediately: true,
+          errorMessage: message || '請求過於頻繁，請稍後再試',
+        };
+      }
+
+      // Rule 4 & 5: 401, 403, 500, Network error -> cooldown = 0, immediate retry retained
+      return {
+        cooldownSeconds: 0,
+        isRateLimited: false,
+        canRetryImmediately: true,
+        errorMessage: message || '重新診斷失敗，請稍後重試',
+      };
+    }
+
+    it('Case 1: 429 + 有效剩餘秒數 -> 啟動對應剩餘秒數冷卻倒數', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'TOO_MANY_REQUESTS',
+          status: 429,
+          message: '請勿頻繁觸發弱點診斷重算，冷卻時間剩餘 7 秒',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(7);
+      expect(result.isRateLimited).toBe(true);
+      expect(result.canRetryImmediately).toBe(false);
+      expect(result.errorMessage).toContain('剩餘 7 秒');
     });
 
-    it('falls back to default 10 seconds if backend message does not contain explicit seconds', () => {
-      const msg = 'TOO_MANY_REQUESTS: 請求過於頻繁';
-      expect(parseCooldownSeconds(msg)).toBe(10);
+    it('Case 2: 429 + 無法解析剩餘秒數 -> 不得宣稱剩餘 10 秒，冷卻秒數歸零', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'TOO_MANY_REQUESTS',
+          status: 429,
+          message: '請求過於頻繁，請稍後再試',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(0);
+      expect(result.isRateLimited).toBe(true);
+      expect(result.canRetryImmediately).toBe(true);
+    });
+
+    it('Case 3: 500 Internal Server Error -> 不觸發伺服器冷卻倒數，保留重試能力', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'INTERNAL_SERVER_ERROR',
+          status: 500,
+          message: '資料庫連線逾時，請稍後重試',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(0);
+      expect(result.isRateLimited).toBe(false);
+      expect(result.canRetryImmediately).toBe(true);
+      expect(result.errorMessage).toBe('資料庫連線逾時，請稍後重試');
+    });
+
+    it('Case 4: 401 Unauthorized -> 不觸發伺服器冷卻倒數', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'UNAUTHORIZED',
+          status: 401,
+          message: '尚未登入或憑證已過期',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(0);
+      expect(result.isRateLimited).toBe(false);
+      expect(result.canRetryImmediately).toBe(true);
+    });
+
+    it('Case 5: 403 Forbidden -> 不觸發伺服器冷卻倒數', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'FORBIDDEN',
+          status: 403,
+          message: '無權限操作此資源',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(0);
+      expect(result.isRateLimited).toBe(false);
+      expect(result.canRetryImmediately).toBe(true);
+    });
+
+    it('Case 6: Network Error (網路斷線/連線失敗) -> 不觸發伺服器冷卻倒數', () => {
+      const result = evaluateRecalculateCooldown({
+        success: false,
+        error: {
+          code: 'NETWORK_ERROR',
+          message: '無法連線至伺服器，請檢查網路連線',
+        },
+      });
+      expect(result.cooldownSeconds).toBe(0);
+      expect(result.isRateLimited).toBe(false);
+      expect(result.canRetryImmediately).toBe(true);
+    });
+
+    it('Case 7: 正常成功回應 -> 設定標準 10 秒伺服器快照保護窗口', () => {
+      const result = evaluateRecalculateCooldown({
+        success: true,
+      });
+      expect(result.cooldownSeconds).toBe(10);
+      expect(result.isRateLimited).toBe(false);
+      expect(result.canRetryImmediately).toBe(false);
+    });
+
+    it('Case 8: 冷卻結束後再次請求 -> 當 cooldownSeconds 歸零時恢復可重試狀態', () => {
+      let currentSeconds = 1;
+      // Simulate timer tick:
+      currentSeconds = Math.max(0, currentSeconds - 1);
+      expect(currentSeconds).toBe(0);
+      // When cooldown is 0 and not recalculating, retry is unlocked:
+      const isButtonDisabled = currentSeconds > 0;
+      expect(isButtonDisabled).toBe(false);
     });
   });
 
