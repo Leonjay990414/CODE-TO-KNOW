@@ -241,3 +241,11 @@
   - INT-009-B 階段狀態：子任務 5/5 全數完工（100% 子任務完工）。
   - 交付報告：[CTK_CORE_01_INT_009B_05_INTEGRATION_ACCEPTANCE_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_009B_05_INTEGRATION_ACCEPTANCE_REPORT.md)。
 
+
+- **CTK-CORE-01-DAILY-CLOSE-20261129 (2026-11-29 每日收尾｜GitHub 全檔同步與 Render 正式部署)**：**COMPLETE**
+  - 同步與發布範疇：
+    - GitHub develop 分支推播：Commit 4d888ce8c9145b926baddb581309cf50fa6484d0。
+    - GitHub main 分支合併：PR #1 成功合併，最新 Commit 499222168fcbaabfb10207173edbd96228d431b。
+    - Render Production 部署：code-to-know-web 於 2026-11-29 14:24:17 UTC 自動完成建置部署（HTTP 200 OK，包含最新評測代碼）。
+  - 品質與測試驗收：41 項術科測試、432 項後端離線測試 100% 綠燈通過，前端 Production Build 0 TS errors。
+  - 交付收尾報告：[DAILY_WRAP_UP_DEPLOYMENT_2026-11-29.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/DAILY_WRAP_UP_DEPLOYMENT_2026-11-29.md)。
