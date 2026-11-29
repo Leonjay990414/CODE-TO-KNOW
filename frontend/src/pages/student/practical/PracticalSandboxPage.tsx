@@ -12,6 +12,7 @@ import {
   FileCode,
   ShieldCheck,
   ArrowLeft,
+  Award,
 } from 'lucide-react';
 import {
   VirtualProject,
@@ -21,6 +22,13 @@ import {
   resetStudentProjectToStandard,
   compileMultiPagePreview,
 } from '../../../utils/practicalSandboxEngine';
+import {
+  evaluateTaskHtml,
+} from '../../../data/officialPracticalRules';
+import {
+  EvaluationSummaryDto,
+} from '../../../utils/staticEvaluationEngine';
+import { PracticalEvaluationModal } from '../../../components/practical';
 
 interface PracticalSandboxPageProps {
   initialTaskId?: number;
@@ -50,6 +58,74 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
 
   const [copied, setCopied] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
+
+  // 評測視窗與執行狀態
+  const [isEvalModalOpen, setIsEvalModalOpen] = useState<boolean>(false);
+  const [evalSummary, setEvalSummary] = useState<EvaluationSummaryDto | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const [evalError, setEvalError] = useState<string | undefined>(undefined);
+  const [lastEvalTimestamp, setLastEvalTimestamp] = useState<number>(0);
+
+  // 手動觸發官方術科自動評測 (零 JS 執行防護)
+  const handleStartEvaluation = async () => {
+    if (isEvaluating) return;
+
+    // 500ms 節流冷卻防護：防止短時間連續重試觸發引擎拒絕
+    const now = Date.now();
+    if (now - lastEvalTimestamp < 500) {
+      return;
+    }
+
+    setIsEvaluating(true);
+    setIsEvalModalOpen(true);
+    setEvalError(undefined);
+
+    try {
+      // 取得評測目標檔案：嚴格限定首頁主框架 (index.html)
+      // 若當前編輯中檔案即為 index.html，確保即時取用 activeFile 最新內容
+      // 若當前編輯非 index.html，僅取用專案中的 index.html，嚴格禁止以子檔案冒充
+      let targetContent: string | null = null;
+      if (activeFilePath === 'index.html') {
+        targetContent = activeFile?.content ?? project.files['index.html']?.content ?? null;
+      } else if (project.files['index.html']) {
+        targetContent = project.files['index.html'].content;
+      }
+
+      // 明確首頁檔案防禦：缺少 index.html 時回傳 INSUFFICIENT_DATA，不可拿子檔案冒充
+      if (targetContent === null) {
+        setEvalSummary({
+          taskId: selectedTaskId,
+          taskCode: `17300-10430${selectedTaskId}`,
+          version: 'VERSION_A',
+          evaluationRunId: `run_missing_entry_${Date.now()}`,
+          executionStatus: 'COMPLETED',
+          verdict: 'INSUFFICIENT_DATA',
+          manualReviewStatus: 'NOT_REQUIRED',
+          totalScore: 0,
+          passRate: 0,
+          passedCount: 0,
+          failedCount: 0,
+          evaluatedAt: new Date().toISOString(),
+          durationMs: Date.now() - now,
+          results: [],
+          diagnosticReport: {
+            criticalGaps: ['專案中缺少首頁入口檔案 (index.html)，無法執行官方版型規格檢核'],
+            improvementHints: ['請建立 index.html 首頁主架構，系統嚴格禁止以子頁面或樣式檔替代首頁評測'],
+          },
+        });
+        setLastEvalTimestamp(Date.now());
+        return;
+      }
+
+      const summary = await evaluateTaskHtml(selectedTaskId, targetContent);
+      setEvalSummary(summary);
+      setLastEvalTimestamp(Date.now());
+    } catch (err: any) {
+      setEvalError(err?.message || '評測執行異常，請稍候重試');
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
 
   // Reset or switch task
   useEffect(() => {
@@ -235,6 +311,31 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               <option value={4}>題組四：網路行銷購物網 (104304)</option>
               <option value={5}>題組五：書曼的旅遊相簿 (104305)</option>
             </select>
+
+            {/* 開始評測按鈕 (頂部工具列) */}
+            <button
+              onClick={handleStartEvaluation}
+              disabled={isEvaluating}
+              aria-label="開始官方術科自動評測"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 14px',
+                backgroundColor: '#5A7D6C',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '6px',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: isEvaluating ? 'not-allowed' : 'pointer',
+                boxShadow: '0 2px 6px rgba(90, 125, 108, 0.25)',
+                opacity: isEvaluating ? 0.7 : 1,
+              }}
+            >
+              <Award size={15} />
+              <span>{isEvaluating ? '評測中...' : '開始評測'}</span>
+            </button>
           </div>
         </div>
 
@@ -417,6 +518,31 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               >
                 <Play size={13} />
                 <span>執行</span>
+              </button>
+
+              {/* 開始評測按鈕 (編輯器專用) */}
+              <button
+                onClick={handleStartEvaluation}
+                disabled={isEvaluating}
+                title="執行官方術科自動評測"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 12px',
+                  backgroundColor: '#BDA77E',
+                  color: '#1E293B',
+                  border: 'none',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: isEvaluating ? 'not-allowed' : 'pointer',
+                  opacity: isEvaluating ? 0.7 : 1,
+                  boxShadow: '0 2px 6px rgba(189, 167, 126, 0.3)',
+                }}
+              >
+                <Award size={13} />
+                <span>{isEvaluating ? '評測中...' : '開始評測'}</span>
               </button>
             </div>
           </div>
@@ -649,6 +775,21 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
           }
         }
       `}</style>
+      {/* 術科自動評測結果視窗 */}
+      <PracticalEvaluationModal
+        isOpen={isEvalModalOpen}
+        onClose={() => setIsEvalModalOpen(false)}
+        summary={evalSummary}
+        isLoading={isEvaluating}
+        onReevaluate={handleStartEvaluation}
+        targetFileName={
+          activeFilePath === 'index.html'
+            ? 'index.html (當前編輯)'
+            : (project.files['index.html'] ? 'index.html (首頁主框架)' : '缺少 index.html')
+        }
+        taskTitle={`題組${selectedTaskId}：${project.taskTitle}`}
+        errorMessage={evalError}
+      />
     </div>
   );
 };

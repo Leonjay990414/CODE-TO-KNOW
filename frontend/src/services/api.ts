@@ -721,7 +721,84 @@ export const adminApi = {
       };
     }
   },
+
+  getOverview: async () => {
+    return request<PlatformOverviewResponse>('/admin/overview', {
+      method: 'GET',
+    });
+  },
+
+  listUsers: async (params?: { page?: number; limit?: number; search?: string; role?: string; status?: string }) => {
+    const queryParams = new URLSearchParams();
+    if (params?.page) queryParams.set('page', String(params.page));
+    if (params?.limit) queryParams.set('limit', String(params.limit));
+    if (params?.search) queryParams.set('search', params.search);
+    if (params?.role) queryParams.set('role', params.role);
+    if (params?.status) queryParams.set('status', params.status);
+
+    const queryStr = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    return request<AdminUsersListResponse>(`/admin/users${queryStr}`, {
+      method: 'GET',
+    });
+  },
+
+  updateUserStatus: async (userId: string, status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED') => {
+    return request<{ message: string; data: AdminUserItem }>(`/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  updateUserRole: async (userId: string, role: 'STUDENT' | 'TEACHER' | 'ADMIN', action: 'grant' | 'revoke') => {
+    return request<{ message: string; data: AdminUserItem }>(`/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role, action }),
+    });
+  },
 };
+
+export interface PlatformOverviewResponse {
+  users: {
+    total: number;
+    active: number;
+    students: number;
+    teachers: number;
+    admins: number;
+  };
+  classrooms: {
+    total: number;
+    active: number;
+  };
+  content: {
+    officialQuestionsCount: number;
+    examAttemptsTaken: number;
+    practicalPracticesCount: number;
+  };
+  governance: {
+    pendingTeacherApplications: number;
+    totalAuditLogs: number;
+  };
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  status: string;
+  createdAt: string;
+  roles: string[];
+  activityCounts?: {
+    exams: number;
+    practicals: number;
+    enrolledClasses: number;
+  };
+}
+
+export interface AdminUsersListResponse {
+  users: AdminUserItem[];
+  pagination: PaginationMeta;
+}
 
 export interface ClassroomItem {
   id: string;
@@ -941,4 +1018,1157 @@ export const classroomApi = {
       method: 'DELETE',
     });
   },
+
+  getClassroomAnalytics: async (classId: string) => {
+    return request<ClassroomAnalyticsResponse>(`/classrooms/${classId}/analytics`, {
+      method: 'GET',
+    });
+  },
+
+  getStudentClassroomProgress: async (classId: string, studentId: string) => {
+    return request<StudentClassroomProgressResponse>(`/classrooms/${classId}/students/${studentId}/progress`, {
+      method: 'GET',
+    });
+  },
 };
+
+export interface ClassroomAnalyticsResponse {
+  classId: string;
+  className: string;
+  certificationName: string;
+  totalStudents: number;
+  activeStudentsCount: number;
+  examStats: {
+    totalExamsTaken: number;
+    passedExamsCount: number;
+    passRate: number;
+    averageScore: number | null;
+    highestScore: number | null;
+    lowestScore: number | null;
+  };
+  practicalStats: {
+    averageCompletedStepsVA: number;
+    averageCompletedStepsVB: number;
+    studentsWithPracticalRecords: number;
+  };
+  wrongQuestionStats: {
+    totalUnresolved: number;
+    totalMastered: number;
+  };
+}
+
+export interface StudentClassroomProgressResponse {
+  student: {
+    id: string;
+    email: string;
+    displayName: string;
+    seatNumber?: string | null;
+    joinedAt: string;
+  };
+  class: {
+    id: string;
+    name: string;
+  };
+  exams: {
+    totalTaken: number;
+    history: Array<{
+      id: string;
+      paperTitle: string;
+      score: number | null;
+      isPassed: boolean;
+      correctCount: number;
+      wrongCount: number;
+      submittedAt: string | null;
+    }>;
+  };
+  practicals: Array<{
+    taskId: string;
+    taskNumber: number;
+    taskTitle: string;
+    version: string;
+    completedStepsCount: number;
+    hasSavedCode: boolean;
+    lastPracticedAt: string | null;
+  }>;
+  wrongQuestions: {
+    total: number;
+    unresolved: number;
+  };
+}
+
+// ============================================================================
+// Question & Certification API
+// ============================================================================
+
+export interface QueryQuestionsParams {
+  certificationCode?: string;
+  subjectCode?: string;
+  workItem?: '01' | '02' | '03' | '04';
+  questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
+  search?: string;
+  page?: number;
+  limit?: number;
+  random?: boolean;
+}
+
+export interface QuestionOptionItem {
+  key: string;
+  text: string;
+}
+
+export interface ApiQuestionItem {
+  id: string;
+  officialNumber: number;
+  officialSection: '01' | '02' | '03' | '04';
+  sectionName: string;
+  question: string;
+  codeSnippet?: string | null;
+  questionType: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  correctAnswer: string;
+  explanation: string;
+  sourceName: string;
+  sourceVersion: string;
+  options: QuestionOptionItem[];
+}
+
+export interface QuestionListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+  questions: ApiQuestionItem[];
+}
+
+export const questionApi = {
+  getCertifications: async () => {
+    return request<Array<{
+      id: string;
+      code: string;
+      name: string;
+      level: string;
+      category: string;
+      officialVersion: string;
+      subjects: Array<{
+        id: string;
+        code: string;
+        title: string;
+        examType: string;
+        questionCount: number;
+      }>;
+    }>>('/certifications', { method: 'GET' });
+  },
+
+  getQuestions: async (params?: QueryQuestionsParams) => {
+    const searchParams = new URLSearchParams();
+    if (params) {
+      if (params.certificationCode) searchParams.append('certificationCode', params.certificationCode);
+      if (params.subjectCode) searchParams.append('subjectCode', params.subjectCode);
+      if (params.workItem) searchParams.append('workItem', params.workItem);
+      if (params.questionType) searchParams.append('questionType', params.questionType);
+      if (params.search) searchParams.append('search', params.search);
+      if (params.page) searchParams.append('page', String(params.page));
+      if (params.limit) searchParams.append('limit', String(params.limit));
+      if (params.random !== undefined) searchParams.append('random', String(params.random));
+    }
+    const queryStr = searchParams.toString();
+    const endpoint = `/questions${queryStr ? `?${queryStr}` : ''}`;
+    return request<QuestionListResponse>(endpoint, { method: 'GET' });
+  },
+
+  getQuestionById: async (id: string) => {
+    return request<ApiQuestionItem>(`/questions/${id}`, { method: 'GET' });
+  },
+};
+
+export interface ApiExamQuestionItem {
+  order: number;
+  id: string;
+  officialNumber: number;
+  questionText: string;
+  codeSnippet?: string | null;
+  questionType: string;
+  difficulty: string;
+  subject: {
+    code: string;
+    title: string;
+  };
+  options: Array<{
+    key: string;
+    text: string;
+  }>;
+}
+
+export interface GeneratedExamResponse {
+  attemptId: string;
+  examPaperId: string;
+  paperTitle: string;
+  timeLimitMinutes: number;
+  totalQuestions: number;
+  startedAt: string;
+  questions: ApiExamQuestionItem[];
+}
+
+export interface ExamSnapshotItem {
+  order: number;
+  questionId: string;
+  questionText: string;
+  options: Array<{ key: string; text: string }>;
+  correctAnswer: string;
+  userAnswer?: string | null;
+  isCorrect: boolean;
+  explanation?: string | null;
+  scoreObtained: number;
+}
+
+export interface ExamSectionBreakdown {
+  sectionCode: string;
+  sectionTitle: string;
+  total: number;
+  correct: number;
+  percentage: number;
+}
+
+export interface ExamSubmitResponse {
+  attemptId: string;
+  status: string;
+  score: number;
+  isPassed: boolean;
+  correctCount: number;
+  wrongCount: number;
+  unansweredCount: number;
+  durationSeconds: number;
+  submittedAt: string;
+  sectionBreakdown: ExamSectionBreakdown[];
+  snapshots: ExamSnapshotItem[];
+}
+
+export interface WrongQuestionRecordItem {
+  id: string;
+  questionId: string;
+  officialNumber?: number;
+  sectionCode: string;
+  sectionTitle: string;
+  questionText: string;
+  codeSnippet?: string | null;
+  options: Array<{ key: string; text: string }>;
+  correctAnswer: string;
+  explanation: string;
+  lastUserAnswer: string;
+  wrongCount: number;
+  consecutiveCorrectCount: number;
+  masteryStatus: 'UNRESOLVED' | 'REVIEWING' | 'MASTERED';
+  isResolved: boolean;
+  firstWrongAt: string;
+  lastAttemptAt: string;
+  resolvedAt?: string | null;
+}
+
+export interface WrongQuestionsListResponse {
+  stats: {
+    totalRecorded: number;
+    unresolvedCount: number;
+    reviewingCount: number;
+    masteredCount: number;
+    bySection: Record<string, { total: number; unresolved: number; mastered: number }>;
+  };
+  items: WrongQuestionRecordItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface PracticeReviewResult {
+  recordId: string;
+  questionId: string;
+  isCorrect: boolean;
+  userAnswer: string;
+  correctAnswer: string;
+  explanation: string;
+  consecutiveCorrectCount: number;
+  masteryStatus: 'UNRESOLVED' | 'REVIEWING' | 'MASTERED';
+  isResolved: boolean;
+  resolvedAt?: string | null;
+  wrongCount: number;
+  lastAttemptAt: string;
+}
+
+export const examApi = {
+  generateExam: async (data?: {
+    mode?: 'official_100' | 'practice_60';
+    strategy?: 'stratified' | 'random';
+    certificationCode?: string;
+  }) => {
+    return request<GeneratedExamResponse>('/exams/generate', {
+      method: 'POST',
+      body: JSON.stringify(data || {}),
+    });
+  },
+
+  submitExam: async (
+    attemptId: string,
+    data: { answers: Record<string, string>; durationSeconds?: number }
+  ) => {
+    return request<ExamSubmitResponse>(`/exams/${attemptId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getScoreReport: async (attemptId: string) => {
+    return request<ExamSubmitResponse>(`/exams/${attemptId}/report`, {
+      method: 'GET',
+    });
+  },
+
+  getHistory: async () => {
+    return request<
+      Array<{
+        id: string;
+        paperTitle: string;
+        score: number;
+        isPassed: boolean;
+        correctCount: number;
+        wrongCount: number;
+        durationSeconds: number;
+        submittedAt: string;
+      }>
+    >('/exams/history', { method: 'GET' });
+  },
+};
+
+export const wrongQuestionApi = {
+  getWrongQuestions: async (params?: {
+    status?: string;
+    section?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.status) searchParams.append('status', params.status);
+    if (params?.section) searchParams.append('section', params.section);
+    if (params?.page) searchParams.append('page', String(params.page));
+    if (params?.limit) searchParams.append('limit', String(params.limit));
+    const queryStr = searchParams.toString();
+    return request<WrongQuestionsListResponse>(
+      `/wrong-questions${queryStr ? `?${queryStr}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  practiceReview: async (recordId: string, answer: string) => {
+    return request<PracticeReviewResult>(`/wrong-questions/${recordId}/practice`, {
+      method: 'POST',
+      body: JSON.stringify({ answer }),
+    });
+  },
+
+  recordWrongQuestion: async (data: {
+    questionId: string;
+    selectedAnswer?: string;
+    source?: 'THEORY_PRACTICE' | 'MOCK_EXAM' | 'MANUAL';
+  }) => {
+    return request<WrongQuestionRecordItem>('/wrong-questions/record', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+};
+
+export interface PracticalTaskSummaryItem {
+  id: string;
+  taskNumber: number;
+  taskCode: string;
+  title: string;
+  theme: string;
+  canvasWidth: string;
+  estimatedMinutes: number;
+  materialPath: string;
+  status: string;
+  progress: {
+    versionA: {
+      version: string;
+      status: string;
+      completedSteps: number;
+      totalSteps: number;
+      isCompleted: boolean;
+      lastPracticedAt?: string | null;
+    };
+    versionB: {
+      version: string;
+      status: string;
+      completedSteps: number;
+      totalSteps: number;
+      isCompleted: boolean;
+      lastPracticedAt?: string | null;
+    };
+  };
+}
+
+export interface PracticalTaskStepItem {
+  id: string;
+  stepNumber: number;
+  title: string;
+  description: string;
+  videoUrl?: string | null;
+  videoStartSeconds?: number | null;
+  pitfallWarning?: string | null;
+  isCompleted: boolean;
+}
+
+export interface PracticalTaskDetailResponse {
+  task: {
+    id: string;
+    taskNumber: number;
+    taskCode: string;
+    title: string;
+    theme: string;
+    canvasWidth: string;
+    estimatedMinutes: number;
+    materialPath: string;
+    defaultHtmlCode: string;
+    defaultCssCode: string;
+    defaultJsCode: string;
+  };
+  version: 'VERSION_A' | 'VERSION_B';
+  progress: {
+    status: string;
+    practiceCount: number;
+    completedStepsCount: number;
+    totalStepsCount: number;
+    isCompleted: boolean;
+    lastPracticedAt?: string | null;
+    savedHtmlCode: string;
+    savedCssCode: string;
+    savedJsCode: string;
+  };
+  steps: PracticalTaskStepItem[];
+}
+
+export interface PracticalSavedCodeResponse {
+  taskId: string;
+  taskCode: string;
+  version: string;
+  hasSavedCode: boolean;
+  savedHtmlCode: string;
+  savedCssCode: string;
+  savedJsCode: string;
+  defaultHtmlCode: string;
+  defaultCssCode: string;
+  defaultJsCode: string;
+  lastPracticedAt?: string | null;
+}
+
+export interface SavePracticalProgressBody {
+  version?: 'VERSION_A' | 'VERSION_B' | 'A' | 'B';
+  stepId?: string;
+  isStepCompleted?: boolean;
+  completedStepNumbers?: number[];
+  savedHtmlCode?: string;
+  savedCssCode?: string;
+  savedJsCode?: string;
+  status?: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+}
+
+export interface SavePracticalProgressResponse {
+  progressId: string;
+  taskId: string;
+  version: string;
+  status: string;
+  completedStepsCount: number;
+  totalStepsCount: number;
+  isCompleted: boolean;
+  lastPracticedAt: string;
+}
+
+export const practicalApi = {
+  getTasks: async () => {
+    return request<PracticalTaskSummaryItem[]>('/practical-tasks', { method: 'GET' });
+  },
+
+  getTaskDetails: async (taskId: string | number, version?: string) => {
+    const query = version ? `?version=${version}` : '';
+    return request<PracticalTaskDetailResponse>(`/practical-tasks/${taskId}${query}`, {
+      method: 'GET',
+    });
+  },
+
+  saveProgress: async (taskId: string | number, data: SavePracticalProgressBody) => {
+    return request<SavePracticalProgressResponse>(`/practical-tasks/${taskId}/progress`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getSavedCode: async (taskId: string | number, version?: string) => {
+    const query = version ? `?version=${version}` : '';
+    return request<PracticalSavedCodeResponse>(`/practical-tasks/${taskId}/code${query}`, {
+      method: 'GET',
+    });
+  },
+};
+
+// ============================================================================
+// Student API
+// ============================================================================
+
+export interface StudentDashboardResponse {
+  student: {
+    id: string;
+    email: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    status: string;
+    bio?: string | null;
+    educationLevel?: string | null;
+    roles: string[];
+    createdAt: string;
+  };
+  overview: {
+    totalExamsTaken: number;
+    passedExamsCount: number;
+    averageScore: number | null;
+    highestScore: number | null;
+    lowestScore: number | null;
+    recentScore: number | null;
+    recentExamTitle: string | null;
+    recentExamDate: string | null;
+    wrongQuestionsTotal: number;
+    wrongQuestionsUnresolved: number;
+    wrongQuestionsMastered: number;
+    startedPracticalTasksCount: number;
+    totalPracticalStepsCompletedVA: number;
+    totalPracticalStepsCompletedVB: number;
+    enrolledClassesCount: number;
+  };
+  examHistory: Array<{
+    id: string;
+    paperTitle: string;
+    score: number | null;
+    isPassed: boolean;
+    correctCount: number;
+    wrongCount: number;
+    durationSeconds: number;
+    submittedAt: string | null;
+  }>;
+  wrongStats: {
+    total: number;
+    unresolved: number;
+    reviewing: number;
+    mastered: number;
+  };
+  practicalTasks: Array<{
+    taskId: string;
+    taskNumber: number;
+    taskCode: string;
+    title: string;
+    versionA: {
+      status: string;
+      completedSteps: number;
+      totalSteps: number;
+      hasSavedCode: boolean;
+      lastPracticedAt: string | null;
+    };
+    versionB: {
+      status: string;
+      completedSteps: number;
+      totalSteps: number;
+      hasSavedCode: boolean;
+      lastPracticedAt: string | null;
+    };
+  }>;
+  enrolledClasses: Array<{
+    enrollmentId: string;
+    seatNumber?: string | null;
+    joinedAt: string;
+    class: {
+      id: string;
+      name: string;
+      joinCode: string;
+      description?: string | null;
+      status: string;
+      teacherName: string;
+      teacherEmail: string;
+      certificationName: string;
+    };
+  }>;
+  recentActivities: Array<{
+    type: 'EXAM_SUBMISSION' | 'PRACTICAL_PRACTICE' | 'CLASS_JOINED';
+    title: string;
+    timestamp: string;
+    details?: Record<string, unknown>;
+  }>;
+}
+
+export interface UpdateStudentProfileBody {
+  displayName?: string;
+  avatarUrl?: string | null;
+  bio?: string | null;
+}
+
+export interface StudyTimeSummaryResponse {
+  totalSeconds: number;
+  totalHours: number;
+  weeklySeconds: number;
+  weeklyHours: number;
+  byModule: Record<string, number>;
+  dailyLogs: Array<{
+    date: string;
+    seconds: number;
+    minutes: number;
+  }>;
+}
+
+export interface StudyTimeRecordResponse {
+  record: {
+    id: string;
+    studyDate: string;
+    moduleType: string;
+    durationSeconds: number;
+  };
+  summary: StudyTimeSummaryResponse;
+}
+
+export interface SubjectAnalyticsItem {
+  id: string;
+  code: string;
+  workNumber: string;
+  title: string;
+  totalQuestions: number;
+  completedQuestions: number;
+  correctCount: number;
+  wrongCount: number;
+  accuracyRate: number;
+  masteryRate: number;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'MASTERED' | string;
+  lastStudiedAt: string | null;
+}
+
+export interface StudentProgressAnalyticsResponse {
+  overview: {
+    totalOfficialQuestions: number;
+    totalAttempted: number;
+    completionRate: number;
+    overallAccuracy: number | null;
+    totalStudyHours: number;
+    weeklyStudyHours: number;
+    highestExamScore: number | null;
+    recentScore: number | null;
+    totalExamsTaken: number;
+    passedExamsCount: number;
+    practicalTasksCompletedVA: number;
+    practicalTasksCompletedVB: number;
+  };
+  subjects: SubjectAnalyticsItem[];
+  studyTime: StudyTimeSummaryResponse;
+  wrongStats: {
+    total: number;
+    unresolved: number;
+    reviewing: number;
+    mastered: number;
+  };
+  recommendedFocus: {
+    subjectId: string;
+    subjectCode: string;
+    subjectTitle: string;
+    workNumber: string;
+    reason: string;
+  } | null;
+}
+
+// Re-export Layer 8 Weakness Diagnosis Types (INT-007-C) & Exam History Types (INT-008-C)
+export type {
+  WeaknessStatus,
+  ActionType,
+  SuggestedActionPayload,
+  SubjectDiagnosisDto,
+  StudentWeaknessSummaryDto,
+  WeaknessAnalysisResponseDto,
+  ExamAttemptStatus,
+  EvolutionState,
+  SectionExamStats,
+  ExamHistoryRecordDto,
+  ExamHistoryKpiSummary,
+  ExamHistoryResponseDto,
+  ExamTimelinePoint,
+  SectionDynamicSummary,
+  ExamGrowthAnalyticsDto,
+} from '../types/database-contracts';
+
+import type {
+  WeaknessAnalysisResponseDto,
+  SubjectDiagnosisDto,
+  ExamHistoryResponseDto,
+  ExamGrowthAnalyticsDto,
+} from '../types/database-contracts';
+
+/**
+ * Standard Demo Mock generator for Weakness Diagnosis in Demo Mode
+ */
+export function getDemoWeaknessAnalysis(): WeaknessAnalysisResponseDto {
+  const nowIso = new Date().toISOString();
+  return {
+    summary: {
+      totalSubjects: 4,
+      evaluatedSubjects: 4,
+      criticalCount: 1,
+      moderateCount: 1,
+      steadyCount: 1,
+      masteryCount: 1,
+      insufficientCount: 0,
+      noDataCount: 0,
+      primaryFocusSubject: {
+        id: 'demo-sub-2',
+        code: '17300-02',
+        name: '應用軟體安裝及使用',
+        status: 'CRITICAL_WEAKNESS',
+        weaknessIndex: 68.0,
+        suggestedAction: {
+          version: '1.0',
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-02',
+          targetQuestionCount: 15,
+          rationaleZh: '弱點指數達 68.0 分，存在未攻克錯題與近期錯誤，建議優先進行專項突破。',
+          objectiveZh: '優先複習未掌握錯題 4 題，消除失分盲點。',
+        },
+      },
+      overallDiagnosisZh: '檢測到 1 個重大弱點工作項目（首要關注：應用軟體安裝及使用），建議立即啟動專案錯題攻克。',
+      lastAnalyzedAt: nowIso,
+    },
+    subjects: [
+      {
+        subjectId: 'demo-sub-2',
+        subjectCode: '17300-02',
+        subjectName: '應用軟體安裝及使用',
+        masteryLevel: 0.32,
+        weaknessIndex: 68.0,
+        status: 'CRITICAL_WEAKNESS',
+        sampleSize: 35,
+        accuracyRate: 0.514,
+        unresolvedCount: 6,
+        reviewingCount: 3,
+        masteredCount: 2,
+        recentWrongCount: 4.5,
+        dataWatermark: nowIso,
+        calculatedAt: nowIso,
+        isFresh: true,
+        suggestedAction: {
+          version: '1.0',
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-02',
+          targetQuestionCount: 15,
+          rationaleZh: '弱點指數達 68.0 分，存在未攻克錯題與近期錯誤，建議優先進行專項突破。',
+          objectiveZh: '優先複習未掌握錯題 4 題，消除失分盲點。',
+        },
+      },
+      {
+        subjectId: 'demo-sub-3',
+        subjectCode: '17300-03',
+        subjectName: '系統軟體安裝及使用',
+        masteryLevel: 0.55,
+        weaknessIndex: 45.0,
+        status: 'MODERATE_WEAKNESS',
+        sampleSize: 25,
+        accuracyRate: 0.68,
+        unresolvedCount: 3,
+        reviewingCount: 2,
+        masteredCount: 5,
+        recentWrongCount: 2.0,
+        dataWatermark: nowIso,
+        calculatedAt: nowIso,
+        isFresh: true,
+        suggestedAction: {
+          version: '1.0',
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-03',
+          targetQuestionCount: 10,
+          rationaleZh: '弱點指數為 45.0 分，複習中題組需強化二連對記憶鞏固。',
+          objectiveZh: '針對 5 題錯題進行二連對攻克演練。',
+        },
+      },
+      {
+        subjectId: 'demo-sub-1',
+        subjectCode: '17300-01',
+        subjectName: '作業準備',
+        masteryLevel: 0.72,
+        weaknessIndex: 28.0,
+        status: 'STEADY_PROGRESS',
+        sampleSize: 40,
+        accuracyRate: 0.825,
+        unresolvedCount: 1,
+        reviewingCount: 1,
+        masteredCount: 8,
+        recentWrongCount: 0.5,
+        dataWatermark: nowIso,
+        calculatedAt: nowIso,
+        isFresh: true,
+        suggestedAction: {
+          version: '1.0',
+          actionType: 'GENERAL_REVIEW',
+          targetSubjectCode: '17300-01',
+          targetQuestionCount: 10,
+          rationaleZh: '掌握度表現穩定，定期進行隨機抽樣複習以防止遺忘。',
+          objectiveZh: '進行 10 題隨機抽題防止遺忘。',
+        },
+      },
+      {
+        subjectId: 'demo-sub-4',
+        subjectCode: '17300-04',
+        subjectName: '資訊及安全',
+        masteryLevel: 0.88,
+        weaknessIndex: 12.0,
+        status: 'EXCELLENT_MASTERY',
+        sampleSize: 30,
+        accuracyRate: 0.933,
+        unresolvedCount: 0,
+        reviewingCount: 0,
+        masteredCount: 10,
+        recentWrongCount: 0.0,
+        dataWatermark: nowIso,
+        calculatedAt: nowIso,
+        isFresh: true,
+        suggestedAction: {
+          version: '1.0',
+          actionType: 'MOCK_EXAM_SPRINT',
+          targetSubjectCode: '17300-04',
+          targetQuestionCount: 20,
+          rationaleZh: '本科掌握度極高，建議直接進入全真模擬考衝刺。',
+          objectiveZh: '參與計時模擬考試檢驗實力。',
+        },
+      },
+    ],
+  };
+}
+
+
+export const studentApi = {
+  getDashboard: async () => {
+    return request<StudentDashboardResponse>('/student/dashboard', {
+      method: 'GET',
+    });
+  },
+
+  updateProfile: async (data: UpdateStudentProfileBody) => {
+    return request<{ id: string; email: string; displayName: string; avatarUrl?: string | null }>('/student/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  recordStudyTime: async (data: {
+    durationSeconds: number;
+    moduleType?: 'THEORY' | 'PRACTICAL' | 'MOCK_EXAM' | 'AI_COACH';
+    date?: string;
+  }) => {
+    return request<StudyTimeRecordResponse>('/student/study-time', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getStudyTime: async () => {
+    return request<StudyTimeSummaryResponse>('/student/study-time', {
+      method: 'GET',
+    });
+  },
+
+  getProgressAnalytics: async () => {
+    return request<StudentProgressAnalyticsResponse>('/student/progress-analytics', {
+      method: 'GET',
+    });
+  },
+
+  getWeaknessAnalysis: async (): Promise<ApiResponse<WeaknessAnalysisResponseDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoWeaknessAnalysis(),
+      };
+    }
+    return request<WeaknessAnalysisResponseDto>('/student/weakness-analysis', {
+      method: 'GET',
+    });
+  },
+
+  getSubjectWeaknessAnalysis: async (subjectId: string): Promise<ApiResponse<SubjectDiagnosisDto>> => {
+    if (isDemoMode) {
+      const demo = getDemoWeaknessAnalysis();
+      const found = demo.subjects.find((s) => s.subjectId === subjectId) || demo.subjects[0];
+      return {
+        success: true,
+        data: found,
+      };
+    }
+    return request<SubjectDiagnosisDto>(`/student/weakness-analysis/${subjectId}`, {
+      method: 'GET',
+    });
+  },
+
+  recalculateWeaknessAnalysis: async (data?: {
+    subjectId?: string;
+  }): Promise<ApiResponse<WeaknessAnalysisResponseDto | SubjectDiagnosisDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoWeaknessAnalysis(),
+        message: '弱點診斷已完成重新分析（示範模式）',
+      };
+    }
+    return request<WeaknessAnalysisResponseDto | SubjectDiagnosisDto>('/student/weakness-analysis/recalculate', {
+      method: 'POST',
+      body: JSON.stringify(data || {}),
+    });
+  },
+
+  getExamHistory: async (params?: {
+    page?: number;
+    pageSize?: number;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: string;
+  }): Promise<ApiResponse<ExamHistoryResponseDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoExamHistory(),
+      };
+    }
+    const searchParams = new URLSearchParams();
+    if (params?.page) searchParams.set('page', String(params.page));
+    if (params?.pageSize) searchParams.set('pageSize', String(params.pageSize));
+    if (params?.status) searchParams.set('status', params.status);
+    if (params?.sortBy) searchParams.set('sortBy', params.sortBy);
+    if (params?.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+
+    const queryStr = searchParams.toString();
+    const endpoint = queryStr ? `/student/exam-history?${queryStr}` : '/student/exam-history';
+
+    return request<ExamHistoryResponseDto>(endpoint, {
+      method: 'GET',
+    });
+  },
+
+  getExamGrowthAnalytics: async (params?: {
+    limit?: number;
+  }): Promise<ApiResponse<ExamGrowthAnalyticsDto>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: getDemoExamGrowthAnalytics(),
+      };
+    }
+    const searchParams = new URLSearchParams();
+    if (params?.limit) searchParams.set('limit', String(params.limit));
+
+    const queryStr = searchParams.toString();
+    const endpoint = queryStr ? `/student/exam-growth-analytics?${queryStr}` : '/student/exam-growth-analytics';
+
+    return request<ExamGrowthAnalyticsDto>(endpoint, {
+      method: 'GET',
+    });
+  },
+};
+
+/**
+ * Standard Demo Mock generator for Exam History in Demo Mode
+ */
+export function getDemoExamHistory(): ExamHistoryResponseDto {
+  return {
+    kpiSummary: {
+      totalAttempts: 3,
+      submittedAttempts: 3,
+      passedAttempts: 3,
+      bestScore: 82.5,
+      latestScore: 82.5,
+      averageScore: 73.33,
+      averageDurationSeconds: 2450,
+    },
+    pagination: {
+      currentPage: 1,
+      pageSize: 10,
+      totalRecords: 3,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+    records: [
+      {
+        attemptId: 'demo-att-003',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 82.5,
+        isPassed: true,
+        correctCount: 66,
+        wrongCount: 14,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2340,
+        startedAt: new Date(Date.now() - 86400000).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 + 2340000).toISOString(),
+        scoreDelta: 7.5,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 29, scoreObtained: 36.25, accuracyRate: 0.935 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 24, scoreObtained: 30.0, accuracyRate: 0.774 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 6, scoreObtained: 7.5, accuracyRate: 0.667 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 7, scoreObtained: 8.75, accuracyRate: 0.778 },
+        ],
+      },
+      {
+        attemptId: 'demo-att-002',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 75.0,
+        isPassed: true,
+        correctCount: 60,
+        wrongCount: 20,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2460,
+        startedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 * 3 + 2460000).toISOString(),
+        scoreDelta: 12.5,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 26, scoreObtained: 32.5, accuracyRate: 0.839 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 21, scoreObtained: 26.25, accuracyRate: 0.677 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 6, scoreObtained: 7.5, accuracyRate: 0.667 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 7, scoreObtained: 8.75, accuracyRate: 0.778 },
+        ],
+      },
+      {
+        attemptId: 'demo-att-001',
+        paperTitle: '17300 網頁設計學科全真模擬試卷',
+        status: 'SUBMITTED',
+        score: 62.5,
+        isPassed: true,
+        correctCount: 50,
+        wrongCount: 30,
+        unansweredCount: 0,
+        totalQuestions: 80,
+        durationSeconds: 2550,
+        startedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+        submittedAt: new Date(Date.now() - 86400000 * 7 + 2550000).toISOString(),
+        scoreDelta: null,
+        sectionBreakdown: [
+          { sectionCode: '01', sectionTitle: '作業準備', totalQuestions: 31, correctCount: 22, scoreObtained: 27.5, accuracyRate: 0.710 },
+          { sectionCode: '02', sectionTitle: '應用軟體安裝及使用', totalQuestions: 31, correctCount: 18, scoreObtained: 22.5, accuracyRate: 0.581 },
+          { sectionCode: '03', sectionTitle: '系統軟體安裝及使用', totalQuestions: 9, correctCount: 5, scoreObtained: 6.25, accuracyRate: 0.556 },
+          { sectionCode: '04', sectionTitle: '資訊及網路安全', totalQuestions: 9, correctCount: 5, scoreObtained: 6.25, accuracyRate: 0.556 },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Standard Demo Mock generator for Exam Growth Analytics in Demo Mode
+ */
+export function getDemoExamGrowthAnalytics(): ExamGrowthAnalyticsDto {
+  return {
+    sampleCount: 3,
+    hasSufficientData: true,
+    evaluationMessage: '累計完成 3 次全真模考，成績相較基準進步 20.0 分，整體呈現上升趨勢。',
+    overallTrend: 'UPWARD',
+    scoreDeltaFromBaseline: 20.0,
+    timeline: [
+      {
+        attemptOrder: 1,
+        attemptId: 'demo-att-001',
+        submittedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+        totalScore: 62.5,
+        isPassed: true,
+        sections: { '01': 0.710, '02': 0.581, '03': 0.556, '04': 0.556 },
+      },
+      {
+        attemptOrder: 2,
+        attemptId: 'demo-att-002',
+        submittedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        totalScore: 75.0,
+        isPassed: true,
+        sections: { '01': 0.839, '02': 0.677, '03': 0.667, '04': 0.778 },
+      },
+      {
+        attemptOrder: 3,
+        attemptId: 'demo-att-003',
+        submittedAt: new Date(Date.now() - 86400000).toISOString(),
+        totalScore: 82.5,
+        isPassed: true,
+        sections: { '01': 0.935, '02': 0.774, '03': 0.667, '04': 0.778 },
+      },
+    ],
+    sectionDynamics: [
+      {
+        sectionCode: '01',
+        sectionTitle: '作業準備',
+        baselineAccuracy: 0.710,
+        latestAccuracy: 0.935,
+        netChange: 0.225,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'STEADY_PROGRESS',
+        sampleSize: 31,
+        suggestedAction: {
+          actionType: 'GENERAL_REVIEW',
+          targetSubjectCode: '17300-01',
+          rationaleZh: '作業準備 掌握度提升良好（93.5%），請定期複習以鞏固成果。',
+        },
+      },
+      {
+        sectionCode: '02',
+        sectionTitle: '應用軟體安裝及使用',
+        baselineAccuracy: 0.581,
+        latestAccuracy: 0.774,
+        netChange: 0.193,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'CRITICAL_WEAKNESS',
+        sampleSize: 31,
+        suggestedAction: {
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-02',
+          rationaleZh: '應用軟體已顯著進步，但仍有特定進階考題需多加複習。',
+        },
+      },
+      {
+        sectionCode: '03',
+        sectionTitle: '系統軟體安裝及使用',
+        baselineAccuracy: 0.556,
+        latestAccuracy: 0.667,
+        netChange: 0.111,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'MODERATE_WEAKNESS',
+        sampleSize: 9,
+        suggestedAction: {
+          actionType: 'TARGETED_PRACTICE',
+          targetSubjectCode: '17300-03',
+          rationaleZh: '系統軟體已脫離低分危險區，建議繼續攻克剩餘錯題。',
+        },
+      },
+      {
+        sectionCode: '04',
+        sectionTitle: '資訊及網路安全',
+        baselineAccuracy: 0.556,
+        latestAccuracy: 0.778,
+        netChange: 0.222,
+        evolutionState: 'IMPROVED',
+        stateLabelZh: '大幅進步',
+        currentWeaknessStatus: 'EXCELLENT_MASTERY',
+        sampleSize: 9,
+        suggestedAction: {
+          actionType: 'MOCK_EXAM_SPRINT',
+          targetSubjectCode: '17300-04',
+          rationaleZh: '資訊安全表現優良，建議繼續維持。',
+        },
+      },
+    ],
+    algorithmMeta: {
+      evolutionCriteria: 'ACCURACY_TREND_V1',
+      weaknessAlgorithmVersion: 'V2.2',
+      note: '目前弱點狀態引用最新診斷快照，非歷史弱點時間序列（遵循 Option A 零 Schema 變更規格）。',
+    },
+  };
+}
