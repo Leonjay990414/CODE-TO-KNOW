@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: env.NODE_ENV === 'test' ? 1000 : 10, // Limit each IP to 10 requests per windowMs for auth sensitive endpoints
+  max: env.NODE_ENV === 'production' ? 10 : 500, // Limit each IP to 10 in production, relaxed in dev/test
   standardHeaders: true,
   legacyHeaders: false,
   message: {

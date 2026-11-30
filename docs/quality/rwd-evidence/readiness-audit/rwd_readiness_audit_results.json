@@ -1,0 +1,182 @@
+[
+  {
+    "viewport": "320px",
+    "width": 320,
+    "height": 640,
+    "label": "320px - Mobile XS (iPhone SE 1st)",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_320px_home.png",
+      "authRegister": "readiness_rwd_320px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_320px_auth_login_modal.png",
+      "student": "readiness_rwd_320px_student_dashboard.png",
+      "teacher": "readiness_rwd_320px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "360px",
+    "width": 360,
+    "height": 640,
+    "label": "360px - Android Small",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_360px_home.png",
+      "authRegister": "readiness_rwd_360px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_360px_auth_login_modal.png",
+      "student": "readiness_rwd_360px_student_dashboard.png",
+      "teacher": "readiness_rwd_360px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "375px",
+    "width": 375,
+    "height": 667,
+    "label": "375px - iPhone SE 2nd/3rd",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_375px_home.png",
+      "authRegister": "readiness_rwd_375px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_375px_auth_login_modal.png",
+      "student": "readiness_rwd_375px_student_dashboard.png",
+      "teacher": "readiness_rwd_375px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "390px",
+    "width": 390,
+    "height": 844,
+    "label": "390px - iPhone 12/13/14",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_390px_home.png",
+      "authRegister": "readiness_rwd_390px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_390px_auth_login_modal.png",
+      "student": "readiness_rwd_390px_student_dashboard.png",
+      "teacher": "readiness_rwd_390px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "430px",
+    "width": 430,
+    "height": 932,
+    "label": "430px - iPhone 14/15 Pro Max",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_430px_home.png",
+      "authRegister": "readiness_rwd_430px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_430px_auth_login_modal.png",
+      "student": "readiness_rwd_430px_student_dashboard.png",
+      "teacher": "readiness_rwd_430px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "768px",
+    "width": 768,
+    "height": 1024,
+    "label": "768px - iPad Portrait",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_768px_home.png",
+      "authRegister": "readiness_rwd_768px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_768px_auth_login_modal.png",
+      "student": "readiness_rwd_768px_student_dashboard.png",
+      "teacher": "readiness_rwd_768px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "1024px",
+    "width": 1024,
+    "height": 768,
+    "label": "1024px - iPad Landscape",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_1024px_home.png",
+      "authRegister": "readiness_rwd_1024px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_1024px_auth_login_modal.png",
+      "student": "readiness_rwd_1024px_student_dashboard.png",
+      "teacher": "readiness_rwd_1024px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "1280px",
+    "width": 1280,
+    "height": 800,
+    "label": "1280px - Laptop WXGA",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_1280px_home.png",
+      "authRegister": "readiness_rwd_1280px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_1280px_auth_login_modal.png",
+      "student": "readiness_rwd_1280px_student_dashboard.png",
+      "teacher": "readiness_rwd_1280px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "1440px",
+    "width": 1440,
+    "height": 900,
+    "label": "1440px - Desktop HD",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_1440px_home.png",
+      "authRegister": "readiness_rwd_1440px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_1440px_auth_login_modal.png",
+      "student": "readiness_rwd_1440px_student_dashboard.png",
+      "teacher": "readiness_rwd_1440px_teacher_dashboard.png"
+    }
+  },
+  {
+    "viewport": "1920px",
+    "width": 1920,
+    "height": 1080,
+    "label": "1920px - Desktop Full HD",
+    "homePageOverflow": "0px",
+    "authModalOverflow": "0px",
+    "studentPageOverflow": "0px",
+    "teacherPageOverflow": "0px",
+    "status": "PASS",
+    "artifacts": {
+      "home": "readiness_rwd_1920px_home.png",
+      "authRegister": "readiness_rwd_1920px_auth_register_modal.png",
+      "authLogin": "readiness_rwd_1920px_auth_login_modal.png",
+      "student": "readiness_rwd_1920px_student_dashboard.png",
+      "teacher": "readiness_rwd_1920px_teacher_dashboard.png"
+    }
+  }
+]

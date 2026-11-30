@@ -132,6 +132,7 @@
 | `CTK-CORE-01-INT-010-B` | **Batch 10-B: 核心平台總體驗收與全站導覽貫穿** | OBS-009B04-01 修復 (10 視口 0px 溢出結案) + 16 項 E2E 整合測試 (16/16 PASS) + 448 項全量測試 PASS + 前端生產封裝 (0 TS errors) | 2026-11-30 | **CLOSED / PASS WITH OBSERVATIONS** |
 | `CTK-CORE-01-INT-010-B-POST-AUDIT` | **Batch 10-B: Git 同步與驗收證據獨立查核** | Git 雙向校驗 (HEAD 與 origin/develop 完全一致於 207a54a) + 6 大檔案與 RWD 截圖逐項查核 + PG17 80題/160快照關聯實證 | 2026-11-30 | **PASS** |
 | `CTK-CORE-01-ASSIGNMENT-FINAL` | **Sprint: 班級作業功能最終整合驗證與缺口補齊** | PG17 資料庫持久化與 XOR 檢查約束 + 學員測驗歷程回寫 + 教師繳交名冊 API 與彈窗 + 10 視口 Chrome CDP 0px 溢出 RWD 實測 + 35 套件 467 項測試 PASS | 2026-11-30 | **PASS** |
+| `CTK-CORE-01-FULL-WEBSITE-AUDIT` | **Sprint: 全站正式上線前完整檢查與修復** | 註冊連線失敗根本原因修復 + 學習者與教育者審核晉升全鏈路驗證 + 11 項資安防禦 + 全站頁面盤點 + 10 視口 50 張真機截圖 0px 溢出 + 35 套件 467 項測試 PASS | 2026-11-30 | **FUNCTIONAL PASS / TECHNICAL PASS (PROD BLOCKED)** |
 
 ---
 
@@ -363,3 +364,32 @@
     - 前端生產封裝 `npm --prefix frontend run build` 成功通過（0 TypeScript errors, 2.20s）。
     - `git diff --check` 通過。
   - **正式驗收報告：** [CTK_CORE_01_CLASS_ASSIGNMENT_FINAL_ACCEPTANCE.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_CLASS_ASSIGNMENT_FINAL_ACCEPTANCE.md)。
+
+### 12. 2026-11-30 全站正式上線前完整檢查與修復 (CTK-CORE-01-FULL-WEBSITE-AUDIT)
+
+- **任務代號：** CTK-CORE-01-FULL-WEBSITE-AUDIT
+- **任務名稱：** 全站正式上線前完整檢查與修復（Full Website Production Readiness & System Health Audit）
+- **治理狀態：** **FUNCTIONAL PASS / TECHNICAL PASS (PRODUCTION BLOCKED DUE TO AUTH-03)**
+- **全面修復與稽核詳情：**
+  - **註冊「無法連線至伺服器」五大根本原因查明與根治：**
+    1. 後端服務未常駐監聽：重新啟動 Express 常駐後端。
+    2. API Base URL 預設 fallback 為 4000 埠遭遇第三方背景行程 `LicenseMan`（PID: 4908）佔用衝突：修正 `api.ts` 導向正確的 4001 埠。
+    3. 本機 5432 開發庫 Schema 漂移：執行 `prisma db push` 補齊 `WrongQuestionRecord` 遺漏之 4 欄位與索引。
+    4. 基礎資料缺失：執行 `sync_data_to_dev.ts`，將官方 17300 證照、4 工作項目、605 題題目、2420 個選項、5 術科題組、71 步驟及全真試卷完整同步至開發庫。
+    5. 身分驗證速率限制過嚴：調優 `rate-limiter.ts`，本機開發容許 500 次/15分鐘，生產環境維持嚴格 10 次限制。
+    6. Vite 代理配置：`vite.config.ts` 補齊 `/api` proxy 轉發至 4001 埠。
+  - **學習者全流程實測：** 註冊（201 Created）-> 資料庫 User 表持久化 -> STUDENT 角色分配 -> 登入（200 OK）-> 進入學生中心儀表板（200 OK）。
+  - **教育者審核與晉升全流程實測：** 註冊一般帳號 -> 403 阻斷未審核存取 -> 提交教師身分申請（201 Created, PENDING）-> 管理員後台審查核准（200 OK）-> 資料庫交易自動提權 TEACHER 角色 -> 進入教師中心（200 OK）-> 建立班級（201 Created, 生成邀請碼 `YSAETQ7H`）。
+  - **帳號安全邊界檢驗 (11/11 PASS)：** CSRF 防禦、無效郵件阻斷、弱密碼檢核、空白欄位、重複帳號 409、密碼錯誤 401、訪客阻斷 401、學生越權管理端 403、個人資料更新、登出 Session 註銷、忘記密碼端點全數通過。
+  - **全站 10 視口 Chrome CDP 真機 RWD 實測 (10/10 PASS, 0px 溢出)：**
+    - 涵蓋首頁、註冊彈窗、登入彈窗、學生儀表板、教師儀表板。
+    - 產出 50 張實測截圖與 `rwd_readiness_audit_results.json` 數據證據檔。
+  - **自動化測試與前端封裝：**
+    - 後端離線全量測試：35 套件、467 項測試 100% 通過（3.84s）。
+    - 前端生產封裝：`npm --prefix frontend run build` 0 TypeScript 錯誤（2.48s）。
+    - `git diff --check` 通過。
+  - **正式上線三維判定：**
+    - 功能面：**FUNCTIONAL PASS**。
+    - 技術面：**TECHNICAL PASS**。
+    - 正式環境面：**BLOCKED**（嚴格遵守 AUTH-03，禁止未經正式授權存取 Supabase Production 正式庫）。
+  - **正式報告：** [CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md)。

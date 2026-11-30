@@ -22,7 +22,7 @@ export function resolveApiConfiguration(options?: ApiConfigOptions) {
       ? rawUrl
       : isProd
         ? ''
-        : 'http://localhost:4000/api';
+        : 'http://localhost:4001/api';
 
   const mode = isDemo ? 'demo' : isProd ? 'production' : 'development';
 
