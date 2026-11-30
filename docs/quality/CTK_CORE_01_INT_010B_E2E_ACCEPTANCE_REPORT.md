@@ -107,31 +107,60 @@
 | **AI 智慧教練對話視窗** | AI 輔助 | **PROTOTYPE** | **前端預設情境對話，後端 AIChat 標記 NOT_IMPLEMENTED (P11)** |
 | **雲端正式資料庫連線** | 部署維運 | **BLOCKED** | **AUTH-03 安全阻斷生效，嚴禁未經核准連線 Supabase Production** |
 
-#### 2. 本地 PostgreSQL 17 隔離庫即時資料穿透存證
-在 port 5433 之 `ctk_core01_db001_scratch` 資料庫進行實機 SQL 查核：
+#### 2. 本地 PostgreSQL 17 隔離庫即時資料穿透存證 (Live PG17 Evidence)
+在 port 5433 之 `ctk_core01_db001_scratch` 隔離資料庫執行可重現驗證腳本 `backend/tests/verify_pg17_sandbox.ts`，實機 SQL 查核結果如下：
 
-```
-=== PG17 LIVE DATABASE EVIDENCE ===
-Total Questions in DB: 605
-Subject Breakdown:
-  - 17300-01 (工作項目 01：作業準備): 236 題
-  - 17300-02 (工作項目 02：應用軟體安裝及使用): 233 題
-  - 17300-03 (工作項目 03：系統軟體安裝及使用): 71 題
-  - 17300-04 (工作項目 04：資訊及安全): 65 題
-Latest Exam Attempt:
-{
-  id: '3d2f43f6-9f2c-4671-a5c3-78ee13f183cd',
-  score: 75,
-  isPassed: true,
-  status: 'SUBMITTED',
-  startedAt: 2026-11-25T04:51:48.268Z,
-  submittedAt: 2026-11-25T04:51:48.305Z
-}
-Exam Answer Snapshots Count: 160
-Users Count: 8
-Classrooms in DB:
-  - 17300 網頁設計衝刺甲班 (Code: TEST9999)
-```
+##### (1) 環境手驗與連線目標核定
+- **資料庫版本：** `PostgreSQL 17.11 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit`
+- **當前資料庫：** `ctk_core01_db001_scratch`
+- **連線使用者：** `codetoknow_restore`（沙盒專用安全角色，無 SUPERUSER 權限）
+- **容器內部 IP/埠號：** `172.17.0.2:5432`（本機映射埠 `127.0.0.1:5433`）
+- **安全判定：** **PASS**（確認為本機 PG17 隔離沙盒容器，未連線雲端 Supabase 正式庫，未觸碰 5432 開發庫）
+
+##### (2) 資料表核心紀錄筆數度量
+| 實體類別 | 資料表名稱 (Prisma Model) | 實體筆數 | 完整性判定 |
+|---|---|:---:|:---:|
+| 證照類別 | `Certification` | 1 筆 | PASS |
+| 考科分類 | `Subject` | 4 筆 | PASS |
+| 題庫題目 | `Question` | 605 筆 | PASS (官方 17300 題庫) |
+| 題目選項 | `QuestionOption` | 2,420 筆 | PASS ($605 \times 4$ 四選一) |
+| 模擬試卷 | `ExamPaper` | 1 筆 | PASS |
+| 測驗歷程 | `ExamAttempt` | 2 筆 | PASS |
+| 答題快照 | `ExamAnswerSnapshot` | 160 筆 | PASS ($80 \times 2$ 完整快照存證) |
+| 錯題本紀錄 | `WrongQuestionRecord` | 41 筆 | PASS |
+| 術科題組 | `PracticalTask` | 5 筆 | PASS (五大官方題組) |
+| 術科步驟 | `PracticalStep` | 71 筆 | PASS |
+| 術科進度 | `PracticalProgress` | 2 筆 | PASS |
+| 使用者帳號 | `User` | 8 筆 | PASS |
+| 系統角色 | `Role` | 4 筆 | PASS (STUDENT, TEACHER, ADMIN, PLATFORM_ADMIN) |
+| 使用者角色關聯 | `UserRole` | 6 筆 | PASS |
+| 實體班級 | `Class` | 1 筆 | PASS (17300 網頁設計衝刺甲班, 代碼 TEST9999) |
+| 班級成員 | `ClassEnrollment` | 1 筆 | PASS |
+| 教師申請 | `TeacherApplication` | 0 筆 | PASS |
+| 研讀時長紀錄 | `StudyTimeLog` | 1 筆 | PASS |
+| 系統審計日誌 | `AuditLog` | 15 筆 | PASS (敏感資訊完全去敏) |
+
+##### (3) 官方 17300 網頁設計學科 605 題分類精確性
+| 工作項目代號 | 工作項目正式名稱 | 資料庫題數 | 官方題庫標準 | 吻合度 |
+|---|---|:---:|:---:|:---:|
+| `17300-01` | 工作項目 01：作業準備 | 236 題 | 236 題 | **100% 吻合** |
+| `17300-02` | 工作項目 02：應用軟體安裝及使用 | 233 題 | 233 題 | **100% 吻合** |
+| `17300-03` | 工作項目 03：系統軟體安裝及使用 | 71 題 | 71 題 | **100% 吻合** |
+| `17300-04` | 工作項目 04：資訊及安全 | 65 題 | 65 題 | **100% 吻合** |
+| **合計** | **四大工作項目** | **605 題** | **605 題** | **完全一致** |
+
+##### (4) 測驗交卷歷史與 80 題快照留存
+| 測驗 Attempt ID | 學員帳號 | 交卷狀態 | 伺服器得分 | 及格判定 | 答對題數 | 答錯題數 | 關聯快照數 |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `3d2f43f6-9f2c-4671-a5c3-78ee13f183cd` | `student.demo@codetoknow.edu` | `SUBMITTED` | 75.0 分 | `true` | 60 題 | 20 題 | 80 筆 |
+| `b353da77-b9fa-48ef-b4b1-872f22b79a07` | `student.demo@codetoknow.edu` | `SUBMITTED` | 75.0 分 | `true` | 60 題 | 20 題 | 80 筆 |
+
+##### (5) 外鍵關聯完整性與孤兒紀錄稽核
+- **孤兒 ExamAnswerSnapshot（無關聯 ExamAttempt）：** **0 筆 (CLEAN)**
+- **孤兒 UserRole（無關聯 User 或 Role）：** **0 筆 (CLEAN)**
+- **孤兒 WrongQuestionRecord（無關聯 User 或 Question）：** **0 筆 (CLEAN)**
+- **孤兒 QuestionOption（無關聯 Question）：** **0 筆 (CLEAN)**
+- **外鍵完整性稽核結論：** **100% 乾淨合規，無任何懸空資料孤島**。
 
 #### 3. 資安合規性稽核結果
 1. **RBAC 與跨角色垂直越權防護：** 訪客存取受保護端點一律回傳 HTTP 401，學生存取管理員端點一律回傳 HTTP 403。
@@ -163,8 +192,10 @@ Classrooms in DB:
 - **異動檔案：**
   - `frontend/src/pages/student/practical/PracticalSandboxPage.tsx`（OBS-009B04-01 響應式修復）
   - `backend/tests/int010-e2e-integration.test.ts`（新增 16 項 E2E 整合測試）
+  - `backend/tests/verify_pg17_sandbox.ts`（PostgreSQL 17 Sandbox 實機資料驗證與關聯度量腳本）
   - `docs/quality/rwd-evidence/practical-eval/*`（10 張實測截圖與 JSON 度量清冊）
   - `docs/quality/CTK_CORE_01_INT_010B_E2E_ACCEPTANCE_REPORT.md`（本驗收報告）
+  - `docs/master/CTK_CORE_01_TASK_REGISTER.md`（任務清冊進度登錄）
 
 ---
 

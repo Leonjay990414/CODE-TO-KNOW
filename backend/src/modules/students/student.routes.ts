@@ -65,4 +65,7 @@ router.get(
   (req, res, next) => studentController.getExamGrowthAnalytics(req, res, next)
 );
 
+// 11. Get assignments dispatched to student's enrolled classrooms
+router.get('/my-assignments', (req, res, next) => studentController.getMyAssignments(req, res, next));
+
 export const studentRoutes = router;

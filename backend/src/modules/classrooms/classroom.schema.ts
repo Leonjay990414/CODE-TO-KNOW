@@ -31,5 +31,22 @@ export const studentProgressParamSchema = z.object({
   studentId: z.string().min(1, '學生 ID 不能為空'),
 });
 
+export const createAssignmentSchema = z.object({
+  title: z.string().min(1, '作業名稱不能為空').max(100, '作業名稱上限 100 字元'),
+  type: z.enum(['MOCK_EXAM', 'PRACTICAL_TASK'], {
+    errorMap: () => ({ message: '作業類型僅限 MOCK_EXAM 或 PRACTICAL_TASK' }),
+  }),
+  examPaperId: z.string().optional().nullable(),
+  practicalTaskId: z.string().optional().nullable(),
+  deadline: z.string().refine((val) => !isNaN(Date.parse(val)), { message: '截止日期格式不正確' }),
+  passingScore: z.number().int().min(0).max(100).default(60),
+});
+
+export const assignmentIdParamSchema = z.object({
+  id: z.string().min(1, '班級 ID 不能為空'),
+  assignmentId: z.string().min(1, '作業 ID 不能為空'),
+});
+
 export type CreateClassroomInput = z.infer<typeof createClassroomSchema>;
 export type JoinClassroomInput = z.infer<typeof joinClassroomSchema>;
+export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;

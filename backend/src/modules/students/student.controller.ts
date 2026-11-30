@@ -185,6 +185,23 @@ export class StudentController {
       next(err);
     }
   }
+
+  async getMyAssignments(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+
+      const assignments = await studentService.getMyAssignments(actor);
+      return res.status(200).json({
+        success: true,
+        data: { assignments },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const studentController = new StudentController();

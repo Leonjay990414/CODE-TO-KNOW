@@ -133,6 +133,85 @@ export class ClassroomController {
       return next(error);
     }
   }
+
+  async createAssignment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = requireActor(req);
+      const classId = req.params.id as string;
+      const assignment = await classroomService.createAssignment(
+        actor.id,
+        classId,
+        req.body,
+        actor.roles,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({
+        success: true,
+        message: '作業指派成功',
+        data: { assignment },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listAssignments(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = requireActor(req);
+      const classId = req.params.id as string;
+      const assignments = await classroomService.listAssignments(
+        actor.id,
+        classId,
+        actor.roles
+      );
+      return res.status(200).json({
+        success: true,
+        data: { assignments },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async deleteAssignment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = requireActor(req);
+      const classId = req.params.id as string;
+      const assignmentId = req.params.assignmentId as string;
+      const result = await classroomService.deleteAssignment(
+        actor.id,
+        classId,
+        assignmentId,
+        actor.roles,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getAssignmentSubmissions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = requireActor(req);
+      const classId = req.params.id as string;
+      const assignmentId = req.params.assignmentId as string;
+      const result = await classroomService.getAssignmentSubmissions(
+        actor.id,
+        actor.roles,
+        classId,
+        assignmentId
+      );
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const classroomController = new ClassroomController();

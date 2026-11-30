@@ -26,6 +26,7 @@ import {
   Gamepad2,
   Star,
   Edit3,
+  ClipboardList,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
@@ -38,6 +39,7 @@ import {
   classroomApi,
   ClassroomItem,
   ClassroomMemberItem,
+  ClassAssignmentItem,
   ClassroomAnalyticsResponse,
   StudentClassroomProgressResponse,
 } from '../../services/api';
@@ -70,8 +72,21 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
   const userId = user?.id || 'demo-teacher';
 
-  // Active view tab ('roster' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks')
-  const [activeTab, setActiveTab] = useState<'roster' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks'>('roster');
+  // Active view tab ('roster' | 'assignments' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks')
+  const [activeTab, setActiveTab] = useState<'roster' | 'assignments' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks'>('roster');
+
+  // Real DB Class Assignments States (PostgreSQL 17 Sandbox)
+  const [assignments, setAssignments] = useState<ClassAssignmentItem[]>([]);
+  const [loadingAssignments, setLoadingAssignments] = useState<boolean>(false);
+  const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
+  const [assignmentSuccessMsg, setAssignmentSuccessMsg] = useState<string | null>(null);
+  const [assignmentTitle, setAssignmentTitle] = useState<string>('');
+  const [assignmentType, setAssignmentType] = useState<'MOCK_EXAM' | 'PRACTICAL_TASK'>('MOCK_EXAM');
+  const [assignmentDeadline, setAssignmentDeadline] = useState<string>(
+    new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
+  );
+  const [assignmentPassingScore, setAssignmentPassingScore] = useState<number>(60);
+  const [creatingAssignment, setCreatingAssignment] = useState<boolean>(false);
 
   // Game Task Assignment States (P14-GAM-014 Local Prototype)
   const [assignedGameTasks, setAssignedGameTasks] = useState<TeacherGameTask[]>([]);
@@ -113,6 +128,20 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   const [selectedStudentProgress, setSelectedStudentProgress] = useState<StudentClassroomProgressResponse | null>(null);
   const [loadingStudentProgress, setLoadingStudentProgress] = useState<boolean>(false);
   const [studentProgressError, setStudentProgressError] = useState<string | null>(null);
+
+  // Assignment Submissions Modal States (Sprint Task 2)
+  const [submissionsModalOpen, setSubmissionsModalOpen] = useState<boolean>(false);
+  const [selectedAssignmentForSubmissions, setSelectedAssignmentForSubmissions] = useState<ClassAssignmentItem | null>(null);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<Array<{
+    student: { id: string; email: string; displayName: string; avatarUrl?: string | null };
+    status: 'COMPLETED' | 'PENDING';
+    isCompleted: boolean;
+    score: number | null;
+    isPassed: boolean | null;
+    submittedAt: string | null;
+  }>>([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState<boolean>(false);
+  const [submissionsError, setSubmissionsError] = useState<string | null>(null);
 
   // Modals & Forms
   const [isCreateClassModalOpen, setIsCreateClassModalOpen] = useState(false);
@@ -231,6 +260,100 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     }
   };
 
+  // 4. Load Assignments for Selected Classroom (PostgreSQL 17 Sandbox)
+  const loadAssignments = async (classId: string) => {
+    if (!classId) {
+      setAssignments([]);
+      return;
+    }
+    setLoadingAssignments(true);
+    setAssignmentsError(null);
+    try {
+      const res = await classroomApi.listAssignments(classId);
+      if (res.success && res.data?.assignments) {
+        setAssignments(res.data.assignments);
+      } else {
+        setAssignments([]);
+      }
+    } catch (err: any) {
+      setAssignments([]);
+      setAssignmentsError(err?.message || '載入班級作業失敗');
+    } finally {
+      setLoadingAssignments(false);
+    }
+  };
+
+  const handleCreateAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClassId) {
+      setAssignmentsError('請先選擇目標班級');
+      return;
+    }
+    if (!assignmentTitle.trim()) {
+      setAssignmentsError('請填寫作業名稱');
+      return;
+    }
+    setCreatingAssignment(true);
+    setAssignmentsError(null);
+    try {
+      const res = await classroomApi.createAssignment(selectedClassId, {
+        title: assignmentTitle.trim(),
+        type: assignmentType,
+        deadline: new Date(assignmentDeadline).toISOString(),
+        passingScore: Number(assignmentPassingScore) || 60,
+      });
+      if (res.success && res.data?.assignment) {
+        setAssignmentSuccessMsg(`作業「${res.data.assignment.title}」已成功指派至班級！`);
+        setAssignmentTitle('');
+        loadAssignments(selectedClassId);
+        setTimeout(() => setAssignmentSuccessMsg(null), 4000);
+      } else {
+        setAssignmentsError(res.error?.message || '指派作業失敗');
+      }
+    } catch (err: any) {
+      setAssignmentsError(err?.message || '指派作業失敗');
+    } finally {
+      setCreatingAssignment(false);
+    }
+  };
+
+  const handleDeleteAssignment = async (assignmentId: string, title: string) => {
+    if (!selectedClassId) return;
+    if (!window.confirm(`確定要撤銷作業「${title}」嗎？撤銷後學員將不再看到此指派。`)) return;
+    try {
+      const res = await classroomApi.deleteAssignment(selectedClassId, assignmentId);
+      if (res.success) {
+        setAssignmentSuccessMsg(`作業「${title}」已成功撤銷`);
+        setAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
+        setTimeout(() => setAssignmentSuccessMsg(null), 4000);
+      } else {
+        setAssignmentsError(res.error?.message || '撤銷作業失敗');
+      }
+    } catch (err: any) {
+      setAssignmentsError(err?.message || '撤銷作業失敗');
+    }
+  };
+
+  const handleViewSubmissions = async (assignment: ClassAssignmentItem) => {
+    if (!selectedClassId) return;
+    setSelectedAssignmentForSubmissions(assignment);
+    setSubmissionsModalOpen(true);
+    setLoadingSubmissions(true);
+    setSubmissionsError(null);
+    try {
+      const res = await classroomApi.getAssignmentSubmissions(selectedClassId, assignment.id);
+      if (res.success && res.data) {
+        setAssignmentSubmissions(res.data.submissions);
+      } else {
+        setSubmissionsError(res.error?.message || '無法取得作業繳交名冊');
+      }
+    } catch (err: any) {
+      setSubmissionsError(err?.message || '無法取得作業繳交名冊');
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  };
+
   useEffect(() => {
     fetchApplication();
     fetchTeachingClassrooms();
@@ -239,6 +362,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   useEffect(() => {
     if (selectedClassId) {
       fetchClassroomMembers(selectedClassId);
+      loadAssignments(selectedClassId);
       // Fetch real DB classroom analytics (INT-004)
       setLoadingAnalytics(true);
       classroomApi
@@ -254,6 +378,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         .finally(() => setLoadingAnalytics(false));
     } else {
       setMembers([]);
+      setAssignments([]);
       setClassroomAnalytics(null);
     }
   }, [selectedClassId]);
@@ -764,6 +889,15 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             </button>
             <button
               type="button"
+              className={`btn btn-sm ${activeTab === 'assignments' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('assignments')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <ClipboardList size={14} />
+              <span>班級作業與檢定指派 ({assignments.length} 項)</span>
+            </button>
+            <button
+              type="button"
               className={`btn btn-sm ${activeTab === 'benchmark' ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setActiveTab('benchmark')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -1091,6 +1225,344 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab: Real Class Assignments (Backed by PostgreSQL 17) */}
+        {activeTab === 'assignments' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            {/* Real DB Banner */}
+            <div
+              className="card"
+              style={{
+                padding: '16px 20px',
+                backgroundColor: '#F0FDF4',
+                border: '1px solid #BBF7D0',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '20px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                <CheckCircle2 size={20} color="#15803D" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#166534', margin: '0 0 4px 0' }}>
+                    【正式功能】PostgreSQL 17 班級作業與檢定指派系統
+                  </h4>
+                  <p style={{ fontSize: '12px', color: '#166534', margin: 0, lineHeight: 1.6 }}>
+                    此處指派之學科模擬試卷與術科實作題組作業，透過後端 API 與本機 PostgreSQL 17 資料庫安全持久化。已加入該班級之學員登入學生中心後，將即時同步收到專屬作業清單與倒數截止時程。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Target Classroom Selection Bar */}
+            <div
+              className="card"
+              style={{
+                padding: '16px 20px',
+                marginBottom: '20px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <School size={18} color="var(--color-brand-deep-slate)" />
+                <span style={{ fontSize: '14px', fontWeight: 600 }}>指派目標教學班級：</span>
+                <select
+                  value={selectedClassId || ''}
+                  onChange={(e) => setSelectedClassId(e.target.value || null)}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '13px',
+                    borderRadius: '4px',
+                    border: '1px solid var(--border-default)',
+                    fontWeight: 600,
+                  }}
+                  aria-label="選擇目標班級"
+                >
+                  {classrooms.length === 0 && <option value="">(尚未建立任何教學班級)</option>}
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.memberCount || 0} 位學員)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                該班級已指派 <strong>{assignments.length}</strong> 項檢定作業
+              </div>
+            </div>
+
+            {assignmentSuccessMsg && (
+              <div
+                style={{
+                  padding: '12px 16px',
+                  backgroundColor: '#F0FDF4',
+                  border: '1px solid #BBF7D0',
+                  color: '#15803D',
+                  borderRadius: '6px',
+                  marginBottom: '16px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <CheckCircle2 size={16} />
+                <span>{assignmentSuccessMsg}</span>
+              </div>
+            )}
+
+            {assignmentsError && (
+              <div
+                style={{
+                  padding: '12px 16px',
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FCA5A5',
+                  color: '#991B1B',
+                  borderRadius: '6px',
+                  marginBottom: '16px',
+                  fontSize: '13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertCircle size={16} />
+                  <span>{assignmentsError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignmentsError(null)}
+                  style={{ background: 'none', border: 'none', color: '#991B1B', cursor: 'pointer' }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '24px', alignItems: 'start' }} className="teacher-grid">
+              {/* Left Column: Create Assignment Form */}
+              <div className="card" style={{ padding: '24px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <PlusCircle size={18} color="var(--color-brand-deep-slate)" />
+                  <span>新增檢定作業指派</span>
+                </h3>
+
+                <form onSubmit={handleCreateAssignment} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      作業標題 <span style={{ color: '#DC2626' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="例：第一次學科全真模擬考（80題限時）"
+                      value={assignmentTitle}
+                      onChange={(e) => setAssignmentTitle(e.target.value)}
+                      required
+                      style={{ width: '100%', fontSize: '13px' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      作業類型 <span style={{ color: '#DC2626' }}>*</span>
+                    </label>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name="assignmentType"
+                          value="MOCK_EXAM"
+                          checked={assignmentType === 'MOCK_EXAM'}
+                          onChange={() => setAssignmentType('MOCK_EXAM')}
+                        />
+                        <span>學科模擬試卷 (Mock Exam)</span>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name="assignmentType"
+                          value="PRACTICAL_TASK"
+                          checked={assignmentType === 'PRACTICAL_TASK'}
+                          onChange={() => setAssignmentType('PRACTICAL_TASK')}
+                        />
+                        <span>術科實作題組 (Practical Task)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                        及格分數門檻 (分)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        className="input"
+                        value={assignmentPassingScore}
+                        onChange={(e) => setAssignmentPassingScore(Number(e.target.value))}
+                        style={{ width: '100%', fontSize: '13px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                        繳交截止時間 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <input
+                        type="datetime-local"
+                        className="input"
+                        value={assignmentDeadline}
+                        onChange={(e) => setAssignmentDeadline(e.target.value)}
+                        required
+                        style={{ width: '100%', fontSize: '13px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={creatingAssignment || !selectedClassId || !assignmentTitle.trim()}
+                    style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                  >
+                    {creatingAssignment ? (
+                      <>
+                        <RefreshCw size={14} className="animate-spin" />
+                        <span>儲存至資料庫中...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckSquare size={14} />
+                        <span>確認指派至班級</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {/* Right Column: Existing Assignments */}
+              <div className="card" style={{ padding: '24px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ClipboardList size={18} color="var(--color-brand-deep-slate)" />
+                    <span>已指派作業列表 ({assignments.length})</span>
+                  </h3>
+                  {selectedClassId && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-xs"
+                      onClick={() => loadAssignments(selectedClassId)}
+                      disabled={loadingAssignments}
+                    >
+                      <RefreshCw size={12} className={loadingAssignments ? 'animate-spin' : ''} />
+                      <span>重新載入</span>
+                    </button>
+                  )}
+                </div>
+
+                {loadingAssignments ? (
+                  <div style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px' }} />
+                    <div>正在從資料庫載入作業資料...</div>
+                  </div>
+                ) : assignments.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '36px 16px', backgroundColor: 'var(--surface-sunken)', borderRadius: 'var(--radius-sm)' }}>
+                    <ClipboardList size={36} color="var(--text-muted)" style={{ margin: '0 auto 10px', opacity: 0.6 }} />
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '4px' }}>
+                      該班級目前尚未指派檢定作業
+                    </div>
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
+                      於左側表單設定作業標題、類型與截止時間，即可立即指派給全班學員。
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {assignments.map((a) => {
+                      const isOverdue = new Date(a.deadline).getTime() < Date.now();
+                      const deadlineText = new Date(a.deadline).toLocaleString('zh-TW', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      return (
+                        <div
+                          key={a.id}
+                          style={{
+                            padding: '16px',
+                            borderRadius: '6px',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: 'var(--surface-sunken)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '12px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                              <span
+                                className="badge"
+                                style={{
+                                  fontSize: '11px',
+                                  backgroundColor: a.type === 'MOCK_EXAM' ? '#EFF6FF' : '#FEF3C7',
+                                  color: a.type === 'MOCK_EXAM' ? '#1E40AF' : '#92400E',
+                                  border: `1px solid ${a.type === 'MOCK_EXAM' ? '#BFDBFE' : '#FDE68A'}`,
+                                }}
+                              >
+                                {a.type === 'MOCK_EXAM' ? '學科模擬考' : '術科實作題組'}
+                              </span>
+                              <strong style={{ fontSize: '14px', color: 'var(--color-brand-charcoal)' }}>{a.title}</strong>
+                            </div>
+                            <div style={{ display: 'flex', gap: '14px', fontSize: '12px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
+                              <span>及格標準：<strong>{a.passingScore}</strong> 分</span>
+                              <span>繳交進度：<strong style={{ color: 'var(--color-brand-deep-slate)' }}>{a.stats?.completedCount ?? 0} / {a.stats?.totalStudents ?? 0} 人</strong></span>
+                              <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>
+                                截止：{deadlineText} {isOverdue && '(已逾期)'}
+                              </span>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              onClick={() => handleViewSubmissions(a)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              title="查閱全班繳交與成績名冊"
+                            >
+                              <UserCheck size={13} />
+                              <span>繳交名冊 ({a.stats?.completedCount ?? 0}人)</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => handleDeleteAssignment(a.id, a.title)}
+                              style={{ color: '#DC2626', display: 'flex', alignItems: 'center', gap: '4px' }}
+                              title="撤銷此作業"
+                            >
+                              <Trash2 size={13} />
+                              <span>撤銷</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -2230,6 +2702,145 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   type="button"
                   className="btn btn-outline btn-sm"
                   onClick={() => setStudentProgressModalOpen(false)}
+                >
+                  關閉
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Assignment Submissions & Grade Roster (Task 2) */}
+        {submissionsModalOpen && selectedAssignmentForSubmissions && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 1000,
+              padding: '16px',
+            }}
+            onClick={() => setSubmissionsModalOpen(false)}
+          >
+            <div
+              className="card"
+              style={{
+                maxWidth: '680px',
+                width: '100%',
+                maxHeight: '85vh',
+                overflowY: 'auto',
+                padding: '28px',
+                backgroundColor: 'var(--surface-base)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                <div>
+                  <span className="badge badge-slate" style={{ fontSize: '11px', marginBottom: '6px' }}>
+                    作業繳交與成績覆核名冊
+                  </span>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0 2px 0' }}>
+                    {selectedAssignmentForSubmissions.title}
+                  </h3>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    類型：{selectedAssignmentForSubmissions.type === 'MOCK_EXAM' ? '學科模擬考' : '術科實作題組'} ｜ 及格門檻：{selectedAssignmentForSubmissions.passingScore} 分
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionsModalOpen(false)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                  aria-label="關閉視窗"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {loadingSubmissions ? (
+                <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px' }} />
+                  <div>正在載入班級學員繳交數據...</div>
+                </div>
+              ) : submissionsError ? (
+                <div style={{ padding: '16px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', borderRadius: '6px' }}>
+                  {submissionsError}
+                </div>
+              ) : assignmentSubmissions.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '36px 16px', backgroundColor: 'var(--surface-sunken)', borderRadius: '6px' }}>
+                  <Users size={32} color="var(--text-muted)" style={{ margin: '0 auto 8px', opacity: 0.6 }} />
+                  <div style={{ fontSize: '14px', fontWeight: 700 }}>該班級目前無在班學員</div>
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                    請先提供班級加入代碼讓學員加入班級。
+                  </p>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border-default)', textAlign: 'left', color: 'var(--text-muted)' }}>
+                        <th style={{ padding: '10px 8px' }}>學員姓名 / 帳號</th>
+                        <th style={{ padding: '10px 8px' }}>繳交狀態</th>
+                        <th style={{ padding: '10px 8px' }}>測驗成績</th>
+                        <th style={{ padding: '10px 8px' }}>及格判定</th>
+                        <th style={{ padding: '10px 8px' }}>繳交日期</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {assignmentSubmissions.map((sub) => {
+                        return (
+                          <tr key={sub.student.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                            <td style={{ padding: '12px 8px' }}>
+                              <div style={{ fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
+                                {sub.student.displayName}
+                              </div>
+                              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                {sub.student.email}
+                              </div>
+                            </td>
+                            <td style={{ padding: '12px 8px' }}>
+                              <span
+                                className="badge"
+                                style={{
+                                  fontSize: '11px',
+                                  backgroundColor: sub.isCompleted ? '#F0FDF4' : '#F3F4F6',
+                                  color: sub.isCompleted ? '#166534' : '#4B5563',
+                                  border: `1px solid ${sub.isCompleted ? '#BBF7D0' : '#E5E7EB'}`,
+                                }}
+                              >
+                                {sub.isCompleted ? '✓ 已繳交' : '待完成'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 8px', fontWeight: 700 }}>
+                              {sub.isCompleted ? `${sub.score ?? 0} 分` : '-'}
+                            </td>
+                            <td style={{ padding: '12px 8px' }}>
+                              {sub.isCompleted ? (
+                                <span style={{ color: sub.isPassed ? '#15803D' : '#DC2626', fontWeight: 600 }}>
+                                  {sub.isPassed ? '及格' : '未達標準'}
+                                </span>
+                              ) : (
+                                <span style={{ color: 'var(--text-muted)' }}>-</span>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                              {sub.submittedAt ? new Date(sub.submittedAt).toLocaleDateString('zh-TW') : '-'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setSubmissionsModalOpen(false)}
                 >
                   關閉
                 </button>

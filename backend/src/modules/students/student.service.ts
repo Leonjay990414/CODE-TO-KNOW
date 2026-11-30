@@ -722,6 +722,96 @@ export class StudentService {
         : null,
     };
   }
+
+  /**
+   * 查詢學生所屬班級被派發之作業列表 (ClassAssignment)
+   */
+  async getMyAssignments(actor: OwnershipActor) {
+    const enrollments = await prisma.classEnrollment.findMany({
+      where: { studentId: actor.id, status: 'JOINED' },
+      select: { classId: true },
+    });
+
+    const classIds = enrollments.map((e) => e.classId);
+    if (classIds.length === 0) {
+      return [];
+    }
+
+    const assignments = await prisma.classAssignment.findMany({
+      where: { classId: { in: classIds } },
+      include: {
+        class: {
+          select: {
+            id: true,
+            name: true,
+            joinCode: true,
+            creator: {
+              select: { id: true, displayName: true, email: true },
+            },
+          },
+        },
+        examPaper: {
+          select: { id: true, title: true, totalQuestions: true, timeLimitMinutes: true },
+        },
+        practicalTask: {
+          select: { id: true, taskNumber: true, title: true },
+        },
+      },
+      orderBy: { deadline: 'asc' },
+    });
+
+    const assignmentsWithSubmissions = await Promise.all(
+      assignments.map(async (a) => {
+        let isCompleted = false;
+        let score: number | null = null;
+        let isPassed: boolean | null = null;
+        let submittedAt: Date | null = null;
+
+        if (a.type === 'MOCK_EXAM' && a.examPaperId) {
+          const attempt = await prisma.examAttempt.findFirst({
+            where: {
+              userId: actor.id,
+              examPaperId: a.examPaperId,
+              status: 'SUBMITTED',
+            },
+            orderBy: { score: 'desc' },
+          });
+          if (attempt) {
+            isCompleted = true;
+            score = attempt.score ?? 0;
+            isPassed = (attempt.score ?? 0) >= a.passingScore;
+            submittedAt = attempt.submittedAt;
+          }
+        } else if (a.type === 'PRACTICAL_TASK' && a.practicalTaskId) {
+          const progress = await prisma.practicalProgress.findFirst({
+            where: {
+              userId: actor.id,
+              taskId: a.practicalTaskId,
+              status: 'COMPLETED',
+            },
+          });
+          if (progress) {
+            isCompleted = true;
+            score = 100;
+            isPassed = true;
+            submittedAt = progress.completedAt;
+          }
+        }
+
+        return {
+          ...a,
+          submission: {
+            isCompleted,
+            score,
+            isPassed,
+            submittedAt,
+          },
+        };
+      })
+    );
+
+    return assignmentsWithSubmissions;
+  }
 }
 
 export const studentService = new StudentService();

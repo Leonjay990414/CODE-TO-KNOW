@@ -9,6 +9,8 @@ import {
   classroomIdParamSchema,
   removeMemberParamSchema,
   studentProgressParamSchema,
+  createAssignmentSchema,
+  assignmentIdParamSchema,
 } from './classroom.schema.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
@@ -79,6 +81,39 @@ router.get(
   requireRoles(['TEACHER', 'ADMIN']),
   validateParams(studentProgressParamSchema),
   (req, res, next) => classroomController.getStudentClassroomProgress(req, res, next)
+);
+
+// 9. Teacher create assignment for classroom
+router.post(
+  '/:id/assignments',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  validateBody(createAssignmentSchema),
+  (req, res, next) => classroomController.createAssignment(req, res, next)
+);
+
+// 10. List assignments for classroom (Teacher, enrolled Student, or Admin)
+router.get(
+  '/:id/assignments',
+  requireRoles(['TEACHER', 'STUDENT', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  (req, res, next) => classroomController.listAssignments(req, res, next)
+);
+
+// 11. Teacher delete/revoke assignment
+router.delete(
+  '/:id/assignments/:assignmentId',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(assignmentIdParamSchema),
+  (req, res, next) => classroomController.deleteAssignment(req, res, next)
+);
+
+// 12. Teacher view student assignment submissions & grades (Scoped by ownership)
+router.get(
+  '/:id/assignments/:assignmentId/submissions',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(assignmentIdParamSchema),
+  (req, res, next) => classroomController.getAssignmentSubmissions(req, res, next)
 );
 
 export const classroomRoutes = router;

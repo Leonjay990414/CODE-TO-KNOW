@@ -1030,7 +1030,101 @@ export const classroomApi = {
       method: 'GET',
     });
   },
+
+  createAssignment: async (
+    classId: string,
+    data: {
+      title: string;
+      type: 'MOCK_EXAM' | 'PRACTICAL_TASK';
+      examPaperId?: string | null;
+      practicalTaskId?: string | null;
+      deadline: string;
+      passingScore?: number;
+    }
+  ) => {
+    return request<{ assignment: ClassAssignmentItem }>(`/classrooms/${classId}/assignments`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  listAssignments: async (classId: string) => {
+    return request<{ assignments: ClassAssignmentItem[] }>(`/classrooms/${classId}/assignments`, {
+      method: 'GET',
+    });
+  },
+
+  deleteAssignment: async (classId: string, assignmentId: string) => {
+    return request<{ success: boolean; message: string }>(`/classrooms/${classId}/assignments/${assignmentId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  getAssignmentSubmissions: async (classId: string, assignmentId: string) => {
+    return request<{
+      assignment: ClassAssignmentItem;
+      submissions: Array<{
+        student: {
+          id: string;
+          email: string;
+          displayName: string;
+          avatarUrl?: string | null;
+        };
+        status: 'COMPLETED' | 'PENDING';
+        isCompleted: boolean;
+        score: number | null;
+        isPassed: boolean | null;
+        submittedAt: string | null;
+      }>;
+    }>(`/classrooms/${classId}/assignments/${assignmentId}/submissions`, {
+      method: 'GET',
+    });
+  },
 };
+
+export interface ClassAssignmentItem {
+  id: string;
+  classId: string;
+  title: string;
+  type: 'MOCK_EXAM' | 'PRACTICAL_TASK';
+  examPaperId?: string | null;
+  practicalTaskId?: string | null;
+  deadline: string;
+  passingScore: number;
+  createdAt: string;
+  updatedAt: string;
+  stats?: {
+    totalStudents: number;
+    completedCount: number;
+  };
+  submission?: {
+    isCompleted: boolean;
+    score: number | null;
+    isPassed: boolean | null;
+    submittedAt: string | null;
+  };
+  class?: {
+    id: string;
+    name: string;
+    joinCode: string;
+    creator?: {
+      id: string;
+      displayName: string;
+      email: string;
+    };
+  };
+  examPaper?: {
+    id: string;
+    title: string;
+    totalQuestions?: number;
+    timeLimitMinutes?: number;
+  } | null;
+  practicalTask?: {
+    id: string;
+    taskNumber: number;
+    title: string;
+  } | null;
+}
 
 export interface ClassroomAnalyticsResponse {
   classId: string;
@@ -1968,6 +2062,12 @@ export const studentApi = {
     const endpoint = queryStr ? `/student/exam-growth-analytics?${queryStr}` : '/student/exam-growth-analytics';
 
     return request<ExamGrowthAnalyticsDto>(endpoint, {
+      method: 'GET',
+    });
+  },
+
+  getMyAssignments: async (): Promise<ApiResponse<{ assignments: ClassAssignmentItem[] }>> => {
+    return request<{ assignments: ClassAssignmentItem[] }>('/student/my-assignments', {
       method: 'GET',
     });
   },

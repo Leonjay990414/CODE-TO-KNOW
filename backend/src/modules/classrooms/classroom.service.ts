@@ -570,6 +570,309 @@ export class ClassroomService {
       },
     };
   }
+
+  /**
+   * 教師指派作業至班級 (ClassAssignment)
+   */
+  async createAssignment(
+    teacherId: string,
+    classId: string,
+    input: import('./classroom.schema.js').CreateAssignmentInput,
+    userRoles: string[] = [],
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+    });
+    if (!targetClass) {
+      throw new NotFoundError('找不到指定的班級');
+    }
+    const isAdmin = hasAdminOverrideRole(userRoles);
+    if (!isAdmin && targetClass.creatorId !== teacherId) {
+      throw new ForbiddenError('無權為非自己建立的班級指派作業');
+    }
+
+    // Ensure XOR constraint for ClassAssignment_target_xor_check: num_nonnulls(examPaperId, practicalTaskId) = 1
+    let examPaperId = input.examPaperId || null;
+    let practicalTaskId = input.practicalTaskId || null;
+
+    if (input.type === 'MOCK_EXAM') {
+      practicalTaskId = null;
+      if (!examPaperId) {
+        const defaultPaper = await prisma.examPaper.findFirst({
+          where: { certificationId: targetClass.certificationId },
+          select: { id: true },
+        });
+        examPaperId = defaultPaper?.id || 'paper-17300-official-80';
+      }
+    } else if (input.type === 'PRACTICAL_TASK') {
+      examPaperId = null;
+      if (!practicalTaskId) {
+        const defaultTask = await prisma.practicalTask.findFirst({
+          select: { id: true },
+        });
+        practicalTaskId = defaultTask?.id || 'task-1';
+      }
+    }
+
+    const assignment = await prisma.classAssignment.create({
+      data: {
+        classId,
+        title: input.title,
+        type: input.type,
+        examPaperId,
+        practicalTaskId,
+        deadline: new Date(input.deadline),
+        passingScore: input.passingScore ?? 60,
+      },
+      include: {
+        examPaper: { select: { id: true, title: true } },
+        practicalTask: { select: { id: true, taskNumber: true, title: true } },
+      },
+    });
+
+    await logAuditEvent({
+      userId: teacherId,
+      action: 'CLASS_ASSIGNMENT_CREATED',
+      details: { classId, assignmentId: assignment.id, title: assignment.title, type: assignment.type },
+      ipAddress,
+      userAgent,
+    });
+
+    return assignment;
+  }
+
+  /**
+   * 查詢班級作業列表 (教師、已加入班級的學生或管理員)
+   */
+  async listAssignments(userId: string, classId: string, userRoles: string[] = []) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+      include: {
+        enrollments: {
+          where: { studentId: userId },
+        },
+      },
+    });
+    if (!targetClass) {
+      throw new NotFoundError('找不到指定的班級');
+    }
+
+    const isAdmin = hasAdminOverrideRole(userRoles);
+    const isTeacher = targetClass.creatorId === userId;
+    const isEnrolledStudent = (targetClass.enrollments?.length ?? 0) > 0;
+
+    if (!isAdmin && !isTeacher && !isEnrolledStudent) {
+      throw new ForbiddenError('無權查閱此班級的作業列表');
+    }
+
+    const assignments = await prisma.classAssignment.findMany({
+      where: { classId },
+      include: {
+        examPaper: { select: { id: true, title: true } },
+        practicalTask: { select: { id: true, taskNumber: true, title: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // Query enrolled students for statistics
+    const enrolledStudents = await prisma.classEnrollment.findMany({
+      where: { classId, status: 'JOINED' },
+      select: { studentId: true },
+    });
+    const totalStudents = enrolledStudents.length;
+    const studentIds = enrolledStudents.map((e) => e.studentId);
+
+    // Compute completion stats for each assignment
+    const assignmentsWithStats = await Promise.all(
+      assignments.map(async (a) => {
+        let completedCount = 0;
+        if (studentIds.length > 0) {
+          if (a.type === 'MOCK_EXAM' && a.examPaperId) {
+            const completedAttempts = await prisma.examAttempt.findMany({
+              where: {
+                userId: { in: studentIds },
+                examPaperId: a.examPaperId,
+                status: 'SUBMITTED',
+              },
+              select: { userId: true },
+              distinct: ['userId'],
+            });
+            completedCount = completedAttempts.length;
+          } else if (a.type === 'PRACTICAL_TASK' && a.practicalTaskId) {
+            const completedPractical = await prisma.practicalProgress.findMany({
+              where: {
+                userId: { in: studentIds },
+                taskId: a.practicalTaskId,
+                status: 'COMPLETED',
+              },
+              select: { userId: true },
+              distinct: ['userId'],
+            });
+            completedCount = completedPractical.length;
+          }
+        }
+        return {
+          ...a,
+          stats: {
+            totalStudents,
+            completedCount,
+          },
+        };
+      })
+    );
+
+    return assignmentsWithStats;
+  }
+
+  /**
+   * 查詢指定作業的學生繳交狀態名冊 (教師或管理員專用)
+   */
+  async getAssignmentSubmissions(
+    actorId: string,
+    actorRoles: string[],
+    classId: string,
+    assignmentId: string
+  ) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+    });
+    if (!targetClass) {
+      throw new NotFoundError('找不到指定的班級');
+    }
+
+    const isAdmin = hasAdminOverrideRole(actorRoles);
+    if (!isAdmin && targetClass.creatorId !== actorId) {
+      throw new ForbiddenError('權限不足：您只能查閱自己管理的班級作業繳交名冊');
+    }
+
+    const assignment = await prisma.classAssignment.findUnique({
+      where: { id: assignmentId },
+      include: {
+        examPaper: { select: { id: true, title: true } },
+        practicalTask: { select: { id: true, taskNumber: true, title: true } },
+      },
+    });
+    if (!assignment || assignment.classId !== classId) {
+      throw new NotFoundError('找不到指定作業或作業不屬於此班級');
+    }
+
+    // Get all enrolled students in this class
+    const enrollments = await prisma.classEnrollment.findMany({
+      where: { classId, status: 'JOINED' },
+      include: {
+        student: {
+          select: {
+            id: true,
+            email: true,
+            displayName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+
+    const submissions = await Promise.all(
+      enrollments.map(async (enr) => {
+        const studentId = enr.student.id;
+        let isCompleted = false;
+        let score: number | null = null;
+        let isPassed: boolean | null = null;
+        let submittedAt: Date | null = null;
+
+        if (assignment.type === 'MOCK_EXAM' && assignment.examPaperId) {
+          const attempt = await prisma.examAttempt.findFirst({
+            where: {
+              userId: studentId,
+              examPaperId: assignment.examPaperId,
+              status: 'SUBMITTED',
+            },
+            orderBy: { score: 'desc' },
+          });
+          if (attempt) {
+            isCompleted = true;
+            score = attempt.score ?? 0;
+            isPassed = (attempt.score ?? 0) >= assignment.passingScore;
+            submittedAt = attempt.submittedAt;
+          }
+        } else if (assignment.type === 'PRACTICAL_TASK' && assignment.practicalTaskId) {
+          const progress = await prisma.practicalProgress.findFirst({
+            where: {
+              userId: studentId,
+              taskId: assignment.practicalTaskId,
+              status: 'COMPLETED',
+            },
+          });
+          if (progress) {
+            isCompleted = true;
+            score = 100;
+            isPassed = true;
+            submittedAt = progress.completedAt;
+          }
+        }
+
+        return {
+          student: enr.student,
+          status: isCompleted ? 'COMPLETED' : 'PENDING',
+          isCompleted,
+          score,
+          isPassed,
+          submittedAt,
+        };
+      })
+    );
+
+    return {
+      assignment,
+      submissions,
+    };
+  }
+
+  /**
+   * 教師撤銷/刪除作業
+   */
+  async deleteAssignment(
+    teacherId: string,
+    classId: string,
+    assignmentId: string,
+    userRoles: string[] = [],
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+    });
+    if (!targetClass) {
+      throw new NotFoundError('找不到指定的班級');
+    }
+    const isAdmin = hasAdminOverrideRole(userRoles);
+    if (!isAdmin && targetClass.creatorId !== teacherId) {
+      throw new ForbiddenError('無權撤銷非自己建立之班級的作業');
+    }
+
+    const assignment = await prisma.classAssignment.findUnique({
+      where: { id: assignmentId },
+    });
+    if (!assignment || assignment.classId !== classId) {
+      throw new NotFoundError('找不到指定作業或作業不屬於此班級');
+    }
+
+    await prisma.classAssignment.delete({
+      where: { id: assignmentId },
+    });
+
+    await logAuditEvent({
+      userId: teacherId,
+      action: 'CLASS_ASSIGNMENT_DELETED',
+      details: { classId, assignmentId, title: assignment.title },
+      ipAddress,
+      userAgent,
+    });
+
+    return { success: true, message: '作業已成功撤銷' };
+  }
 }
 
 export const classroomService = new ClassroomService();

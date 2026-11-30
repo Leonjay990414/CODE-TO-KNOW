@@ -13,13 +13,14 @@ import {
   Bookmark,
   Edit3,
   Database,
+  ClipboardList,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { studentApi, StudentDashboardResponse } from '../../services/api';
+import { studentApi, StudentDashboardResponse, ClassAssignmentItem } from '../../services/api';
 import { getWrongQuestionsStats } from '../../utils/wrongQuestionsStorage';
 import { getMockExamHistory, MockExamSession } from '../../utils/mockExamStorage';
 import { getPracticalProgress } from '../../utils/learningStorage';
@@ -42,6 +43,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
   const [bookmarksCount, setBookmarksCount] = useState<number>(() => getQuestionBookmarks(userId).size);
   const [notesCount, setNotesCount] = useState<number>(() => Object.keys(getAllQuestionNotes(userId)).length);
   const [isJoinClassOpen, setIsJoinClassOpen] = useState(false);
+  const [myAssignments, setMyAssignments] = useState<ClassAssignmentItem[]>([]);
 
   // Fetch real database records from studentApi
   useEffect(() => {
@@ -62,6 +64,16 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         if (!isMounted) return;
         refreshLocalDashboardData();
       });
+
+    studentApi
+      .getMyAssignments()
+      .then((res) => {
+        if (!isMounted) return;
+        if (res.success && res.data?.assignments) {
+          setMyAssignments(res.data.assignments);
+        }
+      })
+      .catch(() => {});
 
     return () => {
       isMounted = false;
@@ -566,6 +578,98 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                             </div>
                           </div>
                         ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Classroom Assignments Card (PostgreSQL 17 Sandbox) */}
+              <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ClipboardList size={16} color="var(--color-brand-deep-slate)" />
+                    <span>班級作業與檢定任務 ({myAssignments.length})</span>
+                  </h3>
+                  <span className="badge badge-slate" style={{ fontSize: '10px' }}>
+                    PostgreSQL 17
+                  </span>
+                </div>
+
+                {myAssignments.length === 0 ? (
+                  <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '14px', borderRadius: '4px', fontSize: '12px', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+                    目前無待完成的班級指派作業。教師指派全真模擬考或術科題組後將自動顯示於此。
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {myAssignments.map((a) => {
+                      const isOverdue = new Date(a.deadline).getTime() < Date.now();
+                      const deadlineText = new Date(a.deadline).toLocaleDateString('zh-TW', {
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      return (
+                        <div
+                          key={a.id}
+                          style={{
+                            backgroundColor: 'var(--surface-sunken)',
+                            padding: '12px 14px',
+                            borderRadius: '6px',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
+                            <strong style={{ fontSize: '13px', color: 'var(--color-brand-charcoal)' }}>{a.title}</strong>
+                            <span
+                              className="badge"
+                              style={{
+                                fontSize: '10px',
+                                backgroundColor: a.type === 'MOCK_EXAM' ? '#EFF6FF' : '#FEF3C7',
+                                color: a.type === 'MOCK_EXAM' ? '#1E40AF' : '#92400E',
+                                border: `1px solid ${a.type === 'MOCK_EXAM' ? '#BFDBFE' : '#FDE68A'}`,
+                              }}
+                            >
+                              {a.type === 'MOCK_EXAM' ? '學科模擬考' : '術科實作'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                            <span>班級：{a.class?.name || '所屬班級'}</span>
+                            <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>
+                              截止：{deadlineText} {isOverdue && '(已逾期)'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ fontSize: '11px' }}>
+                              {a.submission?.isCompleted ? (
+                                <span style={{ color: a.submission.isPassed ? '#15803D' : '#DC2626', fontWeight: 600 }}>
+                                  ✓ 已完成：{a.submission.score ?? 0} 分 ({a.submission.isPassed ? '及格' : '未及格'})
+                                </span>
+                              ) : (
+                                <span style={{ color: 'var(--text-muted)' }}>
+                                  及格門檻：<strong>{a.passingScore}</strong> 分
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className={`btn ${a.submission?.isCompleted ? 'btn-outline' : 'btn-primary'} btn-xs`}
+                              onClick={() => {
+                                if (a.type === 'MOCK_EXAM') {
+                                  goToMockExam('web-design-c');
+                                } else {
+                                  goToStudentPractical(1, 'home');
+                                }
+                              }}
+                              style={{ fontSize: '11px', padding: '3px 8px' }}
+                            >
+                              {a.submission?.isCompleted
+                                ? (a.type === 'MOCK_EXAM' ? '再次測驗' : '重新演練')
+                                : (a.type === 'MOCK_EXAM' ? '前往測驗 →' : '開始實作 →')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
