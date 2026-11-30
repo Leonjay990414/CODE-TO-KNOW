@@ -50,8 +50,8 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   // Current active page in Preview
   const [previewPath, setPreviewPath] = useState<string>(() => project.defaultEntryPath);
 
-  // Viewport mode
-  const [viewportMode, setViewportMode] = useState<'desktop' | 'tablet' | 'mobile' | 'full'>('desktop');
+  // Viewport mode - default to 'full' (100%) for seamless responsiveness
+  const [viewportMode, setViewportMode] = useState<'desktop' | 'tablet' | 'mobile' | 'full'>('full');
 
   // Mobile pane tab ('editor' | 'preview')
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
@@ -235,7 +235,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   const fileList = Object.keys(project.files);
 
   return (
-    <div className="practical-sandbox-root" style={{ padding: '16px 0 40px' }}>
+    <div className="practical-sandbox-root" style={{ width: '100%', maxWidth: '1600px', margin: '0 auto', padding: '16px 12px 40px', boxSizing: 'border-box' }}>
       {/* 頂部功能列 */}
       <div
         style={{
@@ -245,9 +245,10 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
           flexWrap: 'wrap',
           gap: '12px',
           marginBottom: '16px',
+          width: '100%',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', maxWidth: '100%' }}>
           {onBackToDetail ? (
             <button
               onClick={() => onBackToDetail(selectedTaskId)}
@@ -289,13 +290,13 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
           ) : null}
 
           {/* 題組切換下拉選單 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#5A7D6C' }}>題組切換：</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', maxWidth: '100%' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#5A7D6C', whiteSpace: 'nowrap' }}>題組切換：</span>
             <select
               value={selectedTaskId}
               onChange={(e) => setSelectedTaskId(Number(e.target.value))}
               style={{
-                padding: '6px 12px',
+                padding: '6px 10px',
                 borderRadius: '6px',
                 border: '1px solid #CBD5E0',
                 backgroundColor: '#FFFFFF',
@@ -303,6 +304,8 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
                 fontWeight: 600,
                 color: '#26343D',
                 cursor: 'pointer',
+                maxWidth: '100%',
+                minWidth: '140px',
               }}
             >
               <option value={1}>題組一：校園社團介紹網 (104301)</option>
@@ -331,6 +334,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
                 cursor: isEvaluating ? 'not-allowed' : 'pointer',
                 boxShadow: '0 2px 6px rgba(90, 125, 108, 0.25)',
                 opacity: isEvaluating ? 0.7 : 1,
+                whiteSpace: 'nowrap',
               }}
             >
               <Award size={15} />
@@ -340,7 +344,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
         </div>
 
         {/* 隔離防護標章 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#2E7D32', backgroundColor: '#EBF2EE', padding: '4px 10px', borderRadius: '12px', border: '1px solid #C6E0D0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#2E7D32', backgroundColor: '#EBF2EE', padding: '4px 10px', borderRadius: '12px', border: '1px solid #C6E0D0', whiteSpace: 'nowrap' }}>
           <ShieldCheck size={14} />
           <span>學生工作區物理隔離・標準答案保護生效中</span>
         </div>
@@ -348,7 +352,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
 
       {/* 手機版雙視圖切換列 */}
       <div className="mobile-pane-switcher" style={{ display: 'none', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', width: '100%', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', width: '100%', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', boxSizing: 'border-box' }}>
           <button
             onClick={() => setMobilePane('editor')}
             style={{
@@ -387,9 +391,11 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
         className="sandbox-dual-container"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(420px, 1fr) minmax(460px, 1.2fr)',
+          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)',
           gap: '16px',
           height: '750px',
+          width: '100%',
+          boxSizing: 'border-box',
         }}
       >
         {/* ================= 左欄：多檔案程式碼編輯器 ================= */}
@@ -403,6 +409,9 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             flexDirection: 'column',
             overflow: 'hidden',
             boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
+            minWidth: 0,
+            width: '100%',
+            boxSizing: 'border-box',
           }}
         >
           {/* 檔案頁籤標籤列 */}
@@ -582,6 +591,9 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             flexDirection: 'column',
             overflow: 'hidden',
             boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+            minWidth: 0,
+            width: '100%',
+            boxSizing: 'border-box',
           }}
         >
           {/* 模擬瀏覽器網址列與視窗寬度切換 */}
@@ -756,7 +768,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
 
       {/* 專用響應式樣式 */}
       <style>{`
-        @media (max-width: 900px) {
+        @media (max-width: 880px) {
           .sandbox-dual-container {
             grid-template-columns: 1fr !important;
             height: auto !important;

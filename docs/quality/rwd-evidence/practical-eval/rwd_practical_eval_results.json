@@ -7,16 +7,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 320,
-      "scrollWidth": 405,
+      "scrollWidth": 320,
       "modalClientWidth": 286,
       "modalScrollWidth": 286,
       "modalOverflow": 0,
-      "horizontalOverflow": 85
+      "horizontalOverflow": 0
     },
-    "fileSize": 43700,
+    "fileSize": 41695,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_320px_practical_eval.png"
   },
   {
@@ -27,16 +27,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 360,
-      "scrollWidth": 405,
+      "scrollWidth": 360,
       "modalClientWidth": 326,
       "modalScrollWidth": 326,
       "modalOverflow": 0,
-      "horizontalOverflow": 45
+      "horizontalOverflow": 0
     },
-    "fileSize": 75766,
+    "fileSize": 71918,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_360px_practical_eval.png"
   },
   {
@@ -47,16 +47,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 375,
-      "scrollWidth": 405,
+      "scrollWidth": 375,
       "modalClientWidth": 341,
       "modalScrollWidth": 341,
       "modalOverflow": 0,
-      "horizontalOverflow": 30
+      "horizontalOverflow": 0
     },
-    "fileSize": 78178,
+    "fileSize": 74557,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_375px_practical_eval.png"
   },
   {
@@ -67,16 +67,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 390,
-      "scrollWidth": 405,
+      "scrollWidth": 390,
       "modalClientWidth": 356,
       "modalScrollWidth": 356,
       "modalOverflow": 0,
-      "horizontalOverflow": 15
+      "horizontalOverflow": 0
     },
-    "fileSize": 83192,
+    "fileSize": 80516,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_390px_practical_eval.png"
   },
   {
@@ -93,7 +93,7 @@
       "modalOverflow": 0,
       "horizontalOverflow": 0
     },
-    "fileSize": 102474,
+    "fileSize": 99083,
     "status": "PASS",
     "modalStatus": "PASS",
     "backgroundPageStatus": "PASS",
@@ -113,7 +113,7 @@
       "modalOverflow": 0,
       "horizontalOverflow": 0
     },
-    "fileSize": 133649,
+    "fileSize": 132343,
     "status": "PASS",
     "modalStatus": "PASS",
     "backgroundPageStatus": "PASS",
@@ -133,7 +133,7 @@
       "modalOverflow": 0,
       "horizontalOverflow": 0
     },
-    "fileSize": 165153,
+    "fileSize": 159199,
     "status": "PASS",
     "modalStatus": "PASS",
     "backgroundPageStatus": "PASS",
@@ -147,16 +147,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 1280,
-      "scrollWidth": 1438,
+      "scrollWidth": 1265,
       "modalClientWidth": 818,
       "modalScrollWidth": 818,
       "modalOverflow": 0,
-      "horizontalOverflow": 158
+      "horizontalOverflow": 0
     },
-    "fileSize": 233587,
+    "fileSize": 226332,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_1280px_practical_eval.png"
   },
   {
@@ -167,16 +167,16 @@
     "metrics": {
       "modalFound": true,
       "clientWidth": 1440,
-      "scrollWidth": 1518,
+      "scrollWidth": 1425,
       "modalClientWidth": 818,
       "modalScrollWidth": 818,
       "modalOverflow": 0,
-      "horizontalOverflow": 78
+      "horizontalOverflow": 0
     },
-    "fileSize": 266788,
+    "fileSize": 259503,
     "status": "PASS",
     "modalStatus": "PASS",
-    "backgroundPageStatus": "OBSERVED_BACKGROUND_OVERFLOW",
+    "backgroundPageStatus": "PASS",
     "artifact": "audit_rwd_1440px_practical_eval.png"
   },
   {
@@ -193,7 +193,7 @@
       "modalOverflow": 0,
       "horizontalOverflow": 0
     },
-    "fileSize": 302200,
+    "fileSize": 293422,
     "status": "PASS",
     "modalStatus": "PASS",
     "backgroundPageStatus": "PASS",

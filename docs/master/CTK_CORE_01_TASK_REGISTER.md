@@ -129,6 +129,7 @@
 | `CTK-CORE-01-INT-009-B-04` | **Batch 9-B-04: 術科評測觀察事項修正與 RWD 實機驗證** | Chrome CDP 10 視口實測 0px 溢出 (OBS-01) + 嚴格首頁防禦 INSUFFICIENT_DATA 攔截 (OBS-02) + 人工覆核狀態獨立渲染 (OBS-03) + 13 項整合測試 (全後端 432/432 PASS) | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
 | `CTK-CORE-01-INT-009-B-05` | **Batch 9-B-05: 術科沙盒評測系統整體整合驗收** | 五大官方題組端到端評測 + 三維解耦狀態機 + Chrome CDP 10 視口實測索引 + 全後端 432 項測試 PASS + 前端生產封裝 | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
 | `CTK-CORE-01-INT-010-A` | **Batch 10-A: 核心平台總體驗收規格設計** | 六大 E2E 流程貫穿對照 + Demo/Real API 狀態表 + OBS-009B04-01 前置修復條件 + 10 視口 RWD 驗收標準 + 16 項測試案例矩陣 | 2026-11-30 | **DESIGN COMPLETE** |
+| `CTK-CORE-01-INT-010-B` | **Batch 10-B: 核心平台總體驗收與全站導覽貫穿** | OBS-009B04-01 修復 (10 視口 0px 溢出結案) + 16 項 E2E 整合測試 (16/16 PASS) + 448 項全量測試 PASS + 前端生產封裝 (0 TS errors) | 2026-11-30 | **CLOSED / PASS WITH OBSERVATIONS** |
 
 ---
 
@@ -152,8 +153,8 @@
 | **INT-009-B-03** | **PASS WITH OBSERVATIONS** | 前端沙盒評測執行介面整合完成，雙觸發點 + 診斷彈窗 + 500ms 節流防連點 + 多檔案隔離評測，11 項整合測試與 430 項全量回歸全數通過，獨立驗收通過 (3 項 OBSERVATION 已登錄) |
 | **INT-009-B-04** | **CLOSED / PASS WITH OBSERVATIONS** | 觀察事項修正獨立驗收通過：CDP 10 視口 0px 溢出實證 (OBS-01 消除) + 首頁缺失 INSUFFICIENT_DATA 阻斷 (OBS-02 消除) + 人工覆核四態獨立渲染 (OBS-03 消除) + 432 項測試重現通過 (登錄 OBS-009B04-01 底層背景溢出備查) |
 | **INT-009-B-05** | **CLOSED / PASS WITH OBSERVATIONS** | 整體整合驗收核定通過：五大官方題組 35 條規則端到端驗證通過、評測視窗與三維解耦狀態機協同運作無誤、10 視口 RWD 實測確實驗證 (9 項未關閉觀察事項持續列管追蹤) |
-| **INT-010-A** | **DESIGN COMPLETE** | 核心平台端到端總體驗收規格設計完成，產出 E2E 驗收契約、16 項測試案例與 OBS-009B04-01 前置修復規格，待授權啟動 INT-010-B 驗收實作 |
-| **INT-010-B** | **NOT STARTED** | 學生端全站導覽與跨模組 E2E 總驗收實作（待核准啟動） |
+| **INT-010-A** | **DESIGN COMPLETE** | 核心平台端到端總體驗收規格設計完成，產出 E2E 驗收契約、16 項測試案例與 OBS-009B04-01 前置修復規格 |
+| **INT-010-B** | **CLOSED / PASS WITH OBSERVATIONS** | 核心平台端到端總體驗收與全站導覽貫穿實作完成，OBS-009B04-01 結案 (10 視口 0px 溢出)、16 項 E2E 案例全數通過、全後端 448 項測試 100% 通過、前端 Build 0 錯誤 |
 | **INT-005-R** | **PASS** | 獨立資料庫災難備份還原演練驗收通過 |
 | **INT-005-R 補充稽核** | **PASS** | 權限操作溯源、原始庫唯讀保護與修改後回歸全數通過 |
 | **CTK-CORE-01 加權完成率** | **尚未正式核算** | 待全專案需求盤點後依權重公式精確核算 |
@@ -265,3 +266,25 @@
   - **跨平台 RWD 十視口標準：** 320px～1920px 全視口水平溢出 0px 驗收門檻。
   - **16 項 E2E 測試案例矩陣：** 包含預期輸出、錯誤注入、IDOR 權限防禦與防作弊重複交卷攔截。
   - **正式交付文件：** [CTK_CORE_01_INT_010A_E2E_ACCEPTANCE_SPECIFICATION.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_010A_E2E_ACCEPTANCE_SPECIFICATION.md)。
+
+### 8. 2026-11-30 垂直整合第十批次總體驗收成果 (CTK-CORE-01-INT-010-B)
+
+- **任務代號：** CTK-CORE-01-INT-010-B
+- **任務名稱：** 核心平台端到端總體驗收與全站導覽貫穿實作
+- **治理狀態：** **CLOSED / PASS WITH OBSERVATIONS**
+- **交付與執行詳情：**
+  - **OBS-009B04-01 前置修復與 Chrome CDP 10 視口實機量測：**
+    - 徹底重構 `PracticalSandboxPage.tsx`，修正預設 1024px 視口寬度，調整頂部工具列 flex-wrap 與最小欄寬，並引入 `< 880px` 單欄堆疊與視圖切換器（`.mobile-pane-switcher`），解決水平溢出問題。
+    - 透過本機 Chrome CDP (Headless Chrome 158) 對 320px、360px、375px、390px、430px、768px、1024px、1280px、1440px、1920px 進行 10 視口實測。
+    - 評測彈窗內部與底層沙盒頁面在 10 視口全數達到 **0px 水平溢出**，10 張全頁截圖與量測 JSON 均已保存於 `docs/quality/rwd-evidence/practical-eval/`。歷史觀察事項 `OBS-009B04-01` 正式消除結案 (**CLOSED**)。
+  - **16 項端到端整合測試套件 (`int010-e2e-integration.test.ts`)：**
+    - TC-E2E-001 ～ TC-E2E-016 共 16 項 E2E 測試案例全數 100% 綠燈通過（耗時 100ms）。
+    - 涵蓋：三端身分驗證與 Session 派發、未登入 401 攔截、學生越權存取管理員端點 403 阻擋、17300 官方題庫 605 題（236/233/71/65）完整性檢核、學科練習錯題寫入與去重、80 題隨機分層抽題（31+31+9+9）與答案防洩漏、伺服器端精確計分（64*1.25=80.0 及格判別）、防作弊重複交卷 400 阻擋、研讀時長心跳累加、弱點診斷單飛快取、模考歷程趨勢分析、術科沙盒缺失 index.html 拒絕評測、>2MB 截斷安全防護、五大題組 35 條官方規則與人工覆核四態解耦、教師班級代碼防 IDOR 越權查詢、管理員審批教師晉升等核心業務閉環。
+  - **全套件回歸測試與實機資料庫驗證：**
+    - 後端離線測試 34 套件 / 448 項測試 100% 通過（耗時 4.04s）。
+    - 前端 Vite Production Build 成功通過（0 TS errors，耗時 2.45s）。
+    - 本機隔離資料庫真實度量驗證（PostgreSQL 17，確認 605 題真實入庫與最新交卷紀錄）。
+  - **觀察事項狀態：**
+    - `OBS-009B04-01`：**CLOSED**（0px 溢出通過 10 視口實測）。
+    - 其餘 8 項系統級觀察事項（如 AUTH-03 雲端 Supabase 連線受阻、弱點分析未達 5 次模考預設值等）維持列管。
+  - **正式驗收報告：** [CTK_CORE_01_INT_010B_E2E_ACCEPTANCE_REPORT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_010B_E2E_ACCEPTANCE_REPORT.md)。
