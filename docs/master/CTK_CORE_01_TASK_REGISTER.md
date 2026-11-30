@@ -393,3 +393,41 @@
     - 技術面：**TECHNICAL PASS**。
     - 正式環境面：**BLOCKED**（嚴格遵守 AUTH-03，禁止未經正式授權存取 Supabase Production 正式庫）。
   - **正式報告：** [CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md)。
+
+### 13. 2026-11-30 全站註冊功能瀏覽器真機驗收與環境隔離查核 (CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY)
+
+- **任務代號：** CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY
+- **任務名稱：** 全站註冊功能瀏覽器真機驗收與環境隔離查核（Full Website Browser Registration Acceptance & Environment Isolation Audit）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** REGISTRATION BROWSER ACCEPTANCE & ENVIRONMENT ISOLATION
+- **治理狀態：** **FUNCTIONAL PASS / TECHNICAL PASS (PRODUCTION BLOCKED DUE TO AUTH-03)**
+- **真機驗收與環境隔離成果：**
+  - **Chrome CDP 真機 15 步全流程操作驗收 (15/15 PASS, 100%)：**
+    1. 首頁載入正常（204/401 訪客心跳識別）。
+    2. 點擊「註冊」即時展開 AuthModal 對話框。
+    3. 表單即時驗證反饋（未填或格式錯誤即刻顯示「請輸入正確格式的電子郵件」紅色警告框）。
+    4. 學習者註冊表單完整輸入（姓名、Email、密碼，雙向綁定）。
+    5. 提交註冊並自動登入（201 Created + 200 Login，Modal 顯示成功提示並同步狀態）。
+    6. 學生中心儀表板（`#student`）完整渲染學員名稱、學習概況、錯題庫與個人作業（200 OK）。
+    7. 頁面重新整理（F5 Reload）Session 持久化（200 OK，無「請先登入」阻擋）。
+    8. 瀏覽器介面登出成功（清除 Cookie 與 Session）。
+    9. 註冊帳號重新登入驗證（200 OK）。
+    10. 教育者身分切換與註冊（切換「我是教育者」分頁，顯示說明並註冊帳號）。
+    11. 未審核存取教師專區（`#teacher`）防護（RBAC 依 STUDENT 角色安全阻斷，展示資格申請表單）。
+    12. 提交教師資格申請單（201 Created, PENDING 狀態入庫）。
+    13. 管理員後台審核核准（200 OK，原子交易晉升 TEACHER 角色）。
+    14. 教師重新整理頁面解鎖教師中心儀表板（`GET /api/auth/me` 200 TEACHER，完整解鎖教學班級與學生管理）。
+    15. 教師建立教學班級成功（201 Created，生成 8 碼加入代碼）。
+  - **控制台與網路審查：**
+    - 瀏覽器控制台錯誤：**0 筆**（無任何未捕捉例外或 React Runtime 警告）。
+    - 追蹤之 API 網路請求：**38 次**（包含 CSRF Token 握手、身分認證心跳、註冊、登入、後台查詢、審核與班級建立，全數 200/201 正常響應）。
+  - **環境隔離審計（AUTH-03 嚴格合規）：**
+    - 開發進入點：前端 `http://localhost:3000`（Vite Proxy `/api`）與後端 `http://localhost:4001` 正常隔離。
+    - 資料庫連線：完全限定於本機 Docker PostgreSQL 5432 / 5433，未連接或修改 Supabase Production。
+    - 正式 Render 網站：維持於 `main` 分支歷史版本 `f38036a`，未經授權不得觸動生產部署。
+  - **10 Viewport RWD 真機排版：** 50 張截圖橫向溢出全數 **0px**。
+  - **自動化測試與代碼建置：**
+    - 後端離線測試：**35 個測試套件、467 項測試 100% 通過（3.85s）**。
+    - 前端生產編譯：`tsc && vite build` **0 TypeScript 錯誤（2.15s）**。
+    - `git diff --check`：**0 格式錯誤**。
+  - **正式驗收報告：** [CTK_CORE_01_FINAL_BROWSER_REGISTRATION_VERIFICATION.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_FINAL_BROWSER_REGISTRATION_VERIFICATION.md)。
