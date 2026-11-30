@@ -41,8 +41,8 @@ export class AuthController {
       // Set httpOnly session cookie
       res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
         httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+        sameSite: env.COOKIE_SAME_SITE,
         path: '/',
         expires: result.expiresAt,
         domain: env.COOKIE_DOMAIN || undefined,
@@ -76,8 +76,8 @@ export class AuthController {
       // Clear session cookie
       res.clearCookie(SESSION_COOKIE_NAME, {
         httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+        sameSite: env.COOKIE_SAME_SITE,
         path: '/',
         domain: env.COOKIE_DOMAIN || undefined,
       });

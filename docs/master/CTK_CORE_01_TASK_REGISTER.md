@@ -437,3 +437,24 @@
     - 前端生產編譯：`tsc && vite build` **0 TypeScript 錯誤（2.15s）**。
     - `git diff --check`：**0 格式錯誤**。
   - **正式驗收報告：** [CTK_CORE_01_FINAL_BROWSER_REGISTRATION_VERIFICATION.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_FINAL_BROWSER_REGISTRATION_VERIFICATION.md)。
+
+### 14. 2026-11-30 Render 後端部署前置準備與測試環境建置規劃 (CTK-CORE-01-RENDER-BACKEND-STAGING-DEPLOYMENT)
+
+- **任務代號：** CTK-CORE-01-RENDER-BACKEND-STAGING-DEPLOYMENT
+- **任務名稱：** Render 後端部署前置準備與測試環境建置規劃（Render API Staging Deployment Specification & Pre-Flight Review）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** RENDER API DEPLOYMENT PREPARATION
+- **治理狀態：** **PLANNING COMPLETE / LOCAL VERIFIED (STAGING PRE-FLIGHT READINESS)**
+- **前置準備與架構成果：**
+  - **三項服務架構藍圖定案：**
+    1. 服務 A (Render PostgreSQL)：獨立測試庫 `code-to-know-staging-db`（嚴禁連線 Supabase Production，無真實個資）。
+    2. 服務 B (Render Web Service)：後端 Express API `code-to-know-api`（Node.js, PORT 10000, 監聽 `GET /api/health`）。
+    3. 服務 C (Render Static Site)：前端靜態站 `code-to-know-web`（注入 `VITE_API_URL`，關閉 `VITE_DEMO_MODE`）。
+  - **跨網域 Cookie & PSL 關鍵排障規範：**
+    - 查明 `onrender.com` 位於 Public Suffix List，跨子網域（web 至 api）必須採用 Host-Only Cookie（`COOKIE_DOMAIN` 留空）與 `SameSite=None; Secure`。
+    - 後端已擴充支援 `COOKIE_SAME_SITE` 環境變數（預設 `lax`，Staging 可配置為 `none`）。
+  - **Prisma Schema Drift 與 Seed 安全程序：**
+    - 確立 `npx prisma db push` 初始化 37 張資料表（含 `WrongQuestionRecord` 完整欄位）。
+    - 確立 5 階段 Seed 播種：Roles -> 605 題題庫 -> 5 術科題組 -> 初始管理員帳號 -> 連線驗證。
+  - **潛在失敗九大風險防範清單：** 包含 `db-validation.ts` Supabase 網域限制防護、Render `--include=dev` 避免缺漏 `prisma`/`tsc`、Root Directory 避免 `backend/backend` 等關鍵風險排查對策。
+  - **正式藍圖與規劃報告：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。

@@ -24,6 +24,8 @@ const envSchema = z.object({
 
   COOKIE_DOMAIN: z.string().optional(),
 
+  COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
+
   EMAIL_FROM: z.string().email().default('noreply@codetoknow.edu'),
 
   SUPABASE_CA_CERT_PATH: z.string().optional(),

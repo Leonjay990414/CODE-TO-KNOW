@@ -10,8 +10,8 @@ export function setCsrfCookie(res: Response): string {
   const token = generateSecureToken(24);
   res.cookie(CSRF_COOKIE_NAME, token, {
     httpOnly: false, // Frontend JS reads this to send in x-csrf-token header
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+    sameSite: env.COOKIE_SAME_SITE,
     path: '/',
     domain: env.COOKIE_DOMAIN || undefined,
   });
