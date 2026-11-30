@@ -128,6 +128,7 @@
 | `CTK-CORE-01-INT-009-B-03` | **Batch 9-B-03: 前端沙盒評測執行整合** | 雙觸發按鈕 + 500ms 節流鎖定 + 多檔案隔離評測 + PracticalEvaluationModal (得分/診斷/繁中指引/RWD) + 11 項整合測試通過 (全後端 430/430 PASS) + 獨立驗收通過 (3 項 OBSERVATION) | 2026-11-29 | **PASS WITH OBSERVATIONS** |
 | `CTK-CORE-01-INT-009-B-04` | **Batch 9-B-04: 術科評測觀察事項修正與 RWD 實機驗證** | Chrome CDP 10 視口實測 0px 溢出 (OBS-01) + 嚴格首頁防禦 INSUFFICIENT_DATA 攔截 (OBS-02) + 人工覆核狀態獨立渲染 (OBS-03) + 13 項整合測試 (全後端 432/432 PASS) | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
 | `CTK-CORE-01-INT-009-B-05` | **Batch 9-B-05: 術科沙盒評測系統整體整合驗收** | 五大官方題組端到端評測 + 三維解耦狀態機 + Chrome CDP 10 視口實測索引 + 全後端 432 項測試 PASS + 前端生產封裝 | 2026-11-29 | **CLOSED / PASS WITH OBSERVATIONS** |
+| `CTK-CORE-01-INT-010-A` | **Batch 10-A: 核心平台總體驗收規格設計** | 六大 E2E 流程貫穿對照 + Demo/Real API 狀態表 + OBS-009B04-01 前置修復條件 + 10 視口 RWD 驗收標準 + 16 項測試案例矩陣 | 2026-11-30 | **DESIGN COMPLETE** |
 
 ---
 
@@ -151,6 +152,8 @@
 | **INT-009-B-03** | **PASS WITH OBSERVATIONS** | 前端沙盒評測執行介面整合完成，雙觸發點 + 診斷彈窗 + 500ms 節流防連點 + 多檔案隔離評測，11 項整合測試與 430 項全量回歸全數通過，獨立驗收通過 (3 項 OBSERVATION 已登錄) |
 | **INT-009-B-04** | **CLOSED / PASS WITH OBSERVATIONS** | 觀察事項修正獨立驗收通過：CDP 10 視口 0px 溢出實證 (OBS-01 消除) + 首頁缺失 INSUFFICIENT_DATA 阻斷 (OBS-02 消除) + 人工覆核四態獨立渲染 (OBS-03 消除) + 432 項測試重現通過 (登錄 OBS-009B04-01 底層背景溢出備查) |
 | **INT-009-B-05** | **CLOSED / PASS WITH OBSERVATIONS** | 整體整合驗收核定通過：五大官方題組 35 條規則端到端驗證通過、評測視窗與三維解耦狀態機協同運作無誤、10 視口 RWD 實測確實驗證 (9 項未關閉觀察事項持續列管追蹤) |
+| **INT-010-A** | **DESIGN COMPLETE** | 核心平台端到端總體驗收規格設計完成，產出 E2E 驗收契約、16 項測試案例與 OBS-009B04-01 前置修復規格，待授權啟動 INT-010-B 驗收實作 |
+| **INT-010-B** | **NOT STARTED** | 學生端全站導覽與跨模組 E2E 總驗收實作（待核准啟動） |
 | **INT-005-R** | **PASS** | 獨立資料庫災難備份還原演練驗收通過 |
 | **INT-005-R 補充稽核** | **PASS** | 權限操作溯源、原始庫唯讀保護與修改後回歸全數通過 |
 | **CTK-CORE-01 加權完成率** | **尚未正式核算** | 待全專案需求盤點後依權重公式精確核算 |
@@ -249,3 +252,16 @@
     - Render Production 部署：code-to-know-web 於 2026-11-29 14:24:17 UTC 自動完成建置部署（HTTP 200 OK，包含最新評測代碼）。
   - 品質與測試驗收：41 項術科測試、432 項後端離線測試 100% 綠燈通過，前端 Production Build 0 TS errors。
   - 交付收尾報告：[DAILY_WRAP_UP_DEPLOYMENT_2026-11-29.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/DAILY_WRAP_UP_DEPLOYMENT_2026-11-29.md)。
+
+### 7. 2026-11-30 垂直整合第十批次規格設計成果 (CTK-CORE-01-INT-010-A)
+
+- **任務代號：** CTK-CORE-01-INT-010-A
+- **任務名稱：** 核心平台端到端總體驗收規格設計
+- **治理狀態：** **DESIGN COMPLETE**
+- **交付與設計詳情：**
+  - **六大 E2E 流程貫穿：** 首頁與三端身分驗證、官方學科 605 題練習、80 題隨機分層抽題（31+31+9+9）模擬測驗、學習數據中心（研讀時長心跳、WI 弱點指數、模考成長趨勢）、術科沙盒 5 大題組 35 條官方規則自動評測、教師與管理員平台。
+  - **Demo Mode 與 Real API 雙軌區分：** 明確界定 11 項 Real API 模組、2 項 Prototype 模組（教師作業指派 70%、AI 智慧教練對話後端 NOT_IMPLEMENTED）與 1 項 Blocked（雲端正式庫連線 AUTH-03）。
+  - **OBS-009B04-01 前置修復要求：** 明確訂定 PracticalSandboxPage.tsx 在 < 880px 切換單欄全寬與分頁標籤、限制外層最大寬度之技術規格，作為 INT-010-B 啟動前置條件。
+  - **跨平台 RWD 十視口標準：** 320px～1920px 全視口水平溢出 0px 驗收門檻。
+  - **16 項 E2E 測試案例矩陣：** 包含預期輸出、錯誤注入、IDOR 權限防禦與防作弊重複交卷攔截。
+  - **正式交付文件：** [CTK_CORE_01_INT_010A_E2E_ACCEPTANCE_SPECIFICATION.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_INT_010A_E2E_ACCEPTANCE_SPECIFICATION.md)。
