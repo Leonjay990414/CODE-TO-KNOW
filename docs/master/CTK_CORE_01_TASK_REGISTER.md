@@ -394,14 +394,20 @@
     - 正式環境面：**BLOCKED**（嚴格遵守 AUTH-03，禁止未經正式授權存取 Supabase Production 正式庫）。
   - **正式報告：** [CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_FULL_WEBSITE_PRODUCTION_READINESS_AUDIT.md)。
 
-### 13. 2026-11-30 全站註冊功能瀏覽器真機驗收與環境隔離查核 (CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY)
+### 13. 2026-11-30 全站註冊功能瀏覽器真機驗收與環境隔離查核 (CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY / AUTH-REGISTRATION-FINAL-CONNECTIVITY)
 
-- **任務代號：** CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY
-- **任務名稱：** 全站註冊功能瀏覽器真機驗收與環境隔離查核（Full Website Browser Registration Acceptance & Environment Isolation Audit）
+- **任務代號：** CTK-CORE-01-FULL-WEBSITE-FINAL-VERIFY / AUTH-REGISTRATION-FINAL-CONNECTIVITY
+- **任務名稱：** 註冊系統最終連線診斷與修復（Registration Connectivity Final Repair & Multi-Role Verification）
 - **WAVE：** FULL WEBSITE COMPLETION
-- **BATCH：** REGISTRATION BROWSER ACCEPTANCE & ENVIRONMENT ISOLATION
-- **治理狀態：** **FUNCTIONAL PASS / TECHNICAL PASS (PRODUCTION BLOCKED DUE TO AUTH-03)**
-- **真機驗收與環境隔離成果：**
+- **BATCH：** REGISTRATION CONNECTIVITY FINAL REPAIR
+- **治理狀態：** **LOCAL PASS / TECHNICAL PASS (PRODUCTION BLOCKED DUE TO AUTH-03)**
+- **核心診斷與修復實證：**
+  - **註冊連線失敗五大根本原因確立與根除：**
+    1. **本機 API URL 衝突：** 前端預設 fallback `'http://localhost:4000/api'` 遭遇 Windows 第三方服務 `LicenseMan`（PID: 4908）佔用 TCP 4000 埠導致 TCP Reset。已修正 fallback 為 4001 埠並配置 Vite `/api` proxy。
+    2. **後端服務常駐：** 確認 Express 背景守護行程穩定常駐於 4001 埠，健康檢查端點 `GET /api/health` 持續回傳 200 OK 及 2ms 資料庫延遲。
+    3. **開發資料庫結構同步：** 本機 5432 開發庫（`code_to_know`）執行 `prisma db push` 補正 Phase 6 `WrongQuestionRecord` 缺失之 4 個欄位，杜絕學生儀表板載入 500 錯誤。
+    4. **前端錯誤攔截器優化：** 修正 `frontend/src/services/api.ts`，不再將 404、500 或非 JSON（HTML）回應誤判為 `NETWORK_ERROR`，精準區分真實斷線與 HTTP 狀態碼錯誤。
+    5. **正式環境無後端之重大架構限制：** 查明 Render 線上目前僅部署了前端 Static Site（`code-to-know-web`），**未曾部署後端 Web Service（`code-to-know-api`）**。此為線上正式站註冊報錯之決定性根因。
   - **Chrome CDP 真機 15 步全流程操作驗收 (15/15 PASS, 100%)：**
     1. 首頁載入正常（204/401 訪客心跳識別）。
     2. 點擊「註冊」即時展開 AuthModal 對話框。

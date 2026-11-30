@@ -1,5 +1,5 @@
 {
-  "verificationTimestamp": "2026-11-30T13:47:42.467Z",
+  "verificationTimestamp": "2026-11-30T13:56:48.271Z",
   "overallStatus": "PASS",
   "steps": [
     {
@@ -24,14 +24,14 @@
     {
       "step": 4,
       "action": "Fill Student Form",
-      "email": "student.browser.1796046427210@codetoknow.edu",
+      "email": "student.browser.1796046972955@codetoknow.edu",
       "screenshot": "browser_step4_register_filled.png",
       "status": "PASS"
     },
     {
       "step": 5,
       "action": "Registration Submission & Auto-Login",
-      "message": "import { injectIntoGlobalHook } from \"/@react-refresh\";\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () => {};\nwindow.$RefreshSig$ = () => (type) => type;\n\n    \n\n    \n    \n    \n    首頁｜碼上學 CODE TO KNOW — AI 智慧學習與教育科技平台\n    \n    \n    \n\n    \n    \n    \n    \n    \n    \n    \n    \n\n    \n    \n    \n    \n    \n\n    \n    \n    {\n      \"@context\": \"https://schema.org\",\n      \"@graph\": [\n        {\n          \"@type\": \"WebSite\",\n          \"@id\": \"https://code-to-know.com/#website\",\n          \"url\": \"https://code-to-know.com/\",\n          \"name\": \"碼上學｜CODE TO KNOW\",\n          \"description\": \"AI 智慧學習與教育科技平台，提供國家技能檢定題庫、術科版型導引與 AI 4 階鷹架學習。\",\n          \"inLanguage\": \"zh-TW\"\n        },\n        {\n          \"@type\": \"EducationalOrganization\",\n          \"@id\": \"https://code-to-know.com/#organization\",\n          \"name\": \"碼上學 (CODE TO KNOW)\",\n          \"alternateName\": \"CODE TO KNOW\",\n          \"url\": \"https://code-to-know.com/\",\n          \"logo\": \"https://code-to-know.com/images/logo/symbol.svg\",\n          \"description\": \"AI 智慧學習與教育科技平台，整合學術理論、技能檢定題庫、AI 4 階認知鷹架與術科沙盒實作。\",\n          \"slogan\": \"碼上學，學無止境。 Learn Beyond Limits.\"\n        },\n        {\n          \"@type\": \"Course\",\n          \"@id\": \"https://code-to-know.com/#course-17300\",\n          \"name\": \"17300 網頁設計丙級技能檢定全方位實戰課程\",\n          \"description\": \"收錄勞動部勞動力發展署最新官方學科 605 題題庫解析、AI 4 階認知鷹架思考破題與術科五大題組沙盒分步實作教學。\",\n          \"provider\": {\n            \"@type\": \"EducationalOrganization\",\n            \"name\": \"碼上學 (CODE TO KNOW)\",\n            \"sameAs\": \"https://code-to-know.com/\"\n          },\n          \"educationalLevel\": \"Beginner / Technician Level C\",\n          \"inLanguage\": \"zh-TW\",\n          \"isAccessibleForFree\": true\n        }\n      ]\n    }\n    \n\n    \n    \n    \n    \n  :root {\r\n  /* ==========================================================================\r\n     1. 品牌原創核心色彩 (Brand Core Colors)\r\n     ========================================================================== */\r\n  --color-brand-ivory: #F5F2EA;       /* 暖象牙白 (主要背景基底、明亮呼吸層) */\r\n  --color-brand-deep-slate: #526B7B;  /* 深霧藍灰 (品牌結構主色、主按鈕、權威定位) */\r\n  --color-brand-slate: #8FA9B8;       /* 柔霧藍 (次要元件、引導圖形、資訊輔助) */\r\n  --color-brand-ice-slate: #D9E2EA;   /* 淺藍灰 (容器邊框、卡片底色、柔和分隔線) */\r\n  --color-brand-sand: #D9D2C4;        /* 自然米灰 (次級中性層、輔助襯底) */\r\n  --color-brand-pink: #E8DCD8;        /* 柔霧裸粉 (極少量溫潤點綴、進階成就光影) */\r\n  --color-brand-gold: #BDA77E;        /* 香檳金 (主要用於深色底高對比文字 5.48:1、微光裝飾、邊框) */\r\n  --color-brand-gold-hover: #A8936B;  /* 香檳金深色懸停態 */\r\n  --color-brand-gold-dark: #8D7243;   /* 深香檳金 (純白底大字對比 4.54:1) */\r\n  --color-brand-gold-text: #7C663D;   /* 高對比香檳金文字色 (純白底 5.49:1、暖象牙底 4.91:1，全站淺色底正文標準) */\r\n  --color-brand-charcoal: #26343D;    /* 深石墨灰 (主要標題、最高對比正文、深色底色) */\r\n\r\n  /* 擴充自然和諧輔助色 (Nature & Academic Accents) */\r\n  --color-brand-sage: #5A7D6C;        /* 鼠尾草綠 (學術成長、通過狀態、安全感) */\r\n  --color-brand-sage-light: #EBF2EE;  /* 鼠尾草綠淺底 (標籤背景、成功提示底色) */\r\n  --color-brand-oat: #EBE5D8;         /* 燕麥色 (卡片次級底色、區塊背景柔化) */\r\n  --color-brand-cream: #FAF8F2;       /* 奶油白 (極致溫暖閱讀卡片底色) */\r\n\r\n  /* ==========================================================================\r\n     2. 語意化表面與回饋色 (Semantic Surfaces & Feedback)\r\n     ========================================================================== */\r\n  --surface-base: var(--color-brand-ivory);\r\n  --surface-raised: #FFFFFF;\r\n  --surface-sunken: #EFECE3;\r\n  --surface-overlay: rgba(245, 242, 234, 0.85);\r\n  --surface-glass: rgba(255, 255, 255, 0.72);\r\n  --surface-glass-border: rgba(255, 255, 255, 0.55);\r\n\r\n  /* 文字階層 */\r\n  --text-primary: var(--color-brand-charcoal);\r\n  --text-secondary: var(--color-brand-deep-slate);\r\n  --text-muted: #6C7F8C;\r\n  --text-disabled: #A5B3BC;\r\n  --text-inverted: var(--color-brand-ivory);\r\n  --text-gold: var(--color-brand-gold-text);\r\n\r\n  /* 邊框系統 */\r\n  --border-subtle: rgba(82, 107, 123, 0.12);\r\n  --border-default: var(--color-brand-ice-slate);\r\n  --border-strong: var(--color-brand-slate);\r\n  --border-gold: var(--color-brand-gold);\r\n\r\n  /* 系統回饋狀態 */\r\n  --status-success: #3E7B62;\r\n  --status-success-bg: #EAF3EF;\r\n  --status-warning: #B38634;\r\n  --status-warning-bg: #FAF5EB;\r\n  --status-error: #A24B46;\r\n  --status-error-bg: #F8EFEF;\r\n  --status-info: var(--color-brand-deep-slate);\r\n  --status-info-bg: #EDF3F7;\r\n\r\n  /* 焦點指示系統 (Focus Ring System - WCAG 2.1 SC 1.4.11 >= 3.0:1) */\r\n  --focus-ring-color: var(--color-brand-deep-slate);         /* 淺色基底焦點環：深霧藍灰 (#526B7B)，純白底對比 5.49:1，暖象牙底 4.91:1 */\r\n  --focus-ring-color-dark: var(--color-brand-gold);          /* 深色容器焦點環：香檳金 (#BDA77E)，深石墨底對比 5.48:1 */\r\n  --focus-ring-width: 2px;\r\n  --focus-ring-offset: 2px;\r\n  --focus-ring: 2px solid var(--focus-ring-color);\r\n  --focus-ring-dark: 2px solid var(--focus-ring-color-dark);\r\n  --focus-ring-shadow: 0 0 0 3px rgba(82, 107, 123, 0.2);\r\n\r\n  /* ==========================================================================\r\n     3. 排版與字體系統 (Typography System)\r\n     ========================================================================== */\r\n  --font-sans-tc: \"Noto Sans TC\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\r\n  --font-sans-en: \"Inter\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\r\n  --font-mono: \"JetBrains Mono\", \"Fira Code\", Consolas, monospace;\r\n\r\n  --font-size-xs: 0.75rem;     /* 12px */\r\n  --font-size-sm: 0.875rem;    /* 14px */\r\n  --font-size-base: 1rem;      /* 16px */\r\n  --font-size-md: 1.125rem;    /* 18px */\r\n  --font-size-lg: 1.25rem;     /* 20px */\r\n  --font-size-xl: 1.5rem;      /* 24px */\r\n  --font-size-2xl: 2rem;       /* 32px */\r\n  --font-size-3xl: 2.75rem;    /* 44px */\r\n  --font-size-display: 3.75rem;/* 60px */\r\n\r\n  --font-weight-regular: 400;\r\n  --font-weight-medium: 500;\r\n  --font-weight-semibold: 600;\r\n  --font-weight-bold: 700;\r\n\r\n  --line-height-tight: 1.15;\r\n  --line-height-snug: 1.35;\r\n  --line-height-normal: 1.6;\r\n  --line-height-relaxed: 1.8;\r\n\r\n  --letter-spacing-tight: -0.025em;\r\n  --letter-spacing-normal: 0em;\r\n  --letter-spacing-wide: 0.05em;\r\n  --letter-spacing-caps: 0.12em;\r\n\r\n  /* ==========================================================================\r\n     4. 間距系統 (Spacing Scale)\r\n     ========================================================================== */\r\n  --space-1: 0.25rem;   /* 4px */\r\n  --space-2: 0.5rem;    /* 8px */\r\n  --space-3: 0.75rem;   /* 12px */\r\n  --space-4: 1rem;      /* 16px */\r\n  --space-5: 1.25rem;   /* 20px */\r\n  --space-6: 1.5rem;    /* 24px */\r\n  --space-8: 2rem;      /* 32px */\r\n  --space-10: 2.5rem;   /* 40px */\r\n  --space-12: 3rem;     /* 48px */\r\n  --space-16: 4rem;     /* 64px */\r\n  --space-20: 5rem;     /* 80px */\r\n  --space-24: 6rem;     /* 96px */\r\n  --space-32: 8rem;     /* 128px */\r\n\r\n  /* ==========================================================================\r\n     5. 圓角系統 (Border Radius)\r\n     ========================================================================== */\r\n  --radius-xs: 4px;\r\n  --radius-sm: 6px;\r\n  --radius-md: 10px;\r\n  --radius-lg: 16px;\r\n  --radius-xl: 24px;\r\n  --radius-full: 9999px;\r\n\r\n  /* ==========================================================================\r\n     6. 陰影系統 (Shadows)\r\n     ========================================================================== */\r\n  --shadow-subtle: 0 1px 2px rgba(38, 52, 61, 0.04);\r\n  --shadow-sm: 0 2px 4px rgba(38, 52, 61, 0.05), 0 1px 2px rgba(38, 52, 61, 0.03);\r\n  --shadow-md: 0 4px 12px rgba(38, 52, 61, 0.06), 0 2px 4px rgba(38, 52, 61, 0.03);\r\n  --shadow-lg: 0 12px 28px rgba(38, 52, 61, 0.08), 0 4px 10px rgba(38, 52, 61, 0.04);\r\n  --shadow-xl: 0 24px 48px -12px rgba(38, 52, 61, 0.14);\r\n  --shadow-gold-spark: 0 0 24px rgba(189, 167, 126, 0.35);\r\n\r\n  /* ==========================================================================\r\n     7. 版面與容器 (Layout & Grid)\r\n     ========================================================================== */\r\n  --container-max-sm: 640px;\r\n  --container-max-md: 960px;\r\n  --container-max-lg: 1200px;\r\n  --container-max-xl: 1440px;\r\n  --gutter-desktop: var(--space-8);\r\n  --gutter-mobile: var(--space-4);\r\n\r\n  /* ==========================================================================\r\n     8. 動態過渡系統 (Motion Tokens - Dynamic Experience v0.1)\r\n     ========================================================================== */\r\n  --dur-instant: 100ms;\r\n  --dur-fast: 160ms;\r\n  --dur-base: 240ms;\r\n  --dur-slow: 400ms;\r\n  --dur-slower: 640ms;\r\n\r\n  --ease-standard: cubic-bezier(0.2, 0, 0, 1);\r\n  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);\r\n  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);\r\n  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);\r\n\r\n  --motion-displacement-sm: 8px;\r\n  --motion-displacement-md: 16px;\r\n  --motion-displacement-lg: 24px;\r\n  --motion-scale-press: 0.97;\r\n  --motion-scale-modal-enter: 0.96;\r\n\r\n  /* Legacy aliases for backward compatibility */\r\n  --duration-fast: var(--dur-fast);\r\n  --duration-normal: var(--dur-base);\r\n  --duration-slow: var(--dur-slow);\r\n  --duration-page: var(--dur-slower);\r\n\r\n  --ease-in-out: var(--ease-standard);\r\n  --ease-out: var(--ease-enter);\r\n\r\n  /* Component and semantic compatibility aliases */\r\n  --font-sans: var(--font-sans-tc), var(--font-sans-en);\r\n  --color-brand-champagne-gold: var(--color-brand-gold);\r\n  --color-brand-muted-blue: var(--color-brand-slate);\r\n  --color-brand-muted-slate: var(--color-brand-slate);\r\n  --shadow-elevated: var(--shadow-md);\r\n  --surface-subtle: var(--surface-sunken);\r\n  --text-tertiary: var(--text-muted);\r\n  --transition-fast: all var(--dur-fast) var(--ease-standard);\r\n  --navbar-height: 72px;\r\n  --color-bg-ivory: var(--color-brand-ivory);\r\n  --color-text-muted: var(--text-muted);\r\n  --color-text-secondary: var(--text-secondary);\r\n\r\n  /* ==========================================================================\r\n     9. 響應式斷點 (Breakpoints)\r\n     ========================================================================== */\r\n  --breakpoint-mobile-max: 639px;\r\n  --breakpoint-tablet-min: 640px;\r\n  --breakpoint-tablet-max: 1023px;\r\n  --breakpoint-desktop-min: 1024px;\r\n  --breakpoint-wide-min: 1440px;\r\n\r\n  /* ==========================================================================\r\n     10. Z-Index 分層\r\n     ========================================================================== */\r\n  --z-index-base: 1;\r\n  --z-index-raised: 10;\r\n  --z-index-nav: 50;\r\n  --z-index-drawer: 80;\r\n  --z-index-backdrop: 90;\r\n  --z-index-modal: 100;\r\n  --z-index-popover: 110;\r\n  --z-index-toast: 120;\r\n  --z-index-tooltip: 130;\r\n}\r\n*, *::before, *::after {\r\n  box-sizing: border-box;\r\n  margin: 0;\r\n  padding: 0;\r\n}\r\n\r\nhtml {\r\n  scroll-behavior: smooth;\r\n  font-size: 16px;\r\n  -webkit-text-size-adjust: 100%;\r\n}\r\n\r\nhtml, body {\r\n  overflow-x: clip;\r\n}\r\n\r\nbody {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  background-color: var(--surface-base);\r\n  color: var(--text-primary);\r\n  line-height: var(--line-height-normal);\r\n  -webkit-font-smoothing: antialiased;\r\n  -moz-osx-font-smoothing: grayscale;\r\n}\r\n\r\n::selection {\r\n  background-color: var(--color-brand-ice-slate);\r\n  color: var(--color-brand-charcoal);\r\n}\r\n\r\na {\r\n  color: inherit;\r\n  text-decoration: none;\r\n  transition: color var(--duration-fast) var(--ease-out);\r\n}\r\n\r\nbutton {\r\n  font-family: inherit;\r\n  border: none;\r\n  background: none;\r\n  cursor: pointer;\r\n}\r\n\r\nimg, svg {\r\n  display: block;\r\n  max-width: 100%;\r\n}\r\n\r\n:focus-visible {\r\n  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-brand-deep-slate));\r\n  outline-offset: var(--focus-ring-offset, 2px);\r\n}\r\n\r\n/* Accessibility: Reduced motion */\r\n@media (prefers-reduced-motion: reduce) {\r\n  *, *::before, *::after {\r\n    animation-duration: 0.01ms !important;\r\n    animation-iteration-count: 1 !important;\r\n    transition-duration: 0.01ms !important;\r\n    scroll-behavior: auto !important;\r\n  }\r\n}\r\n/* ==========================================================================\r\n   Container & Layout\r\n   ========================================================================== */\r\n.container {\r\n  width: 100%;\r\n  max-width: var(--container-max-lg);\r\n  margin-left: auto;\r\n  margin-right: auto;\r\n  padding-left: var(--gutter-desktop);\r\n  padding-right: var(--gutter-desktop);\r\n}\r\n\r\n.section-padding {\r\n  padding-top: var(--space-24);\r\n  padding-bottom: var(--space-24);\r\n}\r\n\r\n@media (min-width: 640px) and (max-width: 1023px) {\r\n  .container {\r\n    padding-left: 24px;\r\n    padding-right: 24px;\r\n  }\r\n}\r\n\r\n@media (max-width: 639px) {\r\n  .container {\r\n    padding-left: var(--gutter-mobile);\r\n    padding-right: var(--gutter-mobile);\r\n  }\r\n  .section-padding {\r\n    padding-top: var(--space-16);\r\n    padding-bottom: var(--space-16);\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Typography Classes\r\n   ========================================================================== */\r\n.text-display {\r\n  font-family: var(--font-sans-en), var(--font-sans-tc);\r\n  font-size: var(--font-size-display);\r\n  font-weight: var(--font-weight-bold);\r\n  line-height: var(--line-height-tight);\r\n  letter-spacing: var(--letter-spacing-tight);\r\n  color: var(--text-primary);\r\n}\r\n\r\n.text-h1 {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-3xl);\r\n  font-weight: var(--font-weight-bold);\r\n  line-height: var(--line-height-snug);\r\n  letter-spacing: var(--letter-spacing-tight);\r\n  color: var(--text-primary);\r\n}\r\n\r\n.text-h2 {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-2xl);\r\n  font-weight: var(--font-weight-semibold);\r\n  line-height: var(--line-height-snug);\r\n  color: var(--text-primary);\r\n}\r\n\r\n.text-h3 {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-xl);\r\n  font-weight: var(--font-weight-semibold);\r\n  line-height: var(--line-height-snug);\r\n  color: var(--text-primary);\r\n}\r\n\r\n.text-body {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-base);\r\n  font-weight: var(--font-weight-regular);\r\n  line-height: var(--line-height-normal);\r\n  color: var(--text-secondary);\r\n}\r\n\r\n.text-caption {\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-xs);\r\n  font-weight: var(--font-weight-medium);\r\n  letter-spacing: 0.02em;\r\n  color: var(--text-muted);\r\n}\r\n\r\n/* ==========================================================================\r\n   Buttons\r\n   ========================================================================== */\r\n.btn {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  gap: var(--space-2);\r\n  height: 40px;\r\n  padding: 0 var(--space-4);\r\n  font-family: var(--font-sans-tc), var(--font-sans-en);\r\n  font-size: var(--font-size-sm);\r\n  font-weight: var(--font-weight-medium);\r\n  border-radius: var(--radius-sm);\r\n  border: 1px solid transparent;\r\n  cursor: pointer;\r\n  transition: transform var(--dur-fast) var(--ease-standard),\r\n              background-color var(--dur-fast) var(--ease-standard),\r\n              border-color var(--dur-fast) var(--ease-standard),\r\n              color var(--dur-fast) var(--ease-standard),\r\n              box-shadow var(--dur-fast) var(--ease-standard);\r\n  text-decoration: none;\r\n  white-space: nowrap;\r\n}\r\n\r\n.btn-sm {\r\n  height: 32px;\r\n  padding: 0 var(--space-3);\r\n  font-size: var(--font-size-xs);\r\n}\r\n\r\n.btn-lg {\r\n  height: 48px;\r\n  padding: 0 var(--space-6);\r\n  font-size: var(--font-size-base);\r\n}\r\n\r\n/* 觸控與行動端無障礙點擊區強化 (Touch Target 44x44px Compliance) */\r\n@media (pointer: coarse), (max-width: 639px) {\r\n  .btn:not(.btn-sm) {\r\n    min-height: 44px;\r\n  }\r\n  .btn-sm {\r\n    position: relative;\r\n  }\r\n  .btn-sm::after {\r\n    content: '';\r\n    position: absolute;\r\n    top: 50%;\r\n    left: 50%;\r\n    transform: translate(-50%, -50%);\r\n    min-width: 44px;\r\n    min-height: 44px;\r\n    width: 100%;\r\n    height: 100%;\r\n  }\r\n}\r\n\r\n.btn-primary {\r\n  background-color: var(--color-brand-deep-slate);\r\n  color: var(--color-brand-ivory);\r\n  box-shadow: var(--shadow-subtle);\r\n}\r\n\r\n.btn-primary:hover {\r\n  background-color: #445A68;\r\n  transform: translateY(-1px);\r\n  box-shadow: var(--shadow-sm);\r\n}\r\n\r\n.btn-primary:active,\r\n.btn:active {\r\n  transform: scale(var(--motion-scale-press, 0.97)) translateY(0) !important;\r\n  transition-duration: var(--dur-instant, 100ms) !important;\r\n}\r\n\r\n.btn-secondary {\r\n  background-color: var(--color-brand-ice-slate);\r\n  color: var(--color-brand-charcoal);\r\n  border-color: rgba(82, 107, 123, 0.15);\r\n}\r\n\r\n.btn-secondary:hover {\r\n  background-color: #CBD7E2;\r\n  transform: translateY(-1px);\r\n}\r\n\r\n.btn-outline {\r\n  background-color: transparent;\r\n  color: var(--color-brand-charcoal);\r\n  border-color: var(--color-brand-slate);\r\n}\r\n\r\n.btn-outline:hover {\r\n  border-color: var(--color-brand-deep-slate);\r\n  background-color: rgba(217, 226, 234, 0.4);\r\n}\r\n\r\n.btn-gold {\r\n  background-color: var(--color-brand-gold);\r\n  color: var(--color-brand-charcoal);\r\n  box-shadow: 0 2px 8px rgba(189, 167, 126, 0.25);\r\n}\r\n\r\n.btn-gold:hover {\r\n  background-color: #AD966E;\r\n  color: var(--color-brand-charcoal);\r\n  box-shadow: var(--shadow-gold-spark);\r\n  transform: translateY(-1px);\r\n}\r\n\r\n.btn-ghost {\r\n  background-color: transparent;\r\n  color: var(--color-brand-deep-slate);\r\n}\r\n\r\n.btn-ghost:hover {\r\n  background-color: rgba(82, 107, 123, 0.08);\r\n  color: var(--color-brand-charcoal);\r\n}\r\n\r\n/* ==========================================================================\r\n   Cards & Panels\r\n   ========================================================================== */\r\n.card {\r\n  background-color: var(--surface-raised);\r\n  border: 1px solid var(--border-default);\r\n  border-radius: var(--radius-md);\r\n  padding: var(--space-6);\r\n  box-shadow: var(--shadow-subtle);\r\n  transition: transform var(--dur-base) var(--ease-standard),\r\n              box-shadow var(--dur-base) var(--ease-standard),\r\n              border-color var(--dur-base) var(--ease-standard),\r\n              background-color var(--dur-base) var(--ease-standard);\r\n}\r\n\r\n.card-interactive {\r\n  cursor: pointer;\r\n}\r\n\r\n.card-interactive:hover {\r\n  border-color: var(--color-brand-slate);\r\n  transform: translateY(-3px);\r\n  box-shadow: var(--shadow-md);\r\n}\r\n\r\n.card-interactive:active {\r\n  transform: translateY(-1px) scale(0.99);\r\n  transition-duration: var(--dur-instant, 100ms);\r\n}\r\n\r\n/* Glassmorphism */\r\n.glass-nav {\r\n  position: sticky;\r\n  top: 0;\r\n  z-index: var(--z-index-nav);\r\n  height: 72px;\r\n  background-color: rgba(245, 242, 234, 0.85);\r\n  transition: background-color var(--duration-normal) var(--ease-out),\r\n              box-shadow var(--duration-normal) var(--ease-out);\r\n}\r\n\r\n@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {\r\n  .glass-nav {\r\n    backdrop-filter: blur(14px) saturate(160%);\r\n    -webkit-backdrop-filter: blur(14px) saturate(160%);\r\n    background-color: rgba(245, 242, 234, 0.82);\r\n  }\r\n}\r\n\r\n.glass-nav.scrolled {\r\n  background-color: rgba(245, 242, 234, 0.94);\r\n  box-shadow: 0 2px 12px rgba(38, 52, 61, 0.06);\r\n  border-bottom: 1px solid rgba(82, 107, 123, 0.08);\r\n}\r\n\r\n.glass-card {\r\n  background-color: rgba(255, 255, 255, 0.85);\r\n  border: 1px solid rgba(255, 255, 255, 0.6);\r\n  border-radius: var(--radius-lg);\r\n  box-shadow: var(--shadow-md);\r\n}\r\n\r\n@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {\r\n  .glass-card {\r\n    background-color: rgba(255, 255, 255, 0.72);\r\n    backdrop-filter: blur(12px) saturate(150%);\r\n    -webkit-backdrop-filter: blur(12px) saturate(150%);\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Badges & Tags\r\n   ========================================================================== */\r\n.badge {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  gap: var(--space-1);\r\n  height: 22px;\r\n  padding: 0 var(--space-2);\r\n  border-radius: var(--radius-full);\r\n  font-size: var(--font-size-xs);\r\n  font-weight: var(--font-weight-semibold);\r\n  letter-spacing: 0.04em;\r\n  white-space: nowrap;\r\n}\r\n\r\n.badge-gold {\r\n  background-color: rgba(189, 167, 126, 0.16);\r\n  color: var(--color-brand-gold-text);\r\n  border: 1px solid rgba(189, 167, 126, 0.3);\r\n}\r\n\r\n.badge-neutral {\r\n  background-color: var(--color-brand-ice-slate);\r\n  color: var(--color-brand-deep-slate);\r\n}\r\n\r\n.badge-slate {\r\n  background-color: var(--color-brand-ice-slate);\r\n  color: var(--color-brand-deep-slate);\r\n  border: 1px solid rgba(74, 96, 112, 0.15);\r\n}\r\n\r\n.badge-coming-soon {\r\n  background-color: rgba(143, 169, 184, 0.16);\r\n  color: var(--color-brand-deep-slate);\r\n  border: 1px solid rgba(143, 169, 184, 0.35);\r\n  font-family: var(--font-mono);\r\n  font-size: 11px;\r\n  font-weight: 700;\r\n  letter-spacing: 0.06em;\r\n}\r\n\r\n.badge-success {\r\n  background-color: var(--status-success-bg);\r\n  color: var(--status-success);\r\n}\r\n\r\n/* ==========================================================================\r\n   Animation: Scroll Fade-In Observer\r\n   ========================================================================== */\r\n.fade-in-section {\r\n  opacity: 0;\r\n  transform: translateY(20px);\r\n  transition: opacity var(--duration-page) var(--ease-out),\r\n              transform var(--duration-page) var(--ease-out);\r\n  will-change: opacity, transform;\r\n}\r\n\r\n.fade-in-section.is-visible {\r\n  opacity: 1;\r\n  transform: translateY(0);\r\n}\r\n\r\n/* Mobile full-width touch button */\r\n@media (max-width: 639px) {\r\n  .btn-mobile-full {\r\n    width: 100%;\r\n    min-height: 44px;\r\n    height: 48px;\r\n    font-size: var(--font-size-base);\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Filter Pills & Search Inputs\r\n   ========================================================================== */\r\n.filter-pill {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  padding: 8px 16px;\r\n  border-radius: var(--radius-full);\r\n  font-size: var(--font-size-sm);\r\n  font-weight: 500;\r\n  background-color: #FFFFFF;\r\n  color: var(--text-secondary);\r\n  border: 1px solid var(--border-default);\r\n  cursor: pointer;\r\n  transition: border-color var(--duration-fast) var(--ease-out),\r\n              background-color var(--duration-fast) var(--ease-out),\r\n              color var(--duration-fast) var(--ease-out),\r\n              box-shadow var(--duration-fast) var(--ease-out);\r\n}\r\n\r\n.filter-pill:hover {\r\n  border-color: var(--color-brand-slate);\r\n  background-color: var(--color-brand-ice-slate);\r\n}\r\n\r\n.filter-pill.active {\r\n  background-color: var(--color-brand-deep-slate);\r\n  color: var(--color-brand-ivory);\r\n  border-color: var(--color-brand-deep-slate);\r\n  box-shadow: var(--shadow-sm);\r\n}\r\n\r\n.search-input-wrap {\r\n  position: relative;\r\n  display: flex;\r\n  align-items: center;\r\n  width: 100%;\r\n}\r\n\r\n.search-input-wrap input {\r\n  width: 100%;\r\n  height: 44px;\r\n  padding: 0 16px 0 42px;\r\n  border-radius: var(--radius-md);\r\n  border: 1px solid var(--border-default);\r\n  background-color: #FFFFFF;\r\n  color: var(--text-primary);\r\n  font-size: 14px;\r\n  outline: none;\r\n  transition: border-color var(--duration-fast) var(--ease-out),\r\n              box-shadow var(--duration-fast) var(--ease-out);\r\n}\r\n\r\n.search-input-wrap input:focus {\r\n  border-color: var(--color-brand-deep-slate);\r\n  box-shadow: 0 0 0 3px rgba(82, 107, 123, 0.12);\r\n}\r\n\r\n.search-input-wrap svg {\r\n  position: absolute;\r\n  left: 14px;\r\n  pointer-events: none;\r\n}\r\n\r\n/* ==========================================================================\r\n   Progress Bar & Breadcrumb\r\n   ========================================================================== */\r\n.progress-track {\r\n  width: 100%;\r\n  height: 6px;\r\n  background-color: var(--surface-sunken);\r\n  border-radius: var(--radius-full);\r\n  overflow: hidden;\r\n}\r\n\r\n.progress-bar {\r\n  height: 100%;\r\n  background: linear-gradient(90deg, var(--color-brand-deep-slate), var(--color-brand-gold));\r\n  border-radius: var(--radius-full);\r\n  transition: width var(--duration-normal) var(--ease-out);\r\n}\r\n\r\n.breadcrumb-nav {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: var(--space-2);\r\n  font-size: var(--font-size-xs);\r\n  color: var(--text-muted);\r\n  margin-bottom: var(--space-3);\r\n  flex-wrap: wrap;\r\n}\r\n\r\n.breadcrumb-nav a {\r\n  color: var(--text-muted);\r\n  text-decoration: none;\r\n}\r\n\r\n.breadcrumb-nav a:hover {\r\n  color: var(--color-brand-deep-slate);\r\n  text-decoration: underline;\r\n}\r\n\r\n/* ==========================================================================\r\n   Demo Data Notice Banner\r\n   ========================================================================== */\r\n.demo-banner {\r\n  display: flex;\r\n  align-items: center;\r\n  justify-content: space-between;\r\n  padding: 12px 18px;\r\n  background-color: rgba(189, 167, 126, 0.15);\r\n  border: 1px solid rgba(189, 167, 126, 0.35);\r\n  border-radius: var(--radius-md);\r\n  margin-bottom: var(--space-8);\r\n  font-size: 13px;\r\n  color: var(--color-brand-gold-text);\r\n  line-height: 1.5;\r\n  flex-wrap: wrap;\r\n  gap: 8px;\r\n}\r\n\r\n/* ==========================================================================\r\n   Certification Card & Grid\r\n   ========================================================================== */\r\n.cert-grid {\r\n  display: grid;\r\n  grid-template-columns: repeat(3, 1fr);\r\n  gap: var(--space-6);\r\n  margin-top: var(--space-6);\r\n}\r\n\r\n@media (max-width: 1024px) {\r\n  .cert-grid {\r\n    grid-template-columns: repeat(2, 1fr);\r\n  }\r\n}\r\n\r\n@media (max-width: 640px) {\r\n  .cert-grid {\r\n    grid-template-columns: 1fr;\r\n  }\r\n}\r\n\r\n.cert-card {\r\n  background-color: #FFFFFF;\r\n  border: 1px solid var(--border-default);\r\n  border-radius: var(--radius-lg);\r\n  padding: var(--space-6);\r\n  display: flex;\r\n  flex-direction: column;\r\n  justify-content: space-between;\r\n  transition: transform var(--duration-normal) var(--ease-out),\r\n              border-color var(--duration-normal) var(--ease-out),\r\n              box-shadow var(--duration-normal) var(--ease-out);\r\n  position: relative;\r\n  overflow: hidden;\r\n}\r\n\r\n.cert-card:hover {\r\n  transform: translateY(-3px);\r\n  border-color: var(--color-brand-slate);\r\n  box-shadow: var(--shadow-md);\r\n}\r\n\r\n.cert-card.featured::before {\r\n  content: '';\r\n  position: absolute;\r\n  top: 0;\r\n  left: 0;\r\n  right: 0;\r\n  height: 3px;\r\n  background: linear-gradient(90deg, var(--color-brand-deep-slate), var(--color-brand-gold));\r\n}\r\n\r\n.cert-stats-box {\r\n  display: grid;\r\n  grid-template-columns: 1fr 1fr;\r\n  gap: var(--space-3);\r\n  padding: var(--space-3) var(--space-4);\r\n  background-color: var(--surface-sunken);\r\n  border-radius: var(--radius-sm);\r\n  margin: var(--space-4) 0;\r\n  font-size: var(--font-size-xs);\r\n}\r\n\r\n.cert-card.is-coming-soon {\r\n  border-color: var(--border-default);\r\n  background-color: #FFFFFF;\r\n}\r\n\r\n.cert-planned-box {\r\n  background-color: var(--surface-sunken);\r\n  border: 1px dashed var(--border-strong);\r\n  border-radius: var(--radius-sm);\r\n  padding: 12px 14px;\r\n  margin: 14px 0 16px 0;\r\n}\r\n\r\n.cert-planned-title {\r\n  font-size: 11px;\r\n  font-weight: 700;\r\n  color: var(--color-brand-deep-slate);\r\n  margin-bottom: 6px;\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 5px;\r\n  letter-spacing: 0.02em;\r\n}\r\n\r\n.cert-planned-list {\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 5px;\r\n  margin: 0;\r\n  padding: 0;\r\n  list-style: none;\r\n}\r\n\r\n.cert-planned-item {\r\n  font-size: 12px;\r\n  color: var(--text-secondary);\r\n  line-height: 1.45;\r\n  display: flex;\r\n  align-items: flex-start;\r\n  gap: 6px;\r\n}\r\n\r\n/* ==========================================================================\r\n   Responsive Dashboard & Workspace Grids\r\n   ========================================================================== */\r\n.practical-detail-grid {\r\n  display: grid;\r\n  grid-template-columns: 1.2fr 0.8fr;\r\n  gap: 24px;\r\n  align-items: start;\r\n}\r\n\r\n.stats-row {\r\n  display: grid;\r\n  grid-template-columns: repeat(4, 1fr);\r\n  gap: 16px;\r\n  margin-bottom: 28px;\r\n}\r\n\r\n.btn-nowrap {\r\n  white-space: nowrap;\r\n}\r\n\r\n.editor-dual-grid {\r\n  display: grid;\r\n  grid-template-columns: 1fr 1fr;\r\n  height: 620px;\r\n  border: 1px solid var(--border-default);\r\n  border-bottom-left-radius: var(--radius-md);\r\n  border-bottom-right-radius: var(--radius-md);\r\n  overflow: hidden;\r\n  background-color: #FFFFFF;\r\n}\r\n\r\n.editor-mobile-switcher {\r\n  display: none;\r\n}\r\n\r\n@media (max-width: 1023px) {\r\n  .student-grid,\r\n  .teacher-grid,\r\n  .exam-grid,\r\n  .theory-grid,\r\n  .practical-detail-grid,\r\n  .coach-grid {\r\n    grid-template-columns: 1fr !important;\r\n  }\r\n}\r\n\r\n@media (max-width: 767px) {\r\n  .footer-grid {\r\n    grid-template-columns: 1fr !important;\r\n    gap: 24px !important;\r\n  }\r\n\r\n  .stats-row {\r\n    grid-template-columns: repeat(2, 1fr) !important;\r\n    gap: 12px;\r\n  }\r\n\r\n  .editor-dual-grid {\r\n    grid-template-columns: 1fr !important;\r\n    height: auto !important;\r\n    min-height: 520px;\r\n  }\r\n\r\n  .editor-mobile-switcher {\r\n    display: flex !important;\r\n  }\r\n\r\n  .editor-dual-grid.show-editor-only .editor-pane-preview {\r\n    display: none !important;\r\n  }\r\n\r\n  .editor-dual-grid.show-preview-only .editor-pane-code {\r\n    display: none !important;\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Interactive Cards & Focus States (web-design-guidelines)\r\n   ========================================================================== */\r\n.card {\r\n  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;\r\n}\r\n\r\n.interactive-card:hover {\r\n  transform: translateY(-2px);\r\n  box-shadow: var(--shadow-elevated, var(--shadow-md, 0 4px 12px rgba(38, 52, 61, 0.06)));\r\n  border-color: var(--color-brand-muted-slate, var(--color-brand-slate, #8FA9B8));\r\n}\r\n\r\n.btn:focus-visible,\r\n.filter-pill:focus-visible,\r\n.interactive-card:focus-visible,\r\na:focus-visible,\r\nbutton:focus-visible,\r\ninput:focus-visible,\r\nselect:focus-visible,\r\ntextarea:focus-visible {\r\n  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-brand-deep-slate)) !important;\r\n  outline-offset: var(--focus-ring-offset, 2px) !important;\r\n}\r\n\r\n.footer-dark :focus-visible,\r\n[data-theme=\"dark\"] :focus-visible,\r\n.dark-surface :focus-visible {\r\n  outline-color: var(--focus-ring-color-dark, var(--color-brand-gold)) !important;\r\n}\r\n\r\n/* ==========================================================================\r\n   Micro-interactions, Tactile Buttons & Dynamic Experience (Tokens Driven)\r\n   ========================================================================== */\r\n.btn {\r\n  transition: transform var(--dur-fast) var(--ease-standard),\r\n              background-color var(--dur-fast) var(--ease-standard),\r\n              border-color var(--dur-fast) var(--ease-standard),\r\n              box-shadow var(--dur-fast) var(--ease-standard);\r\n}\r\n\r\n.btn:hover:not(:disabled) {\r\n  transform: translateY(-1px);\r\n}\r\n\r\n.btn:active:not(:disabled),\r\nbutton:active:not(:disabled) {\r\n  transform: scale(var(--motion-scale-press));\r\n  transition: transform 50ms ease-out;\r\n}\r\n\r\n.btn:disabled,\r\nbutton:disabled {\r\n  transform: none !important;\r\n  cursor: not-allowed;\r\n  opacity: 0.6;\r\n}\r\n\r\n/* Card hover dynamics */\r\n.card,\r\n.interactive-card {\r\n  transition: transform var(--dur-base) var(--ease-standard),\r\n              box-shadow var(--dur-base) var(--ease-standard),\r\n              border-color var(--dur-base) var(--ease-standard);\r\n}\r\n\r\n@media (hover: hover) and (pointer: fine) {\r\n  .interactive-card:hover {\r\n    transform: translateY(-4px);\r\n    box-shadow: var(--shadow-lg);\r\n    border-color: var(--color-brand-slate);\r\n  }\r\n}\r\n\r\n.interactive-card:active {\r\n  transform: translateY(-1px) scale(0.99);\r\n  transition: transform 50ms ease-out;\r\n}\r\n\r\n/* Modal and Drawer transition classes */\r\n.modal-overlay {\r\n  animation: modalOverlayFadeIn var(--dur-base) var(--ease-enter) forwards;\r\n}\r\n\r\n.modal-content {\r\n  animation: modalScaleUp var(--dur-base) var(--ease-spring) forwards;\r\n}\r\n\r\n@keyframes modalOverlayFadeIn {\r\n  from { opacity: 0; backdrop-filter: blur(0px); }\r\n  to { opacity: 1; backdrop-filter: blur(4px); }\r\n}\r\n\r\n@keyframes modalScaleUp {\r\n  from {\r\n    opacity: 0;\r\n    transform: scale(var(--motion-scale-modal-enter)) translateY(var(--motion-displacement-sm));\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: scale(1) translateY(0);\r\n  }\r\n}\r\n\r\n/* Mobile bottom sheet modal dynamics */\r\n@media (max-width: 639px) {\r\n  .modal-bottom-sheet {\r\n    align-self: flex-end !important;\r\n    border-bottom-left-radius: 0 !important;\r\n    border-bottom-right-radius: 0 !important;\r\n    animation: modalSlideUp var(--dur-base) var(--ease-enter) forwards !important;\r\n  }\r\n}\r\n\r\n@keyframes modalSlideUp {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(100%);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n\r\n/* Form input focus transitions */\r\ninput, select, textarea {\r\n  transition: border-color var(--dur-fast) var(--ease-standard),\r\n              box-shadow var(--dur-fast) var(--ease-standard);\r\n}\r\n\r\ninput:focus, select:focus, textarea:focus {\r\n  border-color: var(--focus-ring-color, var(--color-brand-deep-slate)) !important;\r\n  box-shadow: var(--focus-ring-shadow, 0 0 0 3px rgba(82, 107, 123, 0.2)) !important;\r\n}\r\n\r\n/* Toast message transition */\r\n.toast-container {\r\n  position: fixed;\r\n  bottom: 24px;\r\n  right: 24px;\r\n  z-index: var(--z-index-toast);\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 12px;\r\n  pointer-events: none;\r\n}\r\n\r\n.toast-item {\r\n  pointer-events: auto;\r\n  animation: toastSlideIn var(--dur-base) var(--ease-enter) forwards;\r\n  box-shadow: var(--shadow-lg);\r\n  border-radius: var(--radius-md);\r\n  padding: 12px 18px;\r\n  background: var(--surface-raised);\r\n  border: 1px solid var(--border-default);\r\n}\r\n\r\n@keyframes toastSlideIn {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(var(--motion-displacement-md)) scale(0.96);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0) scale(1);\r\n  }\r\n}\r\n\r\n/* Section scroll reveal */\r\n.fade-in-section {\r\n  opacity: 0;\r\n  transform: translateY(var(--motion-displacement-md));\r\n  transition: opacity var(--dur-slow) var(--ease-enter), transform var(--dur-slow) var(--ease-enter);\r\n  will-change: opacity, transform;\r\n}\r\n\r\n.fade-in-section.is-visible {\r\n  opacity: 1;\r\n  transform: translateY(0);\r\n}\r\n\r\n/* Stagger item entrance */\r\n.stagger-item {\r\n  opacity: 0;\r\n  transform: translateY(var(--motion-displacement-sm));\r\n  animation: staggerFadeIn var(--dur-base) var(--ease-enter) forwards;\r\n}\r\n\r\n.stagger-item:nth-child(1) { animation-delay: 40ms; }\r\n.stagger-item:nth-child(2) { animation-delay: 80ms; }\r\n.stagger-item:nth-child(3) { animation-delay: 120ms; }\r\n.stagger-item:nth-child(4) { animation-delay: 160ms; }\r\n.stagger-item:nth-child(5) { animation-delay: 200ms; }\r\n.stagger-item:nth-child(6) { animation-delay: 240ms; }\r\n.stagger-item:nth-child(7) { animation-delay: 280ms; }\r\n.stagger-item:nth-child(8) { animation-delay: 320ms; }\r\n\r\n@keyframes staggerFadeIn {\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n\r\n/* Pulse dots for AI thinking */\r\n@keyframes pulseDot {\r\n  0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }\r\n  40% { opacity: 1; transform: scale(1.1); }\r\n}\r\n\r\n.pulse-dot-1 { animation: pulseDot 1.4s infinite ease-in-out; }\r\n.pulse-dot-2 { animation: pulseDot 1.4s infinite ease-in-out 0.2s; }\r\n.pulse-dot-3 { animation: pulseDot 1.4s infinite ease-in-out 0.4s; }\r\n\r\n.badge-sage {\r\n  background-color: var(--color-brand-sage-light);\r\n  color: var(--color-brand-sage);\r\n  border: 1px solid rgba(90, 125, 108, 0.3);\r\n}\r\n\r\n/* ==========================================================================\r\n   11. Text Animation Utilities (CTK-SPEC-ANIMATION-INTERACTION-20261117)\r\n   ========================================================================== */\r\n.text-reveal-mask {\r\n  display: inline-block;\r\n  overflow: hidden;\r\n  vertical-align: bottom;\r\n}\r\n\r\n.text-reveal-up {\r\n  display: inline-block;\r\n  opacity: 0;\r\n  transform: translateY(14px);\r\n  animation: textRevealUp var(--dur-slow) var(--ease-enter) forwards;\r\n}\r\n\r\n@keyframes textRevealUp {\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n\r\n.accent-underline-grow {\r\n  position: relative;\r\n  display: inline-block;\r\n}\r\n\r\n.accent-underline-grow::after {\r\n  content: '';\r\n  position: absolute;\r\n  bottom: 0px;\r\n  left: 0;\r\n  width: 100%;\r\n  height: 3px;\r\n  background-color: var(--color-brand-gold);\r\n  transform: scaleX(0);\r\n  transform-origin: left center;\r\n  transition: transform var(--dur-slow) var(--ease-enter);\r\n  border-radius: var(--radius-full);\r\n}\r\n\r\n.accent-underline-grow.is-active::after,\r\n.accent-underline-grow:hover::after {\r\n  transform: scaleX(1);\r\n}\r\n\r\n/* ==========================================================================\r\n   12. SVG & Icon Micro-Animations\r\n   ========================================================================== */\r\n.svg-logo-spark {\r\n  transform-origin: 200px 56px;\r\n  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-standard);\r\n}\r\n\r\n.brand-logo-interactive:hover .svg-logo-spark {\r\n  animation: logoSparkPulse 1.2s ease-in-out infinite alternate;\r\n}\r\n\r\n@keyframes logoSparkPulse {\r\n  0% { transform: scale(1); opacity: 0.85; }\r\n  100% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 4px rgba(189, 167, 126, 0.6)); }\r\n}\r\n\r\n.icon-interactive {\r\n  display: inline-flex;\r\n  transition: transform var(--dur-fast) var(--ease-standard);\r\n}\r\n\r\n.btn:hover .icon-interactive {\r\n  transform: translateX(3px);\r\n}\r\n\r\n/* ==========================================================================\r\n   13. Scroll Reveal System (Zero Overflow, Safe Transitions)\r\n   ========================================================================== */\r\n.reveal-scroll-fade {\r\n  opacity: 0;\r\n  transition: opacity var(--dur-slow) var(--ease-enter);\r\n  will-change: opacity;\r\n}\r\n\r\n.reveal-scroll-fade.is-revealed {\r\n  opacity: 1;\r\n}\r\n\r\n.reveal-scroll-up {\r\n  opacity: 0;\r\n  transform: translateY(var(--motion-displacement-md, 16px));\r\n  transition: opacity var(--dur-slow) var(--ease-enter),\r\n              transform var(--dur-slow) var(--ease-enter);\r\n  will-change: opacity, transform;\r\n}\r\n\r\n.reveal-scroll-up.is-revealed {\r\n  opacity: 1;\r\n  transform: translateY(0);\r\n}\r\n\r\n/* ==========================================================================\r\n   14. Unified Icon Containers & Typography Balancing\r\n   ========================================================================== */\r\n.icon-box {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  flex-shrink: 0;\r\n  border-radius: var(--radius-sm);\r\n  transition: transform var(--dur-fast) var(--ease-standard),\r\n              background-color var(--dur-fast) var(--ease-standard),\r\n              color var(--dur-fast) var(--ease-standard);\r\n}\r\n\r\n.icon-box-sm {\r\n  width: 32px;\r\n  height: 32px;\r\n}\r\n\r\n.icon-box-md {\r\n  width: 40px;\r\n  height: 40px;\r\n}\r\n\r\n.icon-box-lg {\r\n  width: 48px;\r\n  height: 48px;\r\n}\r\n\r\n.text-balance {\r\n  text-wrap: balance;\r\n}\r\n\r\n.text-natural-break {\r\n  word-break: keep-all;\r\n  overflow-wrap: break-word;\r\n}\r\n\r\n/* ==========================================================================\r\n   15. Mobile Hamburger Animated Morphing Icon & Drawer Animation\r\n   ========================================================================== */\r\n.hamburger-toggle-btn {\r\n  display: none;\r\n  align-items: center;\r\n  justify-content: center;\r\n  width: 44px;\r\n  height: 44px;\r\n  min-width: 44px;\r\n  min-height: 44px;\r\n  padding: 0;\r\n  background: transparent;\r\n  border: 1px solid var(--border-subtle);\r\n  border-radius: var(--radius-sm);\r\n  cursor: pointer;\r\n  color: var(--text-primary);\r\n  transition: background-color var(--dur-fast) var(--ease-standard),\r\n              border-color var(--dur-fast) var(--ease-standard),\r\n              transform var(--dur-instant) var(--ease-standard);\r\n}\r\n\r\n.hamburger-toggle-btn:hover {\r\n  background-color: var(--surface-sunken);\r\n  border-color: var(--color-brand-slate);\r\n}\r\n\r\n.hamburger-toggle-btn:active {\r\n  transform: scale(var(--motion-scale-press, 0.96));\r\n}\r\n\r\n.hamburger-lines-box {\r\n  width: 22px;\r\n  height: 16px;\r\n  position: relative;\r\n  display: flex;\r\n  flex-direction: column;\r\n  justify-content: space-between;\r\n}\r\n\r\n.hamburger-bar {\r\n  display: block;\r\n  width: 100%;\r\n  height: 2px;\r\n  background-color: var(--color-brand-deep-slate);\r\n  border-radius: 2px;\r\n  transform-origin: center;\r\n  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1),\r\n              opacity 200ms ease;\r\n}\r\n\r\n/* Morphing from 3 bars to X */\r\n.hamburger-lines-box.is-open .hamburger-bar-top {\r\n  transform: translateY(7px) rotate(45deg);\r\n}\r\n\r\n.hamburger-lines-box.is-open .hamburger-bar-mid {\r\n  opacity: 0;\r\n  transform: scaleX(0);\r\n}\r\n\r\n.hamburger-lines-box.is-open .hamburger-bar-bot {\r\n  transform: translateY(-7px) rotate(-45deg);\r\n}\r\n\r\n/* Staggered item entrance */\r\n@keyframes mobileMenuSlideDown {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(-8px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n\r\n/* Reduced motion preference (Strict WCAG AAA & Zero Disorientation) */\r\n@media (prefers-reduced-motion: reduce) {\r\n  *,\r\n  *::before,\r\n  *::after {\r\n    animation-duration: 0.001ms !important;\r\n    animation-iteration-count: 1 !important;\r\n    transition-duration: 0.001ms !important;\r\n    scroll-behavior: auto !important;\r\n    transform: none !important;\r\n  }\r\n  .fade-in-section,\r\n  .stagger-item,\r\n  .text-reveal-up,\r\n  .reveal-scroll-fade,\r\n  .reveal-scroll-up,\r\n  .mobile-menu-item-stagger {\r\n    opacity: 1 !important;\r\n    transform: none !important;\r\n    animation: none !important;\r\n  }\r\n  .accent-underline-grow::after {\r\n    transform: scaleX(1) !important;\r\n    transition: none !important;\r\n  }\r\n  .svg-logo-spark,\r\n  .hamburger-bar {\r\n    animation: none !important;\r\n    transition: none !important;\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Weakness Diagnosis & Radar RWD Layout (INT-007-C)\r\n   ========================================================================== */\r\n.weakness-dual-grid {\r\n  display: grid;\r\n  grid-template-columns: 1fr 1fr;\r\n  gap: var(--space-6);\r\n  align-items: stretch;\r\n}\r\n\r\n@media (max-width: 884px) {\r\n  .weakness-dual-grid {\r\n    grid-template-columns: 1fr;\r\n  }\r\n}\r\n\r\n.weakness-subjects-grid {\r\n  display: grid;\r\n  grid-template-columns: repeat(4, 1fr);\r\n  gap: var(--space-4);\r\n}\r\n\r\n@media (max-width: 1024px) {\r\n  .weakness-subjects-grid {\r\n    grid-template-columns: repeat(2, 1fr);\r\n  }\r\n}\r\n\r\n@media (max-width: 640px) {\r\n  .weakness-subjects-grid {\r\n    grid-template-columns: 1fr;\r\n  }\r\n}\r\n\r\n/* ==========================================================================\r\n   Exam Growth & History RWD Layout (INT-008-C)\r\n   ========================================================================== */\r\n.exam-growth-dual-grid {\r\n  display: grid;\r\n  grid-template-columns: 1fr 1fr;\r\n  gap: var(--space-6);\r\n  align-items: stretch;\r\n}\r\n\r\n@media (max-width: 884px) {\r\n  .exam-growth-dual-grid {\r\n    grid-template-columns: 1fr;\r\n  }\r\n}\r\n\n  \n    碼上學CODE TO KNOW首頁證照中心學科題庫術科實作全真模考程式沙盒AI 教練遊戲中心學習進度4王大明 (瀏覽器實測)學員申請教師資格登出\n        .brand-logo-lockup {\n          display: flex;\n          align-items: center;\n          gap: 12px;\n          flex-shrink: 0;\n          text-decoration: none;\n          white-space: nowrap;\n        }\n        .brand-logo-symbol {\n          width: 36px;\n          height: 36px;\n          flex-shrink: 0;\n        }\n        .brand-logo-text {\n          display: flex;\n          align-items: center;\n          gap: 8px;\n          white-space: nowrap;\n          flex-shrink: 0;\n        }\n        .brand-name-zh {\n          font-size: 19px;\n          font-weight: 700;\n          letter-spacing: 0.05em;\n          color: var(--color-brand-charcoal);\n          line-height: 1;\n        }\n        .brand-divider {\n          width: 1px;\n          height: 14px;\n          background-color: var(--color-brand-sand);\n          display: inline-block;\n          flex-shrink: 0;\n        }\n        .brand-name-en {\n          font-size: 11px;\n          font-weight: 700;\n          letter-spacing: 0.08em;\n          color: var(--color-brand-deep-slate);\n          text-transform: uppercase;\n          line-height: 1;\n        }\n        @media (max-width: 480px) {\n          .brand-logo-lockup {\n            gap: 8px;\n          }\n          .brand-logo-symbol {\n            width: 28px;\n            height: 28px;\n          }\n          .brand-name-zh {\n            font-size: 16px;\n          }\n          .brand-divider {\n            height: 12px;\n          }\n          .brand-name-en {\n            font-size: 9px;\n            letter-spacing: 0.08em;\n          }\n        }\n        @media (max-width: 1140px) {\n          .desktop-only-nav, .desktop-only-cta {\n            display: none !important;\n          }\n          .mobile-only-toggle {\n            display: flex !important;\n          }\n        }\n        @media (min-width: 1141px) and (max-width: 1279px) {\n          .desktop-only-nav {\n            gap: 14px !important;\n          }\n          .nav-link-item {\n            font-size: 13px !important;\n            padding: 6px 4px !important;\n            white-space: nowrap !important;\n          }\n          .desktop-only-cta {\n            gap: 8px !important;\n          }\n          .desktop-only-cta button {\n            padding: 5px 8px !important;\n          }\n        }\n        @media (min-width: 1280px) {\n          .desktop-only-nav {\n            gap: 22px !important;\n          }\n          .nav-link-item {\n            font-size: 14px !important;\n            white-space: nowrap !important;\n          }\n          .desktop-only-cta {\n            gap: 12px !important;\n          }\n        }\n        .nav-link-item:hover {\n          color: var(--color-brand-deep-slate) !important;\n        }\n        .nav-link-item::after {\n          content: '';\n          position: absolute;\n          bottom: 0;\n          left: 50%;\n          width: 0;\n          height: 2px;\n          background-color: var(--color-brand-gold);\n          transition: width var(--dur-fast) var(--ease-enter);\n          transform: translateX(-50%);\n        }\n        .nav-link-item:hover::after {\n          width: 100%;\n        }\n      AI 智慧學習與教育科技平台碼上學，學無止境。｜Learn Beyond Limits讓每一次學習，都更接近真正的理解。碼上學（CODE TO KNOW）結合理論建構、題庫實戰、AI 分階段鷹架引導與個人化學習歷程分析。我們不給予廉價的現成解答，而是引領你親手推導出知識的本質。開始探索平台證照智慧學習中心認識碼上學4 階啟發式提示循序引導不破壞思考理論與實務雙軌課堂知識化作程式力師生雙端協同數據驅動的教學儀表板DEMO // 括弧有效性演算法互動展示原型題目：驗證輸入字串中的括弧是否合法閉合輸入範例：s = \"{[()]}\" ➔ 預期輸出：True體驗 AI 分階段引導（點擊階梯切換提示深淺）：階梯 1：觀念聚焦階梯 2：解題策略階梯 3：核心骨架✦ AI 學習助教第 1 階梯啟發概念引導檢驗括弧閉合問題，本質上是處理「最近開啟的括弧必須最先被閉合」。哪種資料結構具備「後進先出（LIFO）」的特性？💡 提示：回想堆疊（Stack）的操作原理。AI 協助釐清思考，非直接貼上代碼即時思考鷹架 \n        @media (max-width: 1023px) {\n          .hero-grid {\n            grid-template-columns: 1fr !important;\n            gap: var(--space-10) !important;\n          }\n        }\n      BRAND PHILOSOPHY // 品牌理念從代碼的嚴謹邏輯，通往知識的真正自由在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但獨立思考與融會貫通的能力卻更顯珍貴。「碼上學」以此為原點誕生。CODECODE：科技、實作與創造力程式不僅是一門專業技術，更是一套將抽象問題具象化、進行結構拆解與邏輯驗證的現代思維語言。透過程式碼的親手撰寫與實作訓練，學習者能體會嚴謹架構的創造之美。KNOWKNOW：知識、理解與思想成果理解是終極的目的地。真正的理解不是背誦標準答案，而是明白「為什麼這樣行得通」以及「背後的根本原理是什麼」。唯有經過深層推敲的知識，才能轉化為面對未知挑戰的定力。✦ OUR COMMITMENT // 我們的教育承諾AI 應協助獨立思考，而非取代它碼上學嚴格反對「一鍵生成答案、繞過大腦推理」的浮躁模式。我們的 AI 被設計為循循善誘的對話者：提出關鍵反問、提供概念階梯、指出邊界漏洞，激發你內心探尋真理的火花。\n        @media (max-width: 768px) {\n          .story-dual-grid {\n            grid-template-columns: 1fr !important;\n          }\n          .thesis-card {\n            grid-template-columns: 1fr !important;\n            gap: var(--space-4) !important;\n            padding: var(--space-6) !important;\n          }\n        }\n      LEARNING ECOSYSTEM // 學習體驗架構四維一體的完整沉浸式學習閉環從理論閱讀、刻意練習，到智能輔助與數據反饋，打造有深度、有節奏的學習旅程。深厚基石學科知識與理論建構將龐雜的電腦科學與學術知識，拆解為架構分明、配圖精緻的文字教材。採用嚴謹的 Typography 排版，讓理論沉浸閱讀不再枯燥。動手實踐階梯題庫與實作演練涵蓋觀念選擇、代碼填空、演算法實作與完整模擬考試。即時執行反饋與邊界測試，將知識徹底鍛鍊為解決真實問題的肌肉記憶。思維鷹架AI 啟發式分階段引導遇到卡點時，AI 不直接宣讀答案，而是分階提供提示：觀念聚焦、思路拓寬、關鍵語法提點，一步步引導你親自找到解方。數據洞察個人化學習歷程與弱點診斷動態追蹤理解穩定度、作答時長與知識節點掌握率。視覺化六角能力雷達圖，為你量身打造效率最高的複習路徑。平台介面模擬 // 學科知識與理論建構UI 原型預覽章節 03 · 計算機理論什麼是動態規劃（Dynamic Programming）？動態規劃是一種將複雜大問題分解為互有重疊的子問題（Overlapping Subproblems），並透過記憶化（Memoization）避免重複計算的高效算法思維。狀態轉移方程：DP[i] = DP[i-1] + DP[i-2]展示說明：四項模組完全互聯（*本區數據為展示評估模型，非線上真實學員統計）查看模組詳細規格 \n        @media (max-width: 1023px) {\n          .experience-grid {\n            grid-template-columns: 1fr !important;\n            align-items: stretch !important;\n          }\n          .experience-showcase-card {\n            min-height: 440px !important;\n            height: auto !important;\n          }\n        }\n      SCAFFOLDING INTELLIGENCE // 鷹架智能導航AI 智慧引導：不是給出答案，而是點亮思路傳統 AI 常在第一個回合就直接給出完整程式碼，剝奪了學習者的思考樂趣。「碼上學」獨創四階啟發系統，根據你的卡點程度給予最恰到好處的助推。STEP 01階段一：觀念釐清檢驗先備知識與底層定理STEP 02階段二：思考破題梳理演算邏輯與流程設計STEP 03階段三：邊界提點挖掘邊界條件與潛在陷阱STEP 04階段四：完整解構對比多種解法與時空複雜度分階段引導情境模擬：階段一：觀念釐清✦ 啟發式推理對話學學生提問\"我不知道該如何下手處理「陣列中尋找兩數之和等於目標值」？\"AI✦ 碼上學 AI 思考鷹架助推別急著寫雙重迴圈！先思考：如果我們已經檢查過數字 A，當前正在看數字 B，我們希望過去已經記錄過哪個數值？這與雜湊表（Hash Map）的 O(1) 查找特性有何關聯？教育設計目標：幫助學生確認底層資料結構，而非直接貼答案。展示說明：此為預設引導流程展示，正式功能開發中\n        @media (max-width: 840px) {\n          .scaffolding-level-grid {\n            grid-template-columns: repeat(2, 1fr) !important;\n          }\n        }\n        @media (max-width: 540px) {\n          .scaffolding-level-grid {\n            grid-template-columns: 1fr !important;\n          }\n        }\n      DUAL AUDIENCE ECOSYSTEM // 師生雙端生態為自主學習者賦能，為前線教育者提效「碼上學」不只是自學工具，更是學校課堂、線上培訓與教育機構的完整教學輔助作業系統。學生端學習體驗教師端教學中心自主探索 × 個性化陪伴每一步思考的個人專屬智慧導師為學習者打造專注無干擾的工作台，消除面對複雜題目的焦慮感。透過分階段提示、闖關測驗與歷程雷達，把每一次犯錯都化為最扎實的成長資產。沉浸式題庫工作區：支援語法高亮、即時測試與邊界用例驗證4 階 AI 智能鷹架：按需啟發，嚴禁直接劇透答案個人錯題複習本：根據遺忘曲線智慧推薦最需複習之節點5 大互動教育遊戲：語意拼圖、版面調校、程式除錯，寓教於樂以學生身分開始探索進入遊戲中心學生端工作區介面預覽資料結構：單向鏈結串列的反轉今日目標 · 已完成 80%進行中演算法思考：雙指針法與滑動窗口AI 助教已就緒 · 4 階提示待啟用可領取微光期中模擬測驗：計算機架構全真模擬限時 60 分鐘 · 倒數防作弊模式待排程\n        @media (max-width: 1023px) {\n          .dual-grid {\n            grid-template-columns: 1fr !important;\n          }\n        }\n        .role-toggle-tab:hover:not(.active) {\n          background-color: rgba(255, 255, 255, 0.45) !important;\n          color: var(--color-brand-charcoal) !important;\n        }\n        .role-toggle-tab:focus-visible {\n          outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-brand-deep-slate)) !important;\n          outline-offset: var(--focus-ring-offset, 2px);\n        }\n      ✦ FLEXIBLE LEARNING MODES // 選擇你的學習方式無論是否登入，都能立即啟動學習探索無論是否登入，都能開始探索學習；成為會員後，還能逐步建立自己的學習歷程。免登入體驗 · 本機暫存模式未登入訪客 (Guest)零門檻即刻體驗核心題庫與代碼工具。適合快速瀏覽試題大綱、單次自測演練與工具操作。自由瀏覽全站公開內容完整探索證照中心、各科考試大綱與官方規範學科題庫本機自主練習可直接進行題目作答並查閱詳盡解析（使用規則待確認）全真單次模擬測驗支援考科倒數計時、交卷評分與成績單計算（使用規則待確認）術科五大題組與 85 份官方素材瀏覽考點架構，隨時開啟線上代碼編輯器即時預覽4 階 AI 啟發式引導示範體驗核心概念引導與思路點撥示範流程暫存限制：數據僅保存在當前瀏覽器更換設備或清除快取時，暫存進度將會遺失開始探索學習內容專屬學習帳號 · 建立學習歷程已登入會員 (Member)解鎖個人化學習首頁，完整記錄跨章節學習歷程與模擬考成果，打造個人專屬技能檔案。包含訪客所有開放功能享有全站公開資源與完整試題檢索個人學習首頁 (Student Hub)部分實作視覺化學習儀表板，即時掌握整體複習狀態學習進度追蹤與雲端同步部分實作跨章節掌握度統計（跨裝置雲端資料同步規劃中）模擬考歷史紀錄與弱點分析部分實作單次測驗已就緒（歷史成績單與盲點分析圖表規劃中）專屬學科錯題本與收藏庫規劃中自動收錄答錯題目，高頻盲點集中複習（尚未串接後端儲存 API）個人學習筆記與專案備份規劃中試題隨堂筆記與術科代碼專案雲端儲存（規劃中）4 階 AI 學習教練脈絡引導部分實作階梯式啟發引導已就緒（深度個人化 LLM 雲端連線尚未串接）免費註冊會員已有帳號？會員登入功能詳細比較與開放狀態透明公開每項服務的實際開放狀況，依真實系統能力如實呈現。✓ 已實作◐ 部分實作⏳ 規劃中 / 尚未串接學習功能未登入訪客 (Guest)已登入會員 (Member)實作狀態1. 瀏覽證照資訊檢定大綱、科目規範與題庫結構✓完整開放瀏覽全站各類證照與科目詳細大綱公開查閱✓完整開放瀏覽支援收藏至個人專屬目標（目標設定規劃中）已實作2. 學科題庫官方學科試題練習與詳解✓開放本機練習與解析查看免登入直接自測（使用規則待確認）✓開放題庫練習跨裝置作答進度同步（雲端同步規劃中）部分實作3. 模擬考全真模擬測驗與試卷評分✓支援單次全真模擬測驗即時計時與成績結算（使用規則待確認）✓支援模擬測驗與成績存檔歷次成績趨勢與弱點分析（存檔規劃中）部分實作4. 術科實作五大題組與代碼工作台✓考點解析、85 份素材與工作台支援線上代碼即時編輯與畫面預覽✓完整術科與專案儲存個人代碼專案雲端備份（存檔規劃中）部分實作5. 學習進度個人章節進度與學習歷程◐僅限當前瀏覽器本地暫存更換設備或清除瀏覽器快取即遺失✓跨裝置個人學習歷程保存Student Hub 儀表板（雲端同步尚未串接）部分實作6. 錯題與收藏高頻錯題本與重點題目標籤—無法跨工作階段保存未開放未登入跨工作階段儲存⏳專屬錯題本自動收錄高頻錯題強化複習（尚未串接後端儲存 API）規劃中7. 個人學習筆記解題備忘與知識點筆記—無法使用未開放訪客筆記功能⏳筆記雲端歸檔與速記個人試題筆記庫（規劃中）規劃中8. AI 學習教練4 階啟發式助教對話◐4 階引導示範與固定對話體驗可體驗階梯式提示邏輯✓4 階引導互動與脈絡分析階梯助教已就緒（真實 AI API 尚未串接）部分實作LEARN BEYOND LIMITS // 學無止境開啟通往真知的學習旅程從第一道基礎觀念題目，到前沿演算法的實踐突破。讓「碼上學」與你一同建立嚴謹的工程思維與持續探索的勇氣。立即免費開始學習預約教師/機構演示\n        @media (max-width: 639px) {\n          .cta-banner {\n            padding: var(--space-10) var(--space-4) !important;\n          }\n        }\n      碼上學CODE TO KNOW碼上學 AI 智慧學習與教育科技平台。致力於將工程思維與前瞻教育科技結合，引領學習者在科技時代掌握獨立思考與理解的核心能力。碼上學，學無止境。｜Learn Beyond Limits.平台核心首頁總覽品牌教育理念學習體驗系統AI 分階段引導師生雙端架構學習與教學服務學科題庫與即時測驗官方全真模擬考網頁設計術科實作 (五大題組)線上程式實戰工作區互動教育遊戲中心AI 鷹架教學教練 (展示版)個人學習歷程與弱點分析教師班級教學後台諮詢與政策歡迎學校、培訓單位或教育合作夥伴洽詢教學解決方案。聯絡信箱：contact@codetoknow.edu符合 WCAG 2.1 AA 無障礙標準© 2026 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW). All rights reserved.隱私權政策服務條款AI 使用倫理聲明意見回饋\n        .footer-link {\n          color: var(--color-brand-sand, #D9D2C4);\n          text-decoration: none;\n          transition: color 0.15s ease, text-decoration 0.15s ease;\n        }\n        .footer-link:hover {\n          color: #FFFFFF !important;\n          text-decoration: underline !important;\n        }\n        .footer-link:focus-visible {\n          outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color-dark, var(--color-brand-gold, #BDA77E));\n          outline-offset: var(--focus-ring-offset, 2px);\n          color: #FFFFFF !important;\n        }\n        .footer-legal-link:hover {\n          color: #FFFFFF !important;\n          text-decoration: underline !important;\n        }\n        .footer-legal-link:focus-visible {\n          outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color-dark, var(--color-brand-gold, #BDA77E));\n          outline-offset: var(--focus-ring-offset, 2px);\n        }\n        @media (max-width: 840px) {\n          .footer-grid {\n            grid-template-columns: 1fr 1fr !important;\n            gap: var(--space-6) !important;\n          }\n        }\n        @media (max-width: 540px) {\n          .footer-grid {\n            grid-template-columns: 1fr !important;\n          }\n        }\n      註冊加入碼上學開啟您的自主學習新篇章完成註冊即可享有完整的沉浸式程式題庫與 AI 解題引導我是學習者探索題庫與 AI 助教我是教育者班級管理與教學分析註冊成功！已為您開通學習帳號，正在自動登入...您的姓名或暱稱 *電子郵件 *密碼 *確認建立帳號已經是碼上學學員？ 直接登入帳號",
+      "message": null,
       "screenshot": "browser_step5_register_success.png",
       "status": "PASS"
     },
@@ -64,7 +64,7 @@
     {
       "step": 10,
       "action": "Educator Role Selection & Registration",
-      "email": "educator.browser.1796046447014@codetoknow.edu",
+      "email": "educator.browser.1796046992824@codetoknow.edu",
       "screenshot": "browser_step10_educator_register_tab.png",
       "status": "PASS"
     },
@@ -83,7 +83,6 @@
     {
       "step": 13,
       "action": "Admin Review & Approval",
-      "approvedAppId": "fb677bbf-b98c-437c-98ce-f28825da7aad",
       "screenshot": "browser_step13_admin_approving_teacher.png",
       "status": "PASS"
     },
@@ -107,266 +106,266 @@
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:03.921Z"
+      "timestamp": "2026-11-30T13:56:09.821Z"
     },
     {
       "url": "http://localhost:4001/api/auth/me",
-      "status": 401,
-      "statusText": "Unauthorized",
+      "status": 200,
+      "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:03.925Z"
+      "timestamp": "2026-11-30T13:56:09.939Z"
     },
     {
       "url": "http://localhost:4001/api/auth/register",
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:08.076Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/register",
-      "status": 201,
-      "statusText": "Created",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:08.424Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/login",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:08.454Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/login",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:08.727Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:08.759Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/dashboard",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:11.622Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/my-assignments",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:11.625Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/my-assignments",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:11.670Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/dashboard",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:11.673Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:15.462Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:15.478Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/my-assignments",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:15.563Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/dashboard",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:15.579Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/logout",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:19.371Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/logout",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:19.395Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/login",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:21.924Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/login",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:22.192Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:22.202Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:22.210Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/dashboard",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:22.215Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/my-assignments",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:22.216Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/my-assignments",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:22.227Z"
-    },
-    {
-      "url": "http://localhost:4001/api/student/dashboard",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:22.248Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/logout",
-      "status": 200,
-      "statusText": "OK",
-      "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:23.973Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/register",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:27.030Z"
+      "timestamp": "2026-11-30T13:56:13.820Z"
     },
     {
       "url": "http://localhost:4001/api/auth/register",
       "status": 201,
       "statusText": "Created",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:27.296Z"
+      "timestamp": "2026-11-30T13:56:14.132Z"
     },
     {
       "url": "http://localhost:4001/api/auth/login",
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:27.306Z"
+      "timestamp": "2026-11-30T13:56:14.147Z"
     },
     {
       "url": "http://localhost:4001/api/auth/login",
       "status": 200,
       "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:27.562Z"
-    },
-    {
-      "url": "http://localhost:4001/api/auth/me",
-      "status": 204,
-      "statusText": "No Content",
-      "mimeType": "",
-      "timestamp": "2026-11-30T13:47:27.564Z"
+      "timestamp": "2026-11-30T13:56:14.409Z"
     },
     {
       "url": "http://localhost:4001/api/auth/me",
       "status": 200,
       "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:27.575Z"
+      "timestamp": "2026-11-30T13:56:14.422Z"
     },
     {
       "url": "http://localhost:4001/api/student/dashboard",
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:27.584Z"
+      "timestamp": "2026-11-30T13:56:17.351Z"
     },
     {
       "url": "http://localhost:4001/api/student/my-assignments",
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:27.585Z"
+      "timestamp": "2026-11-30T13:56:17.352Z"
     },
     {
       "url": "http://localhost:4001/api/student/my-assignments",
       "status": 200,
       "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:27.601Z"
+      "timestamp": "2026-11-30T13:56:17.389Z"
     },
     {
       "url": "http://localhost:4001/api/student/dashboard",
       "status": 200,
       "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:27.610Z"
+      "timestamp": "2026-11-30T13:56:17.390Z"
     },
     {
       "url": "http://localhost:4001/api/auth/me",
       "status": 204,
       "statusText": "No Content",
       "mimeType": "",
-      "timestamp": "2026-11-30T13:47:35.753Z"
+      "timestamp": "2026-11-30T13:56:21.141Z"
     },
     {
       "url": "http://localhost:4001/api/auth/me",
       "status": 200,
       "statusText": "OK",
       "mimeType": "application/json",
-      "timestamp": "2026-11-30T13:47:35.782Z"
+      "timestamp": "2026-11-30T13:56:21.218Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/my-assignments",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:21.316Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/dashboard",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:21.317Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/logout",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:25.136Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/logout",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:25.150Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/login",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:27.697Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/login",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:27.973Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:27.985Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:27.991Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/dashboard",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:27.999Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/my-assignments",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:28.000Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/my-assignments",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:28.014Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/dashboard",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:28.032Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/logout",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:29.755Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/register",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:32.841Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/register",
+      "status": 201,
+      "statusText": "Created",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:33.122Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/login",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:33.132Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/login",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:33.404Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:33.406Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:33.417Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/dashboard",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:33.432Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/my-assignments",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:33.434Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/my-assignments",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:33.446Z"
+    },
+    {
+      "url": "http://localhost:4001/api/student/dashboard",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:33.460Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 204,
+      "statusText": "No Content",
+      "mimeType": "",
+      "timestamp": "2026-11-30T13:56:41.552Z"
+    },
+    {
+      "url": "http://localhost:4001/api/auth/me",
+      "status": 200,
+      "statusText": "OK",
+      "mimeType": "application/json",
+      "timestamp": "2026-11-30T13:56:41.567Z"
     }
   ],
   "consoleErrorsCount": 0,
@@ -374,47 +373,47 @@
     {
       "type": "debug",
       "text": "[vite] connecting...",
-      "timestamp": "2026-11-30T13:47:03.373Z"
-    },
-    {
-      "type": "info",
-      "text": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
-      "timestamp": "2026-11-30T13:47:03.397Z"
+      "timestamp": "2026-11-30T13:56:09.267Z"
     },
     {
       "type": "debug",
       "text": "[vite] connected.",
-      "timestamp": "2026-11-30T13:47:03.922Z"
+      "timestamp": "2026-11-30T13:56:09.282Z"
+    },
+    {
+      "type": "info",
+      "text": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
+      "timestamp": "2026-11-30T13:56:09.322Z"
     },
     {
       "type": "debug",
       "text": "[vite] connecting...",
-      "timestamp": "2026-11-30T13:47:15.344Z"
+      "timestamp": "2026-11-30T13:56:21.123Z"
     },
     {
       "type": "debug",
       "text": "[vite] connected.",
-      "timestamp": "2026-11-30T13:47:15.370Z"
+      "timestamp": "2026-11-30T13:56:21.130Z"
     },
     {
       "type": "info",
       "text": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
-      "timestamp": "2026-11-30T13:47:15.374Z"
+      "timestamp": "2026-11-30T13:56:21.140Z"
     },
     {
       "type": "debug",
       "text": "[vite] connecting...",
-      "timestamp": "2026-11-30T13:47:35.727Z"
+      "timestamp": "2026-11-30T13:56:41.533Z"
     },
     {
       "type": "debug",
       "text": "[vite] connected.",
-      "timestamp": "2026-11-30T13:47:35.729Z"
+      "timestamp": "2026-11-30T13:56:41.537Z"
     },
     {
       "type": "info",
       "text": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
-      "timestamp": "2026-11-30T13:47:35.738Z"
+      "timestamp": "2026-11-30T13:56:41.547Z"
     }
   ]
 }

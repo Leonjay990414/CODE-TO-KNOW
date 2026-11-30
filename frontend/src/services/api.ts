@@ -126,10 +126,15 @@ export async function getCsrfToken(): Promise<string> {
       method: 'GET',
       credentials: 'include',
     });
-    const data: ApiResponse<{ csrfToken: string }> = await res.json();
-    if (data.success && data.data?.csrfToken) {
-      cachedCsrfToken = data.data.csrfToken;
-      return cachedCsrfToken;
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data: ApiResponse<{ csrfToken: string }> = await res.json();
+      if (data.success && data.data?.csrfToken) {
+        cachedCsrfToken = data.data.csrfToken;
+        return cachedCsrfToken;
+      }
+    } else {
+      console.warn(`[API] CSRF endpoint returned non-JSON content-type: ${contentType} (HTTP ${res.status})`);
     }
   } catch (err) {
     console.error('Failed to fetch CSRF token:', err);
@@ -189,33 +194,64 @@ async function request<T = unknown>(
       }
     }
 
+    let response: Response;
     try {
-      const response = await fetch(url, {
+      response = await fetch(url, {
         ...options,
         headers,
         credentials: 'include', // Transmit session cookie
       });
-
-      const body: ApiResponse<T> = await response.json();
-
-      // If CSRF error occurred, invalidate cache
-      if (!response.ok && body.error?.code === 'CSRF_VALIDATION_FAILED') {
-        cachedCsrfToken = null;
-      }
-
-      // Keep token refreshed if returned in data
-      if (body.data && typeof body.data === 'object' && 'csrfToken' in body.data) {
-        cachedCsrfToken = (body.data as { csrfToken: string }).csrfToken;
-      }
-
-      return body;
-    } catch (error) {
+    } catch (networkError) {
       return {
         success: false,
         error: {
           code: 'NETWORK_ERROR',
           message: '無法連線至伺服器，請檢查網路連線或後端服務狀態',
-          details: error,
+          details: networkError,
+        },
+      };
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      try {
+        const body: ApiResponse<T> = await response.json();
+
+        // If CSRF error occurred, invalidate cache
+        if (!response.ok && body.error?.code === 'CSRF_VALIDATION_FAILED') {
+          cachedCsrfToken = null;
+        }
+
+        // Keep token refreshed if returned in data
+        if (body.data && typeof body.data === 'object' && 'csrfToken' in body.data) {
+          cachedCsrfToken = (body.data as { csrfToken: string }).csrfToken;
+        }
+
+        return body;
+      } catch (jsonError) {
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_JSON_RESPONSE',
+            message: `伺服器回應格式異常 (HTTP ${response.status})，無法解析 JSON 內容`,
+            details: jsonError,
+          },
+        };
+      }
+    } else {
+      // Non-JSON response received (e.g. 404 HTML, 502 Bad Gateway HTML, SPA index.html fallback)
+      const text = await response.text();
+      return {
+        success: false,
+        error: {
+          code: `HTTP_${response.status}`,
+          message:
+            response.status === 404
+              ? `API 端點不存在 (HTTP 404 Not Found)：${url}`
+              : response.status >= 500
+                ? `後端伺服器異常 (HTTP ${response.status})`
+                : `伺服器回應非預期內容 (HTTP ${response.status})`,
+          details: text.slice(0, 300),
         },
       };
     }
@@ -705,11 +741,22 @@ export const adminApi = {
       const res = await fetch(healthEndpoint, {
         method: 'GET',
       });
-      const data: SystemHealthData = await res.json();
-      return {
-        success: true,
-        data,
-      };
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data: SystemHealthData = await res.json();
+        return {
+          success: true,
+          data,
+        };
+      } else {
+        return {
+          success: false,
+          error: {
+            code: `HTTP_${res.status}`,
+            message: `健康檢查回應格式異常 (HTTP ${res.status})，未回傳有效 JSON`,
+          },
+        };
+      }
     } catch (err) {
       return {
         success: false,
