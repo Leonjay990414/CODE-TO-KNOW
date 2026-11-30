@@ -32,6 +32,21 @@ function isSupabaseDomain(hostname: string): boolean {
 }
 
 /**
+ * 驗證是否為合法之 Render PostgreSQL 測試主機名稱
+ * 支援：
+ * 1. 外部主機：dpg-*.oregon-postgres.render.com 或 *.render.com
+ * 2. 內部私有網路主機：dpg-* (如 dpg-c1234567890-a)
+ */
+export function isRenderDatabaseDomain(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'render.com' ||
+    lower.endsWith('.render.com') ||
+    /^dpg-[a-z0-9]+(-a)?$/.test(lower)
+  );
+}
+
+/**
  * 驗證測試資料庫連線字串安全規則：
  * 1. 必須提供非空字串
  * 2. 必須為合法 PostgreSQL 協定 (postgres: 或 postgresql:)
@@ -243,15 +258,20 @@ export function validateMigrationDatabaseUrl(rawUrl: string | undefined): string
     throw new Error('[MIGRATION CONFIG ERROR] Invalid URL-encoded database name.');
   }
 
+  // 2. 阻斷本機主機
+  if (['localhost', '127.0.0.1', '::1'].includes(hostname)) {
+    throw new Error('[MIGRATION CONFIG ERROR] Migration connection cannot target local hostnames.');
+  }
+
+  // 3. 允許 Render Staging 測試環境主機進行結構遷移
+  if (isRenderDatabaseDomain(hostname)) {
+    return trimmed;
+  }
+
   if (dbName !== APPROVED_CLOUD_DB_NAME) {
     throw new Error(
       `[MIGRATION CONFIG ERROR] Cloud database name '${dbName}' is not an approved database (allowed: ${APPROVED_CLOUD_DB_NAME}).`
     );
-  }
-
-  // 2. 阻斷本機主機
-  if (['localhost', '127.0.0.1', '::1'].includes(hostname)) {
-    throw new Error('[MIGRATION CONFIG ERROR] Migration connection cannot target local hostnames.');
   }
 
   // 3. 阻斷惡意相似網域 (如 attacker.example 或 fake-supabase)
@@ -431,6 +451,18 @@ export function validateCloudRuntimeDatabaseUrl(rawUrl: string | undefined): str
     throw new Error('[RUNTIME CONFIG ERROR] Cloud runtime cannot target local hostnames.');
   }
 
+  // 允許 Render Staging 測試環境主機
+  if (isRenderDatabaseDomain(hostname)) {
+    const rawDbName = parsed.pathname.replace(/^\//, '');
+    if (!rawDbName || !rawDbName.trim()) {
+      throw new Error('[RUNTIME CONFIG ERROR] Database name is missing in cloud runtime connection URL.');
+    }
+    if (!parsed.username || !parsed.username.trim()) {
+      throw new Error('[RUNTIME CONFIG ERROR] Database username is missing in cloud runtime connection URL.');
+    }
+    return trimmed;
+  }
+
   // 阻斷惡意相似網域 (如 attacker.example 或 fake-supabase)
   if (!isSupabaseDomain(hostname)) {
     throw new Error(
@@ -559,8 +591,22 @@ export function resolveDatasourceUrl(getEnv: (key: string) => string = (key) => 
   if (nodeEnv === 'production' || process.env.MIGRATION_ENV === 'cloud') {
     const directUrl = process.env.DIRECT_URL?.trim();
     const migrationUrl = process.env.MIGRATION_DATABASE_URL?.trim();
+    const runtimeUrl = process.env.DATABASE_URL?.trim();
 
     if (!directUrl && !migrationUrl) {
+      // 若為 Render 測試環境，允許使用 runtime DATABASE_URL 做為遷移連線
+      if (runtimeUrl) {
+        try {
+          const parsed = new URL(runtimeUrl);
+          if (isRenderDatabaseDomain(parsed.hostname)) {
+            validateMigrationDatabaseUrl(runtimeUrl);
+            return getEnv('DATABASE_URL') || runtimeUrl;
+          }
+        } catch {
+          // 格式無效時拋錯交由下方統一處理
+        }
+      }
+
       throw new Error(
         '[PRISMA MIGRATION CONFIG ERROR] In production/cloud mode, Prisma Migration requires an explicit DIRECT_URL or MIGRATION_DATABASE_URL. Silent fallback to runtime DATABASE_URL is strictly disallowed.'
       );

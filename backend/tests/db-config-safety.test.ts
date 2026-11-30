@@ -6,6 +6,7 @@ import {
   validateMigrationDatabaseUrl,
   validateDevelopmentDatabaseUrl,
   validateCloudRuntimeDatabaseUrl,
+  isRenderDatabaseDomain,
 } from '../src/config/db-validation.js';
 
 describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
@@ -552,6 +553,69 @@ describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
           expect(msg).toContain('[ISOLATED TEST DB CONFIG ERROR]');
         }
       }
+    });
+  });
+
+  // =========================================================================
+  // Section 6: Render Staging Database Whitelist & Migration Safety Gate
+  // =========================================================================
+  describe('Render Staging Database Validation & Migration Integration', () => {
+    it('[RND-01] isRenderDatabaseDomain: 正確識別 Render 外部與內部主機名稱', () => {
+      expect(isRenderDatabaseDomain('dpg-c1234567890-a.oregon-postgres.render.com')).toBe(true);
+      expect(isRenderDatabaseDomain('dpg-c1234567890-a.frankfurt-postgres.render.com')).toBe(true);
+      expect(isRenderDatabaseDomain('code-to-know-db.render.com')).toBe(true);
+      expect(isRenderDatabaseDomain('dpg-cu1234567890-a')).toBe(true);
+      expect(isRenderDatabaseDomain('dpg-c1234567890')).toBe(true);
+
+      // 非 Render 網域阻斷
+      expect(isRenderDatabaseDomain('render.com.attacker.evil.com')).toBe(false);
+      expect(isRenderDatabaseDomain('fake-render.com')).toBe(false);
+      expect(isRenderDatabaseDomain('localhost')).toBe(false);
+      expect(isRenderDatabaseDomain('aws-0-ap-southeast-2.pooler.supabase.com')).toBe(false);
+    });
+
+    it('[RND-02] PASS: validateCloudRuntimeDatabaseUrl 接受合法 Render Staging 外部資料庫連線', () => {
+      const renderUrl = 'postgresql://c2k_admin:my_secret@dpg-c1234567890-a.oregon-postgres.render.com:5432/code_to_know_staging';
+      expect(validateCloudRuntimeDatabaseUrl(renderUrl)).toBe(renderUrl);
+    });
+
+    it('[RND-03] PASS: validateCloudRuntimeDatabaseUrl 接受合法 Render Staging 內部私有網路連線', () => {
+      const renderInternalUrl = 'postgresql://c2k_admin:my_secret@dpg-c1234567890-a:5432/code_to_know_staging';
+      expect(validateCloudRuntimeDatabaseUrl(renderInternalUrl)).toBe(renderInternalUrl);
+    });
+
+    it('[RND-04] BLOCK: Render Staging 連線缺少資料庫名稱或使用者名稱時拒絕', () => {
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl('postgresql://user:pass@dpg-c1234567890-a:5432/')
+      ).toThrowError(/Database name is missing/);
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl('postgresql://@dpg-c1234567890-a:5432/code_to_know_staging')
+      ).toThrowError(/Database username is missing/);
+    });
+
+    it('[RND-05] PASS: validateMigrationDatabaseUrl 接受合法 Render Staging 資料庫進行遷移', () => {
+      const renderUrl = 'postgresql://c2k_admin:my_secret@dpg-c1234567890-a.oregon-postgres.render.com:5432/code_to_know_staging';
+      expect(validateMigrationDatabaseUrl(renderUrl)).toBe(renderUrl);
+    });
+
+    it('[RND-06] PASS: resolveDatasourceUrl 在 production 模式下若 DATABASE_URL 指向 Render 測試資料庫，允許做為遷移連線', () => {
+      process.env.NODE_ENV = 'production';
+      delete process.env.DIRECT_URL;
+      delete process.env.MIGRATION_DATABASE_URL;
+      const renderUrl = 'postgresql://c2k_admin:my_secret@dpg-c1234567890-a.oregon-postgres.render.com:5432/code_to_know_staging';
+      process.env.DATABASE_URL = renderUrl;
+
+      expect(resolveDatasourceUrl()).toBe(renderUrl);
+    });
+
+    it('[RND-07] BLOCK: resolveDatasourceUrl 在 production 模式下若 DATABASE_URL 指向 Supabase 且無 DIRECT_URL，嚴格拋錯阻斷', () => {
+      process.env.NODE_ENV = 'production';
+      delete process.env.DIRECT_URL;
+      delete process.env.MIGRATION_DATABASE_URL;
+      process.env.DATABASE_URL = 'postgresql://app_runtime.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require';
+
+      expect(() => resolveDatasourceUrl()).toThrowError(/In production\/cloud mode, Prisma Migration requires an explicit DIRECT_URL or MIGRATION_DATABASE_URL/);
     });
   });
 });

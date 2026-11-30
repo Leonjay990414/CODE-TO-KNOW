@@ -9,6 +9,7 @@ import {
   validateTestDatabaseUrl,
   validateDevelopmentDatabaseUrl,
   validateCloudRuntimeDatabaseUrl,
+  isRenderDatabaseDomain,
 } from './db-validation.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,7 +20,24 @@ declare global {
   var __prisma: PrismaClient | undefined;
 }
 
-export function resolveProductionSslConfig(): pg.ConnectionConfig['ssl'] {
+export function resolveProductionSslConfig(rawConnectionString?: string): pg.ConnectionConfig['ssl'] {
+  const targetUrl = rawConnectionString || process.env.DATABASE_URL;
+  if (targetUrl) {
+    try {
+      const parsed = new URL(targetUrl);
+      if (isRenderDatabaseDomain(parsed.hostname)) {
+        // Render PostgreSQL 使用公開信任 CA 憑證（Let's Encrypt / ZeroSSL），
+        // 透過 Node.js 系統根憑證庫進行嚴格 TLS 驗證。
+        // rejectUnauthorized: true 杜絕中間人攻擊，嚴禁使用 false。
+        return {
+          rejectUnauthorized: true,
+        };
+      }
+    } catch {
+      // 忽略 URL 解析錯誤，後續交由 Supabase CA 檢查邏輯
+    }
+  }
+
   const customPath = env.SUPABASE_CA_CERT_PATH || process.env.SUPABASE_CA_CERT_PATH;
   
   let caPath: string | null = null;
@@ -80,7 +98,7 @@ export function createDatabasePool(): pg.Pool {
 
   const poolConfig: pg.PoolConfig = {
     connectionString,
-    ...(isProduction ? { ssl: resolveProductionSslConfig() } : {}),
+    ...(isProduction ? { ssl: resolveProductionSslConfig(connectionString) } : {}),
   };
 
   return new pg.Pool(poolConfig);

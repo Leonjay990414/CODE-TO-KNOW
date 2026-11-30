@@ -79,4 +79,22 @@ describe('PostgreSQL TLS CA Configuration & Safety (W-02)', () => {
     expect(invalidHostResult).toBeInstanceOf(Error);
     expect((invalidHostResult as Error).message).toContain('does not match');
   });
+
+  it('[TLS-08] PASS: Render Staging 資料庫連線使用標準系統 CA (rejectUnauthorized=true，不強制需要 prod-supabase-ca.crt)', () => {
+    const renderUrl = 'postgresql://c2k_user:secret@dpg-c1234567890-a.oregon-postgres.render.com:5432/code_to_know_staging?sslmode=require';
+    const sslConfig = resolveProductionSslConfig(renderUrl);
+
+    expect(sslConfig).toBeDefined();
+    expect(sslConfig).toHaveProperty('rejectUnauthorized', true);
+    // Render 使用公開信任 CA，無須注入自簽 pinned CA 檔案
+    expect((sslConfig as any).ca).toBeUndefined();
+  });
+
+  it('[TLS-09] PASS: Render Staging 資料庫連線嚴禁 rejectUnauthorized=false，杜絕中間人攻擊', () => {
+    const renderUrl = 'postgresql://c2k_user:secret@dpg-c1234567890-a:5432/code_to_know_staging';
+    const sslConfig = resolveProductionSslConfig(renderUrl);
+
+    expect((sslConfig as any).rejectUnauthorized).toBe(true);
+    expect((sslConfig as any).rejectUnauthorized).not.toBe(false);
+  });
 });
