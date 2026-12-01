@@ -97,4 +97,16 @@ describe('PostgreSQL TLS CA Configuration & Safety (W-02)', () => {
     expect((sslConfig as any).rejectUnauthorized).toBe(true);
     expect((sslConfig as any).rejectUnauthorized).not.toBe(false);
   });
+
+  it('[TLS-10] PASS: 獨立 Supabase Staging 連線強制載入官方 Supabase Root CA 且維持 rejectUnauthorized=true', () => {
+    const stagingSupabaseUrl =
+      'postgresql://app_runtime.stgprojectref01234567:secret@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full';
+    const sslConfig = resolveProductionSslConfig(stagingSupabaseUrl);
+
+    expect(sslConfig).toBeDefined();
+    expect(sslConfig).toHaveProperty('rejectUnauthorized', true);
+    expect(sslConfig).toHaveProperty('ca');
+    const x509 = new crypto.X509Certificate((sslConfig as any).ca);
+    expect(x509.subject).toContain('CN=Supabase Root 2021 CA');
+  });
 });

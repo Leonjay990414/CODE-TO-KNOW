@@ -8,6 +8,8 @@ import {
   validateCloudRuntimeDatabaseUrl,
   isRenderDatabaseDomain,
   validateSeedDatabaseUrl,
+  getApprovedStagingProjectRef,
+  getApprovedStagingPoolerHost,
 } from '../src/config/db-validation.js';
 
 describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
@@ -653,6 +655,182 @@ describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
         expect(msg).toContain('[SEED DB CONFIG ERROR]');
         expect(msg).not.toContain(secretPw);
       }
+    });
+  });
+
+  // =========================================================================
+  // Section 7: Isolated Supabase Staging Project Ref Isolation & AUTH-03 Guard
+  // =========================================================================
+  describe('Supabase Staging Project Isolation (STAGING_SUPABASE_PROJECT_REF)', () => {
+    const VALID_STAGING_REF = 'stgprojectref01234567';
+    const STAGING_POOLER = 'aws-0-ap-southeast-1.pooler.supabase.com';
+
+    it('[STG-01] getApprovedStagingProjectRef: 正常解析獨立 Staging Ref 並永久阻斷 Production Ref', () => {
+      delete process.env.STAGING_SUPABASE_PROJECT_REF;
+      expect(getApprovedStagingProjectRef()).toBeNull();
+
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      expect(getApprovedStagingProjectRef()).toBe(VALID_STAGING_REF);
+
+      // AUTH-03 永久紅線：禁止將 Production Ref 填入 Staging 環境變數
+      process.env.STAGING_SUPABASE_PROJECT_REF = 'ypibmyfxfhsyfdwxprpi';
+      expect(() => getApprovedStagingProjectRef()).toThrowError(
+        /STAGING_SUPABASE_PROJECT_REF cannot equal the Production project ref/
+      );
+
+      process.env.STAGING_SUPABASE_PROJECT_REF = 'bad ref!';
+      expect(() => getApprovedStagingProjectRef()).toThrowError(/Invalid STAGING_SUPABASE_PROJECT_REF format/);
+    });
+
+    it('[STG-02] getApprovedStagingPoolerHost: 驗證官方 Supabase Pooler 格式並阻斷偽冒網域', () => {
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+      expect(getApprovedStagingPoolerHost()).toBe(STAGING_POOLER);
+
+      process.env.STAGING_SUPABASE_POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com.evil.com';
+      expect(() => getApprovedStagingPoolerHost()).toThrowError(/Invalid STAGING_SUPABASE_POOLER_HOST/);
+    });
+
+    it('[STG-03] PASS: Staging 模式下 Runtime 放行獨立 Supabase Staging (app_runtime + SSL)', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+
+      const poolerUrl = `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`;
+      const txPoolerUrl = `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:6543/postgres?sslmode=require`;
+      const directUrl = `postgresql://app_runtime:secret@db.${VALID_STAGING_REF}.supabase.co:5432/postgres?sslmode=verify-full`;
+
+      expect(validateCloudRuntimeDatabaseUrl(poolerUrl)).toBe(poolerUrl);
+      expect(validateCloudRuntimeDatabaseUrl(txPoolerUrl)).toBe(txPoolerUrl);
+      expect(validateCloudRuntimeDatabaseUrl(directUrl)).toBe(directUrl);
+    });
+
+    it('[STG-04] BLOCK: Staging 模式下 Runtime 嚴格阻斷任何指向 Production Ref (ypibmyfxfhsyfdwxprpi) 之連線', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl(
+          'postgresql://app_runtime.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=verify-full'
+        )
+      ).toThrowError(/Staging mode is strictly prohibited from connecting to Production project ref/);
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl(
+          'postgresql://app_runtime:secret@db.ypibmyfxfhsyfdwxprpi.supabase.co:5432/postgres?sslmode=verify-full'
+        )
+      ).toThrowError(/Staging mode is strictly prohibited from connecting to Production project ref/);
+    });
+
+    it('[STG-05] BLOCK: Staging 模式下 Runtime 維持最高安全標準（禁用 postgres / migration_admin / 缺少 SSL）', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl(
+          `postgresql://postgres.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`
+        )
+      ).toThrowError(/Role 'postgres' \(superuser\) is strictly prohibited in runtime/);
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl(
+          `postgresql://migration_admin.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`
+        )
+      ).toThrowError(/Role 'migration_admin' is strictly reserved for schema migrations/);
+
+      expect(() =>
+        validateCloudRuntimeDatabaseUrl(
+          `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres`
+        )
+      ).toThrowError(/must explicitly enable SSL/);
+    });
+
+    it('[STG-06] PASS/BLOCK: Staging 模式下 Migration 放行獨立 Staging 且阻斷 Production Ref、app_runtime 與 Port 6543', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+
+      const validMig = `postgresql://migration_admin.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`;
+      expect(validateMigrationDatabaseUrl(validMig)).toBe(validMig);
+
+      expect(() =>
+        validateMigrationDatabaseUrl(
+          'postgresql://migration_admin.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres'
+        )
+      ).toThrowError(/Staging mode is strictly prohibited from migrating Production project ref/);
+
+      expect(() =>
+        validateMigrationDatabaseUrl(
+          `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres`
+        )
+      ).toThrowError(/Role 'app_runtime' is strictly disallowed for migrations/);
+
+      expect(() =>
+        validateMigrationDatabaseUrl(
+          `postgresql://migration_admin.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:6543/postgres`
+        )
+      ).toThrowError(/cannot use Transaction Pooler \(port 6543\)/);
+    });
+
+    it('[STG-07] PASS: validateSeedDatabaseUrl 在明確設定 STAGING_SUPABASE_PROJECT_REF 時放行獨立 Supabase Staging', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+
+      const stagingSeedUrl = `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`;
+      const target = validateSeedDatabaseUrl(stagingSeedUrl);
+
+      expect(target.targetKind).toBe('supabase-staging');
+      expect(target.isSupabaseStaging).toBe(true);
+      expect(target.isRenderStaging).toBe(false);
+      expect(target.projectRef).toBe(VALID_STAGING_REF);
+      expect(target.dbName).toBe('postgres');
+    });
+
+    it('[STG-08] BLOCK: validateSeedDatabaseUrl 永久阻斷 Production Ref (ypibmyfxfhsyfdwxprpi)，即使在 Staging 模式下亦然', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+
+      expect(() =>
+        validateSeedDatabaseUrl(
+          'postgresql://app_runtime.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=verify-full'
+        )
+      ).toThrowError(/strictly prohibited from targeting Supabase Production project ref 'ypibmyfxfhsyfdwxprpi'/);
+
+      expect(() =>
+        validateSeedDatabaseUrl(
+          'postgresql://postgres:secret@db.ypibmyfxfhsyfdwxprpi.supabase.co:5432/postgres?sslmode=verify-full'
+        )
+      ).toThrowError(/strictly prohibited from targeting Supabase Production project ref 'ypibmyfxfhsyfdwxprpi'/);
+    });
+
+    it('[STG-09] BLOCK: validateSeedDatabaseUrl 拒絕未核准 Ref、未設定 Staging Ref 或缺少 SSL 的 Supabase 連線', () => {
+      // 未設定 STAGING_SUPABASE_PROJECT_REF 時阻斷任意 Supabase 寫入
+      delete process.env.STAGING_SUPABASE_PROJECT_REF;
+      expect(() =>
+        validateSeedDatabaseUrl(
+          `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`
+        )
+      ).toThrowError(/set STAGING_SUPABASE_PROJECT_REF explicitly/);
+
+      // Ref 不匹配
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      expect(() =>
+        validateSeedDatabaseUrl(
+          `postgresql://app_runtime.anotherref99999999:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`
+        )
+      ).toThrowError(/does not match STAGING_SUPABASE_PROJECT_REF/);
+
+      // 缺少 sslmode
+      expect(() =>
+        validateSeedDatabaseUrl(
+          `postgresql://app_runtime.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres`
+        )
+      ).toThrowError(/must explicitly enable SSL/);
+    });
+
+    it('[STG-10] PASS: resolveDatasourceUrl 在 Staging 模式下正確解析獨立 Supabase Staging MIGRATION_DATABASE_URL', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+      delete process.env.DIRECT_URL;
+      const stagingMigUrl = `postgresql://migration_admin.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`;
+      process.env.MIGRATION_DATABASE_URL = stagingMigUrl;
+
+      expect(resolveDatasourceUrl()).toBe(stagingMigUrl);
     });
   });
 });

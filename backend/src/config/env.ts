@@ -29,6 +29,10 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().email().default('noreply@codetoknow.edu'),
 
   SUPABASE_CA_CERT_PATH: z.string().optional(),
+
+  STAGING_SUPABASE_PROJECT_REF: z.string().trim().optional(),
+
+  STAGING_SUPABASE_POOLER_HOST: z.string().trim().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -64,6 +68,16 @@ if (config.NODE_ENV === 'production') {
     config.SESSION_SECRET.includes('dev-insecure')
   ) {
     console.error('Production SESSION_SECRET must be a secure secret of at least 32 characters.');
+    process.exit(1);
+  }
+
+  if (
+    config.STAGING_SUPABASE_PROJECT_REF &&
+    config.STAGING_SUPABASE_PROJECT_REF.toLowerCase() === 'ypibmyfxfhsyfdwxprpi'
+  ) {
+    console.error(
+      '[SECURITY CONFIG ERROR] STAGING_SUPABASE_PROJECT_REF cannot equal the Production project ref (AUTH-03).'
+    );
     process.exit(1);
   }
 

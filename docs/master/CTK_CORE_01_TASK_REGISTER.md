@@ -512,3 +512,18 @@
   3. **自動化驗收隔離防護：** 更新 `backend/scripts/verify-staging-deployment.ts` 預設指向 `https://code-to-know-staging-web.onrender.com` 並新增 `[ISOLATION GUARD]` 禁止誤以正式站 Origin `https://code-to-know-web.onrender.com` 執行 Staging 寫入測試。
   4. **文件全面同步：** 同步更新 `docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`docs/quality/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`frontend/.env.example` 及本任務登記簿。
 - **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 17. 2026-12-01 獨立 Supabase Staging 專案隔離程式碼實作 (CTK-CORE-01-SUPABASE-STAGING-PROJECT-ISOLATION-IMPLEMENTATION)
+
+- **任務代號：** CTK-CORE-01-SUPABASE-STAGING-PROJECT-ISOLATION-IMPLEMENTATION
+- **任務名稱：** 獨立 Supabase Staging 專案隔離程式碼支援與安全測試（Supabase Staging Project Isolation Implementation）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** SUPABASE STAGING ARCHITECTURE
+- **治理狀態：** **PASS (CODE & UNIT TESTS COMPLETE / CLOUD STAGING PROJECT NOT YET CREATED)**
+- **本次實作成果：**
+  1. **獨立 Staging Ref 隔離閘門：** 於 `backend/src/config/db-validation.ts` 與 `backend/src/config/env.ts` 新增 `STAGING_SUPABASE_PROJECT_REF` 與 `STAGING_SUPABASE_POOLER_HOST` 專用設定。嚴格分離 Staging 與 Production 白名單；若將 Production Ref (`ypibmyfxfhsyfdwxprpi`) 填入 Staging 環境變數或於 Staging 模式下連線/遷移 Production Ref，立即拋錯阻斷（AUTH-03）。
+  2. **Seed 腳本永久阻斷 Production Ref：** 升級 `validateSeedDatabaseUrl()`、`seed-theory-questions.ts` 與 `seed-practical-tasks.ts`，在任何條件下永久禁止對 `ypibmyfxfhsyfdwxprpi` 寫入；僅當明確配置 `STAGING_SUPABASE_PROJECT_REF` 且啟用 SSL 時放行獨立 Staging Supabase，並強制以 `prod-supabase-ca.crt`（`rejectUnauthorized: true`）建立 TLS 連線。
+  3. **共用無副作用 Root CA 模組：** 抽離 `backend/src/config/supabase-ca.ts`，供 `database.ts` 與獨立 Seed 腳本共用同一份官方 Root CA 校驗邏輯，絕不降低任何 TLS、RLS 或最小權限安全要求。
+  4. **安全單元測試擴充：** `db-config-safety.test.ts` 新增 10 項 Supabase Staging 隔離與 Production 阻斷測試（`STG-01 ~ STG-10`，共 90 項通過）；`database-ssl-config.test.ts` 新增 `TLS-10`（共 10 項通過）。
+  5. **藍圖與文件同步：** 更新兩份 `RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`backend/.env.example` 及本任務登記簿，改採單一 Supabase 技術棧（`code-to-know-staging` Free \$0/月），保留 `code-to-know-web`（`main`）與 `code-to-know-prod` 零異動。
+- **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。

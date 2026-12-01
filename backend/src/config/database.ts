@@ -1,8 +1,5 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { env } from './env.js';
 import {
@@ -11,9 +8,7 @@ import {
   validateCloudRuntimeDatabaseUrl,
   isRenderDatabaseDomain,
 } from './db-validation.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { loadSupabaseCaCertificate } from './supabase-ca.js';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -38,36 +33,7 @@ export function resolveProductionSslConfig(rawConnectionString?: string): pg.Con
     }
   }
 
-  const customPath = env.SUPABASE_CA_CERT_PATH || process.env.SUPABASE_CA_CERT_PATH;
-  
-  let caPath: string | null = null;
-  if (customPath) {
-    const resolved = path.resolve(process.cwd(), customPath);
-    if (!fs.existsSync(resolved)) {
-      throw new Error(
-        `[DATABASE SSL CONFIG ERROR] Production CA certificate not found at specified path: '${resolved}'.`
-      );
-    }
-    caPath = resolved;
-  } else {
-    const candidates = [
-      path.resolve(process.cwd(), 'certs/prod-supabase-ca.crt'),
-      path.resolve(process.cwd(), 'backend/certs/prod-supabase-ca.crt'),
-      path.resolve(__dirname, '../../../certs/prod-supabase-ca.crt'),
-      path.resolve(__dirname, '../../certs/prod-supabase-ca.crt'),
-    ];
-
-    const found = candidates.find((p) => fs.existsSync(p));
-    if (!found) {
-      throw new Error(
-        `[DATABASE SSL CONFIG ERROR] Production CA certificate not found in candidate paths: ${candidates.join(', ')}. ` +
-        `Please ensure 'prod-supabase-ca.crt' exists or SUPABASE_CA_CERT_PATH is correctly configured.`
-      );
-    }
-    caPath = found;
-  }
-
-  const caCert = fs.readFileSync(caPath, 'utf8');
+  const caCert = loadSupabaseCaCertificate(env.SUPABASE_CA_CERT_PATH);
 
   return {
     rejectUnauthorized: true,

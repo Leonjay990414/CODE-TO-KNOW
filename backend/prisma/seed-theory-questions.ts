@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import pg from 'pg';
 import { validateSeedDatabaseUrl } from '../src/config/db-validation.js';
+import { loadSupabaseCaCertificate } from '../src/config/supabase-ca.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -385,10 +386,22 @@ export async function runSeedPipeline(options: {
   if (useDatabaseUrl) {
     const target = validateSeedDatabaseUrl(process.env.DATABASE_URL);
     expectedDbName = target.dbName;
-    targetLabel = `${target.hostname}:${target.port}/${target.dbName} (${target.isRenderStaging ? 'Render Staging TLS' : 'Local'})`;
+    const modeLabel = target.isSupabaseStaging
+      ? `Supabase Staging TLS verify-full (ref=${target.projectRef})`
+      : target.isRenderStaging
+        ? 'Render Staging TLS'
+        : 'Local';
+    targetLabel = `${target.hostname}:${target.port}/${target.dbName} (${modeLabel})`;
+
+    const sslConfig = target.isSupabaseStaging
+      ? { rejectUnauthorized: true, ca: loadSupabaseCaCertificate() }
+      : target.isRenderStaging
+        ? { rejectUnauthorized: true }
+        : undefined;
+
     client = new pg.Client({
       connectionString: target.connectionString,
-      ...(target.isRenderStaging ? { ssl: { rejectUnauthorized: true } } : {}),
+      ...(sslConfig ? { ssl: sslConfig } : {}),
     });
   } else {
     const password = (() => {

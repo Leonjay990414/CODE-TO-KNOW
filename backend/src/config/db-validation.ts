@@ -21,6 +21,108 @@ export const APPROVED_CLOUD_DB_NAME = 'postgres';
 export const APPROVED_PROD_RUNTIME_ROLE = 'app_runtime';
 export const APPROVED_PROD_MIGRATION_ROLE = 'migration_admin';
 
+export const SUPABASE_PROJECT_REF_REGEX = /^[a-z0-9]{12,32}$/;
+export const SUPABASE_POOLER_HOST_REGEX = /^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/;
+
+/**
+ * 讀取並驗證獨立 Supabase Staging Project Ref（來自環境變數 STAGING_SUPABASE_PROJECT_REF）。
+ * - 未設定時回傳 null（維持 Production 白名單模式）。
+ * - 若與 Production Ref (ypibmyfxfhsyfdwxprpi) 相同，立即拋錯阻斷（AUTH-03 永久紅線）。
+ */
+export function getApprovedStagingProjectRef(): string | null {
+  const raw = process.env.STAGING_SUPABASE_PROJECT_REF?.trim();
+  if (!raw) {
+    return null;
+  }
+
+  const normalized = raw.toLowerCase();
+  if (normalized === APPROVED_PROD_PROJECT_REF) {
+    throw new Error(
+      `[STAGING CONFIG ERROR] STAGING_SUPABASE_PROJECT_REF cannot equal the Production project ref '${APPROVED_PROD_PROJECT_REF}' (AUTH-03).`
+    );
+  }
+
+  if (!SUPABASE_PROJECT_REF_REGEX.test(normalized)) {
+    throw new Error(
+      '[STAGING CONFIG ERROR] Invalid STAGING_SUPABASE_PROJECT_REF format (expected 12-32 lowercase alphanumeric characters).'
+    );
+  }
+
+  return normalized;
+}
+
+/**
+ * 讀取並驗證選配之 Staging Supabase Pooler 主機（STAGING_SUPABASE_POOLER_HOST）。
+ */
+export function getApprovedStagingPoolerHost(): string | null {
+  const raw = process.env.STAGING_SUPABASE_POOLER_HOST?.trim();
+  if (!raw) {
+    return null;
+  }
+
+  const normalized = raw.toLowerCase();
+  if (!SUPABASE_POOLER_HOST_REGEX.test(normalized)) {
+    throw new Error(
+      `[STAGING CONFIG ERROR] Invalid STAGING_SUPABASE_POOLER_HOST '${normalized}'. Must match official Supabase pooler format (aws-<n>-<region>.pooler.supabase.com).`
+    );
+  }
+
+  return normalized;
+}
+
+interface ApprovedSupabaseTarget {
+  mode: 'production' | 'staging';
+  projectRef: string;
+  directHost: string;
+  poolerHostDescription: string;
+  isApprovedPoolerHost: (hostname: string) => boolean;
+}
+
+function resolveApprovedSupabaseTarget(): ApprovedSupabaseTarget {
+  const stagingRef = getApprovedStagingProjectRef();
+  if (stagingRef) {
+    const explicitPooler = getApprovedStagingPoolerHost();
+    return {
+      mode: 'staging',
+      projectRef: stagingRef,
+      directHost: `db.${stagingRef}.supabase.co`,
+      poolerHostDescription: explicitPooler || 'aws-<n>-<region>.pooler.supabase.com',
+      isApprovedPoolerHost: (host: string) =>
+        explicitPooler ? host === explicitPooler : SUPABASE_POOLER_HOST_REGEX.test(host),
+    };
+  }
+
+  return {
+    mode: 'production',
+    projectRef: APPROVED_PROD_PROJECT_REF,
+    directHost: `db.${APPROVED_PROD_PROJECT_REF}.supabase.co`,
+    poolerHostDescription: APPROVED_PROD_POOLER_HOST,
+    isApprovedPoolerHost: (host: string) => host === APPROVED_PROD_POOLER_HOST,
+  };
+}
+
+/**
+ * 檢查 Supabase 連線主機或使用者名稱是否指向正式環境專案代碼 (AUTH-03 檢查用)
+ */
+function targetsProductionSupabaseRef(hostname: string, username: string): boolean {
+  const lowerHost = hostname.toLowerCase();
+  if (lowerHost === `db.${APPROVED_PROD_PROJECT_REF}.supabase.co`) {
+    return true;
+  }
+  if (username) {
+    try {
+      const decoded = decodeURIComponent(username).toLowerCase();
+      const parts = decoded.split('.');
+      if (parts.length === 2 && parts[1] === APPROVED_PROD_PROJECT_REF) {
+        return true;
+      }
+    } catch {
+      // ignore decode error here; handled by caller
+    }
+  }
+  return false;
+}
+
 /**
  * 驗證是否為合法之 Supabase 官方主機名稱（嚴防 fake-supabase.com 或 supabase.com.attacker.example）
  */
@@ -281,14 +383,26 @@ export function validateMigrationDatabaseUrl(rawUrl: string | undefined): string
     );
   }
 
-  // 4. 專案參照驗證：若為 db.<ref>.supabase.co 直連格式，必須比對核准之專案代碼
+  const supabaseTarget = resolveApprovedSupabaseTarget();
+
+  // Staging 模式嚴格阻斷任何指向 Production Ref 的遷移
+  if (supabaseTarget.mode === 'staging' && targetsProductionSupabaseRef(hostname, parsed.username)) {
+    throw new Error(
+      `[MIGRATION CONFIG ERROR] Staging mode is strictly prohibited from migrating Production project ref '${APPROVED_PROD_PROJECT_REF}' (AUTH-03).`
+    );
+  }
+
+  // 4. 專案參照與主機驗證：若為 db.<ref>.supabase.co 直連格式，必須比對核准之專案代碼；若為 Pooler，須為核准之 Pooler 主機
   if (hostname.endsWith('.supabase.co')) {
-    const expectedDirectHost = `db.${APPROVED_PROD_PROJECT_REF}.supabase.co`;
-    if (hostname !== expectedDirectHost) {
+    if (hostname !== supabaseTarget.directHost) {
       throw new Error(
-        `[MIGRATION CONFIG ERROR] Migration direct host '${hostname}' does not match the approved project ref '${APPROVED_PROD_PROJECT_REF}'.`
+        `[MIGRATION CONFIG ERROR] Migration direct host '${hostname}' does not match the approved project ref '${supabaseTarget.projectRef}'.`
       );
     }
+  } else if (!supabaseTarget.isApprovedPoolerHost(hostname)) {
+    throw new Error(
+      `[MIGRATION CONFIG ERROR] Migration pooler host '${hostname}' is not an approved pooler (${supabaseTarget.poolerHostDescription}).`
+    );
   }
 
   if (parsed.port === '6543') {
@@ -306,7 +420,7 @@ export function validateMigrationDatabaseUrl(rawUrl: string | undefined): string
   // 5. 角色用途隔離驗證：禁止 app_runtime 用於 Migration
   if (parsed.username) {
     const rawUser = decodeURIComponent(parsed.username);
-    if (hostname === APPROVED_PROD_POOLER_HOST) {
+    if (supabaseTarget.isApprovedPoolerHost(hostname)) {
       const parts = rawUser.split('.');
       if (parts.length !== 2) {
         throw new Error(
@@ -324,9 +438,9 @@ export function validateMigrationDatabaseUrl(rawUrl: string | undefined): string
           `[MIGRATION CONFIG ERROR] Cloud migration pooler role '${role}' is not an approved migration role (allowed: migration_admin).`
         );
       }
-      if (projectRef !== APPROVED_PROD_PROJECT_REF) {
+      if (projectRef !== supabaseTarget.projectRef) {
         throw new Error(
-          `[MIGRATION CONFIG ERROR] Cloud migration pooler username project ref '${projectRef}' does not match expected project ref '${APPROVED_PROD_PROJECT_REF}'.`
+          `[MIGRATION CONFIG ERROR] Cloud migration pooler username project ref '${projectRef}' does not match expected project ref '${supabaseTarget.projectRef}'.`
         );
       }
     } else {
@@ -470,18 +584,27 @@ export function validateCloudRuntimeDatabaseUrl(rawUrl: string | undefined): str
     );
   }
 
-  // 嚴格主機白名單：若使用 Pooler，必須比對 APPROVED_PROD_POOLER_HOST；若使用直連，必須比對 db.<ref>.supabase.co
-  const expectedDirectHost = `db.${APPROVED_PROD_PROJECT_REF}.supabase.co`;
-  if (hostname !== APPROVED_PROD_POOLER_HOST && hostname !== expectedDirectHost) {
+  const supabaseTarget = resolveApprovedSupabaseTarget();
+
+  // Staging 模式嚴格阻斷任何指向 Production Ref 的 Runtime 連線
+  if (supabaseTarget.mode === 'staging' && targetsProductionSupabaseRef(hostname, parsed.username)) {
     throw new Error(
-      `[RUNTIME CONFIG ERROR] Cloud runtime host '${hostname}' is not the approved pooler (${APPROVED_PROD_POOLER_HOST}) or direct host (${expectedDirectHost}).`
+      `[RUNTIME CONFIG ERROR] Staging mode is strictly prohibited from connecting to Production project ref '${APPROVED_PROD_PROJECT_REF}' (AUTH-03).`
+    );
+  }
+
+  // 嚴格主機白名單：若使用 Pooler，必須為核准之 Pooler 主機；若使用直連，必須比對 db.<ref>.supabase.co
+  const isApprovedPooler = supabaseTarget.isApprovedPoolerHost(hostname);
+  if (!isApprovedPooler && hostname !== supabaseTarget.directHost) {
+    throw new Error(
+      `[RUNTIME CONFIG ERROR] Cloud runtime host '${hostname}' is not the approved pooler (${supabaseTarget.poolerHostDescription}) or direct host (${supabaseTarget.directHost}).`
     );
   }
 
   // 嚴格角色用途隔離：Runtime 僅允許 app_runtime，禁止 postgres (超級使用者) 與 migration_admin (遷移專用)
   if (parsed.username) {
     const rawUser = decodeURIComponent(parsed.username);
-    if (hostname === APPROVED_PROD_POOLER_HOST) {
+    if (isApprovedPooler) {
       const parts = rawUser.split('.');
       if (parts.length !== 2) {
         throw new Error(
@@ -508,9 +631,9 @@ export function validateCloudRuntimeDatabaseUrl(rawUrl: string | undefined): str
         );
       }
 
-      if (projectRef !== APPROVED_PROD_PROJECT_REF) {
+      if (projectRef !== supabaseTarget.projectRef) {
         throw new Error(
-          `[RUNTIME CONFIG ERROR] Cloud runtime pooler username project ref '${projectRef}' does not match expected project ref '${APPROVED_PROD_PROJECT_REF}'.`
+          `[RUNTIME CONFIG ERROR] Cloud runtime pooler username project ref '${projectRef}' does not match expected project ref '${supabaseTarget.projectRef}'.`
         );
       }
     } else {
@@ -640,14 +763,18 @@ export interface ValidatedSeedTarget {
   hostname: string;
   port: string;
   dbName: string;
+  targetKind: 'supabase-staging' | 'render-staging' | 'local';
+  isSupabaseStaging: boolean;
   isRenderStaging: boolean;
+  projectRef?: string;
 }
 
 /**
  * 驗證題庫與術科 Seed 腳本的目標資料庫連線安全規則：
- * 1. 嚴格禁止寫入任何 Supabase Production 網域 (*.supabase.co / *.supabase.com，落實 AUTH-03)
- * 2. 僅允許 Render Staging 資料庫主機 (*.render.com / dpg-*) 或本機核准開發/沙盒庫
- * 3. 絕不在錯誤訊息輸出密碼、憑證或 Query String
+ * 1. 永久阻斷任何指向 Supabase Production (ypibmyfxfhsyfdwxprpi) 之寫入（AUTH-03 硬性紅線）
+ * 2. 針對 Supabase 雲端目標：必須明確設定 STAGING_SUPABASE_PROJECT_REF，且連線主機、Pooler Ref、資料庫名稱 (postgres) 與 SSL 皆須精準匹配
+ * 3. 保留對本機核准開發/沙盒庫及 Render Staging 的相容性
+ * 4. 絕不在錯誤訊息輸出密碼、憑證或 Query String
  */
 export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSeedTarget {
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
@@ -671,10 +798,10 @@ export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSe
     throw new Error('[SEED DB CONFIG ERROR] Host is missing in seed connection URL.');
   }
 
-  // AUTH-03 硬性紅線：嚴禁 Seed 腳本寫入 Supabase Production
-  if (isSupabaseDomain(hostname)) {
+  // AUTH-03 永久紅線：無論任何環境變數設定，絕對禁止 Seed 寫入 Production Ref (ypibmyfxfhsyfdwxprpi)
+  if (targetsProductionSupabaseRef(hostname, parsed.username)) {
     throw new Error(
-      `[SEED DB CONFIG ERROR] Seed scripts are strictly prohibited from targeting Supabase Production host '${hostname}' (AUTH-03).`
+      `[SEED DB CONFIG ERROR] Seed scripts are strictly prohibited from targeting Supabase Production project ref '${APPROVED_PROD_PROJECT_REF}' (AUTH-03).`
     );
   }
 
@@ -694,12 +821,86 @@ export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSe
     throw new Error('[SEED DB CONFIG ERROR] Database username is missing in seed connection URL.');
   }
 
+  // 1. 獨立 Supabase Staging 目標驗證
+  if (isSupabaseDomain(hostname)) {
+    const stagingRef = getApprovedStagingProjectRef();
+    if (!stagingRef) {
+      throw new Error(
+        `[SEED DB CONFIG ERROR] Seed scripts are strictly prohibited from targeting Supabase Production host '${hostname}' (AUTH-03). To seed an isolated Supabase Staging project, set STAGING_SUPABASE_PROJECT_REF explicitly.`
+      );
+    }
+
+    const explicitPooler = getApprovedStagingPoolerHost();
+    const expectedDirectHost = `db.${stagingRef}.supabase.co`;
+    const isPooler = explicitPooler
+      ? hostname === explicitPooler
+      : SUPABASE_POOLER_HOST_REGEX.test(hostname);
+
+    if (!isPooler && hostname !== expectedDirectHost) {
+      throw new Error(
+        `[SEED DB CONFIG ERROR] Supabase seed host '${hostname}' does not match approved Staging direct host (${expectedDirectHost}) or pooler (${explicitPooler || 'aws-<n>-<region>.pooler.supabase.com'}).`
+      );
+    }
+
+    if (isPooler) {
+      const rawUser = decodeURIComponent(parsed.username);
+      const parts = rawUser.split('.');
+      if (parts.length !== 2) {
+        throw new Error(
+          `[SEED DB CONFIG ERROR] Supabase Staging pooler username '${rawUser}' must be in '<role>.<project_ref>' format.`
+        );
+      }
+      const [role, userProjectRef] = parts;
+      if (userProjectRef.toLowerCase() !== stagingRef) {
+        throw new Error(
+          `[SEED DB CONFIG ERROR] Supabase Staging pooler project ref '${userProjectRef}' does not match STAGING_SUPABASE_PROJECT_REF '${stagingRef}'.`
+        );
+      }
+      if (!['app_runtime', 'migration_admin', 'postgres'].includes(role)) {
+        throw new Error(
+          `[SEED DB CONFIG ERROR] Supabase Staging seed role '${role}' is not an approved role (allowed: app_runtime, migration_admin, postgres).`
+        );
+      }
+    }
+
+    if (dbName.toLowerCase() !== APPROVED_CLOUD_DB_NAME) {
+      throw new Error(
+        `[SEED DB CONFIG ERROR] Supabase Staging database name '${dbName}' must be '${APPROVED_CLOUD_DB_NAME}'.`
+      );
+    }
+
+    if (parsed.port && !['5432', '6543'].includes(parsed.port)) {
+      throw new Error(
+        `[SEED DB CONFIG ERROR] Supabase Staging port '${parsed.port}' is not approved (allowed: 5432 or 6543).`
+      );
+    }
+
+    const sslmode = parsed.searchParams.get('sslmode')?.toLowerCase();
+    if (!sslmode || !['require', 'verify-full', 'verify-ca'].includes(sslmode)) {
+      throw new Error(
+        '[SEED DB CONFIG ERROR] Supabase Staging seed connection must explicitly enable SSL (sslmode=require or verify-full).'
+      );
+    }
+
+    return {
+      connectionString: trimmed,
+      hostname,
+      port: parsed.port || '5432',
+      dbName,
+      targetKind: 'supabase-staging',
+      isSupabaseStaging: true,
+      isRenderStaging: false,
+      projectRef: stagingRef,
+    };
+  }
+
+  // 2. Render Staging 或本機核准庫驗證
   const isRenderStaging = isRenderDatabaseDomain(hostname);
   const isLocalApproved = (ALLOWED_DEV_HOSTS as readonly string[]).includes(hostname);
 
   if (!isRenderStaging && !isLocalApproved) {
     throw new Error(
-      `[SEED DB CONFIG ERROR] Host '${hostname}' is not an approved seed target (allowed: Render Staging *.render.com / dpg-* or localhost/127.0.0.1).`
+      `[SEED DB CONFIG ERROR] Host '${hostname}' is not an approved seed target (allowed: approved Supabase Staging via STAGING_SUPABASE_PROJECT_REF, Render Staging, or localhost/127.0.0.1).`
     );
   }
 
@@ -714,6 +915,8 @@ export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSe
     hostname,
     port: parsed.port || '5432',
     dbName,
+    targetKind: isRenderStaging ? 'render-staging' : 'local',
+    isSupabaseStaging: false,
     isRenderStaging,
   };
 }
