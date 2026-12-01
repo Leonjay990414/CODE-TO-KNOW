@@ -628,3 +628,92 @@ export function resolveDatasourceUrl(getEnv: (key: string) => string = (key) => 
 
   return getEnv('DATABASE_URL') || devUrl;
 }
+
+export const ALLOWED_LOCAL_SEED_DB_NAMES = [
+  'code_to_know',
+  'code_to_know_test',
+  'ctk_core01_db001_scratch',
+] as const;
+
+export interface ValidatedSeedTarget {
+  connectionString: string;
+  hostname: string;
+  port: string;
+  dbName: string;
+  isRenderStaging: boolean;
+}
+
+/**
+ * 驗證題庫與術科 Seed 腳本的目標資料庫連線安全規則：
+ * 1. 嚴格禁止寫入任何 Supabase Production 網域 (*.supabase.co / *.supabase.com，落實 AUTH-03)
+ * 2. 僅允許 Render Staging 資料庫主機 (*.render.com / dpg-*) 或本機核准開發/沙盒庫
+ * 3. 絕不在錯誤訊息輸出密碼、憑證或 Query String
+ */
+export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSeedTarget {
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    throw new Error('[SEED DB CONFIG ERROR] DATABASE_URL must be provided when using --use-database-url.');
+  }
+
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('[SEED DB CONFIG ERROR] Invalid database connection URL format.');
+  }
+
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+    throw new Error('[SEED DB CONFIG ERROR] Seed connection URL must use postgresql: or postgres: protocol.');
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname) {
+    throw new Error('[SEED DB CONFIG ERROR] Host is missing in seed connection URL.');
+  }
+
+  // AUTH-03 硬性紅線：嚴禁 Seed 腳本寫入 Supabase Production
+  if (isSupabaseDomain(hostname)) {
+    throw new Error(
+      `[SEED DB CONFIG ERROR] Seed scripts are strictly prohibited from targeting Supabase Production host '${hostname}' (AUTH-03).`
+    );
+  }
+
+  const rawDbName = parsed.pathname.replace(/^\//, '');
+  if (!rawDbName || !rawDbName.trim()) {
+    throw new Error('[SEED DB CONFIG ERROR] Database name is missing in seed connection URL.');
+  }
+
+  let dbName: string;
+  try {
+    dbName = decodeURIComponent(rawDbName).trim();
+  } catch {
+    throw new Error('[SEED DB CONFIG ERROR] Invalid URL-encoded database name.');
+  }
+
+  if (!parsed.username || !parsed.username.trim()) {
+    throw new Error('[SEED DB CONFIG ERROR] Database username is missing in seed connection URL.');
+  }
+
+  const isRenderStaging = isRenderDatabaseDomain(hostname);
+  const isLocalApproved = (ALLOWED_DEV_HOSTS as readonly string[]).includes(hostname);
+
+  if (!isRenderStaging && !isLocalApproved) {
+    throw new Error(
+      `[SEED DB CONFIG ERROR] Host '${hostname}' is not an approved seed target (allowed: Render Staging *.render.com / dpg-* or localhost/127.0.0.1).`
+    );
+  }
+
+  if (isLocalApproved && !(ALLOWED_LOCAL_SEED_DB_NAMES as readonly string[]).includes(dbName.toLowerCase())) {
+    throw new Error(
+      `[SEED DB CONFIG ERROR] Local database '${dbName}' is not an approved seed database (allowed: ${ALLOWED_LOCAL_SEED_DB_NAMES.join(', ')}).`
+    );
+  }
+
+  return {
+    connectionString: trimmed,
+    hostname,
+    port: parsed.port || '5432',
+    dbName,
+    isRenderStaging,
+  };
+}

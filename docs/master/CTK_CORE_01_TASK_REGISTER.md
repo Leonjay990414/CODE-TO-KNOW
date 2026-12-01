@@ -469,3 +469,29 @@
     - 前端生產編譯：`tsc && vite build` **0 TypeScript 錯誤（2.25s）**。
     - 健康檢查實機驗證：`/api/health` 回傳 HTTP 200 與即時連線指標。
   - **正式藍圖與規格報告：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 15. 2026-12-01 Render Staging 實作前最終除錯、費用核對與自動化驗收工具整備 (CTK-CORE-01-RENDER-STAGING-IMPLEMENTATION-AND-REGISTRATION-RECOVERY)
+
+- **任務代號：** CTK-CORE-01-RENDER-STAGING-IMPLEMENTATION-AND-REGISTRATION-RECOVERY
+- **任務名稱：** Render Staging 實作整備與雲端註冊流程恢復準備（Render Staging Implementation Readiness & Registration Recovery）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** RENDER API DEPLOYMENT PREPARATION
+- **治理狀態：** **IN_PROGRESS (PRE-FLIGHT & CODE READY / AWAITING USER RENDER DASHBOARD PROVISIONING)**
+- **本次完成項目：**
+  - **Render 費用與免費額度確認：** 確認 Hobby Workspace（\$0/月）下 PostgreSQL Free（256 MB RAM / 1 GB SSD / 30 天到期）、Web Service Free（512 MB RAM / 750 小時/月 / 15 分鐘休眠 / 無 Render Shell 與 Pre-Deploy Command）、Static Site Free（\$0）均無需先啟用付費方案。
+  - **5 項實作前致命缺陷修復：**
+    1. `backend/src/app.ts` 於 production 模式新增 `app.set('trust proxy', 1)`，避免 Render 反向代理觸發 `express-rate-limit` v7 誤判 IP 鎖死全站註冊與登入。
+    2. `backend/src/config/db-validation.ts` 新增 `validateSeedDatabaseUrl()`（硬性阻斷所有 Supabase 網域以落實 AUTH-03），升級 `seed-theory-questions.ts` 與 `seed-practical-tasks.ts` 支援 `--execute --use-database-url`（並於 `package.json` 新增 `seed:theory:staging` 與 `seed:practical:staging`）。
+    3. 釐清 Render Internal（自簽憑證）與 External（Render 託管 TLS）差異，確認 Staging `DATABASE_URL` 使用 External URL + `?sslmode=require` 以全程維持 `rejectUnauthorized: true`。
+    4. 移除 `backend/.env.example` 與藍圖中未被程式碼讀取的 `COOKIE_SECRET`、`JWT_SECRET`，校正 Session Cookie 名稱為實際值 `code_to_know_session`。
+    5. 新增零硬編碼機密之雲端部署驗收腳本 `backend/scripts/verify-staging-deployment.ts`（`npm run verify:staging`），並已於本機編譯版 `node dist/server.js` 實測通過 9/9 項（Health, CORS, CSRF Cookie/攔截, 學習者註冊/登入/Session/登出, 教育者資格申請）。
+  - **自動化測試與建置結果：**
+    - 後端離線測試：**35 個測試套件、480 項測試 100% 通過**（`db-config-safety.test.ts` 80 項通過）。
+    - 後端建置：`tsc` 0 錯誤；前端建置：`tsc && vite build` 0 錯誤（4.96s）。
+    - 學科/術科 Seed Dry-Run：605 題 / 2,420 選項、5 術科題組 / 71 步驟均 100% 驗證通過。
+- **尚未完成項目（需使用者於 Render Dashboard 確認費用並建立雲端資源）：**
+  - 於 Render Dashboard 建立 Free PostgreSQL (`code-to-know-staging-db`) 與 Free Web Service (`code-to-know-api`)。
+  - 對新建 Staging PostgreSQL 執行 `prisma db push`、Seed 與 `create-admin.ts`。
+  - 更新 Render Static Site (`code-to-know-web`) 環境變數 `VITE_API_URL` / `VITE_DEMO_MODE=false` 並重新部署。
+  - 對線上 `https://code-to-know-api.onrender.com` 與 `https://code-to-know-web.onrender.com` 執行真機驗收與教師審核實測。
+- **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。

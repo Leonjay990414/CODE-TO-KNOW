@@ -11,12 +11,14 @@
  * 7. 嚴格遵守資安守則：不暴露環境變數或資料庫機密
  */
 
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import pg from 'pg';
+import { validateSeedDatabaseUrl } from '../src/config/db-validation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -296,8 +298,10 @@ export function loadAndValidateQuestionBank(jsonFilePath: string): {
 export async function runSeedPipeline(options: {
   jsonPath?: string;
   dryRun?: boolean;
+  useDatabaseUrl?: boolean;
 }): Promise<SeedPipelineSummary> {
   const isDryRun = options.dryRun ?? true; // 預設安全為 Dry Run
+  const useDatabaseUrl = options.useDatabaseUrl ?? process.env.SEED_USE_DATABASE_URL === 'true';
   const defaultPath = path.resolve(__dirname, '../../frontend/src/data/officialTheoryQuestionBank.json');
   const jsonFilePath = options.jsonPath || defaultPath;
 
@@ -371,25 +375,41 @@ export async function runSeedPipeline(options: {
     };
   }
 
-  // 正式寫入模式（已獲正式授權 CTK-CORE-01-INT-001）
-  console.log('\n[4/4] 執行資料庫正式寫入（已獲授權寫入本地隔離測試庫）...');
-  
-  const password = (() => {
-    if (process.env.PGPASSWORD) return process.env.PGPASSWORD;
-    const secretPath = 'C:/Users/user/Documents/CODE-TO-KNOW_SECRETS/pg17_restore_user_password.txt';
-    if (fs.existsSync(secretPath)) {
-      return fs.readFileSync(secretPath, 'utf-8').trim();
-    }
-    return '';
-  })();
+  // 正式寫入模式（支援 --use-database-url 寫入 Render Staging / 本機核准庫，嚴禁觸碰 Supabase Production）
+  console.log('\n[4/4] 執行資料庫正式寫入...');
 
-  const client = new pg.Client({
-    host: '127.0.0.1',
-    port: 5433,
-    user: 'codetoknow_restore',
-    password: password,
-    database: 'ctk_core01_db001_scratch',
-  });
+  let client: pg.Client;
+  let expectedDbName: string;
+  let targetLabel: string;
+
+  if (useDatabaseUrl) {
+    const target = validateSeedDatabaseUrl(process.env.DATABASE_URL);
+    expectedDbName = target.dbName;
+    targetLabel = `${target.hostname}:${target.port}/${target.dbName} (${target.isRenderStaging ? 'Render Staging TLS' : 'Local'})`;
+    client = new pg.Client({
+      connectionString: target.connectionString,
+      ...(target.isRenderStaging ? { ssl: { rejectUnauthorized: true } } : {}),
+    });
+  } else {
+    const password = (() => {
+      if (process.env.PGPASSWORD) return process.env.PGPASSWORD;
+      const secretPath = 'C:/Users/user/Documents/CODE-TO-KNOW_SECRETS/pg17_restore_user_password.txt';
+      if (fs.existsSync(secretPath)) {
+        return fs.readFileSync(secretPath, 'utf-8').trim();
+      }
+      return '';
+    })();
+
+    expectedDbName = 'ctk_core01_db001_scratch';
+    targetLabel = '127.0.0.1:5433/ctk_core01_db001_scratch (PG17 Sandbox)';
+    client = new pg.Client({
+      host: '127.0.0.1',
+      port: 5433,
+      user: 'codetoknow_restore',
+      password: password,
+      database: expectedDbName,
+    });
+  }
 
   await client.connect();
 
@@ -398,11 +418,11 @@ export async function runSeedPipeline(options: {
     const checkRes = await client.query('SELECT current_database(), inet_server_port(), version();');
     const { current_database } = checkRes.rows[0];
 
-    if (current_database !== 'ctk_core01_db001_scratch') {
-      throw new Error(`[ISOLATION ERROR] Target database is '${current_database}', expected 'ctk_core01_db001_scratch'! Aborting.`);
+    if (current_database.toLowerCase() !== expectedDbName.toLowerCase()) {
+      throw new Error(`[ISOLATION ERROR] Target database is '${current_database}', expected '${expectedDbName}'! Aborting.`);
     }
 
-    console.log(`      - 目標資料庫已鎖定：${current_database} (Port 5433)`);
+    console.log(`      - 目標資料庫已鎖定：${targetLabel}`);
     console.log('      - 開始執行交易區塊 (BEGIN TRANSACTION)...');
 
     await client.query('BEGIN');
@@ -504,8 +524,9 @@ export async function runSeedPipeline(options: {
 if (process.argv[1] && process.argv[1].endsWith('seed-theory-questions.ts')) {
   const isExecute = process.argv.includes('--execute');
   const dryRun = !isExecute || process.argv.includes('--dry-run');
+  const useDatabaseUrl = process.argv.includes('--use-database-url');
 
-  runSeedPipeline({ dryRun })
+  runSeedPipeline({ dryRun, useDatabaseUrl })
     .then(() => process.exit(0))
     .catch((err) => {
       console.error(err);

@@ -11,10 +11,12 @@
  * 7. 支援交易原子性（BEGIN / COMMIT / ROLLBACK）
  */
 
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { validateSeedDatabaseUrl } from '../src/config/db-validation.js';
 import { OFFICIAL_PRACTICAL_TASKS } from '../../frontend/src/data/practicalTasksData.js';
 import { UNIFIED_PRACTICAL_CURRICULUM_MAP } from '../../frontend/src/data/unifiedPracticalCurriculumData.js';
 
@@ -144,8 +146,9 @@ export function buildPracticalSeedData(): PracticalSeedData {
   return { tasks, steps };
 }
 
-export async function runPracticalSeed(options: { execute?: boolean } = {}) {
+export async function runPracticalSeed(options: { execute?: boolean; useDatabaseUrl?: boolean } = {}) {
   const isExecute = Boolean(options.execute);
+  const useDatabaseUrl = options.useDatabaseUrl ?? process.env.SEED_USE_DATABASE_URL === 'true';
   console.log('=============================================================================');
   console.log('  CODE TO KNOW (碼上學) - 官方五大術科題組與步驟 Seed 管線工具');
   console.log(`  執行模式：${isExecute ? 'EXECUTE (正式寫入資料庫)' : 'DRY-RUN 模擬檢驗模式 (0 資料庫寫入)'}`);
@@ -174,32 +177,49 @@ export async function runPracticalSeed(options: { execute?: boolean } = {}) {
     return seedData;
   }
 
-  // 執行正式寫入
+  // 執行正式寫入（支援 --use-database-url 寫入 Render Staging / 本機核准庫，嚴禁觸碰 Supabase Production）
   console.log('\n[3/3] 執行正式資料庫寫入流程：');
-  const secretPath = 'C:/Users/user/Documents/CODE-TO-KNOW_SECRETS/pg17_restore_user_password.txt';
-  let password = 'postgres';
-  if (fs.existsSync(secretPath)) {
-    password = fs.readFileSync(secretPath, 'utf8').trim();
-  }
 
-  const client = new pg.Client({
-    host: '127.0.0.1',
-    port: 5433,
-    user: 'codetoknow_restore',
-    password: password,
-    database: 'ctk_core01_db001_scratch',
-  });
+  let client: pg.Client;
+  let expectedDbName: string;
+  let targetLabel: string;
+
+  if (useDatabaseUrl) {
+    const target = validateSeedDatabaseUrl(process.env.DATABASE_URL);
+    expectedDbName = target.dbName;
+    targetLabel = `${target.hostname}:${target.port}/${target.dbName} (${target.isRenderStaging ? 'Render Staging TLS' : 'Local'})`;
+    client = new pg.Client({
+      connectionString: target.connectionString,
+      ...(target.isRenderStaging ? { ssl: { rejectUnauthorized: true } } : {}),
+    });
+  } else {
+    const secretPath = 'C:/Users/user/Documents/CODE-TO-KNOW_SECRETS/pg17_restore_user_password.txt';
+    let password = 'postgres';
+    if (fs.existsSync(secretPath)) {
+      password = fs.readFileSync(secretPath, 'utf8').trim();
+    }
+
+    expectedDbName = 'ctk_core01_db001_scratch';
+    targetLabel = '127.0.0.1:5433/ctk_core01_db001_scratch (PG17 Sandbox)';
+    client = new pg.Client({
+      host: '127.0.0.1',
+      port: 5433,
+      user: 'codetoknow_restore',
+      password: password,
+      database: expectedDbName,
+    });
+  }
 
   try {
     await client.connect();
     const dbRes = await client.query('SELECT current_database(), inet_server_addr(), inet_server_port()');
     const { current_database } = dbRes.rows[0];
 
-    if (current_database !== 'ctk_core01_db001_scratch') {
-      throw new Error(`[ISOLATION ERROR] 目標資料庫為 '${current_database}'，非授權沙盒庫！立即中止。`);
+    if (current_database.toLowerCase() !== expectedDbName.toLowerCase()) {
+      throw new Error(`[ISOLATION ERROR] 目標資料庫為 '${current_database}'，非預期目標 '${expectedDbName}'！立即中止。`);
     }
 
-    console.log(`      - 目標資料庫已鎖定：${current_database} (Port 5433)`);
+    console.log(`      - 目標資料庫已鎖定：${targetLabel}`);
     console.log('      - 開始執行交易區塊 (BEGIN TRANSACTION)...');
     await client.query('BEGIN');
 
@@ -285,7 +305,8 @@ export async function runPracticalSeed(options: { execute?: boolean } = {}) {
 const isDirectExecution = process.argv[1] && process.argv[1].endsWith('seed-practical-tasks.ts');
 if (isDirectExecution) {
   const shouldExecute = process.argv.includes('--execute');
-  runPracticalSeed({ execute: shouldExecute })
+  const useDatabaseUrl = process.argv.includes('--use-database-url');
+  runPracticalSeed({ execute: shouldExecute, useDatabaseUrl })
     .then(() => process.exit(0))
     .catch((e) => {
       console.error(e);

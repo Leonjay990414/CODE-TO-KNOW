@@ -7,6 +7,7 @@ import {
   validateDevelopmentDatabaseUrl,
   validateCloudRuntimeDatabaseUrl,
   isRenderDatabaseDomain,
+  validateSeedDatabaseUrl,
 } from '../src/config/db-validation.js';
 
 describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
@@ -616,6 +617,42 @@ describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
       process.env.DATABASE_URL = 'postgresql://app_runtime.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require';
 
       expect(() => resolveDatasourceUrl()).toThrowError(/In production\/cloud mode, Prisma Migration requires an explicit DIRECT_URL or MIGRATION_DATABASE_URL/);
+    });
+
+    it('[RND-08] PASS: validateSeedDatabaseUrl 接受 Render Staging 資料庫並標記 isRenderStaging=true', () => {
+      const renderUrl = 'postgresql://c2k_user:secret@dpg-c1234567890-a.singapore-postgres.render.com:5432/code_to_know_staging?sslmode=require';
+      const target = validateSeedDatabaseUrl(renderUrl);
+      expect(target.isRenderStaging).toBe(true);
+      expect(target.dbName).toBe('code_to_know_staging');
+      expect(target.port).toBe('5432');
+    });
+
+    it('[RND-09] PASS: validateSeedDatabaseUrl 接受本機核准開發庫與沙盒庫', () => {
+      const devTarget = validateSeedDatabaseUrl('postgresql://codetoknow:secret@127.0.0.1:5432/code_to_know');
+      expect(devTarget.isRenderStaging).toBe(false);
+      expect(devTarget.dbName).toBe('code_to_know');
+    });
+
+    it('[RND-10] BLOCK: validateSeedDatabaseUrl 嚴格禁止寫入任何 Supabase Production 網域 (AUTH-03)', () => {
+      expect(() =>
+        validateSeedDatabaseUrl('postgresql://app_runtime.ypibmyfxfhsyfdwxprpi:secret@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require')
+      ).toThrowError(/strictly prohibited from targeting Supabase Production/);
+
+      expect(() =>
+        validateSeedDatabaseUrl('postgresql://postgres:secret@db.ypibmyfxfhsyfdwxprpi.supabase.co:5432/postgres?sslmode=require')
+      ).toThrowError(/strictly prohibited from targeting Supabase Production/);
+    });
+
+    it('[RND-11] BLOCK: validateSeedDatabaseUrl 拒絕未核准遠端主機且錯誤訊息不洩漏密碼', () => {
+      const secretPw = 'TopSecretSeedPassword!999';
+      try {
+        validateSeedDatabaseUrl(`postgresql://user:${secretPw}@unapproved.db.example.com:5432/code_to_know_staging`);
+        expect.unreachable('Should have thrown');
+      } catch (err: unknown) {
+        const msg = (err as Error).message;
+        expect(msg).toContain('[SEED DB CONFIG ERROR]');
+        expect(msg).not.toContain(secretPw);
+      }
     });
   });
 });

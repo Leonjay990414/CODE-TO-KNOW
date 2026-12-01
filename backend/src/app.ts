@@ -21,6 +21,12 @@ import { NotFoundError } from './utils/errors.js';
 export function createApp(): Express {
   const app = express();
 
+  // Behind Render / cloud reverse proxy, trust the first proxy hop so req.ip,
+  // req.secure, and express-rate-limit v7 identify real client IPs accurately.
+  if (env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
+
   // Security headers
   app.use(
     helmet({
