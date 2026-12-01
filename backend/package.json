@@ -17,6 +17,7 @@
     "seed:practical:staging": "tsx prisma/seed-practical-tasks.ts --execute --use-database-url",
     "admin:create": "tsx scripts/create-admin.ts",
     "verify:staging": "tsx scripts/verify-staging-deployment.ts",
+    "verify:staging:db": "tsx scripts/verify-supabase-staging-db.ts",
     "test": "vitest run",
     "test:offline": "vitest run --exclude tests/**/*.db.test.ts",
     "test:db": "vitest run --no-file-parallelism tests/app-runtime.db.test.ts tests/integration.db.test.ts",

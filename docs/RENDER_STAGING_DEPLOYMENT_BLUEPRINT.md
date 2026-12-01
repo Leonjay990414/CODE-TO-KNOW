@@ -113,9 +113,10 @@ cd c:\Users\user\Documents\CODE-TO-KNOW\backend
 $env:NODE_ENV = "production"
 $env:STAGING_SUPABASE_PROJECT_REF = "<STAGING_REF>"
 $env:STAGING_SUPABASE_POOLER_HOST = "<STAGING_POOLER_HOST>"
-$env:MIGRATION_DATABASE_URL = "postgresql://postgres.<STAGING_REF>:<POSTGRES_PASSWORD>@<STAGING_POOLER_HOST>:5432/postgres?sslmode=verify-full"
+$env:PGSSLROOTCERT = (Resolve-Path certs/prod-supabase-ca.crt).Path
+$env:MIGRATION_DATABASE_URL = "postgresql://postgres.<STAGING_REF>:<POSTGRES_PASSWORD>@<STAGING_POOLER_HOST>:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
 
-# 使用正式 Migration 管線建立全部 37 張資料表
+# 使用正式 Migration 管線建立全部 37 張資料表（強制使用官方 Root CA 進行 verify-full 校驗）
 npx prisma migrate deploy
 ```
 
@@ -146,6 +147,10 @@ $env:NODE_ENV = "production"
 $env:STAGING_SUPABASE_PROJECT_REF = "<STAGING_REF>"
 $env:STAGING_SUPABASE_POOLER_HOST = "<STAGING_POOLER_HOST>"
 $env:DATABASE_URL = "postgresql://app_runtime.<STAGING_REF>:<RUNTIME_PASSWORD>@<STAGING_POOLER_HOST>:5432/postgres?sslmode=verify-full"
+# 以下三項僅供本機 CLI 通過 env.ts 生產模式檢核（僅存於記憶體，不寫入檔案或 Git）
+$env:CORS_ORIGIN = "https://code-to-know-staging-web.onrender.com"
+$env:FRONTEND_URL = "https://code-to-know-staging-web.onrender.com"
+$env:SESSION_SECRET = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
 
 # 1. 播種三大系統角色 (STUDENT, TEACHER, ADMIN)
 npx tsx prisma/seed.ts
@@ -158,6 +163,9 @@ npm run seed:practical:staging
 
 # 4. 建立 Staging 測試管理員帳號（僅供測試用假帳密）
 npx tsx scripts/create-admin.ts
+
+# 5. 執行零機密自動化資料庫安全與資料完整性驗收（驗證表、索引、RLS、NOBYPASSRLS、AuditLog Append-Only 與 Seed 筆數）
+npm run verify:staging:db
 ```
 
 ---

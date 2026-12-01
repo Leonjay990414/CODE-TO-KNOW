@@ -541,3 +541,18 @@
   3. **收緊 Staging Seed 角色最小權限：** `validateSeedDatabaseUrl()` 嚴格禁止 `postgres` 超級使用者用於 Supabase Staging Seed（新增 `STG-11` 單元測試通過）。
   4. **產出獨立安全審查報告：** [`CTK_CORE_01_STAGING_CLOUD_READINESS_AND_SECURITY_AUDIT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_STAGING_CLOUD_READINESS_AND_SECURITY_AUDIT.md)。
 - **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 19. 2026-12-01 獨立 Supabase Staging 雲端初始化前置整備 (CTK-CORE-01-STAGING-CLOUD-INITIALIZATION)
+
+- **任務代號：** CTK-CORE-01-STAGING-CLOUD-INITIALIZATION
+- **任務名稱：** 獨立 Supabase Staging 雲端初始化準備與自動化驗證工具建立（Supabase Staging Cloud Initialization）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** SUPABASE STAGING ARCHITECTURE
+- **治理狀態：** **IN_PROGRESS (PRE-EXECUTION CHECKLIST & VERIFIER READY / AWAITING USER SUPABASE DASHBOARD CREATION)**
+- **本次完成前置檢查與工具：**
+  1. **Migration / RLS / Seed 順序與權限複檢：** 捕獲並修補兩項實機執行細節——(a) `npx prisma migrate deploy` 搭配 `sslmode=verify-full` 須明確傳遞 `sslrootcert=certs/prod-supabase-ca.crt` 與 `PGSSLROOTCERT`；(b) `prisma/seed.ts` 與 `create-admin.ts` 在 `NODE_ENV=production` 需於 PowerShell 工作階段記憶體補齊 `CORS_ORIGIN`、`FRONTEND_URL` 與暫時性 `SESSION_SECRET` 以維持 `env.ts` 嚴格檢核不降級。
+  2. **建立零機密雲端資料庫驗收腳本：** 新增 `backend/scripts/verify-supabase-staging-db.ts`（`npm run verify:staging:db`），連線後自動檢核 8 大項目（`DB-01 ~ DB-08`：連線角色、`NOBYPASSRLS`、全表 RLS、7 欄位 + 1 索引、`AuditLog` 靜態 ACL + RLS、`anon`/`authenticated` 撤權、`AuditLog` 回滾防篡改實測、605 題與 5 術科題組筆數），輸出零密碼與零連線字串。
+- **尚未完成（等待使用者於 Supabase Dashboard 建立專案並提供非機密設定）：**
+  - 於 Supabase Dashboard 建立獨立 `code-to-know-staging`（Free \$0/月）並回報非機密 `<STAGING_REF>` 與 `<STAGING_POOLER_HOST>`（不含密碼）。
+  - 於獨立 Staging 執行 Migration、[`supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)、Seed 與 `npm run verify:staging:db`。
+- **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
