@@ -527,3 +527,17 @@
   4. **安全單元測試擴充：** `db-config-safety.test.ts` 新增 10 項 Supabase Staging 隔離與 Production 阻斷測試（`STG-01 ~ STG-10`，共 90 項通過）；`database-ssl-config.test.ts` 新增 `TLS-10`（共 10 項通過）。
   5. **藍圖與文件同步：** 更新兩份 `RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`backend/.env.example` 及本任務登記簿，改採單一 Supabase 技術棧（`code-to-know-staging` Free \$0/月），保留 `code-to-know-web`（`main`）與 `code-to-know-prod` 零異動。
 - **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 18. 2026-12-01 Staging 雲端就緒與獨立安全審查 (CTK-CORE-01-STAGING-CLOUD-READINESS-AND-SECURITY-AUDIT)
+
+- **任務代號：** CTK-CORE-01-STAGING-CLOUD-READINESS-AND-SECURITY-AUDIT
+- **任務名稱：** Staging 雲端就緒與獨立安全審查（Staging Cloud Readiness & Independent Security Audit）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** SUPABASE STAGING ARCHITECTURE
+- **治理狀態：** **CONDITIONAL GO (PRE-FLIGHT AUDIT & HARDENING COMPLETE / CLOUD PROVISIONING NOT YET EXECUTED)**
+- **獨立安全審查發現與修復成果：**
+  1. **推翻 `BYPASSRLS` 改採 `NOBYPASSRLS` + 顯式逐表 RLS 政策：** 獨立審查指出 `BYPASSRLS` 違反最小權限且 Hosted Supabase `postgres` 非原生 SUPERUSER 具建立失敗風險。已實作 [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)，轉移 37 表與 `AnnouncementStatus` Enum 所有權至 `migration_admin`、設定 `ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin`、`REVOKE ALL` 撤銷 `PUBLIC`/`anon`/`authenticated` 權限，並於本機 PG17.11 交易回滾實測通過（`runtime_visible_questions=605`、`AUDIT_UPD/DEL/TRC_BLOCKED=t`、`PRISMA_MIG_BLOCKED=t`、`leftover_test_roles=0`）。
+  2. **修補 7 欄位 + 1 索引 Prisma Schema Drift：** 新增冪等遷移 [`backend/prisma/migrations/20261201000000_sync_exam_practical_wrongquestion_fields/migration.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/prisma/migrations/20261201000000_sync_exam_practical_wrongquestion_fields/migration.sql)，讓 `prisma migrate deploy` 與 `schema.prisma` 100% 一致。
+  3. **收緊 Staging Seed 角色最小權限：** `validateSeedDatabaseUrl()` 嚴格禁止 `postgres` 超級使用者用於 Supabase Staging Seed（新增 `STG-11` 單元測試通過）。
+  4. **產出獨立安全審查報告：** [`CTK_CORE_01_STAGING_CLOUD_READINESS_AND_SECURITY_AUDIT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_CORE_01_STAGING_CLOUD_READINESS_AND_SECURITY_AUDIT.md)。
+- **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。

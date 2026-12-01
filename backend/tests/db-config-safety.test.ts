@@ -832,5 +832,16 @@ describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
 
       expect(resolveDatasourceUrl()).toBe(stagingMigUrl);
     });
+
+    it('[STG-11] BLOCK: validateSeedDatabaseUrl 嚴格拒絕 postgres 超級使用者用於 Supabase Staging Seed（貫徹最小權限）', () => {
+      process.env.STAGING_SUPABASE_PROJECT_REF = VALID_STAGING_REF;
+      process.env.STAGING_SUPABASE_POOLER_HOST = STAGING_POOLER;
+
+      expect(() =>
+        validateSeedDatabaseUrl(
+          `postgresql://postgres.${VALID_STAGING_REF}:secret@${STAGING_POOLER}:5432/postgres?sslmode=verify-full`
+        )
+      ).toThrowError(/Role 'postgres' \(superuser\) is strictly prohibited for Supabase Staging seeding/);
+    });
   });
 });

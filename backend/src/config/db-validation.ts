@@ -856,9 +856,14 @@ export function validateSeedDatabaseUrl(rawUrl: string | undefined): ValidatedSe
           `[SEED DB CONFIG ERROR] Supabase Staging pooler project ref '${userProjectRef}' does not match STAGING_SUPABASE_PROJECT_REF '${stagingRef}'.`
         );
       }
-      if (!['app_runtime', 'migration_admin', 'postgres'].includes(role)) {
+      if (role === 'postgres') {
         throw new Error(
-          `[SEED DB CONFIG ERROR] Supabase Staging seed role '${role}' is not an approved role (allowed: app_runtime, migration_admin, postgres).`
+          `[SEED DB CONFIG ERROR] Role 'postgres' (superuser) is strictly prohibited for Supabase Staging seeding. Use 'app_runtime' or 'migration_admin'.`
+        );
+      }
+      if (!['app_runtime', 'migration_admin'].includes(role)) {
+        throw new Error(
+          `[SEED DB CONFIG ERROR] Supabase Staging seed role '${role}' is not an approved role (allowed: app_runtime, migration_admin).`
         );
       }
     }

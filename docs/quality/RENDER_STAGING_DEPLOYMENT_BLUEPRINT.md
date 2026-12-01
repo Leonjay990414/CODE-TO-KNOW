@@ -1,7 +1,7 @@
 # CODE TO KNOW｜獨立 Supabase Staging 與 Render 測試環境部署藍圖
 ## SUPABASE STAGING + RENDER STAGING ARCHITECTURE & ISOLATION RUNBOOK
 
-**任務代號：** `CTK-CORE-01-SUPABASE-STAGING-PROJECT-ISOLATION-IMPLEMENTATION`
+**任務代號：** `CTK-CORE-01-STAGING-CLOUD-READINESS-AND-SECURITY-AUDIT`
 **WAVE：** `FULL WEBSITE COMPLETION`
 **BATCH：** `SUPABASE STAGING ARCHITECTURE`
 **審查更新日期：** 2026-12-01
@@ -9,7 +9,7 @@
 **核心架構拍板：**
 1. **不新增 Render PostgreSQL**，改採單一資料庫技術棧：**獨立 Supabase Staging 專案（`code-to-know-staging`，Free Tier \$0 / 月）**，與未來 Supabase Production（`code-to-know-prod`）100% 同構且免除 Render Free DB 30 天強制刪除風險。
 2. **正式網站 `code-to-know-web` 維持 `main` 分支完全不動**；**正式資料庫 `code-to-know-prod`（Ref `ypibmyfxfhsyfdwxprpi`）永久封存隔離（AUTH-03）**，程式碼強制阻斷任何 Staging Runtime、Migration 或 Seed 寫入。
-3. **不降低任何安全標準**：Staging 與 Production 同樣強制 `rejectUnauthorized: true` + `backend/certs/prod-supabase-ca.crt` Root CA 釘選、`app_runtime` 最小權限（禁用 `postgres` 超級使用者）、`BYPASSRLS`、`AuditLog` Append-Only 防篡改與 CSRF Double-Submit Cookie 防護。
+3. **不降低任何安全標準（零 `BYPASSRLS`）**：Staging 與 Production 同樣強制 `rejectUnauthorized: true` + `backend/certs/prod-supabase-ca.crt` Root CA 釘選、`app_runtime` 最小權限（**`NOBYPASSRLS`** + 顯式逐表 Role-Scoped RLS Policies，禁用 `postgres` 超級使用者）、`AuditLog` 雙層 Append-Only 防篡改（Table ACL + RLS）、`anon`/`authenticated` `REVOKE ALL` 與 CSRF Double-Submit Cookie 防護。
 
 ---
 
@@ -47,7 +47,7 @@ flowchart TD
     subgraph StagingZone ["獨立 Staging 環境（全程 Free \$0/月，Branch: develop）"]
         StageWeb["code-to-know-staging-web<br>Render Static Site / develop<br>VITE_API_URL -> staging-api"]
         StageAPI["code-to-know-staging-api<br>Render Web Service / develop<br>STAGING_SUPABASE_PROJECT_REF<br>SameSite=None; Secure; trust proxy=1"]
-        StageDB[("Supabase code-to-know-staging<br>PG17 Free (500MB, 無 30 天刪庫)<br>app_runtime + BYPASSRLS + AuditLog ACL")]
+        StageDB[("Supabase code-to-know-staging<br>PG17 Free (500MB, 無 30 天刪庫)<br>app_runtime NOBYPASSRLS + RLS Policies + AuditLog ACL")]
     end
 
     Tester["測試者瀏覽器 (Chrome / Edge)"] -->|HTTPS| StageWeb
@@ -102,9 +102,10 @@ flowchart TD
 
 ---
 
-### 步驟 B｜本機推送 Prisma Schema 至 Supabase Staging（工作目錄：`backend/`）
+### 步驟 B｜本機執行正式 Prisma Migration 至 Supabase Staging（工作目錄：`backend/`）
 
-先以初始 `postgres.<STAGING_REF>`（Session Pooler Port `5432`）建立 37 張業務表，再建立最小權限角色：
+> [!NOTE]
+> `backend/prisma/migrations/` 已透過 [`20261201000000_sync_exam_practical_wrongquestion_fields`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/prisma/migrations/20261201000000_sync_exam_practical_wrongquestion_fields/migration.sql) 補齊全部 7 個欄位與 1 個索引，與 `schema.prisma` 100% 一致，可直接使用正式 **`npx prisma migrate deploy`** 建立 37 張完整業務表與 `_prisma_migrations` 紀錄。
 
 ```powershell
 cd c:\Users\user\Documents\CODE-TO-KNOW\backend
@@ -114,57 +115,29 @@ $env:STAGING_SUPABASE_PROJECT_REF = "<STAGING_REF>"
 $env:STAGING_SUPABASE_POOLER_HOST = "<STAGING_POOLER_HOST>"
 $env:MIGRATION_DATABASE_URL = "postgresql://postgres.<STAGING_REF>:<POSTGRES_PASSWORD>@<STAGING_POOLER_HOST>:5432/postgres?sslmode=verify-full"
 
-# 同步 37 張 Prisma 資料表結構至獨立 Staging 專案
-npx prisma db push
+# 使用正式 Migration 管線建立全部 37 張資料表
+npx prisma migrate deploy
 ```
 
 ---
 
-### 步驟 C｜於 Supabase Staging SQL Editor 建立最小權限角色與 `AuditLog` 防篡改規則
+### 步驟 C｜於 Supabase Staging SQL Editor 套用零 `BYPASSRLS` 最小權限與 RLS 強化腳本
 
 > [!IMPORTANT]
-> 請在 **`code-to-know-staging`**（再次核對左上角專案名稱不是 `code-to-know-prod`！）的 **SQL Editor** 執行以下已於 R14-C-2-2 審查通過的最小權限 SQL（請自行替換兩個高強度隨機密碼）：
-
-```sql
--- 1. 建立最小權限角色 (遵循 R14-C-2-2 最終安全裁決)
---    - migration_admin：負責 Schema 遷移與擁有資料表
---    - app_runtime：後端 API 執行期角色，配 BYPASSRLS 對應 Supabase ensure_rls 機制
-CREATE ROLE migration_admin WITH LOGIN PASSWORD '<STRONG_MIGRATION_PASSWORD>'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE;
-
-CREATE ROLE app_runtime WITH LOGIN PASSWORD '<STRONG_RUNTIME_PASSWORD>'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
-
--- 2. 授權 public schema 必要權限
-GRANT USAGE, CREATE ON SCHEMA public TO migration_admin;
-GRANT USAGE ON SCHEMA public TO app_runtime;
-
--- 3. 將 public 內 37 張業務表與自訂 Enum 權限交由最小權限角色治理
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO migration_admin;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
-
--- 4. 預設權限（未來新建表自動繼承，且 Sequence 嚴格剔除 UPDATE）
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
-
--- 5. AuditLog 強制 Append-Only 防篡改（Table ACL 由 PG 核心強制生效，不受 BYPASSRLS 繞過）
-REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
-
--- 6. 保護 _prisma_migrations（若存在）不讓 app_runtime 異動
-DO $$
-BEGIN
-  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
-    REVOKE ALL ON TABLE public."_prisma_migrations" FROM app_runtime;
-  END IF;
-END $$;
-```
+> 1. 請再次核對左上角專案名稱為 **`code-to-know-staging`**（絕對不是 `code-to-know-prod`！）。
+> 2. 請直接複製已通過本機 PG17.11 實測驗證的獨立腳本 [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql) 至 SQL Editor，於本機替換 `<STRONG_MIGRATION_PASSWORD>` 與 `<STRONG_RUNTIME_PASSWORD>` 後執行。
+> 3. 本腳本全程包覆於 `BEGIN; ... COMMIT;` 交易內，包含：
+>    - 以 **`NOBYPASSRLS`** 建立 `migration_admin` 與 `app_runtime`（杜絕全域 RLS 繞過與 Hosted Supabase 缺 SUPERUSER 報錯）。
+>    - 將 37 張業務表、Sequence 與 `AnnouncementStatus` Enum 所有權轉移至 `migration_admin`，並設定 `ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin`（Sequence 僅 `USAGE, SELECT`，嚴格剔除 `UPDATE`）。
+>    - 對 `PUBLIC`、`anon`、`authenticated` 執行 `REVOKE ALL`（PostgREST 零權限外洩）。
+>    - 全數啟用 RLS，對 35 張一般業務表建立 `FOR ALL TO app_runtime`，對 `AuditLog` 實施**雙層 Append-Only 防護**（Table ACL `REVOKE UPDATE, DELETE, TRUNCATE` ＋ RLS 僅允許 `SELECT` / `INSERT`），並徹底隔離 `_prisma_migrations`。
 
 ---
 
-### 步驟 D｜以 `app_runtime` 執行 Staging 角色、題庫、術科 Seed 與測試管理員建立
+### 步驟 D｜以 `app_runtime`（嚴禁 `postgres`）執行 Staging 角色、題庫、術科 Seed 與測試管理員建立
+
+> [!NOTE]
+> `validateSeedDatabaseUrl()` 已強制拒絕 `postgres` 超級使用者執行 Staging Seed，全部 4 支腳本均以最小權限 `app_runtime.<STAGING_REF>` 並強制載入 `prod-supabase-ca.crt`（`rejectUnauthorized: true`）執行。
 
 ```powershell
 cd c:\Users\user\Documents\CODE-TO-KNOW\backend
