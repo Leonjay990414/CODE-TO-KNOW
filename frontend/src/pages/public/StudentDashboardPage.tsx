@@ -16,6 +16,7 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
 import { useAuth } from '../../context/AuthContext';
@@ -102,6 +103,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
       <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
+        <AnnouncementBanner audience="STUDENT" />
         {/* Header Breadcrumbs */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
           <div className="container">
@@ -144,7 +146,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     {dashboardData ? (
                       <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <Database size={12} />
-                        <span>PostgreSQL 17 連線正常</span>
+                        <span>雲端資料庫連線正常</span>
                       </span>
                     ) : (
                       <span className="badge badge-neutral">離線示範模式</span>

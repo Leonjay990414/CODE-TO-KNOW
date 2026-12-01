@@ -159,6 +159,73 @@ export class AdminController {
       return next(error);
     }
   }
+
+  async listQuestions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminService.listQuestions(req.query as any);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createQuestion(req: Request, res: Response, next: NextFunction) {
+    try {
+      const question = await adminService.createQuestion(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent'] as string | undefined
+      );
+      return res.status(201).json({
+        success: true,
+        data: { question },
+        message: '題目已成功新增至題庫並留存稽核日誌',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateQuestion(req: Request, res: Response, next: NextFunction) {
+    try {
+      const question = await adminService.updateQuestion(
+        req.user!.id,
+        req.params.id as string,
+        req.body,
+        req.ip,
+        req.headers['user-agent'] as string | undefined
+      );
+      return res.status(200).json({
+        success: true,
+        data: { question },
+        message: '題目內容已更新並留存稽核日誌',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async archiveQuestion(req: Request, res: Response, next: NextFunction) {
+    try {
+      const question = await adminService.archiveQuestion(
+        req.user!.id,
+        req.params.id as string,
+        req.ip,
+        req.headers['user-agent'] as string | undefined
+      );
+      return res.status(200).json({
+        success: true,
+        data: { question },
+        message: '題目已下架封存（保留歷史作答關聯）',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const adminController = new AdminController();

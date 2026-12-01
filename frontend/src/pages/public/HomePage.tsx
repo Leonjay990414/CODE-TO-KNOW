@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/Navbar';
+import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Hero } from '../../components/Hero';
 import { BrandStory } from '../../components/BrandStory';
 import { LearningExperience } from '../../components/LearningExperience';
@@ -70,6 +71,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
       />
 
       <main style={{ flex: 1 }}>
+        <AnnouncementBanner audience="ALL" />
+
         <div className="fade-in-section is-visible">
           <Hero />
         </div>

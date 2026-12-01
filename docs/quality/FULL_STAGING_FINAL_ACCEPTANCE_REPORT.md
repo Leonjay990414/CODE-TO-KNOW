@@ -16,10 +16,10 @@
 
 | 驗收項目 | 執行指令 | 實際結果 | 判定 |
 | :--- | :--- | :--- | :---: |
-| **Backend Offline Tests** | `npm --prefix backend run test:offline` | **36 個測試套件、497 項測試全部通過（0 失敗，4.16s）**；含 `db-config-safety.test.ts` (91/91)、`database-ssl-config.test.ts` (10/10)、`announcements-api.test.ts` (5/5，含 P0 `x-user-id` 越權攔截驗證) | **PASS** |
+| **Backend Offline Tests** | `npm --prefix backend run test:offline` | **37 個測試套件、503 項測試全部通過（0 失敗，4.49s）**；含 `db-config-safety.test.ts` (91/91)、`database-ssl-config.test.ts` (10/10)、`announcements-api.test.ts` (5/5)、`admin-questions-api.test.ts` (6/6) | **PASS** |
 | **Backend TypeScript Build** | `npm --prefix backend run build` | `tsc` Exit Code `0`（0 型別錯誤） | **PASS** |
-| **Frontend Production Build** | `npm --prefix frontend run build` | `tsc && vite build` Exit Code `0`（2.41s，1680 modules） | **PASS** |
-| **Prisma Schema Validate** | `npx prisma validate` | `The schema at prisma\schema.prisma is valid` | **PASS** |
+| **Frontend Production Build** | `npm --prefix frontend run build` | `tsc && vite build` Exit Code `0`（2.49s，1,681 modules） | **PASS** |
+| **Prisma Schema Validate** | `cd backend; npx prisma validate` | `The schema at prisma\schema.prisma is valid` | **PASS** |
 | **Seed Dry-Run（學科 & 術科）** | `seed-theory-questions.ts --dry-run` & `seed-practical-tasks.ts` | 605 題 / 2,420 選項、5 術科題組 / 71 步驟全數通過，0 寫入 | **PASS** |
 | **RLS SQL 本機 PG17.11 回滾實測** | `supabase_staging_least_privilege_rls.sql` 於 `ctk_core01_db001_scratch` 交易回滾測試 | `rls_enabled_tables=36`, `anon_sel=f`, `auth_sel=f`, `audit_ins=t`, `audit_upd=f`, `audit_del=f`, `visible_questions_under_nobypassrls=605`, `leftover_roles=0` | **PASS（本機沙盒）** |
 | **Git Diff Check** | `git diff --check` | Exit Code `0`（0 空白格式錯誤） | **PASS** |
@@ -62,7 +62,7 @@
 - [ ] 註冊與登入正常（本機已驗證；雲端 `PENDING`）
 - [ ] 學科及術科功能正常（本機已驗證；雲端 `PENDING`）
 - [ ] 教育者及管理者功能正常（本機已驗證；雲端 `PENDING`）
-- [x] 最後完整離線測試與前後端建置通過（36 套件 497 項測試 PASS、前後端 Build PASS）
+- [x] 最後完整離線測試與前後端建置通過（37 套件 503 項測試 PASS、前後端 Build PASS）
 - [x] GitHub `develop` 已同步
 - [x] 正式網站與 Supabase Production 未受到影響
 - [x] 完整交付文件已更新

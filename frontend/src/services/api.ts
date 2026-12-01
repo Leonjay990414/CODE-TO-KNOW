@@ -802,7 +802,129 @@ export const adminApi = {
       body: JSON.stringify({ role, action }),
     });
   },
+
+  listQuestions: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    subjectCode?: string;
+    questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
+    status?: 'ACTIVE' | 'DEPRECATED' | 'ALL';
+  }) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          questions: [] as AdminQuestionItem[],
+          subjects: [] as AdminQuestionSubjectOption[],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+        },
+      };
+    }
+
+    const queryParams = new URLSearchParams();
+    if (params?.page) queryParams.set('page', String(params.page));
+    if (params?.limit) queryParams.set('limit', String(params.limit));
+    if (params?.search) queryParams.set('search', params.search);
+    if (params?.subjectCode) queryParams.set('subjectCode', params.subjectCode);
+    if (params?.questionType) queryParams.set('questionType', params.questionType);
+    if (params?.status) queryParams.set('status', params.status);
+
+    const qs = queryParams.toString();
+    return request<AdminQuestionsListResponse>(`/admin/questions${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  },
+
+  createQuestion: async (payload: {
+    subjectCode: string;
+    officialNumber?: number | null;
+    questionText: string;
+    codeSnippet?: string | null;
+    questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
+    difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
+    correctAnswer: string;
+    explanation: string;
+    sourceName?: string;
+    sourceVersion?: string;
+    options: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }>;
+  }) => {
+    return request<{ question: AdminQuestionItem }>('/admin/questions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateQuestion: async (
+    id: string,
+    payload: Partial<{
+      questionText: string;
+      codeSnippet: string | null;
+      questionType: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
+      difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+      correctAnswer: string;
+      explanation: string;
+      sourceName: string;
+      sourceVersion: string;
+      status: 'ACTIVE' | 'DEPRECATED';
+      options: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }>;
+    }>
+  ) => {
+    return request<{ question: AdminQuestionItem }>(`/admin/questions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  archiveQuestion: async (id: string) => {
+    return request<{ question: { id: string; status: string } }>(`/admin/questions/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };
+
+export interface AdminQuestionOptionItem {
+  id: string;
+  key: 'A' | 'B' | 'C' | 'D' | string;
+  text: string;
+  displayOrder: number;
+}
+
+export interface AdminQuestionSubjectOption {
+  id: string;
+  code: string;
+  title: string;
+  questionCount: number;
+}
+
+export interface AdminQuestionItem {
+  id: string;
+  officialNumber?: number | null;
+  questionText: string;
+  codeSnippet?: string | null;
+  questionType: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | string;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD' | string;
+  correctAnswer: string;
+  explanation: string;
+  sourceName: string;
+  sourceVersion: string;
+  status: 'ACTIVE' | 'DEPRECATED' | string;
+  createdAt?: string;
+  updatedAt?: string;
+  subject: {
+    id: string;
+    code: string;
+    title: string;
+    certification?: { code: string; name: string };
+  };
+  options: AdminQuestionOptionItem[];
+}
+
+export interface AdminQuestionsListResponse {
+  questions: AdminQuestionItem[];
+  subjects: AdminQuestionSubjectOption[];
+  pagination: PaginationMeta;
+}
 
 export interface PlatformOverviewResponse {
   users: {

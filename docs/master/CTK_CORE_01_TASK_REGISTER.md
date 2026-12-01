@@ -579,3 +579,24 @@
   - 建立 Supabase Free `code-to-know-staging` 並執行 Migration / RLS SQL / Seed / `npm run verify:staging:db`。
   - 建立 Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web`（保留正式站 `code-to-know-web` 的 `main` 分支不動）。
   - 回報非機密 Staging URLs 與驗收輸出後，接續執行雲端 API 10 步與網站 12 項真機 E2E 驗收。
+
+### 21. 2026-12-01 全站功能補強收尾（管理員題庫即時 CRUD、全站公告橫幅與雲端前置實查） (CTK-CORE-01-FULL-PROJECT-COMPLETION-AND-CLOUD-LAUNCH)
+
+- **任務代號：** CTK-CORE-01-FULL-PROJECT-COMPLETION-AND-CLOUD-LAUNCH
+- **任務名稱：** CODE TO KNOW 全面補強與完整雲端上線（Full Project Completion & Cloud Launch）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** FULL WEBSITE COMPLETION + CLOUD STAGING LAUNCH
+- **治理狀態：** **IN_PROGRESS (ALL WEBSITE CODE GAPS RESOLVED & VERIFIED / CLOUD DASHBOARD PROVISIONING BLOCKED ON USER AUTH & CHROME REMOTE DEBUGGING)**
+- **本次補齊之全棧功能：**
+  1. **管理員題庫即時管理 API + UI（真實 PostgreSQL CRUD）：**
+     - 後端：於 `backend/src/modules/admin/` 新增 `GET/POST/PATCH/DELETE /api/admin/questions`（僅 `ADMIN` 角色可存取、嚴格 Zod 驗證選項與正解一致性、刪除採軟封存 `DEPRECATED` 保留歷史考卷關聯、全數寫入不可竄改 `AuditLog`）。
+     - 前端：於 `frontend/src/services/api.ts` 新增 `adminApi.{listQuestions,createQuestion,updateQuestion,archiveQuestion}`，並將 `AdminDashboardPage.tsx`「題庫管理與上架規範 (真實 API)」升級為即時串接 PostgreSQL 之搜尋、工作項目/狀態篩選、分頁、新增補編題目、線上勘誤與上下架封存介面。
+     - 測試：新增 `backend/tests/admin-questions-api.test.ts`（6 項測試全數通過）。
+  2. **全站公告前台即時顯示（`<AnnouncementBanner />`）：**
+     - 新增 `frontend/src/components/AnnouncementBanner.tsx`，掛載於 `HomePage.tsx`（`ALL`）、`StudentDashboardPage.tsx`（`STUDENT`）與 `TeacherDashboardPage.tsx`（`TEACHER`），無公告或離線時平滑隱藏不干擾使用；同步修正 `StudentDashboardPage.tsx` 資料庫徽章文案為「雲端資料庫連線正常」。
+  3. **集中最終驗證（僅執行一次）：**
+     - `npm --prefix backend run test:offline`：**37 個測試套件、503 項測試 100% PASS（4.49s）**。
+     - `npm --prefix backend run build`：`tsc` Exit Code `0`。
+     - `npm --prefix frontend run build`：`tsc && vite build` Exit Code `0`（2.49s，1,681 modules）。
+     - `npx prisma validate`：PASS；`git diff --check`：Exit Code `0`。
+  4. **雲端環境現況實查：** 本機未安裝 `supabase`/`render`/`gh` CLI，且 Chrome 遠端除錯（`DevToolsActivePort`）未啟用，因此雲端 3 項 Free Tier 服務（`code-to-know-staging`、`code-to-know-staging-api`、`code-to-know-staging-web`）誠實維持 `NEEDS USER ACTION`（未預標 PASS，未更動正式站與正式資料庫）。

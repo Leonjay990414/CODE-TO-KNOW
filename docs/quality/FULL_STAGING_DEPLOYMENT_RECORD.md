@@ -83,6 +83,14 @@ npm run verify:staging:db
      - `VITE_API_URL` = `https://code-to-know-staging-api.onrender.com/api` *(若 Render 幫服務加上隨機後綴，請改填實際網址 + `/api` 並同步更新 API 的 `CORS_ORIGIN`/`FRONTEND_URL`)*
      - `VITE_DEMO_MODE` = `false`
 
+## 四、雲端操作阻斷原因實查紀錄（2026-12-01）
+
+- 本機未安裝 `supabase` / `render` / `gh` CLI。
+- 嘗試透過 Chrome DevTools 檢查既有登入狀態時，本機 Chrome 尚未開啟遠端除錯（`C:\Users\user\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` 不存在）。
+- **兩種最快繼續方式（二選一）：**
+  1. **方式 A（建議，零帳號暴露）：** 由使用者依上方 **Part 1 → Part 3** 一次於 Dashboard 完成免費資源建立與本機 PowerShell 初始化，回報 **Part 4** 的 3 項非機密資訊（不含任何密碼），代理隨即自動執行雲端 API 10 步與真機 E2E 最終驗收。
+  2. **方式 B（交由瀏覽器代理協助操作 Dashboard）：** 於本機 Chrome 開啟 `chrome://inspect/#remote-debugging` 啟用遠端除錯並確認已登入 Supabase 與 Render Dashboard 後通知代理繼續。
+
 ### Part 4｜完成後回報以下非機密資訊，我即接續完成最後雲端 API 與瀏覽器 12 項 E2E 最終驗收
 1. Staging Supabase `<STAGING_REF>` 與 `<STAGING_POOLER_HOST>`
 2. `npm run verify:staging:db` 輸出結果

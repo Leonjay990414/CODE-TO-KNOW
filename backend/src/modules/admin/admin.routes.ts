@@ -12,6 +12,10 @@ import {
   listUsersQuerySchema,
   updateUserStatusSchema,
   updateUserRoleSchema,
+  questionIdParamSchema,
+  listAdminQuestionsQuerySchema,
+  createAdminQuestionSchema,
+  updateAdminQuestionSchema,
 } from './admin.schema.js';
 
 const router = Router();
@@ -72,6 +76,32 @@ router.get(
   '/audit-logs',
   validateQuery(listAuditLogsQuerySchema),
   (req, res, next) => adminController.listAuditLogs(req, res, next)
+);
+
+// Question bank management (Real PostgreSQL API, ADMIN only)
+router.get(
+  '/questions',
+  validateQuery(listAdminQuestionsQuerySchema),
+  (req, res, next) => adminController.listQuestions(req, res, next)
+);
+
+router.post(
+  '/questions',
+  validateBody(createAdminQuestionSchema),
+  (req, res, next) => adminController.createQuestion(req, res, next)
+);
+
+router.patch(
+  '/questions/:id',
+  validateParams(questionIdParamSchema),
+  validateBody(updateAdminQuestionSchema),
+  (req, res, next) => adminController.updateQuestion(req, res, next)
+);
+
+router.delete(
+  '/questions/:id',
+  validateParams(questionIdParamSchema),
+  (req, res, next) => adminController.archiveQuestion(req, res, next)
 );
 
 export const adminRoutes = router;

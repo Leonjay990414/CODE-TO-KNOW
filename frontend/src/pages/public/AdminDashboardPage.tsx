@@ -43,6 +43,8 @@ import {
   SystemHealthData,
   PlatformOverviewResponse,
   AdminUserItem,
+  AdminQuestionItem,
+  AdminQuestionSubjectOption,
 } from '../../services/api';
 
 interface AdminDashboardPageProps {
@@ -180,6 +182,158 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
   const [loadingUsers, setLoadingUsers] = useState<boolean>(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
+  // Admin Question Bank Management State (Real PostgreSQL API)
+  const [adminQuestions, setAdminQuestions] = useState<AdminQuestionItem[]>([]);
+  const [adminQuestionSubjects, setAdminQuestionSubjects] = useState<AdminQuestionSubjectOption[]>([]);
+  const [questionPagination, setQuestionPagination] = useState<PaginationMeta>({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [questionSearch, setQuestionSearch] = useState<string>('');
+  const [questionSubjectFilter, setQuestionSubjectFilter] = useState<string>('ALL');
+  const [questionStatusFilter, setQuestionStatusFilter] = useState<'ACTIVE' | 'DEPRECATED' | 'ALL'>('ACTIVE');
+  const [loadingQuestions, setLoadingQuestions] = useState<boolean>(false);
+  const [questionsError, setQuestionsError] = useState<string | null>(null);
+  const [showCreateQuestionForm, setShowCreateQuestionForm] = useState<boolean>(false);
+  const [creatingQuestion, setCreatingQuestion] = useState<boolean>(false);
+  const [newQSubjectCode, setNewQSubjectCode] = useState<string>('17300-01');
+  const [newQText, setNewQText] = useState<string>('');
+  const [newQType, setNewQType] = useState<'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'>('SINGLE_CHOICE');
+  const [newQDifficulty, setNewQDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD'>('MEDIUM');
+  const [newQCorrectAnswer, setNewQCorrectAnswer] = useState<string>('A');
+  const [newQExplanation, setNewQExplanation] = useState<string>('');
+  const [newQOptA, setNewQOptA] = useState<string>('');
+  const [newQOptB, setNewQOptB] = useState<string>('');
+  const [newQOptC, setNewQOptC] = useState<string>('');
+  const [newQOptD, setNewQOptD] = useState<string>('');
+  const [editingQuestion, setEditingQuestion] = useState<AdminQuestionItem | null>(null);
+  const [editQuestionText, setEditQuestionText] = useState<string>('');
+  const [editQuestionExplanation, setEditQuestionExplanation] = useState<string>('');
+  const [editQuestionAnswer, setEditQuestionAnswer] = useState<string>('');
+  const [savingQuestionEdit, setSavingQuestionEdit] = useState<boolean>(false);
+
+  const fetchAdminQuestions = async (
+    page = questionPagination.page,
+    subjectCode = questionSubjectFilter,
+    status = questionStatusFilter,
+    search = questionSearch
+  ) => {
+    setLoadingQuestions(true);
+    setQuestionsError(null);
+    try {
+      const res = await adminApi.listQuestions({
+        page,
+        limit: 10,
+        subjectCode: subjectCode === 'ALL' ? undefined : subjectCode,
+        status,
+        search: search.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        setAdminQuestions(res.data.questions);
+        setAdminQuestionSubjects(res.data.subjects);
+        setQuestionPagination(res.data.pagination);
+        if (res.data.subjects.length > 0 && !res.data.subjects.some((s) => s.code === newQSubjectCode)) {
+          setNewQSubjectCode(res.data.subjects[0].code);
+        }
+      } else {
+        setQuestionsError(res.error?.message || '無法讀取題庫管理清單');
+      }
+    } catch {
+      setQuestionsError('無法連線至題庫管理 API，請確認管理員連線狀態');
+    } finally {
+      setLoadingQuestions(false);
+    }
+  };
+
+  const handleCreateAdminQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const opts: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }> = [
+      { key: 'A', text: newQOptA.trim() },
+      { key: 'B', text: newQOptB.trim() },
+      { key: 'C', text: newQOptC.trim() },
+      { key: 'D', text: newQOptD.trim() },
+    ].filter((o) => o.text.length > 0) as Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }>;
+
+    if (newQText.trim().length < 5 || opts.length < 2 || newQExplanation.trim().length < 2) {
+      alert('請填寫至少 5 字題幹、至少 2 個選項及完整解析。');
+      return;
+    }
+
+    setCreatingQuestion(true);
+    try {
+      const res = await adminApi.createQuestion({
+        subjectCode: newQSubjectCode,
+        questionText: newQText.trim(),
+        questionType: newQType,
+        difficulty: newQDifficulty,
+        correctAnswer: newQCorrectAnswer.trim().toUpperCase(),
+        explanation: newQExplanation.trim(),
+        options: opts,
+      });
+      if (res.success) {
+        setNewQText('');
+        setNewQExplanation('');
+        setNewQOptA('');
+        setNewQOptB('');
+        setNewQOptC('');
+        setNewQOptD('');
+        setShowCreateQuestionForm(false);
+        setFeedbackMessage('✓ 新題目已寫入 PostgreSQL 題庫並記錄至稽核日誌');
+        setTimeout(() => setFeedbackMessage(null), 4000);
+        fetchAdminQuestions(1);
+        fetchOverview();
+      } else {
+        alert(res.error?.message || '新增題目失敗');
+      }
+    } finally {
+      setCreatingQuestion(false);
+    }
+  };
+
+  const handleStartEditQuestion = (q: AdminQuestionItem) => {
+    setEditingQuestion(q);
+    setEditQuestionText(q.questionText);
+    setEditQuestionExplanation(q.explanation);
+    setEditQuestionAnswer(q.correctAnswer);
+  };
+
+  const handleSaveEditQuestion = async () => {
+    if (!editingQuestion) return;
+    setSavingQuestionEdit(true);
+    try {
+      const res = await adminApi.updateQuestion(editingQuestion.id, {
+        questionText: editQuestionText.trim(),
+        explanation: editQuestionExplanation.trim(),
+        correctAnswer: editQuestionAnswer.trim().toUpperCase(),
+      });
+      if (res.success) {
+        setEditingQuestion(null);
+        setFeedbackMessage('✓ 題目內容已更新並留存防竄改稽核紀錄');
+        setTimeout(() => setFeedbackMessage(null), 4000);
+        fetchAdminQuestions(questionPagination.page);
+      } else {
+        alert(res.error?.message || '更新題目失敗');
+      }
+    } finally {
+      setSavingQuestionEdit(false);
+    }
+  };
+
+  const handleToggleQuestionStatus = async (q: AdminQuestionItem) => {
+    const nextStatus = q.status === 'ACTIVE' ? 'DEPRECATED' : 'ACTIVE';
+    const verb = nextStatus === 'DEPRECATED' ? '下架封存' : '重新啟用';
+    if (!confirm(`確定要${verb}此題目嗎？`)) return;
+    const res =
+      nextStatus === 'DEPRECATED'
+        ? await adminApi.archiveQuestion(q.id)
+        : await adminApi.updateQuestion(q.id, { status: 'ACTIVE' });
+    if (res.success) {
+      setFeedbackMessage(`✓ 題目狀態已變更為 ${nextStatus}`);
+      setTimeout(() => setFeedbackMessage(null), 3000);
+      fetchAdminQuestions(questionPagination.page);
+      fetchOverview();
+    } else {
+      alert(res.error?.message || '變更題目狀態失敗');
+    }
+  };
+
   // 1. Fetch Applications
   const fetchApplications = async (statusFilter = appStatusFilter, page = appPagination.page) => {
     setLoadingApps(true);
@@ -257,6 +411,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
       fetchAuditLogs(1);
     } else if (activeTab === 'health') {
       fetchHealth();
+    } else if (activeTab === 'standards') {
+      fetchAdminQuestions(1);
     } else if (activeTab === 'game-configs') {
       setGameSettings(getAllGameSettings());
     }
@@ -664,7 +820,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <CheckCircle2 size={14} />
-              <span>題庫上架規範 (P16-ADM-002)</span>
+              <span>題庫管理與上架規範 (真實 API)</span>
             </button>
             <button
               type="button"
@@ -1414,9 +1570,317 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
           </div>
         )}
 
-        {/* Tab 6: Question Bank & Curriculum Standards Audit (P16-ADM-002, P16-ADM-003) */}
+        {/* Tab 6: Question Bank Live Management & Curriculum Standards Audit (Real PostgreSQL API) */}
         {activeTab === 'standards' && (
           <div className="container" style={{ marginTop: '24px' }}>
+            {/* Real PostgreSQL Question Bank CRUD Panel */}
+            <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Database size={20} color="#526B7B" />
+                    <span>學科題庫即時管理（真實 PostgreSQL API）</span>
+                  </h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+                    支援關鍵字查詢、工作項目篩選、新增補編題目、線上勘誤與軟封存下架（所有變更自動寫入不可竄改 AuditLog）。
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setShowCreateQuestionForm((prev) => !prev)}
+                  >
+                    {showCreateQuestionForm ? '收合新增表單' : '＋ 新增題目'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => fetchAdminQuestions(questionPagination.page)}
+                    disabled={loadingQuestions}
+                  >
+                    <RefreshCw size={14} />
+                    <span>重新整理</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Create Question Form */}
+              {showCreateQuestionForm && (
+                <form
+                  onSubmit={handleCreateAdminQuestion}
+                  style={{
+                    padding: '16px',
+                    marginBottom: '20px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--surface-sunken)',
+                    border: '1px solid var(--border-default)',
+                    display: 'grid',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '14px' }}>新增題目至題庫（預設標示 admin_curated）</div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <select
+                      value={newQSubjectCode}
+                      onChange={(e) => setNewQSubjectCode(e.target.value)}
+                      style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    >
+                      {adminQuestionSubjects.length > 0 ? (
+                        adminQuestionSubjects.map((s) => (
+                          <option key={s.id} value={s.code}>
+                            {s.code} {s.title}（{s.questionCount} 題）
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="17300-01">17300-01 作業準備</option>
+                          <option value="17300-02">17300-02 應用軟體安裝及使用</option>
+                          <option value="17300-03">17300-03 系統軟體安裝及使用</option>
+                          <option value="17300-04">17300-04 資訊及網路安全</option>
+                        </>
+                      )}
+                    </select>
+                    <select
+                      value={newQType}
+                      onChange={(e) => setNewQType(e.target.value as 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE')}
+                      style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    >
+                      <option value="SINGLE_CHOICE">單選題</option>
+                      <option value="MULTIPLE_CHOICE">複選題</option>
+                    </select>
+                    <select
+                      value={newQDifficulty}
+                      onChange={(e) => setNewQDifficulty(e.target.value as 'EASY' | 'MEDIUM' | 'HARD')}
+                      style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    >
+                      <option value="EASY">基礎 (EASY)</option>
+                      <option value="MEDIUM">中等 (MEDIUM)</option>
+                      <option value="HARD">進階 (HARD)</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="正確答案 (如 A 或 A,C)"
+                      value={newQCorrectAnswer}
+                      onChange={(e) => setNewQCorrectAnswer(e.target.value)}
+                      style={{ width: '160px', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                      required
+                    />
+                  </div>
+                  <textarea
+                    placeholder="題目敘述（至少 5 個字元）..."
+                    value={newQText}
+                    onChange={(e) => setNewQText(e.target.value)}
+                    rows={2}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    required
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                    <input type="text" placeholder="選項 A（必填）" value={newQOptA} onChange={(e) => setNewQOptA(e.target.value)} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }} required />
+                    <input type="text" placeholder="選項 B（必填）" value={newQOptB} onChange={(e) => setNewQOptB(e.target.value)} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }} required />
+                    <input type="text" placeholder="選項 C" value={newQOptC} onChange={(e) => setNewQOptC(e.target.value)} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }} />
+                    <input type="text" placeholder="選項 D" value={newQOptD} onChange={(e) => setNewQOptD(e.target.value)} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }} />
+                  </div>
+                  <textarea
+                    placeholder="題目詳細解析（必填）..."
+                    value={newQExplanation}
+                    onChange={(e) => setNewQExplanation(e.target.value)}
+                    rows={2}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    required
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowCreateQuestionForm(false)}>
+                      取消
+                    </button>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={creatingQuestion}>
+                      {creatingQuestion ? '寫入資料庫中...' : '確認新增題目'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Search & Filters */}
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px' }}>
+                <input
+                  type="text"
+                  placeholder="搜尋題幹、解析或來源關鍵字..."
+                  value={questionSearch}
+                  onChange={(e) => setQuestionSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') fetchAdminQuestions(1, questionSubjectFilter, questionStatusFilter, questionSearch);
+                  }}
+                  style={{ flex: '1 1 220px', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                />
+                <select
+                  value={questionSubjectFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQuestionSubjectFilter(next);
+                    fetchAdminQuestions(1, next, questionStatusFilter, questionSearch);
+                  }}
+                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                >
+                  <option value="ALL">全部工作項目</option>
+                  {adminQuestionSubjects.map((s) => (
+                    <option key={s.id} value={s.code}>
+                      {s.code} {s.title}（{s.questionCount}）
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={questionStatusFilter}
+                  onChange={(e) => {
+                    const next = e.target.value as 'ACTIVE' | 'DEPRECATED' | 'ALL';
+                    setQuestionStatusFilter(next);
+                    fetchAdminQuestions(1, questionSubjectFilter, next, questionSearch);
+                  }}
+                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                >
+                  <option value="ACTIVE">上架中 (ACTIVE)</option>
+                  <option value="DEPRECATED">已封存 (DEPRECATED)</option>
+                  <option value="ALL">全部狀態</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => fetchAdminQuestions(1, questionSubjectFilter, questionStatusFilter, questionSearch)}
+                >
+                  查詢
+                </button>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  共 {questionPagination.total} 題（第 {questionPagination.page} / {questionPagination.totalPages} 頁）
+                </span>
+              </div>
+
+              {questionsError && (
+                <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '12px' }}>
+                  {questionsError}
+                </div>
+              )}
+
+              {loadingQuestions ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  正在從 PostgreSQL 讀取題庫清單...
+                </div>
+              ) : adminQuestions.length === 0 ? (
+                <EmptyState title="查無符合條件之題目" description="請調整搜尋關鍵字或篩選條件，或點擊上方「新增題目」建立補編考題。" />
+              ) : (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  {adminQuestions.map((q) => {
+                    const isEditing = editingQuestion?.id === q.id;
+                    return (
+                      <div
+                        key={q.id}
+                        style={{
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: '8px',
+                          padding: '14px 16px',
+                          backgroundColor: q.status === 'DEPRECATED' ? '#F8FAFC' : '#FFFFFF',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className={`badge ${q.status === 'ACTIVE' ? 'badge-gold' : 'badge-neutral'}`}>{q.status}</span>
+                            <span className="badge badge-neutral">{q.subject.code}</span>
+                            {q.officialNumber && <span style={{ fontSize: '12px', fontWeight: 700, color: '#526B7B' }}>官方 #{q.officialNumber}</span>}
+                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{q.questionType} · 正解：{q.correctAnswer}</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleStartEditQuestion(q)}>
+                              編輯
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              style={q.status === 'ACTIVE' ? { color: '#DC2626', borderColor: '#FCA5A5' } : { color: '#15803D', borderColor: '#86EFAC' }}
+                              onClick={() => handleToggleQuestionStatus(q)}
+                            >
+                              {q.status === 'ACTIVE' ? '下架封存' : '重新啟用'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {isEditing ? (
+                          <div style={{ display: 'grid', gap: '8px', marginTop: '8px', padding: '12px', backgroundColor: 'var(--surface-sunken)', borderRadius: '6px' }}>
+                            <textarea
+                              value={editQuestionText}
+                              onChange={(e) => setEditQuestionText(e.target.value)}
+                              rows={2}
+                              style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                            />
+                            <input
+                              type="text"
+                              value={editQuestionAnswer}
+                              onChange={(e) => setEditQuestionAnswer(e.target.value)}
+                              placeholder="正確答案 (如 A 或 A,C)"
+                              style={{ width: '160px', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                            />
+                            <textarea
+                              value={editQuestionExplanation}
+                              onChange={(e) => setEditQuestionExplanation(e.target.value)}
+                              rows={2}
+                              style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                            />
+                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingQuestion(null)} disabled={savingQuestionEdit}>
+                                取消
+                              </button>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={handleSaveEditQuestion} disabled={savingQuestionEdit}>
+                                {savingQuestionEdit ? '儲存中...' : '儲存修改'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', lineHeight: 1.5 }}>
+                              {q.questionText}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '4px 12px', fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                              {q.options.map((opt) => (
+                                <div key={opt.id}>
+                                  <strong>({opt.key})</strong> {opt.text}
+                                </div>
+                              ))}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                              解析：{q.explanation} ｜ 來源：{q.sourceName} ({q.sourceVersion})
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {questionPagination.totalPages > 1 && (
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '12px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => fetchAdminQuestions(questionPagination.page - 1)}
+                        disabled={questionPagination.page <= 1}
+                      >
+                        <ChevronLeft size={14} />
+                        <span>上一頁</span>
+                      </button>
+                      <span style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
+                        第 {questionPagination.page} / {questionPagination.totalPages} 頁
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => fetchAdminQuestions(questionPagination.page + 1)}
+                        disabled={questionPagination.page >= questionPagination.totalPages}
+                      >
+                        <span>下一頁</span>
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>

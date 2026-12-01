@@ -7,6 +7,9 @@ import {
   ListUsersQuery,
   UpdateUserStatusInput,
   UpdateUserRoleInput,
+  ListAdminQuestionsQuery,
+  CreateAdminQuestionInput,
+  UpdateAdminQuestionInput,
 } from './admin.schema.js';
 
 function normalizePagination(page: number, limit: number, defaultLimit: number) {
@@ -537,6 +540,331 @@ export class AdminService {
       status: refreshedUser?.status,
       roles: refreshedUser?.roles.map((r) => r.role.name) || [],
     };
+  }
+
+  /**
+   * List theory questions for Admin Question Bank management (supports ACTIVE / DEPRECATED / ALL).
+   */
+  async listQuestions(query: ListAdminQuestionsQuery) {
+    const pagination = normalizePagination(
+      Number(query.page) || 1,
+      Number(query.limit) || 20,
+      20
+    );
+
+    const where: any = {};
+    if (query.status && query.status !== 'ALL') {
+      where.status = query.status;
+    }
+    if (query.questionType) {
+      where.questionType = query.questionType;
+    }
+    if (query.subjectCode && query.subjectCode.trim()) {
+      where.subject = {
+        code: query.subjectCode.trim(),
+      };
+    }
+    if (query.search && query.search.trim()) {
+      const keyword = query.search.trim();
+      where.OR = [
+        { questionText: { contains: keyword, mode: 'insensitive' } },
+        { explanation: { contains: keyword, mode: 'insensitive' } },
+        { sourceName: { contains: keyword, mode: 'insensitive' } },
+      ];
+    }
+
+    const [questions, total, subjects] = await Promise.all([
+      prisma.question.findMany({
+        where,
+        skip: pagination.skip,
+        take: pagination.limit,
+        orderBy: [{ subject: { displayOrder: 'asc' } }, { officialNumber: 'asc' }, { createdAt: 'desc' }],
+        include: {
+          subject: {
+            select: {
+              id: true,
+              code: true,
+              title: true,
+              certification: {
+                select: { code: true, name: true },
+              },
+            },
+          },
+          options: {
+            orderBy: { displayOrder: 'asc' },
+            select: {
+              id: true,
+              key: true,
+              text: true,
+              displayOrder: true,
+            },
+          },
+        },
+      }),
+      prisma.question.count({ where }),
+      prisma.subject.findMany({
+        where: { examType: 'THEORY' },
+        orderBy: { displayOrder: 'asc' },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          _count: { select: { questions: true } },
+        },
+      }),
+    ]);
+
+    return {
+      questions,
+      subjects: subjects.map((s) => ({
+        id: s.id,
+        code: s.code,
+        title: s.title,
+        questionCount: s._count.questions,
+      })),
+      pagination: {
+        page: pagination.page,
+        limit: pagination.limit,
+        total,
+        totalPages: Math.ceil(total / pagination.limit) || 1,
+      },
+    };
+  }
+
+  private validateQuestionOptionsAndAnswer(
+    options: Array<{ key: string; text: string }>,
+    correctAnswer: string,
+    questionType: string
+  ) {
+    const keys = options.map((o) => o.key);
+    const uniqueKeys = new Set(keys);
+    if (uniqueKeys.size !== keys.length) {
+      throw new BadRequestError('選項代號 (A/B/C/D) 不得重複');
+    }
+
+    const answerKeys = correctAnswer.split(',').filter(Boolean);
+    const uniqueAnswers = new Set(answerKeys);
+    if (uniqueAnswers.size !== answerKeys.length) {
+      throw new BadRequestError('正確答案包含重複選項代號');
+    }
+    if (questionType !== 'MULTIPLE_CHOICE' && answerKeys.length > 1) {
+      throw new BadRequestError('單選題或是非題僅能指定單一正確答案');
+    }
+    for (const ansKey of answerKeys) {
+      if (!uniqueKeys.has(ansKey)) {
+        throw new BadRequestError(`正確答案 ${ansKey} 不存在於所提供的選項中`);
+      }
+    }
+  }
+
+  /**
+   * Create a new question + options atomically (ADMIN only) and log AuditLog.
+   */
+  async createQuestion(
+    adminId: string,
+    input: CreateAdminQuestionInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    this.validateQuestionOptionsAndAnswer(input.options, input.correctAnswer, input.questionType);
+
+    const subject = await prisma.subject.findFirst({
+      where: { code: input.subjectCode },
+    });
+
+    if (!subject) {
+      throw new NotFoundError(`找不到指定的科目代碼：${input.subjectCode}`);
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      const question = await tx.question.create({
+        data: {
+          subjectId: subject.id,
+          officialNumber: input.officialNumber ?? null,
+          questionText: input.questionText,
+          codeSnippet: input.codeSnippet ?? null,
+          questionType: input.questionType,
+          difficulty: input.difficulty,
+          correctAnswer: input.correctAnswer,
+          explanation: input.explanation,
+          sourceName: input.sourceName,
+          sourceVersion: input.sourceVersion,
+          status: 'ACTIVE',
+          options: {
+            create: input.options.map((opt, idx) => ({
+              key: opt.key,
+              text: opt.text,
+              displayOrder: idx + 1,
+            })),
+          },
+        },
+        include: {
+          subject: {
+            select: {
+              id: true,
+              code: true,
+              title: true,
+            },
+          },
+          options: {
+            orderBy: { displayOrder: 'asc' },
+          },
+        },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'ADMIN_QUESTION_CREATED',
+        details: {
+          questionId: question.id,
+          subjectCode: subject.code,
+          questionType: question.questionType,
+          sourceVersion: question.sourceVersion,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return question;
+    });
+
+    return created;
+  }
+
+  /**
+   * Update question content, options, or ACTIVE/DEPRECATED status (ADMIN only).
+   */
+  async updateQuestion(
+    adminId: string,
+    questionId: string,
+    input: UpdateAdminQuestionInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    if (Object.keys(input).length === 0) {
+      throw new BadRequestError('請至少提供一個需要更新的題目欄位');
+    }
+
+    const existing = await prisma.question.findUnique({
+      where: { id: questionId },
+      include: { options: { orderBy: { displayOrder: 'asc' } } },
+    });
+
+    if (!existing) {
+      throw new NotFoundError('找不到指定的題目紀錄');
+    }
+
+    const effectiveOptions = input.options ?? existing.options.map((o) => ({ key: o.key, text: o.text }));
+    const effectiveAnswer = input.correctAnswer ?? existing.correctAnswer;
+    const effectiveType = input.questionType ?? existing.questionType;
+
+    this.validateQuestionOptionsAndAnswer(effectiveOptions, effectiveAnswer, effectiveType);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (input.options) {
+        await tx.questionOption.deleteMany({
+          where: { questionId },
+        });
+        await tx.questionOption.createMany({
+          data: input.options.map((opt, idx) => ({
+            questionId,
+            key: opt.key,
+            text: opt.text,
+            displayOrder: idx + 1,
+          })),
+        });
+      }
+
+      const question = await tx.question.update({
+        where: { id: questionId },
+        data: {
+          ...(input.questionText !== undefined ? { questionText: input.questionText } : {}),
+          ...(input.codeSnippet !== undefined ? { codeSnippet: input.codeSnippet } : {}),
+          ...(input.questionType !== undefined ? { questionType: input.questionType } : {}),
+          ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
+          ...(input.correctAnswer !== undefined ? { correctAnswer: input.correctAnswer } : {}),
+          ...(input.explanation !== undefined ? { explanation: input.explanation } : {}),
+          ...(input.sourceName !== undefined ? { sourceName: input.sourceName } : {}),
+          ...(input.sourceVersion !== undefined ? { sourceVersion: input.sourceVersion } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+        },
+        include: {
+          subject: {
+            select: {
+              id: true,
+              code: true,
+              title: true,
+            },
+          },
+          options: {
+            orderBy: { displayOrder: 'asc' },
+          },
+        },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'ADMIN_QUESTION_UPDATED',
+        details: {
+          questionId: question.id,
+          updatedFields: Object.keys(input),
+          status: question.status,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return question;
+    });
+
+    return updated;
+  }
+
+  /**
+   * Soft-archive (DEPRECATE) a question so historical exam snapshots & wrong-question records remain intact.
+   */
+  async archiveQuestion(
+    adminId: string,
+    questionId: string,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const existing = await prisma.question.findUnique({
+      where: { id: questionId },
+    });
+
+    if (!existing) {
+      throw new NotFoundError('找不到指定的題目紀錄');
+    }
+
+    const archived = await prisma.$transaction(async (tx) => {
+      const question = await tx.question.update({
+        where: { id: questionId },
+        data: { status: 'DEPRECATED' },
+        select: {
+          id: true,
+          status: true,
+          questionText: true,
+          updatedAt: true,
+        },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'ADMIN_QUESTION_ARCHIVED',
+        details: {
+          questionId: question.id,
+          previousStatus: existing.status,
+          newStatus: 'DEPRECATED',
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return question;
+    });
+
+    return archived;
   }
 }
 

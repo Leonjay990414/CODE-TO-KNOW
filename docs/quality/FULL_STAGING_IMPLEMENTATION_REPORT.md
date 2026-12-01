@@ -56,29 +56,36 @@
 
 | 功能領域 | 實際實作與串接狀態 | 備註 / 限制 |
 | :--- | :---: | :--- |
-| **7.1 帳號系統**（註冊、登入、登出、Session、CSRF、RBAC、教師資格申請與審核） | **已實作（真實 PostgreSQL API）** | 本機編譯版與 497 項測試驗證通過；雲端 Staging 待建立後實測。 |
+| **7.1 帳號系統**（註冊、登入、登出、Session、CSRF、RBAC、教師資格申請與審核） | **已實作（真實 PostgreSQL API）** | 本機編譯版與 503 項測試驗證通過；雲端 Staging 待建立後實測。 |
 | **7.2 學習功能**（605 題學科、80 題模擬考、答案解析、五大術科沙盒、錯題掌握度、學習進度與弱點診斷） | **已實作（真實 PostgreSQL API）** | 已修補未登入標頭偽冒漏洞，全面強制 Session 隔離。 |
-| **7.3 教育者功能**（教師權限、班級管理、加入代碼、學生名冊、班級作業派發與成績分析） | **已實作（真實 PostgreSQL API）** | 嚴格受限於班級建立者 `creatorId` 與已加入學生範圍。 |
-| **7.4 管理者功能**（登入、全平台帳號治理、角色調整、教師審核、審計日誌、系統健康度、**平台公告管理 CRUD**） | **已實作（真實 PostgreSQL API）** | 本次新實作 [`/api/announcements`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.routes.ts) 全棧 CRUD（含 AdminDashboardPage「平台公告管理」分頁與 AuditLog）；題庫上架目前提供 `QuestionBankImportSystemPage` 匯入檢核介面與官方 605 題 Seed 管線。 |
-| **7.5 AI 輔助功能**（`AICoachPage.tsx`） | **4 階規則式認知鷹架原型（Prototype）** | 使用前端本地規則引擎（[`aiFallbackEngine.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/utils/aiFallbackEngine.ts)），誠實標示 `DEMO`/`FALLBACK`；**未串接外部付費 LLM API**。未來若啟用外部 AI 須另行批准 API 供應商、費用預算、伺服端代理與配額控管。 |
-| **7.6 網站介面與 RWD** | **已建置驗證** | 維持 Warm Ivory / Misty Blue Gray / Champagne Gold 品牌風格；前端 `tsc && vite build` 通過（2.41s）。 |
+| **7.3 教育者功能**（教師權限、班級管理、加入代碼、學生名冊、班級作業派發與成績分析） | **已實作（真實 PostgreSQL API）** | 嚴格受限於班級建立者 `creatorId` 與已加入學生範圍；教師主控台已掛載 `<AnnouncementBanner audience="TEACHER" />`。 |
+| **7.4 管理者功能**（登入、全平台帳號治理、角色調整、教師審核、審計日誌、系統健康度、**平台公告管理 CRUD**、**題庫即時管理 CRUD**） | **已實作（真實 PostgreSQL API）** | 已補齊 [`/api/announcements`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.routes.ts) 與 [`/api/admin/questions`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.routes.ts) 全棧 CRUD（含查詢、篩選、新增補編題目、線上勘誤與軟封存下架、AuditLog）；公開首頁、學生中心與教師中心均即時顯示已發布公告。 |
+| **7.5 AI 輔助功能**（`AICoachPage.tsx`） | **4 階規則式認知鷹架原型（Prototype）** | 使用前端本地規則引擎（[`aiFallbackEngine.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/utils/aiFallbackEngine.ts)），頂部誠實標示「AI 鷹架教學展示版／引導引擎：本機離線教學規則」；**未串接外部付費 LLM API**。未來若啟用外部 AI 須另行批准 API 供應商、費用預算、伺服端代理與配額控管。 |
+| **7.6 網站介面與 RWD** | **已建置驗證** | 維持 Warm Ivory / Misty Blue Gray / Champagne Gold 品牌風格；前端 `tsc && vite build` 通過（2.49s，1,681 modules）。 |
 
 ---
 
 ## 四、本次新增與修改的核心檔案清單
 
-- **後端安全與公告模組：**
+- **後端安全、公告與題庫管理模組：**
   - [`backend/src/modules/exams/exam.controller.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/exams/exam.controller.ts)（修補 P0 `x-user-id` 越權）
   - [`backend/src/modules/practicals/practical.controller.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/practicals/practical.controller.ts)
   - [`backend/src/modules/announcements/announcement.schema.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.schema.ts) *(新增)*
   - [`backend/src/modules/announcements/announcement.service.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.service.ts) *(新增)*
   - [`backend/src/modules/announcements/announcement.controller.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.controller.ts) *(新增)*
   - [`backend/src/modules/announcements/announcement.routes.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.routes.ts) *(新增)*
+  - [`backend/src/modules/admin/admin.schema.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.schema.ts)（新增題庫 CRUD Zod 驗證）
+  - [`backend/src/modules/admin/admin.service.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.service.ts)（新增 `listQuestions`/`createQuestion`/`updateQuestion`/`archiveQuestion` + AuditLog）
+  - [`backend/src/modules/admin/admin.controller.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.controller.ts)
+  - [`backend/src/modules/admin/admin.routes.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.routes.ts)（掛載 `GET/POST/PATCH/DELETE /api/admin/questions`）
   - [`backend/src/app.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts)（掛載 `/api/announcements`）
   - [`backend/src/utils/ownership.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/utils/ownership.ts)（標記 `Announcement` 為 `IMPLEMENTED`）
   - [`backend/tests/announcements-api.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/announcements-api.test.ts) *(新增)*
+  - [`backend/tests/admin-questions-api.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/admin-questions-api.test.ts) *(新增，6 項測試)*
 - **資料庫安全腳本：**
   - [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)（新增 `apply_ctk_staging_rls_policies()` 與 `anon`/`authenticated` 預設權限撤銷）
 - **前端整合：**
-  - [`frontend/src/services/api.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/services/api.ts)（新增 `announcementsApi`）
-  - [`frontend/src/pages/public/AdminDashboardPage.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/pages/public/AdminDashboardPage.tsx)（新增「平台公告管理」實作分頁）
+  - [`frontend/src/services/api.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/services/api.ts)（新增 `announcementsApi` 與 `adminApi.{listQuestions,createQuestion,updateQuestion,archiveQuestion}`）
+  - [`frontend/src/components/AnnouncementBanner.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/components/AnnouncementBanner.tsx) *(新增，首頁／學員／教師端即時公告橫幅)*
+  - [`frontend/src/pages/public/HomePage.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/pages/public/HomePage.tsx)、[`StudentDashboardPage.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/pages/public/StudentDashboardPage.tsx)、[`TeacherDashboardPage.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/pages/public/TeacherDashboardPage.tsx)（掛載公告橫幅；學生端資料庫連線徽章修正為不寫死單一 PG 版本號）
+  - [`frontend/src/pages/public/AdminDashboardPage.tsx`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/pages/public/AdminDashboardPage.tsx)（新增「平台公告管理」與「題庫管理與上架規範 (真實 API)」全棧介面）

@@ -29,6 +29,7 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
@@ -598,6 +599,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
       <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
+        <AnnouncementBanner audience="TEACHER" />
         {/* Header Breadcrumbs */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
           <div className="container">
