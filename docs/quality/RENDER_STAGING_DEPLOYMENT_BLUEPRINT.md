@@ -1,12 +1,15 @@
-# CODE TO KNOW｜Render Staging 部署實作規格與雲端註冊恢復操作手冊
-## RENDER STAGING IMPLEMENTATION & REGISTRATION RECOVERY RUNBOOK
+# CODE TO KNOW｜Render 獨立 Staging 部署規格與正式環境隔離操作手冊
+## RENDER STAGING DEPLOYMENT BLUEPRINT & PRODUCTION ISOLATION RUNBOOK
 
-**任務代號：** `CTK-CORE-01-RENDER-STAGING-IMPLEMENTATION-AND-REGISTRATION-RECOVERY`
+**任務代號：** `CTK-CORE-01-STAGING-PRODUCTION-ISOLATION-FIX`
 **WAVE：** `FULL WEBSITE COMPLETION`
 **BATCH：** `RENDER API DEPLOYMENT PREPARATION`
 **審查更新日期：** 2026-12-01
 **工作分支：** `develop`
-**治理規範：** 嚴格遵循 `AGENTS.md`，本文件所有環境變數、指令路徑與安全設定均與實際程式碼 100% 一致；嚴禁連線或修改 Supabase Production（AUTH-03），嚴禁未經費用確認擅自啟用付費雲端資源。
+**核心隔離原則：**
+1. **正式靜態網站 `code-to-know-web` 維持 `main` 分支完全不動**，不得修改其分支、環境變數或觸發任何 Staging 部署覆寫。
+2. **建立完全獨立的三層式 Staging 環境**：`code-to-know-staging-web`（`develop`）＋ `code-to-know-staging-api`（`develop`）＋ `code-to-know-staging-db`（Render Free PostgreSQL）。
+3. **嚴格禁止連線、修改或遷移 Supabase Production（AUTH-03 紅線）**，且 Free PostgreSQL 僅供短期功能測試，**嚴禁存放任何正式或重要個人資料**。
 
 ---
 
@@ -21,61 +24,100 @@
 
 ---
 
-## 二、Render 服務方案、費用與免費額度限制確認（部署前必讀）
+## 二、正式環境（Production）與獨立測試環境（Staging）嚴格隔離拓撲
 
-在 Render Hobby Workspace（\$0 / 月）下，三項服務皆可先以 **Free Tier（\$0 / 月）** 建置，**不需先啟用付費方案**，但須清楚以下官方硬性限制：
+| 構面 | 正式環境（Production — 保留不動） | 獨立測試環境（Staging — 本次建置） |
+| :--- | :--- | :--- |
+| **前端 Static Site** | `code-to-know-web`<br/>`https://code-to-know-web.onrender.com` | **`code-to-know-staging-web`**<br/>`https://code-to-know-staging-web.onrender.com` |
+| **Git 部署分支** | **`main`（嚴禁變更）** | **`develop`** |
+| **後端 Web Service** | *(不屬本次異動)* | **`code-to-know-staging-api`**<br/>`https://code-to-know-staging-api.onrender.com` |
+| **資料庫** | Supabase Production (`ypibmyfxfhsyfdwxprpi`)<br/>**（嚴禁連線與異動，AUTH-03）** | **`code-to-know-staging-db`**<br/>Render PostgreSQL Free（`code_to_know_staging`） |
+| **資料性質限制** | 正式資料（本任務零接觸） | **僅限短期測試假資料與題庫；嚴禁存放正式或重要個人資料** |
+| **CORS / FRONTEND_URL** | 與 Staging 零交集 | 全數指向 `https://code-to-know-staging-web.onrender.com` |
+| **前端 `VITE_API_URL`** | 不異動 | `https://code-to-know-staging-api.onrender.com/api` |
 
-| 服務項目 | 建議 Staging 方案 | 月費 | 核心規格 | 關鍵限制與注意事項 |
+```mermaid
+flowchart TD
+    subgraph ProdZone ["正式網站區（嚴禁修改，維持現狀）"]
+        ProdWeb["code-to-know-web<br>Branch: main<br>https://code-to-know-web.onrender.com"]
+        ProdDB[("Supabase Production<br>ypibmyfxfhsyfdwxprpi<br>AUTH-03 禁止連線")]
+    end
+
+    subgraph StagingZone ["獨立 Staging 測試區（全套 Free \$0/月，Branch: develop）"]
+        StageWeb["code-to-know-staging-web<br>Static Site / Branch: develop<br>VITE_API_URL -> staging-api"]
+        StageAPI["code-to-know-staging-api<br>Web Service / Branch: develop<br>CORS & FRONTEND_URL -> staging-web<br>SameSite=None; Secure; trust proxy=1"]
+        StageDB[("code-to-know-staging-db<br>Render PostgreSQL Free<br>30 天短期測試庫（無真實個資）")]
+    end
+
+    Tester["測試者瀏覽器 (Chrome / Edge)"] -->|HTTPS| StageWeb
+    Tester -->|HTTPS + Cookie/CSRF| StageAPI
+    StageAPI -->|TLS rejectUnauthorized=true| StageDB
+    StageWeb -.->|建置期綁定 VITE_API_URL| StageAPI
+
+    classDef prod fill:#F8E8E8,stroke:#B85C5C,stroke-width:2px;
+    classDef stage fill:#EBF2EE,stroke:#5A7D6C,stroke-width:2px;
+    class ProdWeb,ProdDB prod;
+    class StageWeb,StageAPI,StageDB stage;
+```
+
+---
+
+## 三、Render 服務方案、費用與免費額度限制確認（部署前必讀）
+
+在 Render Hobby Workspace（\$0 / 月）下，三項獨立 Staging 服務皆選用 **Free Tier（\$0 / 月）**，**不得擅自建立付費資源**：
+
+| Staging 服務名稱 | 方案 | 月費 | 核心規格 | 關鍵限制與安全注意事項 |
 | :--- | :---: | :---: | :--- | :--- |
-| **PostgreSQL (`code-to-know-staging-db`)** | **Free** | **\$0** | 256 MB RAM / 1 GB SSD / 100 連線 | 1. **建立後 30 天自動過期**（另提供 14 天升級寬限期，過後資料將被刪除）。<br/>2. 每個 Workspace 限建 **1 座**免費 PostgreSQL。<br/>3. 若需長期保留不停機，需手動升級付費方案（Basic 起約 \$6/月）。 |
-| **Web Service (`code-to-know-api`)** | **Free** | **\$0** | 512 MB RAM / 共享 CPU / 750 小時/月 | 1. **閒置 15 分鐘自動休眠（Spin Down）**，喚醒冷啟動約需 **30～60 秒**。<br/>2. **Free 方案不提供 Render Shell 與 Pre-Deploy Command**，因此資料庫初始化與 Seed 須從**本機終端機**透過 Render **External Database URL** 執行。<br/>3. 若需免休眠與 Render Shell，付費 Starter 方案起價約 \$7/月。 |
-| **Static Site (`code-to-know-web`)** | **Free** | **\$0** | 全球 CDN 靜態託管 | Hobby 方案含每月免費頻寬額度（超出後才計費）；無休眠限制。 |
-
-> [!IMPORTANT]
-> **費用保護原則：** 請於 Render Dashboard 建立服務時，明確選擇 **Free (\$0/month)** 實例，並確認未啟用任何付費加購項目。本機自動化工具**不會**也**無法**擅自建立付費資源。
+| **`code-to-know-staging-db`**（PostgreSQL） | **Free** | **\$0** | 256 MB RAM / 1 GB SSD / 100 連線 | 1. **建立後 30 天自動過期**（含 14 天寬限期，過後自動刪除）。<br/>2. 每個 Workspace 限建 **1 座**免費 PostgreSQL。<br/>3. **僅供短期測試使用，嚴禁存放正式資料或任何真實重要個人資料**。 |
+| **`code-to-know-staging-api`**（Web Service） | **Free** | **\$0** | 512 MB RAM / 共享 CPU / 750 小時/月 | 1. **閒置 15 分鐘自動休眠**，冷啟動約需 **30～60 秒**。<br/>2. **Free 方案不提供 Render Shell 與 Pre-Deploy Command**，資料庫初始化與 Seed 須由**本機終端機**透過 External Database URL 執行。 |
+| **`code-to-know-staging-web`**（Static Site） | **Free** | **\$0** | 全球 CDN 靜態託管 | 獨立於正式站 `code-to-know-web`；無休眠限制。 |
 
 ---
 
-## 三、本次實作前深度代碼稽核發現與已修正問題
+## 四、已於 `develop` 完成驗證的部署前程式碼與安全防護清單
 
-在本次重新對照 Blueprint 與程式碼時，共查獲並於 `develop` 分支完成修復以下 **5 項**會導致雲端部署失敗或驗證異常的真實缺陷：
-
-| 編號 | 發現問題 (Root Cause) | 影響程度 | 程式碼修正內容 | 檔案依據 |
-| :---: | :--- | :---: | :--- | :--- |
-| **FIX-01** | `backend/src/app.ts` 缺少 `app.set('trust proxy', 1)` | **高（會觸發全站限流鎖死）** | Render 反向代理會注入 `X-Forwarded-For`，`express-rate-limit` v7 若未設定 `trust proxy` 會報錯且將所有訪客歸為同一 IP（`authRateLimiter` 生產限 10 次/15 分鐘將導致全站鎖定）。已於 `NODE_ENV === 'production'` 自動啟用 `app.set('trust proxy', 1)`。 | [`backend/src/app.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts) |
-| **FIX-02** | `seed-theory-questions.ts` 與 `seed-practical-tasks.ts` 硬編碼連向 `127.0.0.1:5433/ctk_core01_db001_scratch` 且預設為 `--dry-run` | **高（Render 題庫無法入庫）** | 新增 `validateSeedDatabaseUrl()` 安全白名單（允許 Render Staging `*.render.com`/`dpg-*` 與本機核准庫，**硬性阻斷所有 Supabase 網域以落實 AUTH-03**），兩支腳本新增 `--execute --use-database-url` 參數，並於 `backend/package.json` 新增 `seed:theory:staging` 與 `seed:practical:staging`。 | [`db-validation.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/db-validation.ts)<br/>[`seed-theory-questions.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/prisma/seed-theory-questions.ts)<br/>[`seed-practical-tasks.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/prisma/seed-practical-tasks.ts) |
-| **FIX-03** | Render Internal vs External PostgreSQL TLS 憑證行為差異 | **高（TLS 握手失敗）** | Render 官方文件明確指出 Internal URL 使用自簽憑證（不支援嚴格 CA 驗證），而 **External URL 使用 Render 託管 TLS 憑證**。為遵守「絕不關閉 TLS（禁用 `rejectUnauthorized: false`）」紅線，Staging `DATABASE_URL` 應優先使用 **External Database URL（附帶 `?sslmode=require`）**。 | [`backend/src/config/database.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/database.ts) |
-| **FIX-04** | Blueprint 與 `.env.example` 殘留未使用之 `COOKIE_SECRET` / `JWT_SECRET` 且 Session Cookie 名稱誤植為 `sid` | **中（設定與驗收誤導）** | 逐行稽核 `env.ts`、`app.ts` 與 `authenticate.ts`：後端實際 Session Cookie 名稱為 `code_to_know_session`，且未使用 `COOKIE_SECRET` 與 `JWT_SECRET`。已同步修正 `.env.example`、Blueprint 與自動化驗收腳本。 | [`backend/src/config/env.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts)<br/>[`backend/src/middleware/authenticate.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/middleware/authenticate.ts)<br/>[`backend/.env.example`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/.env.example) |
-| **FIX-05** | 缺少部署後自動化驗收工具 | **中（驗收耗時易漏項）** | 新增零硬編碼機密之全鏈路驗收腳本 `backend/scripts/verify-staging-deployment.ts`（`npm run verify:staging`），可一鍵驗證 Health、CORS、Cookie 屬性、CSRF 防護、學習者註冊/登入/Session/登出、教育者申請與（選配）管理員核准。 | [`verify-staging-deployment.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/scripts/verify-staging-deployment.ts) |
+1. **反向代理與限流防護（[`backend/src/app.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L24-L28)）：** `NODE_ENV === 'production'` 時自動啟用 `app.set('trust proxy', 1)`，確保 `express-rate-limit` v7 正確解析 Render 訪客真實 IP，避免全站觸發限流鎖死。
+2. **Staging 資料庫與 TLS 雙重防護（[`db-validation.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/db-validation.ts)、[`database.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/database.ts)）：**
+   - 允許 Render Staging 主機（`*.render.com` / `dpg-*`），維持 `rejectUnauthorized: true` 嚴格 TLS 驗證（嚴禁 `rejectUnauthorized: false`）。
+   - `validateSeedDatabaseUrl()` **硬性阻斷所有 `*.supabase.co` / `*.supabase.com` 網域（AUTH-03）**，確保題庫與術科 Seed 絕不會誤寫入 Supabase Production。
+   - 為配合 Render External TLS 憑證並全程維持 `rejectUnauthorized: true`，Staging `DATABASE_URL` 請統一使用 Render **External Database URL**（結尾加 `?sslmode=require`）。
+3. **跨站 Cookie / CSRF / CORS 機制（[`env.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts)、[`csrf.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/middleware/csrf.ts)、[`auth.controller.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/auth/auth.controller.ts)）：**
+   - Session Cookie 實際名稱為 `code_to_know_session`（`HttpOnly=true`、`Secure=true`、`SameSite=None`）。
+   - `COOKIE_DOMAIN` 必須**留空不設**（因 `onrender.com` 位於 Mozilla PSL，設定 `.onrender.com` 會遭瀏覽器拒絕）。
+   - `CORS_ORIGIN` 與 `FRONTEND_URL` 精準鎖定為 `https://code-to-know-staging-web.onrender.com`（不可帶結尾斜線）。
+4. **自動化驗收防護（[`verify-staging-deployment.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/scripts/verify-staging-deployment.ts)）：** 預設指向 Staging 網址，並內建 `[ISOLATION GUARD]` 禁止誤以正式站 Origin `https://code-to-know-web.onrender.com` 執行 Staging 寫入測試。
 
 ---
 
-## 四、Render Dashboard 逐步建立操作手冊（須由使用者於控制台執行）
+## 五、Render Dashboard 逐步建立操作手冊（不更動任何正式站設定）
 
-### 步驟 A｜建立 Staging PostgreSQL（`code-to-know-staging-db`）
+> [!CAUTION]
+> **操作前確認：** 請絕對不要修改既有正式 Static Site `code-to-know-web`（保留 `main` 分支與原設定）。以下四個步驟僅建立全新獨立的 Staging 服務。
+
+### 步驟 A｜建立獨立 Staging PostgreSQL（`code-to-know-staging-db`）
 
 1. 登入 Render Dashboard -> 點擊右上角 **New +** -> 選擇 **PostgreSQL**。
 2. 填寫設定：
    - **Name：** `code-to-know-staging-db`
    - **Database：** `code_to_know_staging`
-   - **User：** *(維持 Render 自動產生即可，例如 `code_to_know_user`)*
-   - **Region：** 選擇與 Web Service 相同的區域（建議 **Singapore**，對台灣使用者延遲最低）
+   - **User：** *(維持 Render 自動產生即可)*
+   - **Region：** 建議 **Singapore**（與 Staging API 同區）
    - **PostgreSQL Version：** `16` 或 `17`
    - **Instance Type：** **Free (\$0 / month)**（請確認費用欄位為 \$0）
 3. 點擊 **Create Database**，等待狀態轉為 **Available**。
-4. 進入該資料庫頁面 -> **Connections** 區塊 -> 複製 **External Database URL**（格式為 `postgresql://<user>:<pass>@dpg-xxxx-a.<region>-postgres.render.com/code_to_know_staging`），並於結尾加上 `?sslmode=require` 暫存於本機安全備忘（**嚴禁寫入 Git 或專案檔案**）。
+4. 進入 **Connections** 區塊 -> 複製 **External Database URL**（格式：`postgresql://<user>:<pass>@dpg-xxxx-a.<region>-postgres.render.com/code_to_know_staging`），於結尾加上 `?sslmode=require` 暫存於本機安全備忘（**嚴禁寫入 Git 或文件**）。
 
 ---
 
-### 步驟 B｜從本機執行 Prisma Schema 初始化、題庫播種與初始管理員建立
+### 步驟 B｜從本機初始化 Staging 資料庫與題庫 Seed（工作目錄：`backend/`）
 
 > [!NOTE]
-> 因 Render Free Web Service 不提供 Web Shell，請於本機 PowerShell 執行以下指令（工作目錄為 `backend/`）。以下指令皆僅操作您於步驟 A 建立之 Staging 資料庫，程式碼內建 **AUTH-03 硬性防護**，若偵測到任何 Supabase 網域會立即拒絕執行。
+> 因 Render Free Web Service 不含 Web Shell，請於本機 PowerShell 執行。以下連線僅設定於當前終端機工作階段記憶體，不寫入任何檔案；若誤貼 Supabase 連線字串，程式將觸發 AUTH-03 安全攔截並立即中止。
 
 ```powershell
 cd c:\Users\user\Documents\CODE-TO-KNOW\backend
 
-# 1. 僅於當前終端機工作階段設定 Staging 連線字串（不寫入檔案）
+# 1. 僅於目前 PowerShell 工作階段注入 Staging 連線字串（不寫入檔案、不提交 Git）
 $env:NODE_ENV = "production"
 $env:DATABASE_URL = "postgresql://<USER>:<PASS>@dpg-xxxx-a.<region>-postgres.render.com:5432/code_to_know_staging?sslmode=require"
 
@@ -91,21 +133,20 @@ npm run seed:theory:staging
 # 5. 播種 17300 官方五大術科題組與 71 檢核步驟 — 冪等
 npm run seed:practical:staging
 
-# 6. 建立 Staging 初始系統管理員帳號（互動式輸入 Email 與密碼，供教師審核驗收）
+# 6. 建立 Staging 測試管理員帳號（僅供測試用假帳密，嚴禁使用真實個資或正式密碼）
 npx tsx scripts/create-admin.ts
 ```
 
 ---
 
-### 步驟 C｜建立後端 Web Service（`code-to-know-api`）
+### 步驟 C｜建立獨立 Staging 後端 Web Service（`code-to-know-staging-api`）
 
-1. 回到 Render Dashboard -> 點擊 **New +** -> 選擇 **Web Service**。
-2. 連接 GitHub 倉庫 `Leonjay990414/CODE-TO-KNOW`。
-3. 填寫基本設定：
-   - **Name：** `code-to-know-api`
-   - **Region：** 與資料庫相同（建議 **Singapore**）
+1. 回到 Render Dashboard -> **New +** -> **Web Service** -> 選擇倉庫 `Leonjay990414/CODE-TO-KNOW`。
+2. 填寫基本設定：
+   - **Name：** `code-to-know-staging-api`
+   - **Region：** **Singapore**（與步驟 A 相同）
    - **Branch：** `develop`
-   - **Root Directory：** `backend` *(請勿在 Build/Start Command 再寫 `cd backend`)*
+   - **Root Directory：** `backend` *(Build/Start Command 切勿再寫 `cd backend`)*
    - **Runtime：** `Node`
    - **Build Command：**
      ```bash
@@ -116,75 +157,79 @@ npx tsx scripts/create-admin.ts
      npm run start
      ```
    - **Instance Type：** **Free (\$0 / month)**
-4. 展開 **Advanced**：
+3. 展開 **Advanced**：
    - **Health Check Path：** `/api/health`
-   - **Auto-Deploy：** 建議先設為 `No`（驗收穩定後再改為 `Yes`）
-5. 設定 **Environment Variables**（每項均對應實際程式碼）：
+   - **Auto-Deploy：** 建議設為 `No`（確認測試穩定後再決定）
+4. 設定 **Environment Variables**（每項皆對應實際程式碼，**切勿新增 `JWT_SECRET`、`COOKIE_SECRET` 或 `COOKIE_DOMAIN`**）：
 
-| 環境變數名稱 | 必要性 | 設定值 / 規範（無 Secret 輸出） | 程式碼依據 |
+| 環境變數名稱 | 必要性 | Staging 設定值（無 Secret 輸出） | 程式碼依據 |
 | :--- | :---: | :--- | :--- |
 | `NODE_ENV` | **必填** | `production` | [`env.ts#L7,L43`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L7), [`app.ts#L25`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L25) |
 | `DATABASE_URL` | **必填** | 步驟 A 的 Render **External Database URL**（結尾加 `?sslmode=require`） | [`env.ts#L11,L71`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L11), [`database.ts#L77`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/database.ts#L77) |
-| `SESSION_SECRET` | **必填** | 以 `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` 產生之 >= 32 字元高強度隨機字串（禁用 `dev-insecure`） | [`env.ts#L15,L62`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L15), [`app.ts#L53`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L53) |
-| `COOKIE_SAME_SITE` | **必填** | `none`（使 `*.onrender.com` 跨站 fetch 正常攜帶 Cookie） | [`env.ts#L27`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L27), [`auth.controller.ts#L45`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/auth/auth.controller.ts#L45), [`csrf.ts#L14`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/middleware/csrf.ts#L14) |
-| `COOKIE_DOMAIN` | **留空（勿新增）** | *(不設定，保持 undefined，因 `onrender.com` 在 Mozilla PSL 上)* | [`env.ts#L25`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L25), [`auth.controller.ts#L48`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/auth/auth.controller.ts#L48) |
-| `CORS_ORIGIN` | **必填** | `https://code-to-know-web.onrender.com`（**不可有結尾斜線**） | [`env.ts#L21,L90`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L21), [`app.ts#L43`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L43) |
-| `FRONTEND_URL` | **必填** | `https://code-to-know-web.onrender.com` | [`env.ts#L23,L82`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L23) |
-| `BCRYPT_ROUNDS` | 選填 | `12`（預設 12，容許 10～14） | [`env.ts#L19`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L19) |
+| `SESSION_SECRET` | **必填** | 以 `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` 產生之 >= 32 字元隨機字串（禁用 `dev-insecure`） | [`env.ts#L15,L62`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L15), [`app.ts#L53`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L53) |
+| `COOKIE_SAME_SITE` | **必填** | `none` | [`env.ts#L27`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L27), [`auth.controller.ts#L45`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/auth/auth.controller.ts#L45), [`csrf.ts#L14`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/middleware/csrf.ts#L14) |
+| `COOKIE_DOMAIN` | **留空（勿新增）** | *(不設定，保持 undefined)* | [`env.ts#L25`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L25), [`auth.controller.ts#L48`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/auth/auth.controller.ts#L48) |
+| `CORS_ORIGIN` | **必填** | `https://code-to-know-staging-web.onrender.com` *(指向獨立 Staging 前端，不可帶結尾斜線)* | [`env.ts#L21,L90`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L21), [`app.ts#L43`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/app.ts#L43) |
+| `FRONTEND_URL` | **必填** | `https://code-to-know-staging-web.onrender.com` *(指向獨立 Staging 前端)* | [`env.ts#L23,L82`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L23) |
+| `BCRYPT_ROUNDS` | 選填 | `12`（預設值） | [`env.ts#L19`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L19) |
 | `EMAIL_FROM` | 選填 | `noreply@codetoknow.edu`（預設值） | [`env.ts#L29`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L29) |
-| `PORT` | Render 自動注入 | *(無須手動設定，Render 自動提供 `10000`)* | [`env.ts#L9`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L9), [`server.ts#L6`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/server.ts#L6) |
+| `PORT` | Render 注入 | *(無須手動設定，Render 自動提供)* | [`env.ts#L9`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/config/env.ts#L9), [`server.ts#L6`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/server.ts#L6) |
 
-> [!CAUTION]
-> **切勿新增無效環境變數：** 經全文稽核，`JWT_SECRET` 與 `COOKIE_SECRET` 均未被後端程式碼讀取，請勿加入 Render 環境變數清單。
-
-6. 點擊 **Create Web Service**，觀察 Build & Deploy 日誌至顯示 `Live`。
-7. 驗證健康端點：`https://code-to-know-api.onrender.com/api/health` 應回傳 HTTP 200 及 `{"status":"healthy","database":{"status":"connected"}}`。
+5. 點擊 **Create Web Service**，待狀態為 **Live** 後，訪問 `https://code-to-know-staging-api.onrender.com/api/health` 確認回傳 HTTP 200 及 `"status":"healthy"`、`"database":{"status":"connected"}`。
 
 ---
 
-### 步驟 D｜更新前端 Static Site（`code-to-know-web`）環境變數並重新建置
+### 步驟 D｜建立獨立 Staging 前端 Static Site（`code-to-know-staging-web`）
 
-1. 進入 Render Dashboard 既有的 Static Site `code-to-know-web`。
-2. 確認 **Settings**：
-   - **Branch：** `develop`（Staging 驗收期間）
+> [!IMPORTANT]
+> **切勿修改既有的 `code-to-know-web`（正式站維持 `main`）！** 請點選 **New + -> Static Site** 建立全新的 `code-to-know-staging-web`。
+
+1. 回到 Render Dashboard -> **New +** -> **Static Site** -> 選擇倉庫 `Leonjay990414/CODE-TO-KNOW`。
+2. 填寫設定：
+   - **Name：** `code-to-know-staging-web`
+   - **Branch：** `develop`
    - **Root Directory：** `frontend`
-   - **Build Command：** `npm ci && npm run build`
+   - **Build Command：**
+     ```bash
+     npm ci && npm run build
+     ```
    - **Publish Directory：** `dist`
-   - **Redirects/Rewrites：** `Source: /*` -> `Destination: /index.html` (`Rewrite`)
-3. 進入 **Environment** 頁籤，設定以下兩項建置期變數（依據 [`frontend/src/services/api.ts#L13-L25`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/services/api.ts#L13-L25)）：
-   - `VITE_API_URL` = `https://code-to-know-api.onrender.com/api` *(結尾不可加斜線，須包含 `/api`)*
+3. 設定 **Environment Variables**（依據 [`frontend/src/services/api.ts#L13-L25`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/services/api.ts#L13-L25)）：
+   - `VITE_API_URL` = `https://code-to-know-staging-api.onrender.com/api` *(結尾不可加斜線，須包含 `/api`；若 Render 自動幫服務名稱加隨機後綴，請改填實際 Staging API 網址 + `/api`)*
    - `VITE_DEMO_MODE` = `false`
-4. 點擊 **Manual Deploy** -> **Clear build cache & deploy**（因 Vite 在編譯期將 `VITE_*` 內嵌至靜態 JS，修改環境變數後必須重新建置）。
+4. 點擊 **Create Static Site**。
+5. 建立完成後進入 **Redirects/Rewrites** 新增 SPA 規則：
+   - **Source：** `/*`
+   - **Destination：** `/index.html`
+   - **Action：** `Rewrite`
+6. *(若 Render 為 `code-to-know-staging-web` 產生了帶隨機後綴的實際網址，請記得同步更新步驟 C 的 `CORS_ORIGIN` 與 `FRONTEND_URL` 為該實際網址並重新部署 API。)*
 
 ---
 
-## 五、部署後自動化與瀏覽器真機驗收程序
+## 六、Staging 部署後自動化與瀏覽器真機驗收程序
 
 ### 1. 自動化 API 全鏈路驗收（步驟 1～10）
-
-待 `code-to-know-api` 狀態為 `Live` 後，於本機執行：
 
 ```powershell
 cd c:\Users\user\Documents\CODE-TO-KNOW\backend
 
 # 基礎 9 項驗收（Health, CORS, CSRF Cookie/攔截, 學習者註冊/登入/Session/登出, 教育者申請）
-npm run verify:staging -- --api-url https://code-to-know-api.onrender.com --origin https://code-to-know-web.onrender.com
+npm run verify:staging -- --api-url https://code-to-know-staging-api.onrender.com --origin https://code-to-know-staging-web.onrender.com
 
-# 若同時帶入步驟 B 建立的 Staging 管理員帳密，將自動完成第 10 項「管理員核准教師與角色開通」驗收
-$env:VERIFY_ADMIN_EMAIL = "<your-staging-admin-email>"
-$env:VERIFY_ADMIN_PASSWORD = "<your-staging-admin-password>"
-npm run verify:staging -- --api-url https://code-to-know-api.onrender.com --origin https://code-to-know-web.onrender.com
+# 若同時帶入步驟 B 建立的 Staging 測試管理員帳密，將完成第 10 項「管理員核准教師與角色開通」驗收
+$env:VERIFY_ADMIN_EMAIL = "<staging-test-admin-email>"
+$env:VERIFY_ADMIN_PASSWORD = "<staging-test-admin-password>"
+npm run verify:staging -- --api-url https://code-to-know-staging-api.onrender.com --origin https://code-to-know-staging-web.onrender.com
 ```
 
-### 2. 瀏覽器真機操作驗收（Chrome / Edge 一般視窗）
+### 2. 瀏覽器真機驗收（Chrome / Edge 一般視窗）
 
 > [!WARNING]
-> **瀏覽器第三方 Cookie 注意事項（僅限 `*.onrender.com` Staging）：**
-> 因 `code-to-know-web.onrender.com` 與 `code-to-know-api.onrender.com` 跨 PSL 子網域，請使用 **Chrome / Edge 一般視窗**進行驗收（Chrome 無痕視窗預設阻擋第三方 Cookie，Safari ITP 亦會攔截跨站 Cookie）。待正式營運綁定同一主網域（例如 `codetoknow.edu` 與 `api.codetoknow.edu`）後即可升級為同站 `SameSite=Lax`。
+> 因 `code-to-know-staging-web.onrender.com` 與 `code-to-know-staging-api.onrender.com` 屬不同 PSL 子網域，請使用 **Chrome / Edge 一般視窗**（勿用阻擋第三方 Cookie 之無痕視窗或 Safari ITP），並僅輸入**測試用假信箱與假資料**。
 
-1. 開啟 `https://code-to-know-web.onrender.com`（若 API 休眠中，首次請求請等待約 30～60 秒冷啟動）。
-2. 點擊「註冊」-> 建立新學習者帳號 -> 驗證收到 `201 Created` 並自動登入。
-3. 開啟 Chrome DevTools -> **Application -> Cookies -> `https://code-to-know-api.onrender.com`** -> 確認存在 `code_to_know_session`（`HttpOnly=✓`, `Secure=✓`, `SameSite=None`）與 `XSRF-TOKEN`。
-4. 按下 **F5 重新整理頁面** -> 驗證維持登入狀態。
-5. 點擊「登出」並以剛註冊帳號重新登入 -> 驗證通過。
-6. 註冊新教育者帳號 -> 前往教師中心送出資格申請（`PENDING`）-> 以管理員登入並核准 -> 教育者端重新整理確認解鎖完整教師中心功能。
+1. 開啟 `https://code-to-know-staging-web.onrender.com`（若 Staging API 休眠中，首次請求請等待 30～60 秒冷啟動）。
+2. 測試學習者註冊 -> 自動登入 -> DevTools **Application -> Cookies -> `https://code-to-know-staging-api.onrender.com`** 確認存在 `code_to_know_session`（`HttpOnly=✓`, `Secure=✓`, `SameSite=None`）與 `XSRF-TOKEN`。
+3. 按下 **F5 重新整理** -> 驗證 Session 持續有效。
+4. 測試登出與重新登入 -> 驗證通過。
+5. 測試教育者註冊 -> 送出教師資格申請（`PENDING`）-> 以 Staging 管理員核准 -> 教育者重新整理確認解鎖教師中心。
+6. 最後檢查正式站 `https://code-to-know-web.onrender.com`：確認完全未受 Staging 影響。

@@ -495,3 +495,20 @@
   - 更新 Render Static Site (`code-to-know-web`) 環境變數 `VITE_API_URL` / `VITE_DEMO_MODE=false` 並重新部署。
   - 對線上 `https://code-to-know-api.onrender.com` 與 `https://code-to-know-web.onrender.com` 執行真機驗收與教師審核實測。
 - **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 16. 2026-12-01 Render Staging 與正式網站嚴格隔離修正 (CTK-CORE-01-STAGING-PRODUCTION-ISOLATION-FIX)
+
+- **任務代號：** CTK-CORE-01-STAGING-PRODUCTION-ISOLATION-FIX
+- **任務名稱：** Render Staging 與正式網站隔離修正（Staging-Production Isolation Fix）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** RENDER API DEPLOYMENT PREPARATION
+- **治理狀態：** **PASS (ISOLATION SPEC & GUARDRAILS COMPLETE / CLOUD STAGING PROVISIONING PENDING USER ACTION)**
+- **隔離修正成果：**
+  1. **保留正式網站零異動：** 既有 Render Static Site `code-to-know-web`（`https://code-to-know-web.onrender.com`）維持使用 `main` 分支，絕不修改分支、環境變數或部署設定。
+  2. **規劃獨立 Staging 三層服務（全套 Free \$0/月，分支 `develop`）：**
+     - Staging 前端：`code-to-know-staging-web`（`https://code-to-know-staging-web.onrender.com`，Branch: `develop`，`VITE_API_URL=https://code-to-know-staging-api.onrender.com/api`，`VITE_DEMO_MODE=false`）。
+     - Staging 後端：`code-to-know-staging-api`（`https://code-to-know-staging-api.onrender.com`，Branch: `develop`，`CORS_ORIGIN` 與 `FRONTEND_URL` 均鎖定 `https://code-to-know-staging-web.onrender.com`）。
+     - Staging 資料庫：`code-to-know-staging-db`（Render PostgreSQL Free，30 天短期測試專用，嚴禁存放正式或重要個人資料；AUTH-03 硬性阻斷 Supabase Production）。
+  3. **自動化驗收隔離防護：** 更新 `backend/scripts/verify-staging-deployment.ts` 預設指向 `https://code-to-know-staging-web.onrender.com` 並新增 `[ISOLATION GUARD]` 禁止誤以正式站 Origin `https://code-to-know-web.onrender.com` 執行 Staging 寫入測試。
+  4. **文件全面同步：** 同步更新 `docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`docs/quality/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md`、`frontend/.env.example` 及本任務登記簿。
+- **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。

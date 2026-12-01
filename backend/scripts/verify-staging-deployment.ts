@@ -16,8 +16,8 @@
  *
  * 使用範例：
  *   npx tsx scripts/verify-staging-deployment.ts \
- *     --api-url https://code-to-know-api.onrender.com \
- *     --origin https://code-to-know-web.onrender.com
+ *     --api-url https://code-to-know-staging-api.onrender.com \
+ *     --origin https://code-to-know-staging-web.onrender.com
  */
 
 import crypto from 'node:crypto';
@@ -79,10 +79,23 @@ function parseArg(flag: string): string | undefined {
 
 async function runVerification() {
   const rawApiUrl = parseArg('--api-url') || process.env.VERIFY_API_URL;
-  const origin = parseArg('--origin') || process.env.VERIFY_ORIGIN || 'https://code-to-know-web.onrender.com';
+  const origin =
+    parseArg('--origin') ||
+    process.env.VERIFY_ORIGIN ||
+    'https://code-to-know-staging-web.onrender.com';
 
   if (!rawApiUrl) {
-    console.error('用法：npx tsx scripts/verify-staging-deployment.ts --api-url <API_BASE_ORIGIN> [--origin <FRONTEND_ORIGIN>]');
+    console.error(
+      '用法：npx tsx scripts/verify-staging-deployment.ts --api-url <STAGING_API_ORIGIN> [--origin <STAGING_FRONTEND_ORIGIN>]'
+    );
+    process.exit(1);
+  }
+
+  // Staging / Production 隔離防護：禁止對正式網站 Origin 執行 Staging 寫入測試
+  if (origin.replace(/\/+$/, '').toLowerCase() === 'https://code-to-know-web.onrender.com') {
+    console.error(
+      '[ISOLATION GUARD] 禁止將正式網站 Origin (https://code-to-know-web.onrender.com) 用於 Staging 驗收，請改用 https://code-to-know-staging-web.onrender.com。'
+    );
     process.exit(1);
   }
 
