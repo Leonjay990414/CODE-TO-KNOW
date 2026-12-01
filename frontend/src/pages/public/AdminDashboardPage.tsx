@@ -35,6 +35,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
   adminApi,
+  announcementsApi,
+  AnnouncementItem,
   AdminTeacherApplicationWithUser,
   AuditLogEntry,
   PaginationMeta,
@@ -53,8 +55,82 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
 
   // Active Admin Subsystem Tab
   const [activeTab, setActiveTab] = useState<
-    'applications' | 'governance' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs'
+    'applications' | 'governance' | 'announcements' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs'
   >('applications');
+
+  // Platform Announcements State (Real PostgreSQL API)
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [loadingAnnouncements, setLoadingAnnouncements] = useState<boolean>(false);
+  const [announcementTitle, setAnnouncementTitle] = useState<string>('');
+  const [announcementContent, setAnnouncementContent] = useState<string>('');
+  const [announcementCategory, setAnnouncementCategory] = useState<'GENERAL' | 'EXAM_NEWS' | 'MAINTENANCE'>('GENERAL');
+  const [announcementTargetRole, setAnnouncementTargetRole] = useState<'ALL' | 'STUDENT' | 'TEACHER'>('ALL');
+  const [announcementStatus, setAnnouncementStatus] = useState<'DRAFT' | 'PUBLISHED'>('PUBLISHED');
+  const [announcementPinned, setAnnouncementPinned] = useState<boolean>(false);
+  const [submittingAnnouncement, setSubmittingAnnouncement] = useState<boolean>(false);
+
+  const fetchAnnouncements = async () => {
+    setLoadingAnnouncements(true);
+    try {
+      const res = await announcementsApi.list({ includeAll: true, page: 1, limit: 30 });
+      if (res.success && res.data) {
+        setAnnouncements(res.data.announcements);
+      }
+    } finally {
+      setLoadingAnnouncements(false);
+    }
+  };
+
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (announcementTitle.trim().length < 2 || announcementContent.trim().length < 5) {
+      alert('請輸入完整的公告標題（至少 2 字）與內容（至少 5 字）');
+      return;
+    }
+    setSubmittingAnnouncement(true);
+    try {
+      const res = await announcementsApi.create({
+        title: announcementTitle.trim(),
+        content: announcementContent.trim(),
+        category: announcementCategory,
+        targetRole: announcementTargetRole,
+        status: announcementStatus,
+        isPinned: announcementPinned,
+      });
+      if (res.success) {
+        setAnnouncementTitle('');
+        setAnnouncementContent('');
+        setAnnouncementPinned(false);
+        setFeedbackMessage('✓ 平台公告已寫入資料庫並記錄至稽核日誌');
+        setTimeout(() => setFeedbackMessage(null), 4000);
+        fetchAnnouncements();
+      } else {
+        alert(res.error?.message || '建立公告失敗');
+      }
+    } finally {
+      setSubmittingAnnouncement(false);
+    }
+  };
+
+  const handleToggleAnnouncementStatus = async (item: AnnouncementItem) => {
+    const nextStatus = item.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED';
+    const res = await announcementsApi.update(item.id, { status: nextStatus });
+    if (res.success) {
+      fetchAnnouncements();
+    } else {
+      alert(res.error?.message || '更新公告狀態失敗');
+    }
+  };
+
+  const handleDeleteAnnouncement = async (item: AnnouncementItem) => {
+    if (!confirm(`確定要刪除公告「${item.title}」嗎？`)) return;
+    const res = await announcementsApi.remove(item.id);
+    if (res.success) {
+      fetchAnnouncements();
+    } else {
+      alert(res.error?.message || '刪除公告失敗');
+    }
+  };
 
   // Game Configurations State (P14-GAM-015 Local Prototype)
   const [gameSettings, setGameSettings] = useState<Record<GameTypeKey, AdminGameSetting>>(() => getAllGameSettings());
@@ -541,6 +617,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
             >
               <ShieldAlert size={14} />
               <span>全平台帳號治理 (P16-ADM-007)</span>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${activeTab === 'announcements' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => {
+                setActiveTab('announcements');
+                fetchAnnouncements();
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <FileText size={14} />
+              <span>平台公告管理 (真實 API)</span>
             </button>
             <button
               type="button"
@@ -1657,6 +1745,127 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* Tab: Platform Announcements Management (Real PostgreSQL API) */}
+        {activeTab === 'announcements' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '12px' }}>發布新平台公告</h2>
+              <form onSubmit={handleCreateAnnouncement} style={{ display: 'grid', gap: '12px' }}>
+                <input
+                  type="text"
+                  placeholder="公告標題（例：115年度網頁設計丙級題庫更新通知）"
+                  value={announcementTitle}
+                  onChange={(e) => setAnnouncementTitle(e.target.value)}
+                  maxLength={150}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '14px' }}
+                  required
+                />
+                <textarea
+                  placeholder="公告詳細內容..."
+                  value={announcementContent}
+                  onChange={(e) => setAnnouncementContent(e.target.value)}
+                  maxLength={5000}
+                  rows={3}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '14px' }}
+                  required
+                />
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <select
+                    value={announcementCategory}
+                    onChange={(e) => setAnnouncementCategory(e.target.value as 'GENERAL' | 'EXAM_NEWS' | 'MAINTENANCE')}
+                    style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  >
+                    <option value="GENERAL">一般公告</option>
+                    <option value="EXAM_NEWS">檢定資訊</option>
+                    <option value="MAINTENANCE">系統維運</option>
+                  </select>
+                  <select
+                    value={announcementTargetRole}
+                    onChange={(e) => setAnnouncementTargetRole(e.target.value as 'ALL' | 'STUDENT' | 'TEACHER')}
+                    style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  >
+                    <option value="ALL">全體對象</option>
+                    <option value="STUDENT">僅限學習者</option>
+                    <option value="TEACHER">僅限教育者</option>
+                  </select>
+                  <select
+                    value={announcementStatus}
+                    onChange={(e) => setAnnouncementStatus(e.target.value as 'DRAFT' | 'PUBLISHED')}
+                    style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  >
+                    <option value="PUBLISHED">立即發布</option>
+                    <option value="DRAFT">儲存為草稿</option>
+                  </select>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                    <input
+                      type="checkbox"
+                      checked={announcementPinned}
+                      onChange={(e) => setAnnouncementPinned(e.target.checked)}
+                    />
+                    <span>置頂顯示</span>
+                  </label>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={submittingAnnouncement}>
+                    {submittingAnnouncement ? '送出中...' : '建立公告'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="card" style={{ padding: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>現有公告列表（共 {announcements.length} 筆）</h3>
+                <button type="button" className="btn btn-outline btn-sm" onClick={fetchAnnouncements} disabled={loadingAnnouncements}>
+                  {loadingAnnouncements ? '載入中...' : '重新載入'}
+                </button>
+              </div>
+              {announcements.length === 0 ? (
+                <EmptyState title="尚無平台公告" description="可透過上方表單發布正式公告或維運通知。" />
+              ) : (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  {announcements.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: '8px',
+                        padding: '14px 16px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: '240px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                          <span className={`badge ${item.status === 'PUBLISHED' ? 'badge-gold' : 'badge-neutral'}`}>{item.status}</span>
+                          {item.isPinned && <span className="badge badge-neutral">置頂</span>}
+                          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{item.category} · {item.targetRole}</span>
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '4px' }}>{item.title}</div>
+                        <div style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>{item.content}</div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => handleToggleAnnouncementStatus(item)}>
+                          {item.status === 'PUBLISHED' ? '封存' : '發布'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ color: '#DC2626', borderColor: '#DC2626' }}
+                          onClick={() => handleDeleteAnnouncement(item)}
+                        >
+                          刪除
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

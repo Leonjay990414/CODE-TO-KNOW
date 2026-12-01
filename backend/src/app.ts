@@ -15,6 +15,7 @@ import { examRoutes } from './modules/exams/exam.routes.js';
 import { wrongQuestionRoutes } from './modules/wrong-questions/wrongQuestion.routes.js';
 import { practicalRoutes } from './modules/practicals/practical.routes.js';
 import { studentRoutes } from './modules/students/student.routes.js';
+import { announcementRoutes } from './modules/announcements/announcement.routes.js';
 import { prisma } from './config/database.js';
 import { NotFoundError } from './utils/errors.js';
 
@@ -98,6 +99,7 @@ export function createApp(): Express {
   app.use('/api/practical-tasks', practicalRoutes);
   app.use('/api/practicals', practicalRoutes);
   app.use('/api/student', studentRoutes);
+  app.use('/api/announcements', announcementRoutes);
 
   // 404 Handler
   app.use((_req: Request, _res: Response, next) => {

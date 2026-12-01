@@ -101,6 +101,21 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   REVOKE ALL ON TABLES FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public REVOKE ALL ON TABLES FROM anon';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public REVOKE ALL ON TABLES FROM authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public REVOKE ALL ON SEQUENCES FROM authenticated';
+  END IF;
+END $$;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
@@ -108,23 +123,33 @@ ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
 -- 6. AuditLog Table ACL: strict Append-Only (INSERT + SELECT only)
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
 
--- 7. Isolate _prisma_migrations completely from app_runtime
-DO $$
-BEGIN
-  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
-    REVOKE ALL PRIVILEGES ON TABLE public."_prisma_migrations" FROM app_runtime;
-    EXECUTE 'ALTER TABLE public."_prisma_migrations" ENABLE ROW LEVEL SECURITY';
-  END IF;
-END $$;
-
--- 8. Enable RLS on all 37 business tables & attach explicit role-scoped policies TO app_runtime
---    - Standard business tables (36): FOR ALL TO app_runtime
---    - AuditLog (1): FOR SELECT + FOR INSERT ONLY TO app_runtime (NO UPDATE/DELETE policy)
---    - anon / authenticated: ZERO policies (DEFAULT DENY ALL)
-DO $$
+-- 7. Reusable idempotent RLS & isolation synchronization function for future migrations
+--    Run `SELECT public.apply_ctk_staging_rls_policies();` after any new table is created.
+CREATE OR REPLACE FUNCTION public.apply_ctk_staging_rls_policies()
+RETURNS void
+LANGUAGE plpgsql
+AS $$
 DECLARE
   r RECORD;
 BEGIN
+  -- Isolate _prisma_migrations completely from app_runtime
+  IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
+    REVOKE ALL PRIVILEGES ON TABLE public."_prisma_migrations" FROM PUBLIC, app_runtime;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      REVOKE ALL PRIVILEGES ON TABLE public."_prisma_migrations" FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      REVOKE ALL PRIVILEGES ON TABLE public."_prisma_migrations" FROM authenticated;
+    END IF;
+    EXECUTE 'ALTER TABLE public."_prisma_migrations" ENABLE ROW LEVEL SECURITY';
+  END IF;
+
+  -- Enforce RLS & scoped policies on all public business tables
+  -- Note: Per-user / per-classroom tenant isolation is strictly enforced at the Express
+  -- application layer via DB-backed HttpOnly Session (`req.user.id`), RBAC (`requireRoles`),
+  -- and ownership checks (`assertResourceOwnership`, `rejectForgedOwnerFields`), while
+  -- PostgreSQL RLS + Table ACL enforce zero PostgREST access (anon/authenticated) and
+  -- AuditLog double Append-Only immutability without BYPASSRLS.
   FOR r IN
     SELECT tablename
     FROM pg_tables
@@ -132,8 +157,16 @@ BEGIN
       AND tablename <> '_prisma_migrations'
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+    EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM PUBLIC', r.tablename);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM anon', r.tablename);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM authenticated', r.tablename);
+    END IF;
 
     IF r.tablename = 'AuditLog' THEN
+      REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
       EXECUTE 'DROP POLICY IF EXISTS "app_runtime_rw" ON public."AuditLog"';
       EXECUTE 'DROP POLICY IF EXISTS "app_runtime_audit_select" ON public."AuditLog"';
       EXECUTE 'DROP POLICY IF EXISTS "app_runtime_audit_insert" ON public."AuditLog"';
@@ -147,6 +180,14 @@ BEGIN
       );
     END IF;
   END LOOP;
-END $$;
+END;
+$$;
+
+ALTER FUNCTION public.apply_ctk_staging_rls_policies() OWNER TO migration_admin;
+REVOKE ALL ON FUNCTION public.apply_ctk_staging_rls_policies() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.apply_ctk_staging_rls_policies() TO migration_admin;
+
+-- 8. Apply RLS policies immediately to all existing tables
+SELECT public.apply_ctk_staging_rls_policies();
 
 COMMIT;

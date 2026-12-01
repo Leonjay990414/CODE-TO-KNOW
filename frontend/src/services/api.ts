@@ -2319,3 +2319,84 @@ export function getDemoExamGrowthAnalytics(): ExamGrowthAnalyticsDto {
     },
   };
 }
+
+export interface AnnouncementItem {
+  id: string;
+  title: string;
+  content: string;
+  category: 'GENERAL' | 'EXAM_NEWS' | 'MAINTENANCE';
+  targetRole: 'ALL' | 'STUDENT' | 'TEACHER';
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  isPinned: boolean;
+  publishedAt?: string | null;
+  expiresAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author?: {
+    id: string;
+    displayName: string;
+  };
+}
+
+export const announcementsApi = {
+  list: async (params?: { includeAll?: boolean; status?: string; page?: number; limit?: number }) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          announcements: [] as AnnouncementItem[],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+        },
+      };
+    }
+
+    const search = new URLSearchParams();
+    if (params?.includeAll) search.set('includeAll', 'true');
+    if (params?.status) search.set('status', params.status);
+    if (params?.page) search.set('page', String(params.page));
+    if (params?.limit) search.set('limit', String(params.limit));
+    const qs = search.toString();
+
+    return request<{ announcements: AnnouncementItem[]; pagination: PaginationMeta }>(
+      `/announcements${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  create: async (payload: {
+    title: string;
+    content: string;
+    category?: 'GENERAL' | 'EXAM_NEWS' | 'MAINTENANCE';
+    targetRole?: 'ALL' | 'STUDENT' | 'TEACHER';
+    status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    isPinned?: boolean;
+  }) => {
+    return request<{ announcement: AnnouncementItem }>('/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<{
+      title: string;
+      content: string;
+      category: 'GENERAL' | 'EXAM_NEWS' | 'MAINTENANCE';
+      targetRole: 'ALL' | 'STUDENT' | 'TEACHER';
+      status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+      isPinned: boolean;
+    }>
+  ) => {
+    return request<{ announcement: AnnouncementItem }>(`/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  remove: async (id: string) => {
+    return request<{ id: string }>(`/announcements/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};

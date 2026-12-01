@@ -556,3 +556,26 @@
   - 於 Supabase Dashboard 建立獨立 `code-to-know-staging`（Free \$0/月）並回報非機密 `<STAGING_REF>` 與 `<STAGING_POOLER_HOST>`（不含密碼）。
   - 於獨立 Staging 執行 Migration、[`supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)、Seed 與 `npm run verify:staging:db`。
 - **操作手冊：** [RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/RENDER_STAGING_DEPLOYMENT_BLUEPRINT.md)。
+
+### 20. 2026-12-01 完整網站功能收尾、P0 越權修復與 Staging 上線總整備 (CTK-CORE-01-FULL-STAGING-IMPLEMENTATION-AND-FINAL-ACCEPTANCE)
+
+- **任務代號：** CTK-CORE-01-FULL-STAGING-IMPLEMENTATION-AND-FINAL-ACCEPTANCE
+- **任務名稱：** 完整網站建置與 Staging 上線總執行（Full Staging Implementation & Final Acceptance）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** STAGING DATABASE + BACKEND + FRONTEND + DEPLOYMENT
+- **治理狀態：** **IN_PROGRESS (ALL LOCAL CODE, SECURITY FIXES, FEATURE COMPLETIONS & DOCS COMPLETE / CLOUD DASHBOARD PROVISIONING NEEDS USER ACTION)**
+- **本次完成項目：**
+  1. **修補 P0 重大越權漏洞（`x-user-id` 標頭偽冒）：** 修正 `backend/src/modules/exams/exam.controller.ts`（影響 `/api/exams`、`/api/wrong-questions`、`/api/practicals`）僅在 `NODE_ENV === 'test'` 允許 `x-user-id`，生產與開發環境全面 Fail-Closed 回傳 `401 UNAUTHENTICATED`，公開目錄改用哨兵 `'__anonymous_guest__'`。
+  2. **強化資料庫零 `BYPASSRLS` 與未來新表 RLS 機制：** 於 `scripts/database/supabase_staging_least_privilege_rls.sql` 新增 `anon`/`authenticated` 預設撤權與冪等函式 `public.apply_ctk_staging_rls_policies()`，並於本機 PG17.11 交易回滾實測通過（`rls_enabled_tables=36`、`visible_questions_under_nobypassrls=605`、`leftover_roles=0`）。
+  3. **補齊全棧「平台公告管理」模組：** 新增 `backend/src/modules/announcements/`（`/api/announcements` CRUD + RBAC + AuditLog + 防偽冒 `authorId`）、更新 `ownership.ts`、串接 `frontend/src/services/api.ts` 與 `AdminDashboardPage.tsx`「平台公告管理」分頁，新增 `backend/tests/announcements-api.test.ts`。
+  4. **集中式測試與建置驗收通過：**
+     - 後端離線測試：**36 個測試套件、497 項測試 100% PASS**。
+     - 後端建置：`tsc` Exit Code `0`；前端建置：`tsc && vite build` Exit Code `0`（2.41s）；`prisma validate` PASS；Seed Dry-Run PASS。
+  5. **產出完整交付報告：**
+     - [`FULL_STAGING_IMPLEMENTATION_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/FULL_STAGING_IMPLEMENTATION_REPORT.md)
+     - [`FULL_STAGING_FINAL_ACCEPTANCE_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/FULL_STAGING_FINAL_ACCEPTANCE_REPORT.md)
+     - [`FULL_STAGING_DEPLOYMENT_RECORD.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/FULL_STAGING_DEPLOYMENT_RECORD.md)
+- **NEEDS USER ACTION（須由使用者於 Dashboard 執行後接續最終雲端 E2E 驗收）：**
+  - 建立 Supabase Free `code-to-know-staging` 並執行 Migration / RLS SQL / Seed / `npm run verify:staging:db`。
+  - 建立 Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web`（保留正式站 `code-to-know-web` 的 `main` 分支不動）。
+  - 回報非機密 Staging URLs 與驗收輸出後，接續執行雲端 API 10 步與網站 12 項真機 E2E 驗收。

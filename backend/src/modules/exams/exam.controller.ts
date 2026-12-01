@@ -1,17 +1,41 @@
 import { Request, Response, NextFunction } from 'express';
 import { examService } from './exam.service.js';
 import { OwnershipActor } from '../../utils/ownership.js';
+import { env } from '../../config/env.js';
+import { UnauthorizedError } from '../../utils/errors.js';
 
-export function resolveExamActor(req: Request): OwnershipActor {
+export interface ResolveActorOptions {
+  /** Allow unauthenticated read-only browsing of public catalog endpoints (never accesses user records). */
+  allowAnonymousCatalog?: boolean;
+}
+
+export function resolveExamActor(req: Request, options: ResolveActorOptions = {}): OwnershipActor {
   if (req.user) {
     return { id: req.user.id, roles: req.user.roles };
   }
-  const customUserId = req.headers['x-user-id'];
-  const actorId = typeof customUserId === 'string' && customUserId.trim() ? customUserId.trim() : 'demo-student';
-  return {
-    id: actorId,
-    roles: ['STUDENT'],
-  };
+
+  // Strictly restrict x-user-id header bypass to isolated unit tests (NODE_ENV === 'test') ONLY.
+  // In development and production/staging, client headers are NEVER trusted for authentication.
+  if (env.NODE_ENV === 'test') {
+    const customUserId = req.headers['x-user-id'];
+    const actorId =
+      typeof customUserId === 'string' && customUserId.trim()
+        ? customUserId.trim()
+        : 'demo-student';
+    return {
+      id: actorId,
+      roles: ['STUDENT'],
+    };
+  }
+
+  if (options.allowAnonymousCatalog) {
+    return {
+      id: '__anonymous_guest__',
+      roles: [],
+    };
+  }
+
+  throw new UnauthorizedError('請先登入以存取或儲存個人測驗與學習紀錄', 'UNAUTHENTICATED');
 }
 
 export class ExamController {

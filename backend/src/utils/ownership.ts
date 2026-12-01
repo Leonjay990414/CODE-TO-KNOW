@@ -52,7 +52,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'AuditLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'userId (nullable actor ref)', adminOverride: 'ADMIN / PLATFORM_ADMIN read-only via /api/admin/audit-logs', apiStatus: 'IMPLEMENTED', notes: 'Append-only (app_runtime SELECT+INSERT only); details redacted' },
 
   // 2. Announcements (2 Models)
-  { model: 'Announcement', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'authorId (for management)', adminOverride: 'ADMIN / PLATFORM_ADMIN publish/manage; public/auth read PUBLISHED', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'Announcement', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'authorId (for management)', adminOverride: 'ADMIN / PLATFORM_ADMIN publish/manage; public/auth read PUBLISHED', apiStatus: 'IMPLEMENTED', notes: 'Full CRUD & RBAC module (/api/announcements); non-admins read PUBLISHED only' },
   { model: 'AnnouncementRead', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN read aggregate', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
 
   // 3. Certifications & Question Bank (6 Models)
