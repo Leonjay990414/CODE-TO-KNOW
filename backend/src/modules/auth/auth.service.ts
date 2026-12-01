@@ -50,8 +50,11 @@ export class AuthService {
     const passwordHash = await hashPassword(input.password);
     const rawVerificationToken = generateSecureToken(32);
     const hashedVerificationToken = hashToken(rawVerificationToken);
+    const rawSessionToken = generateSecureToken(32);
+    const sessionTokenHash = hashToken(rawSessionToken);
+    const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    // Create user with transactional integrity
+    // Create user, STUDENT role, profile, verification token & initial session atomically
     const user = await prisma.user.create({
       data: {
         email: normalizedEmail,
@@ -72,6 +75,14 @@ export class AuthService {
           create: {
             tokenHash: hashedVerificationToken,
             expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+          },
+        },
+        sessions: {
+          create: {
+            tokenHash: sessionTokenHash,
+            expiresAt: sessionExpiresAt,
+            ipAddress,
+            userAgent,
           },
         },
       },
@@ -95,6 +106,8 @@ export class AuthService {
     await emailService.sendVerificationEmail(user.email, rawVerificationToken, user.displayName);
 
     return {
+      sessionToken: rawSessionToken,
+      expiresAt: sessionExpiresAt,
       user: {
         id: user.id,
         email: user.email,

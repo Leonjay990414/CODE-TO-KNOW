@@ -91,6 +91,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const loginAsDemo = (role: 'STUDENT' | 'TEACHER' = 'STUDENT') => {
+    if (!isDemoMode) {
+      return;
+    }
     const demoUser = role === 'TEACHER' ? DEMO_TEACHER_USER : DEMO_STUDENT_USER;
     try {
       sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoUser));

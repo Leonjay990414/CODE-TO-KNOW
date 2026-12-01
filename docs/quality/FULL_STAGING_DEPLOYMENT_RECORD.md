@@ -33,7 +33,14 @@
 1. 確認 Free 組織尚有第 2 座專案免費額度 -> **New project** -> Name: `code-to-know-staging`、Region: `Singapore`（若不可選則選合適亞洲區）、Plan: **Free (\$0/month)** -> 設定高強度隨機密碼自行保管。
 2. 記錄兩項非機密值：`<STAGING_REF>`（確認**不等於 `ypibmyfxfhsyfdwxprpi`**）與 **Connect -> Session pooler (Port 5432)** 的 `<STAGING_POOLER_HOST>`。
 
-### Part 2｜本機 PowerShell 執行 Migration、RLS SQL、Seed 與資料庫驗收
+### Part 2｜本機 PowerShell 一鍵安全初始化（推薦：零密碼留存互動式腳本）
+已提供零機密自動化腳本 [`scripts/database/bootstrap-supabase-staging.ps1`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/bootstrap-supabase-staging.ps1)（密碼透過 `Read-Host -AsSecureString` 隱藏輸入、永久阻斷 `ypibmyfxfhsyfdwxprpi`、`finally {}` 自動清除環境變數），只需於專案根目錄執行：
+```powershell
+pwsh -File .\scripts\database\bootstrap-supabase-staging.ps1
+# （或 Windows PowerShell 5.1：powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1）
+```
+
+> 或手動分步執行下列指令（完全等效）：
 ```powershell
 # (2.1) 執行正式 Prisma Migration（工作目錄：backend/）
 cd c:\Users\user\Documents\CODE-TO-KNOW\backend

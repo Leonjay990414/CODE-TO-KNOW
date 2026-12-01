@@ -56,10 +56,10 @@
 
 | 功能領域 | 實際實作與串接狀態 | 備註 / 限制 |
 | :--- | :---: | :--- |
-| **7.1 帳號系統**（註冊、登入、登出、Session、CSRF、RBAC、教師資格申請與審核） | **已實作（真實 PostgreSQL API）** | 本機編譯版與 503 項測試驗證通過；雲端 Staging 待建立後實測。 |
+| **7.1 帳號系統**（註冊、登入、登出、Session 滑動延長、CSRF、RBAC、個人資料修改與變更密碼、教師資格申請與審核） | **已實作（真實 PostgreSQL API）** | `POST /api/auth/register` 原子化建立帳號＋角色＋個人檔＋初始 Session Cookie；`authenticate.ts` 加入 7 天滑動延長策略；`AuthModal`/`AuthContext` 在 `VITE_DEMO_MODE=false` 時完全禁用示範登入；前端新增 `ProfileSettingsModal` 串接 `PATCH /api/auth/profile` 與 `POST /api/auth/change-password`。本機 507 項測試 PASS；雲端 Staging 待建立後實測。 |
 | **7.2 學習功能**（605 題學科、80 題模擬考、答案解析、五大術科沙盒、錯題掌握度、學習進度與弱點診斷） | **已實作（真實 PostgreSQL API）** | 已修補未登入標頭偽冒漏洞，全面強制 Session 隔離。 |
 | **7.3 教育者功能**（教師權限、班級管理、加入代碼、學生名冊、班級作業派發與成績分析） | **已實作（真實 PostgreSQL API）** | 嚴格受限於班級建立者 `creatorId` 與已加入學生範圍；教師主控台已掛載 `<AnnouncementBanner audience="TEACHER" />`。 |
-| **7.4 管理者功能**（登入、全平台帳號治理、角色調整、教師審核、審計日誌、系統健康度、**平台公告管理 CRUD**、**題庫即時管理 CRUD**） | **已實作（真實 PostgreSQL API）** | 已補齊 [`/api/announcements`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.routes.ts) 與 [`/api/admin/questions`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.routes.ts) 全棧 CRUD（含查詢、篩選、新增補編題目、線上勘誤與軟封存下架、AuditLog）；公開首頁、學生中心與教師中心均即時顯示已發布公告。 |
+| **7.4 管理者功能**（登入、全平台帳號治理、角色調整、教師審核、審計日誌、系統健康度、**平台公告管理 CRUD**、**學科題庫即時管理 CRUD**、**官方五大術科題組管理**） | **已實作（真實 PostgreSQL API）** | 已補齊 [`/api/announcements`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/announcements/announcement.routes.ts)、[`/api/admin/questions`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/admin/admin.routes.ts) 與 `/api/admin/practicals` 全棧 API 與管理員介面，所有變更均寫入不可竄改 AuditLog。 |
 | **7.5 AI 輔助功能**（`AICoachPage.tsx`） | **4 階規則式認知鷹架原型（Prototype）** | 使用前端本地規則引擎（[`aiFallbackEngine.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/utils/aiFallbackEngine.ts)），頂部誠實標示「AI 鷹架教學展示版／引導引擎：本機離線教學規則」；**未串接外部付費 LLM API**。未來若啟用外部 AI 須另行批准 API 供應商、費用預算、伺服端代理與配額控管。 |
 | **7.6 網站介面與 RWD** | **已建置驗證** | 維持 Warm Ivory / Misty Blue Gray / Champagne Gold 品牌風格；前端 `tsc && vite build` 通過（2.49s，1,681 modules）。 |
 

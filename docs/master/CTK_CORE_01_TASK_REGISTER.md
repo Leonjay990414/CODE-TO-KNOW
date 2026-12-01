@@ -600,3 +600,30 @@
      - `npm --prefix frontend run build`：`tsc && vite build` Exit Code `0`（2.49s，1,681 modules）。
      - `npx prisma validate`：PASS；`git diff --check`：Exit Code `0`。
   4. **雲端環境現況實查：** 本機未安裝 `supabase`/`render`/`gh` CLI，且 Chrome 遠端除錯（`DevToolsActivePort`）未啟用，因此雲端 3 項 Free Tier 服務（`code-to-know-staging`、`code-to-know-staging-api`、`code-to-know-staging-web`）誠實維持 `NEEDS USER ACTION`（未預標 PASS，未更動正式站與正式資料庫）。
+
+### 22. 2026-12-01 帳號註冊/Session 延長加固、個人資料修改介面、管理員術科 API 與 Staging 一鍵初始化腳本 (CTK-CORE-01-IMPLEMENT-ALL-AND-ACTIVATE-REGISTRATION-LOGIN)
+
+- **任務代號：** CTK-CORE-01-IMPLEMENT-ALL-AND-ACTIVATE-REGISTRATION-LOGIN
+- **任務名稱：** 核心功能實作與雲端正式啟用前置強化（Full Auth, Profile, Admin Practical & Staging Bootstrap）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** FULL-AUTH-DATABASE-AND-STAGING-LAUNCH
+- **治理狀態：** **IN_PROGRESS (ALL CODE IMPLEMENTATIONS & 507 TESTS PASS / CLOUD DASHBOARD CREATION REMAINS `NEEDS USER ACTION`)**
+- **本次完成實作：**
+  1. **註冊原子化建立 Session 與滑動延長策略：**
+     - `backend/src/modules/auth/auth.service.ts` 與 `auth.controller.ts`：`POST /api/auth/register` 於單一資料庫原子交易內建立 `User` + `UserRole(STUDENT)` + `UserProfile` + `EmailVerificationToken` + `Session`，並立即簽發 `HttpOnly` `code_to_know_session` Cookie 與 CSRF Cookie（不回傳 `passwordHash` 或 `sessionToken`）。
+     - `backend/src/middleware/authenticate.ts`：新增 7 天滑動延長策略（當剩餘有效期小於 3.5 天時自動延長資料庫 `Session.expiresAt` 並更新 Cookie）。
+  2. **嚴格封鎖非 Demo 環境之模擬登入：**
+     - `frontend/src/context/AuthContext.tsx`：`loginAsDemo()` 強制檢核 `if (!isDemoMode) return;`。
+     - `frontend/src/components/AuthModal.tsx`：當 `VITE_DEMO_MODE=false` 且尚未設定 `VITE_API_URL` 時，移除「一鍵示範學員／教師登入」按鈕，僅顯示誠實的 API 未設定提示。
+  3. **學員個人資料修改與密碼變更介面：**
+     - 新增 `frontend/src/components/ProfileSettingsModal.tsx` 並串接 `authApi.updateProfile` (`PATCH /api/auth/profile`) 與 `authApi.changePassword` (`POST /api/auth/change-password`)，掛載於 `StudentDashboardPage.tsx`。
+  4. **管理員官方五大術科題組即時管理（真實 PostgreSQL API）：**
+     - 後端於 `backend/src/modules/admin/` 新增 `GET /api/admin/practicals`、`PATCH /api/admin/practicals/:id`、`PATCH /api/admin/practicals/steps/:stepId`（含 `AuditLog`）。
+     - 前端於 `AdminDashboardPage.tsx` 新增「官方五大術科題組即時管理」面板。
+  5. **零機密互動式 Staging 初始化腳本：**
+     - 新增 `scripts/database/bootstrap-supabase-staging.ps1`（`PS1 Syntax OK`），隱藏輸入密碼、永久阻斷 Production Ref `ypibmyfxfhsyfdwxprpi`、依序執行 Migration、引導 RLS SQL、執行全部 Seed 與 `verify:staging:db`。
+  6. **集中最終驗證：**
+     - `npm --prefix backend run test:offline`：**38 套件、507 項測試 100% PASS（4.59s）**（含新增 `admin-practicals-and-session-renewal.test.ts` 4/4）。
+     - `npm --prefix backend run build` (`tsc`)：Exit Code `0`；`npm --prefix frontend run build` (`tsc && vite build`)：Exit Code `0`（2.72s，1,682 modules）；`npx prisma validate`：PASS；`git diff --check`：Exit Code `0`。
+- **尚未完成項目（須使用者完成雲端授權/建立後執行）：**
+  - 建立獨立 Supabase Free `code-to-know-staging`（執行 `bootstrap-supabase-staging.ps1`）、建立 Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web`，隨後執行真實雲端註冊/登入/18 項最終 E2E 驗收。

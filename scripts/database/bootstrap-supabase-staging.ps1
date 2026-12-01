@@ -1,0 +1,133 @@
+﻿<#
+.SYNOPSIS
+  CODE TO KNOW — Zero-Secret Interactive Supabase Staging Bootstrapper
+.DESCRIPTION
+  Runs Prisma Migration, guides SQL Editor Least-Privilege RLS execution,
+  runs all official Staging Seeds (Role + 605 Theory + 5 Practical Tasks + Admin),
+  and executes the 8-point verify:staging:db audit against an independent
+  Supabase Staging project (code-to-know-staging).
+
+  SECURITY GUARANTEES:
+  - Permanently blocks Supabase Production Ref (ypibmyfxfhsyfdwxprpi).
+  - Never echoes, logs, or writes passwords or connection strings to disk.
+  - Enforces TLS sslmode=verify-full with backend/certs/prod-supabase-ca.crt.
+  - Clears all sensitive environment variables automatically in finally {}.
+#>
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$PRODUCTION_REF = 'ypibmyfxfhsyfdwxprpi'
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$BackendDir = Join-Path $RepoRoot 'backend'
+$CaCertPath = Join-Path $BackendDir 'certs\prod-supabase-ca.crt'
+$RlsSqlPath = Join-Path $RepoRoot 'scripts\database\supabase_staging_least_privilege_rls.sql'
+
+if (-not (Test-Path $CaCertPath)) {
+  throw "Missing Supabase Root CA certificate: $CaCertPath"
+}
+if (-not (Test-Path $RlsSqlPath)) {
+  throw "Missing RLS SQL script: $RlsSqlPath"
+}
+
+function ConvertFrom-SecureStringPlain([Security.SecureString]$Secure) {
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+  try {
+    return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+  } finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+  }
+}
+
+Write-Host '======================================================================' -ForegroundColor Cyan
+Write-Host '  CODE TO KNOW — Independent Supabase Staging Bootstrapper' -ForegroundColor Cyan
+Write-Host '  (Zero passwords logged; Production Ref permanently blocked)' -ForegroundColor Cyan
+Write-Host '======================================================================' -ForegroundColor Cyan
+
+$StagingRef = (Read-Host '1. Enter Supabase Staging Project Ref (from code-to-know-staging)').Trim()
+if ([string]::IsNullOrWhiteSpace($StagingRef)) {
+  throw 'Staging Project Ref cannot be empty.'
+}
+if ($StagingRef -ieq $PRODUCTION_REF) {
+  throw "[AUTH-03 BLOCKED] Ref '$StagingRef' is Supabase PRODUCTION! Aborting immediately."
+}
+if ($StagingRef -notmatch '^[a-z0-9]{12,32}$') {
+  throw "Unexpected Supabase Project Ref format: $StagingRef"
+}
+
+$PoolerHost = (Read-Host '2. Enter Supabase Session Pooler Host (e.g. aws-0-ap-southeast-1.pooler.supabase.com)').Trim()
+if ($PoolerHost -notmatch '\.pooler\.supabase\.com$') {
+  throw "Expected a *.pooler.supabase.com Session Pooler host, got: $PoolerHost"
+}
+
+$StagingWebOrigin = (Read-Host '3. Enter Staging Web Origin [default: https://code-to-know-staging-web.onrender.com]').Trim()
+if ([string]::IsNullOrWhiteSpace($StagingWebOrigin)) {
+  $StagingWebOrigin = 'https://code-to-know-staging-web.onrender.com'
+}
+if ($StagingWebOrigin -match 'code-to-know-web\.onrender\.com') {
+  throw '[ISOLATION GUARD] Refusing to use Production static site origin for Staging.'
+}
+
+$PostgresSec = Read-Host '4. Enter Supabase postgres password (hidden input, used ONLY for prisma migrate deploy)' -AsSecureString
+$PostgresPassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $PostgresSec))
+
+Push-Location $BackendDir
+try {
+  $env:NODE_ENV = 'production'
+  $env:STAGING_SUPABASE_PROJECT_REF = $StagingRef
+  $env:STAGING_SUPABASE_POOLER_HOST = $PoolerHost
+  $env:PGSSLROOTCERT = (Resolve-Path $CaCertPath).Path
+  $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
+
+  Write-Host "`n[Step 1/4] Running Prisma Migrate Deploy against Staging ($StagingRef)..." -ForegroundColor Yellow
+  npx prisma migrate deploy
+  if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed with exit code $LASTEXITCODE" }
+
+  # Immediately scrub postgres superuser connection string from process memory
+  Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+  $PostgresPassEnc = $null
+
+  Write-Host "`n[Step 2/4] Apply Least-Privilege RLS SQL in Supabase Dashboard SQL Editor:" -ForegroundColor Yellow
+  Write-Host "  File: $RlsSqlPath"
+  Write-Host "  Replace <STRONG_MIGRATION_PASSWORD> & <STRONG_RUNTIME_PASSWORD> in SQL Editor and click Run."
+  Read-Host '  Press ENTER once the SQL Editor returns COMMIT with 0 errors' | Out-Null
+
+  $RuntimeSec = Read-Host '5. Enter app_runtime password set in SQL Editor (hidden input)' -AsSecureString
+  $RuntimePassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $RuntimeSec))
+
+  $env:DATABASE_URL = "postgresql://app_runtime.${StagingRef}:${RuntimePassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full"
+  $env:CORS_ORIGIN = $StagingWebOrigin
+  $env:FRONTEND_URL = $StagingWebOrigin
+  $env:SESSION_SECRET = ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
+
+  Write-Host "`n[Step 3/4] Running Staging Seeds as least-privilege app_runtime..." -ForegroundColor Yellow
+  npx tsx prisma/seed.ts
+  if ($LASTEXITCODE -ne 0) { throw 'prisma/seed.ts failed' }
+
+  npm run seed:theory:staging
+  if ($LASTEXITCODE -ne 0) { throw 'seed:theory:staging failed' }
+
+  npm run seed:practical:staging
+  if ($LASTEXITCODE -ne 0) { throw 'seed:practical:staging failed' }
+
+  Write-Host "`nCreating initial Staging ADMIN account via create-admin.ts..." -ForegroundColor Yellow
+  npx tsx scripts/create-admin.ts
+  if ($LASTEXITCODE -ne 0) { throw 'create-admin.ts failed' }
+
+  Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Verification..." -ForegroundColor Green
+  npm run verify:staging:db
+  if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db failed' }
+
+  Write-Host "`nDONE! Supabase Staging ($StagingRef) is migrated, RLS-hardened, seeded, and verified." -ForegroundColor Green
+} finally {
+  Pop-Location
+  Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:SESSION_SECRET -ErrorAction SilentlyContinue
+  Remove-Item Env:PGSSLROOTCERT -ErrorAction SilentlyContinue
+  Remove-Item Env:CORS_ORIGIN -ErrorAction SilentlyContinue
+  Remove-Item Env:FRONTEND_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_SUPABASE_PROJECT_REF -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_SUPABASE_POOLER_HOST -ErrorAction SilentlyContinue
+  Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue
+}

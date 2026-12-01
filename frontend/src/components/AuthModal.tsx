@@ -279,14 +279,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           displayName: displayName.trim(),
         });
         if (response.success && response.data?.user) {
-          setSuccessMessage('註冊成功！已為您開通學習帳號，正在自動登入...');
-          const loginRes = await authApi.login({ email, password });
-          if (loginRes.success && loginRes.data?.user && onSuccess) {
-            onSuccess(loginRes.data.user);
+          setSuccessMessage('註冊成功！已為您開通學習帳號並自動建立安全連線...');
+          if (onSuccess) {
+            onSuccess(response.data.user);
           }
           timerRef.current = setTimeout(() => {
             handleClose();
-          }, 1200);
+          }, 900);
         } else {
           setErrorMessage(response.error?.message || '註冊失敗，請稍後再試');
         }
@@ -478,12 +477,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
-            {/* Production API Missing / Preview Fallback Notice */}
+            {/* Production/Staging API Missing Notice (Strict: NO fake demo login when VITE_DEMO_MODE=false) */}
             {isProductionApiMissing && !isDemoMode && (
               <div
                 style={{
-                  backgroundColor: 'rgba(217, 226, 234, 0.45)',
-                  border: '1px solid var(--color-brand-slate)',
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FCA5A5',
                   borderRadius: 'var(--radius-lg)',
                   padding: '14px',
                   marginBottom: '20px',
@@ -491,60 +490,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <Sparkles size={16} style={{ color: 'var(--color-brand-deep-slate)', flexShrink: 0 }} />
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
-                    正式環境後端整備中（預覽體驗）
+                  <AlertCircle size={16} style={{ color: '#B91C1C', flexShrink: 0 }} />
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#991B1B' }}>
+                    尚未設定後端 API 連線位址
                   </span>
                 </div>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 10px 0' }}>
-                  正式環境後端服務設定中。若您正在評估介面與各項學習功能，可直接點擊下方以示範帳號登入體驗完整學生或教師後台：
+                <p style={{ fontSize: '12px', color: '#7F1D1D', lineHeight: 1.5, margin: 0 }}>
+                  此環境已停用示範模式（<code>VITE_DEMO_MODE=false</code>），但尚未設定有效的 <code>VITE_API_URL</code>，因此目前無法註冊或登入。請管理員完成後端 API 部署與環境變數設定後再試。
                 </p>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      loginAsDemo('STUDENT');
-                      handleClose();
-                    }}
-                    style={{
-                      flex: 1,
-                      minWidth: '130px',
-                      minHeight: '44px',
-                      fontSize: '12px',
-                      padding: '8px 10px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <GraduationCap size={15} />
-                    一鍵示範學員登入
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      loginAsDemo('TEACHER');
-                      handleClose();
-                    }}
-                    style={{
-                      flex: 1,
-                      minWidth: '130px',
-                      minHeight: '44px',
-                      fontSize: '12px',
-                      padding: '8px 10px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <School size={15} />
-                    一鍵示範教師登入
-                  </button>
-                </div>
               </div>
             )}
 

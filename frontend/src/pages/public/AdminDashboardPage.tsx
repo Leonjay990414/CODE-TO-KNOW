@@ -45,6 +45,7 @@ import {
   AdminUserItem,
   AdminQuestionItem,
   AdminQuestionSubjectOption,
+  AdminPracticalTaskItem,
 } from '../../services/api';
 
 interface AdminDashboardPageProps {
@@ -334,6 +335,64 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
     }
   };
 
+  // Admin Practical Tasks State (Real PostgreSQL API)
+  const [adminPracticals, setAdminPracticals] = useState<AdminPracticalTaskItem[]>([]);
+  const [loadingPracticals, setLoadingPracticals] = useState<boolean>(false);
+  const [practicalsError, setPracticalsError] = useState<string | null>(null);
+  const [editingPracticalId, setEditingPracticalId] = useState<string | null>(null);
+  const [editPracticalTitle, setEditPracticalTitle] = useState<string>('');
+  const [editPracticalTheme, setEditPracticalTheme] = useState<string>('');
+  const [savingPractical, setSavingPractical] = useState<boolean>(false);
+
+  const fetchAdminPracticals = async () => {
+    setLoadingPracticals(true);
+    setPracticalsError(null);
+    try {
+      const res = await adminApi.listPracticals();
+      if (res.success && res.data) {
+        setAdminPracticals(res.data.tasks);
+      } else {
+        setPracticalsError(res.error?.message || '無法讀取術科題組清單');
+      }
+    } catch {
+      setPracticalsError('無法連線至術科管理 API');
+    } finally {
+      setLoadingPracticals(false);
+    }
+  };
+
+  const handleTogglePracticalStatus = async (task: AdminPracticalTaskItem) => {
+    const nextStatus = task.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE';
+    const res = await adminApi.updatePracticalTask(task.id, { status: nextStatus });
+    if (res.success) {
+      setFeedbackMessage(`✓ 術科題組 ${task.taskCode} 狀態已切換為 ${nextStatus}`);
+      setTimeout(() => setFeedbackMessage(null), 3500);
+      fetchAdminPracticals();
+    } else {
+      alert(res.error?.message || '更新術科題組狀態失敗');
+    }
+  };
+
+  const handleSavePracticalEdit = async (taskId: string) => {
+    setSavingPractical(true);
+    try {
+      const res = await adminApi.updatePracticalTask(taskId, {
+        title: editPracticalTitle.trim(),
+        theme: editPracticalTheme.trim(),
+      });
+      if (res.success) {
+        setEditingPracticalId(null);
+        setFeedbackMessage('✓ 術科題組設定已儲存並寫入稽核日誌');
+        setTimeout(() => setFeedbackMessage(null), 3500);
+        fetchAdminPracticals();
+      } else {
+        alert(res.error?.message || '更新術科題組失敗');
+      }
+    } finally {
+      setSavingPractical(false);
+    }
+  };
+
   // 1. Fetch Applications
   const fetchApplications = async (statusFilter = appStatusFilter, page = appPagination.page) => {
     setLoadingApps(true);
@@ -413,6 +472,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
       fetchHealth();
     } else if (activeTab === 'standards') {
       fetchAdminQuestions(1);
+      fetchAdminPracticals();
     } else if (activeTab === 'game-configs') {
       setGameSettings(getAllGameSettings());
     }
@@ -1877,6 +1937,122 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+
+            {/* Real PostgreSQL Practical Tasks Management Panel */}
+            <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Server size={20} color="#526B7B" />
+                    <span>官方五大術科題組即時管理（真實 PostgreSQL API）</span>
+                  </h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+                    管理 104301～104305 術科題組開放狀態（AVAILABLE / MAINTENANCE）、名稱與主題說明，所有修改均記錄至 AuditLog。
+                  </p>
+                </div>
+                <button type="button" className="btn btn-outline btn-sm" onClick={fetchAdminPracticals} disabled={loadingPracticals}>
+                  <RefreshCw size={14} />
+                  <span>重新整理術科</span>
+                </button>
+              </div>
+
+              {practicalsError && (
+                <div style={{ padding: '10px 12px', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '12px' }}>
+                  {practicalsError}
+                </div>
+              )}
+
+              {loadingPracticals ? (
+                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  正在從 PostgreSQL 讀取術科題組資料...
+                </div>
+              ) : adminPracticals.length === 0 ? (
+                <EmptyState title="尚未偵測到術科題組資料" description="請確認已執行術科 Seed 管線（npm run seed:practical:staging）。" />
+              ) : (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  {adminPracticals.map((task) => {
+                    const isEditing = editingPracticalId === task.id;
+                    return (
+                      <div
+                        key={task.id}
+                        style={{
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: '8px',
+                          padding: '14px 16px',
+                          backgroundColor: task.status === 'MAINTENANCE' ? '#FFFBEB' : '#FFFFFF',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className={`badge ${task.status === 'AVAILABLE' ? 'badge-gold' : 'badge-neutral'}`}>{task.status}</span>
+                            <span className="badge badge-neutral">{task.taskCode}</span>
+                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                              {task.stepCount} 個操作步驟 · {task.practiceCount} 筆學員實作紀錄 · {task.estimatedMinutes} 分鐘
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => {
+                                setEditingPracticalId(task.id);
+                                setEditPracticalTitle(task.title);
+                                setEditPracticalTheme(task.theme);
+                              }}
+                            >
+                              編輯名稱
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => handleTogglePracticalStatus(task)}
+                            >
+                              {task.status === 'AVAILABLE' ? '切換維護中' : '重新開放'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {isEditing ? (
+                          <div style={{ display: 'grid', gap: '8px', marginTop: '8px', padding: '12px', backgroundColor: 'var(--surface-sunken)', borderRadius: '6px' }}>
+                            <input
+                              type="text"
+                              value={editPracticalTitle}
+                              onChange={(e) => setEditPracticalTitle(e.target.value)}
+                              placeholder="術科題組名稱"
+                              style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                            />
+                            <input
+                              type="text"
+                              value={editPracticalTheme}
+                              onChange={(e) => setEditPracticalTheme(e.target.value)}
+                              placeholder="術科主題說明"
+                              style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                            />
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingPracticalId(null)} disabled={savingPractical}>
+                                取消
+                              </button>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => handleSavePracticalEdit(task.id)} disabled={savingPractical}>
+                                {savingPractical ? '儲存中...' : '儲存變更'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)' }}>
+                              題組 {task.taskNumber}：{task.title}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                              主題：{task.theme} ｜ 版面寬度：{task.canvasWidth} ｜ 素材目錄：{task.materialPath}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

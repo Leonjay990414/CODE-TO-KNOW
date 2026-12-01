@@ -10,6 +10,8 @@ import {
   ListAdminQuestionsQuery,
   CreateAdminQuestionInput,
   UpdateAdminQuestionInput,
+  UpdateAdminPracticalTaskInput,
+  UpdateAdminPracticalStepInput,
 } from './admin.schema.js';
 
 function normalizePagination(page: number, limit: number, defaultLimit: number) {
@@ -865,6 +867,154 @@ export class AdminService {
     });
 
     return archived;
+  }
+
+  /**
+   * List all official practical tasks and their ordered steps for Admin management.
+   */
+  async listPracticals() {
+    const tasks = await prisma.practicalTask.findMany({
+      orderBy: { taskNumber: 'asc' },
+      include: {
+        steps: {
+          orderBy: [{ version: 'asc' }, { stepNumber: 'asc' }],
+          select: {
+            id: true,
+            version: true,
+            stepNumber: true,
+            title: true,
+            description: true,
+            pitfallWarning: true,
+            updatedAt: true,
+          },
+        },
+        _count: {
+          select: {
+            progresses: true,
+            steps: true,
+          },
+        },
+      },
+    });
+
+    return {
+      tasks: tasks.map((t) => ({
+        id: t.id,
+        taskCode: t.taskCode,
+        taskNumber: t.taskNumber,
+        title: t.title,
+        theme: t.theme,
+        canvasWidth: t.canvasWidth,
+        estimatedMinutes: t.estimatedMinutes,
+        materialPath: t.materialPath,
+        status: t.status,
+        stepCount: t._count.steps,
+        practiceCount: t._count.progresses,
+        updatedAt: t.updatedAt,
+        steps: t.steps,
+      })),
+    };
+  }
+
+  /**
+   * Update practical task metadata / status (AVAILABLE | MAINTENANCE) and log AuditLog.
+   */
+  async updatePracticalTask(
+    adminId: string,
+    taskId: string,
+    input: UpdateAdminPracticalTaskInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    if (Object.keys(input).length === 0) {
+      throw new BadRequestError('請至少提供一個要更新的術科題組欄位');
+    }
+
+    const existing = await prisma.practicalTask.findUnique({ where: { id: taskId } });
+    if (!existing) {
+      throw new NotFoundError('找不到指定的術科題組');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const task = await tx.practicalTask.update({
+        where: { id: taskId },
+        data: {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.theme !== undefined ? { theme: input.theme } : {}),
+          ...(input.estimatedMinutes !== undefined ? { estimatedMinutes: input.estimatedMinutes } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.defaultHtmlCode !== undefined ? { defaultHtmlCode: input.defaultHtmlCode } : {}),
+          ...(input.defaultCssCode !== undefined ? { defaultCssCode: input.defaultCssCode } : {}),
+          ...(input.defaultJsCode !== undefined ? { defaultJsCode: input.defaultJsCode } : {}),
+        },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'ADMIN_PRACTICAL_TASK_UPDATED',
+        details: {
+          taskId: task.id,
+          taskCode: task.taskCode,
+          updatedFields: Object.keys(input),
+          status: task.status,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return task;
+    });
+
+    return updated;
+  }
+
+  /**
+   * Update practical step title / description / pitfallWarning and log AuditLog.
+   */
+  async updatePracticalStep(
+    adminId: string,
+    stepId: string,
+    input: UpdateAdminPracticalStepInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    if (Object.keys(input).length === 0) {
+      throw new BadRequestError('請至少提供一個要更新的術科步驟欄位');
+    }
+
+    const existing = await prisma.practicalStep.findUnique({ where: { id: stepId } });
+    if (!existing) {
+      throw new NotFoundError('找不到指定的術科操作步驟');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const step = await tx.practicalStep.update({
+        where: { id: stepId },
+        data: {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.pitfallWarning !== undefined ? { pitfallWarning: input.pitfallWarning } : {}),
+        },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'ADMIN_PRACTICAL_STEP_UPDATED',
+        details: {
+          stepId: step.id,
+          taskId: step.taskId,
+          version: step.version,
+          stepNumber: step.stepNumber,
+          updatedFields: Object.keys(input),
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return step;
+    });
+
+    return updated;
   }
 }
 

@@ -125,6 +125,30 @@ export const updateAdminQuestionSchema = z.object({
   options: z.array(questionOptionInputSchema).min(2, '至少須提供 2 個選項').max(4, '最多提供 4 個選項').optional(),
 });
 
+export const practicalTaskIdParamSchema = z.object({
+  id: z.string().uuid('術科題組識別碼格式不正確'),
+});
+
+export const practicalStepIdParamSchema = z.object({
+  stepId: z.string().uuid('術科步驟識別碼格式不正確'),
+});
+
+export const updateAdminPracticalTaskSchema = z.object({
+  title: z.string().trim().min(2, '術科題組名稱至少 2 個字元').max(200).optional(),
+  theme: z.string().trim().min(2, '術科主題至少 2 個字元').max(200).optional(),
+  estimatedMinutes: z.number().int().min(10).max(360).optional(),
+  status: z.enum(['AVAILABLE', 'MAINTENANCE']).optional(),
+  defaultHtmlCode: z.string().max(100000).optional(),
+  defaultCssCode: z.string().max(100000).optional(),
+  defaultJsCode: z.string().max(100000).nullable().optional(),
+});
+
+export const updateAdminPracticalStepSchema = z.object({
+  title: z.string().trim().min(2, '步驟標題至少 2 個字元').max(200).optional(),
+  description: z.string().trim().min(2, '步驟說明不得為空').max(5000).optional(),
+  pitfallWarning: z.string().trim().max(2000).nullable().optional(),
+});
+
 export type ReviewApplicationInput = z.infer<typeof reviewApplicationSchema>;
 export type ListApplicationsQuery = z.infer<typeof listApplicationsQuerySchema>;
 export type ListAuditLogsQuery = z.infer<typeof listAuditLogsQuerySchema>;
@@ -134,3 +158,5 @@ export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type ListAdminQuestionsQuery = z.infer<typeof listAdminQuestionsQuerySchema>;
 export type CreateAdminQuestionInput = z.infer<typeof createAdminQuestionSchema>;
 export type UpdateAdminQuestionInput = z.infer<typeof updateAdminQuestionSchema>;
+export type UpdateAdminPracticalTaskInput = z.infer<typeof updateAdminPracticalTaskSchema>;
+export type UpdateAdminPracticalStepInput = z.infer<typeof updateAdminPracticalStepSchema>;

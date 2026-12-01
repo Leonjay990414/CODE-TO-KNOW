@@ -226,6 +226,56 @@ export class AdminController {
       return next(error);
     }
   }
+
+  async listPracticals(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminService.listPracticals();
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updatePracticalTask(req: Request, res: Response, next: NextFunction) {
+    try {
+      const task = await adminService.updatePracticalTask(
+        req.user!.id,
+        req.params.id as string,
+        req.body,
+        req.ip,
+        req.headers['user-agent'] as string | undefined
+      );
+      return res.status(200).json({
+        success: true,
+        data: { task },
+        message: '術科題組設定已更新並寫入稽核日誌',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updatePracticalStep(req: Request, res: Response, next: NextFunction) {
+    try {
+      const step = await adminService.updatePracticalStep(
+        req.user!.id,
+        req.params.stepId as string,
+        req.body,
+        req.ip,
+        req.headers['user-agent'] as string | undefined
+      );
+      return res.status(200).json({
+        success: true,
+        data: { step },
+        message: '術科操作步驟已更新並寫入稽核日誌',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const adminController = new AdminController();

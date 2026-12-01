@@ -1,9 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database.js';
+import { env } from '../config/env.js';
 import { hashToken } from '../utils/tokens.js';
 import { UnauthorizedError } from '../utils/errors.js';
 
 export const SESSION_COOKIE_NAME = 'code_to_know_session';
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const SESSION_RENEW_THRESHOLD_MS = 3.5 * 24 * 60 * 60 * 1000; // Sliding renewal when < 50% TTL left
 
 export interface AuthenticatedUser {
   id: string;
@@ -22,7 +25,7 @@ declare global {
   }
 }
 
-export async function authenticate(req: Request, _res: Response, next: NextFunction) {
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
   try {
     const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
 
@@ -55,12 +58,37 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       return next(new UnauthorizedError('此登入階段已被登出或撤銷', 'SESSION_REVOKED'));
     }
 
-    if (new Date() > session.expiresAt) {
+    const now = Date.now();
+    const expiresAtMs = new Date(session.expiresAt).getTime();
+    if (now > expiresAtMs) {
       return next(new UnauthorizedError('登入已逾期，請重新登入', 'SESSION_EXPIRED'));
     }
 
     if (session.user.deletedAt !== null || session.user.status === 'SUSPENDED' || session.user.status === 'DISABLED') {
       return next(new UnauthorizedError('帳號已被停用或刪除', 'ACCOUNT_DISABLED'));
+    }
+
+    // Sliding session renewal: when < 50% TTL remains, extend expiresAt and refresh HttpOnly cookie
+    if (expiresAtMs - now < SESSION_RENEW_THRESHOLD_MS) {
+      const extendedExpiresAt = new Date(now + SESSION_TTL_MS);
+      try {
+        if (typeof (prisma.session as any)?.update === 'function') {
+          await prisma.session.update({
+            where: { id: session.id },
+            data: { expiresAt: extendedExpiresAt },
+          });
+          res.cookie(SESSION_COOKIE_NAME, rawToken, {
+            httpOnly: true,
+            secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+            sameSite: env.COOKIE_SAME_SITE,
+            path: '/',
+            expires: extendedExpiresAt,
+            domain: env.COOKIE_DOMAIN || undefined,
+          });
+        }
+      } catch {
+        // Non-fatal: active session remains valid until original expiresAt
+      }
     }
 
     const roleNames = session.user.roles.map((r) => r.role.name);

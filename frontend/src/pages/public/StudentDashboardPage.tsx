@@ -19,6 +19,7 @@ import { Navbar } from '../../components/Navbar';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
+import { ProfileSettingsModal } from '../../components/ProfileSettingsModal';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { studentApi, StudentDashboardResponse, ClassAssignmentItem } from '../../services/api';
@@ -32,11 +33,12 @@ interface StudentDashboardPageProps {
 }
 
 export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, openAuth, refreshUser } = useAuth();
   const { goToHome, goToTheoryPractice, goToStudentPractical, goToMockExam, goToLearningProgress, goToGameCenter } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
   const [dashboardData, setDashboardData] = useState<StudentDashboardResponse | null>(null);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const [wrongStats, setWrongStats] = useState(() => getWrongQuestionsStats(userId));
   const [mockExamHistory, setMockExamHistory] = useState<MockExamSession[]>(() => getMockExamHistory(userId));
@@ -158,7 +160,18 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {user && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setIsProfileOpen(true)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Edit3 size={14} />
+                    <span>個人資料與密碼</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -186,7 +199,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             <div className="demo-banner" style={{ backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }}>
               <Database size={16} color="#15803D" />
               <span style={{ color: '#166534' }}>
-                <strong>已連線 PostgreSQL 17 資料庫：</strong>目前呈現您個人的真實學習數據。模擬考 80 題歷程、錯題本掌握度及五大官方術科進度皆由後端伺服器安全持久化。
+                <strong>已連線 PostgreSQL 資料庫：</strong>目前呈現您個人的真實學習數據。模擬考 80 題歷程、錯題本掌握度及五大官方術科進度皆由後端伺服器安全持久化。
               </span>
             </div>
           ) : (
@@ -730,6 +743,14 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
           isOpen={isJoinClassOpen}
           onClose={() => setIsJoinClassOpen(false)}
           userId={userId}
+        />
+        <ProfileSettingsModal
+          isOpen={isProfileOpen}
+          user={user}
+          onClose={() => setIsProfileOpen(false)}
+          onProfileUpdated={async () => {
+            await refreshUser();
+          }}
         />
       </main>
 

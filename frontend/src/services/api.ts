@@ -415,6 +415,26 @@ export const authApi = {
       body: JSON.stringify(data),
     });
   },
+
+  updateProfile: async (data: {
+    nickname?: string | null;
+    timezone?: string | null;
+    language?: string | null;
+    educationLevel?: string | null;
+    bio?: string | null;
+  }) => {
+    return request<{ profile: Record<string, unknown>; message?: string }>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  changePassword: async (data: { currentPassword: string; newPassword: string }) => {
+    return request<{ message?: string }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
 };
 
 export const teacherApi = {
@@ -881,7 +901,71 @@ export const adminApi = {
       method: 'DELETE',
     });
   },
+
+  listPracticals: async () => {
+    if (isDemoMode) {
+      return { success: true, data: { tasks: [] as AdminPracticalTaskItem[] } };
+    }
+    return request<{ tasks: AdminPracticalTaskItem[] }>('/admin/practicals', {
+      method: 'GET',
+    });
+  },
+
+  updatePracticalTask: async (
+    id: string,
+    payload: Partial<{
+      title: string;
+      theme: string;
+      estimatedMinutes: number;
+      status: 'AVAILABLE' | 'MAINTENANCE';
+    }>
+  ) => {
+    return request<{ task: AdminPracticalTaskItem }>(`/admin/practicals/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updatePracticalStep: async (
+    stepId: string,
+    payload: Partial<{
+      title: string;
+      description: string;
+      pitfallWarning: string | null;
+    }>
+  ) => {
+    return request<{ step: AdminPracticalStepItem }>(`/admin/practicals/steps/${stepId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
 };
+
+export interface AdminPracticalStepItem {
+  id: string;
+  version: string;
+  stepNumber: number;
+  title: string;
+  description: string;
+  pitfallWarning?: string | null;
+  updatedAt?: string;
+}
+
+export interface AdminPracticalTaskItem {
+  id: string;
+  taskCode: string;
+  taskNumber: number;
+  title: string;
+  theme: string;
+  canvasWidth: string;
+  estimatedMinutes: number;
+  materialPath: string;
+  status: 'AVAILABLE' | 'MAINTENANCE' | string;
+  stepCount: number;
+  practiceCount: number;
+  updatedAt?: string;
+  steps: AdminPracticalStepItem[];
+}
 
 export interface AdminQuestionOptionItem {
   id: string;

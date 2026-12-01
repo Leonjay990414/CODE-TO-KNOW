@@ -16,6 +16,10 @@ import {
   listAdminQuestionsQuerySchema,
   createAdminQuestionSchema,
   updateAdminQuestionSchema,
+  practicalTaskIdParamSchema,
+  practicalStepIdParamSchema,
+  updateAdminPracticalTaskSchema,
+  updateAdminPracticalStepSchema,
 } from './admin.schema.js';
 
 const router = Router();
@@ -102,6 +106,26 @@ router.delete(
   '/questions/:id',
   validateParams(questionIdParamSchema),
   (req, res, next) => adminController.archiveQuestion(req, res, next)
+);
+
+// Practical tasks & steps management (Real PostgreSQL API, ADMIN only)
+router.get(
+  '/practicals',
+  (req, res, next) => adminController.listPracticals(req, res, next)
+);
+
+router.patch(
+  '/practicals/steps/:stepId',
+  validateParams(practicalStepIdParamSchema),
+  validateBody(updateAdminPracticalStepSchema),
+  (req, res, next) => adminController.updatePracticalStep(req, res, next)
+);
+
+router.patch(
+  '/practicals/:id',
+  validateParams(practicalTaskIdParamSchema),
+  validateBody(updateAdminPracticalTaskSchema),
+  (req, res, next) => adminController.updatePracticalTask(req, res, next)
 );
 
 export const adminRoutes = router;

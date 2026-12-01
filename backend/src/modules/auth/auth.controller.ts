@@ -14,13 +14,28 @@ export class AuthController {
         req.headers['user-agent']
       );
 
+      // Establish HttpOnly opaque session cookie immediately on registration
+      if (result.sessionToken && result.expiresAt) {
+        res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+          httpOnly: true,
+          secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+          sameSite: env.COOKIE_SAME_SITE,
+          path: '/',
+          expires: result.expiresAt,
+          domain: env.COOKIE_DOMAIN || undefined,
+        });
+      }
+
+      const csrfToken = setCsrfCookie(res);
+
       return res.status(201).json({
         success: true,
         data: {
           user: result.user,
+          csrfToken,
           message: env.NODE_ENV === 'production'
-            ? '帳號已建立；目前電子郵件驗證服務尚未啟用，暫時無法寄送驗證信。'
-            : '帳號已建立；目前使用本機測試模式，未實際寄送驗證信。',
+            ? '帳號已建立並完成登入；目前電子郵件驗證服務尚未啟用，暫時無法寄送驗證信。'
+            : '帳號已建立並完成登入；目前使用本機測試模式，未實際寄送驗證信。',
           // In development/test mode, expose verification token for ease of testing
           ...(env.NODE_ENV !== 'production' ? { verificationToken: result.verificationToken } : {}),
         },
