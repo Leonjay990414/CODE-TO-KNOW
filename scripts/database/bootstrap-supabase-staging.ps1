@@ -17,7 +17,8 @@
 param(
   [switch]$SchemaOnly,
   [switch]$VerifyOnly,
-  [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy'
+  [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy',
+  [string]$DefaultPoolerHost = 'aws-1-ap-northeast-1.pooler.supabase.com'
 )
 
 Set-StrictMode -Version Latest
@@ -63,7 +64,8 @@ if ($StagingRef -notmatch '^[a-z0-9]{12,32}$') {
 }
 
 Write-Host '  Note: db.<ref>.supabase.co is IPv6-only on Free Tier. Use the IPv4 Session Pooler Host from Supabase Dashboard -> Connect -> Session pooler (Port 5432).' -ForegroundColor Gray
-$PoolerHost = (Read-Host '2. Enter Supabase Session Pooler Host (e.g. aws-0-ap-northeast-1.pooler.supabase.com)').Trim()
+$PoolerHostInput = (Read-Host "2. Enter Supabase Session Pooler Host [default: $DefaultPoolerHost]").Trim()
+$PoolerHost = if ([string]::IsNullOrWhiteSpace($PoolerHostInput)) { $DefaultPoolerHost } else { $PoolerHostInput }
 if ($PoolerHost -notmatch '\.pooler\.supabase\.com$') {
   throw "Expected a *.pooler.supabase.com Session Pooler host, got: $PoolerHost"
 }
@@ -111,7 +113,15 @@ try {
   }
 
   $RuntimeSec = Read-Host '5. Enter app_runtime password set in SQL Editor (hidden input)' -AsSecureString
-  $RuntimePassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $RuntimeSec))
+  $RuntimePlain = (ConvertFrom-SecureStringPlain $RuntimeSec).TrimEnd("`r", "`n")
+  if ([string]::IsNullOrWhiteSpace($RuntimePlain)) {
+    throw 'app_runtime password cannot be empty.'
+  }
+  if ($RuntimePlain -eq '<STRONG_RUNTIME_PASSWORD>') {
+    throw 'Literal placeholder <STRONG_RUNTIME_PASSWORD> was entered. Set a real strong password in Staging SQL Editor first.'
+  }
+  $RuntimePassEnc = [Uri]::EscapeDataString($RuntimePlain)
+  $RuntimePlain = $null
 
   $env:DATABASE_URL = "postgresql://app_runtime.${StagingRef}:${RuntimePassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full"
   $env:CORS_ORIGIN = $StagingWebOrigin

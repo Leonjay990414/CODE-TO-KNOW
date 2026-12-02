@@ -299,6 +299,16 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[VERIFY STAGING DB FATAL ERROR]', err instanceof Error ? err.message : err);
+  const code = (err as any)?.code;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.error('[VERIFY STAGING DB FATAL ERROR]', msg);
+  if (code === '28P01' || /password authentication failed/i.test(msg)) {
+    console.error(
+      '[DIAGNOSTIC] TLS certificate chain & hostname verification SUCCEEDED, but PostgreSQL rejected the app_runtime password.'
+    );
+    console.error(
+      '[HINT] In Supabase Staging (code-to-know-staging) SQL Editor ONLY, run: ALTER ROLE app_runtime WITH LOGIN PASSWORD \'<NEW_STRONG_PASSWORD>\'; then re-run -VerifyOnly -SchemaOnly with the exact same password.'
+    );
+  }
   process.exit(1);
 });

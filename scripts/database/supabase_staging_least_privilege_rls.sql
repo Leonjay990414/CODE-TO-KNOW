@@ -26,19 +26,39 @@
 
 BEGIN;
 
--- 1. Create least-privilege roles (both NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS)
+-- 1. Create or update least-privilege roles (both NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS)
+--    Guard: Abort immediately if placeholder strings were not replaced in SQL Editor.
 DO $$
+DECLARE
+  v_mig_pw TEXT := '<STRONG_MIGRATION_PASSWORD>';
+  v_rt_pw  TEXT := '<STRONG_RUNTIME_PASSWORD>';
 BEGIN
+  IF v_mig_pw = '' OR v_mig_pw LIKE '<STRONG_%' OR v_rt_pw = '' OR v_rt_pw LIKE '<STRONG_%' THEN
+    RAISE EXCEPTION 'Please replace <STRONG_MIGRATION_PASSWORD> and <STRONG_RUNTIME_PASSWORD> with strong passwords before executing.';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'migration_admin') THEN
-    CREATE ROLE migration_admin
-      WITH LOGIN PASSWORD '<STRONG_MIGRATION_PASSWORD>'
-      NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+    EXECUTE format(
+      'CREATE ROLE migration_admin WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      v_mig_pw
+    );
+  ELSE
+    EXECUTE format(
+      'ALTER ROLE migration_admin WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      v_mig_pw
+    );
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_runtime') THEN
-    CREATE ROLE app_runtime
-      WITH LOGIN PASSWORD '<STRONG_RUNTIME_PASSWORD>'
-      NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+    EXECUTE format(
+      'CREATE ROLE app_runtime WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      v_rt_pw
+    );
+  ELSE
+    EXECUTE format(
+      'ALTER ROLE app_runtime WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      v_rt_pw
+    );
   END IF;
 END $$;
 

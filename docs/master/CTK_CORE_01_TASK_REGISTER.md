@@ -678,3 +678,17 @@
   - `backend/tests/database-ssl-config.test.ts`：新增 `[TLS-11]`、`[TLS-12]` 回歸測試驗證 `pg ConnectionParameters` 保留 `ca`、`rejectUnauthorized: true` 與預設 `checkServerIdentity`。
 - **測試結果：** 後端離線測試 **38 套件 / 509 項測試 PASS**（含 `database-ssl-config.test.ts` 12/12）；後端 `tsc` Build PASS；`bootstrap-supabase-staging.ps1` 語法 PASS；實機 `pg.Client` 對 `aws-0-ap-northeast-1.pooler.supabase.com:5432` 嚴格 TLS 握手零憑證錯誤（`TLS_CERT_ERROR_ABSENT=true`）。
 - **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。
+
+### 26. 2026-12-02 Staging `app_runtime` 認證失敗排查與冪等密碼強化 (STAGING-DB-VERIFY-02)
+
+- **任務代號：** CTK-CORE-01-STAGING-DB-VERIFY-02
+- **任務名稱：** 修復 `app_runtime` 驗證失敗（`password authentication failed for user "app_runtime"`）
+- **治理狀態：** **PARTIAL（根因定位與 3 支腳本加固＋509 項測試＋PG17 回滾實測 PASS ／ 須使用者於 `code-to-know-staging` SQL Editor 執行 `ALTER ROLE app_runtime` 後重跑 `-VerifyOnly -SchemaOnly` 完成 DB-01～DB-08 實機驗收）**
+- **查核結果：**
+  1. 確認 Staging Session Pooler `aws-1-ap-northeast-1.pooler.supabase.com:5432` **嚴格 TLS 憑證鏈與主機名驗證已實機 PASS**，且 `verify-supabase-staging-db.ts`（`app_runtime.jgtmtlrckujfkcyoheqy`）、`validateCloudRuntimeDatabaseUrl()` 與 `stripSslQueryParamsForPg()` 對特殊字元密碼 URL 編碼往返 100% 精確無損。
+  2. 定位 `scripts/database/supabase_staging_least_privilege_rls.sql` 原先使用 `IF NOT EXISTS (...) CREATE ROLE` 且無佔位符防呆：若角色曾以佔位符 `<STRONG_RUNTIME_PASSWORD>` 或舊密碼建立，重複執行時會靜默略過密碼更新。
+- **本次修正：**
+  - `scripts/database/supabase_staging_least_privilege_rls.sql`：新增佔位符防呆（未替換 `<STRONG_*>` 直接 `RAISE EXCEPTION`）與 `ELSE ALTER ROLE ... WITH LOGIN PASSWORD ... NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`，確保重複執行必定更新密碼與 `LOGIN` 屬性。
+  - `scripts/database/bootstrap-supabase-staging.ps1`：預設 `DefaultPoolerHost` 為 `aws-1-ap-northeast-1.pooler.supabase.com`、清除貼上尾端換行並攔截空白密碼或字面佔位符。
+  - `backend/scripts/verify-supabase-staging-db.ts`：於 `28P01` 認證失敗時明確輸出「TLS 已通過、密碼不符」之零機密指引。
+- **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響；未執行任何 `DROP`/`TRUNCATE`。

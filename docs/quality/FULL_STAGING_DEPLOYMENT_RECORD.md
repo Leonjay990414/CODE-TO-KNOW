@@ -33,7 +33,7 @@
 - Project Name: `code-to-know-staging`
 - Project Ref: `jgtmtlrckujfkcyoheqy`（**已確認 ≠ Production Ref `ypibmyfxfhsyfdwxprpi`**）
 - Project URL: `https://jgtmtlrckujfkcyoheqy.supabase.co`（實測 HTTP 401 Gateway 在線）
-- **重要網路實測（2026-12-02 19:05）：** `db.jgtmtlrckujfkcyoheqy.supabase.co` 僅具備 IPv6 `AAAA` 紀錄（`2406:da14:1d4f:7400:89ce:d6f1:c055:70b8`），由本機 IPv4 測試 TCP 5432 回報 `TcpTestSucceeded: False`。因此請從 Supabase Dashboard -> **Connect -> Method: Session pooler (Port 5432)** 複製實際的 IPv4 `<STAGING_POOLER_HOST>`（例如 `aws-0-ap-northeast-1.pooler.supabase.com`）。
+- **重要網路實測（2026-12-02）：** `db.jgtmtlrckujfkcyoheqy.supabase.co` 僅具備 IPv6 `AAAA` 紀錄，已確認此 Staging 專案之 IPv4 Session Pooler Host（Port 5432）為 **`aws-1-ap-northeast-1.pooler.supabase.com`**（嚴格 TLS 憑證鏈＋主機名驗證已實機通過）。
 
 ### Part 2｜本機 PowerShell 一鍵安全初始化（推薦：零密碼留存互動式腳本）
 已提供零機密自動化腳本 [`scripts/database/bootstrap-supabase-staging.ps1`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/bootstrap-supabase-staging.ps1)（密碼透過 `Read-Host -AsSecureString` 隱藏輸入、預設帶入 `jgtmtlrckujfkcyoheqy`、永久阻斷 `ypibmyfxfhsyfdwxprpi`、`finally {}` 自動清除環境變數）：
