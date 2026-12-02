@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import pg from 'pg';
 import { validateSeedDatabaseUrl } from '../src/config/db-validation.js';
-import { loadSupabaseCaCertificate } from '../src/config/supabase-ca.js';
+import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from '../src/config/supabase-ca.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -400,7 +400,7 @@ export async function runSeedPipeline(options: {
         : undefined;
 
     client = new pg.Client({
-      connectionString: target.connectionString,
+      connectionString: sslConfig ? stripSslQueryParamsForPg(target.connectionString) : target.connectionString,
       ...(sslConfig ? { ssl: sslConfig } : {}),
     });
   } else {

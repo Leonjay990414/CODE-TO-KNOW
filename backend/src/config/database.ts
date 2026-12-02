@@ -8,7 +8,7 @@ import {
   validateCloudRuntimeDatabaseUrl,
   isRenderDatabaseDomain,
 } from './db-validation.js';
-import { loadSupabaseCaCertificate } from './supabase-ca.js';
+import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from './supabase-ca.js';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -63,7 +63,10 @@ export function createDatabasePool(): pg.Pool {
   const isProduction = env.NODE_ENV === 'production';
 
   const poolConfig: pg.PoolConfig = {
-    connectionString,
+    // In production, strip sslmode query param ONLY AFTER validateCloudRuntimeDatabaseUrl()
+    // enforced sslmode=require|verify-ca|verify-full, so node-postgres does not overwrite
+    // our explicit ssl: { rejectUnauthorized: true, ca } object with `{}` (TLS-001).
+    connectionString: isProduction ? stripSslQueryParamsForPg(connectionString) : connectionString,
     ...(isProduction ? { ssl: resolveProductionSslConfig(connectionString) } : {}),
   };
 

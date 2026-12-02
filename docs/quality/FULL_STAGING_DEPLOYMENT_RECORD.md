@@ -38,10 +38,13 @@
 ### Part 2｜本機 PowerShell 一鍵安全初始化（推薦：零密碼留存互動式腳本）
 已提供零機密自動化腳本 [`scripts/database/bootstrap-supabase-staging.ps1`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/bootstrap-supabase-staging.ps1)（密碼透過 `Read-Host -AsSecureString` 隱藏輸入、預設帶入 `jgtmtlrckujfkcyoheqy`、永久阻斷 `ypibmyfxfhsyfdwxprpi`、`finally {}` 自動清除環境變數）：
 ```powershell
-# 階段 A：僅初始化 Schema、Migration、RLS、角色權限與安全驗收（不匯入任何正式資料或帳號）
+# 階段 A-Verify（已完成 Migration 與 RLS SQL 後，僅執行 DB-01~DB-08 安全驗收，不重跑 Migration 亦不異動任何資料表）：
+powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -VerifyOnly -SchemaOnly
+
+# 階段 A（全新初始化：執行 Migration、引導 RLS SQL 與安全驗收，不匯入正式資料或帳號）：
 powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -SchemaOnly
 
-# 階段 B：核准後再執行完整資料初始化（605 題學科 + 5 術科 + 初始管理員 + 8 項完整驗收）
+# 階段 B（核准後再執行完整資料初始化：605 題學科 + 5 術科 + 初始管理員 + 8 項完整驗收）：
 powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1
 ```
 

@@ -32,13 +32,13 @@
 
 | 項目 | 狀態 | 說明 |
 | :--- | :---: | :--- |
-| 獨立 Supabase Staging 專案建立（`code-to-know-staging`，Ref `jgtmtlrckujfkcyoheqy` ≠ `ypibmyfxfhsyfdwxprpi`） | **PASS（已建立並在線）** | 2026-12-02 19:05 實測 `https://jgtmtlrckujfkcyoheqy.supabase.co/rest/v1/` 在線（HTTP 401 Gateway）；Direct Host `db.jgtmtlrckujfkcyoheqy.supabase.co` 為 IPv6-only（IPv4 TCP 5432 不可達），須改用 Dashboard Session Pooler Host（Port 5432）。 |
-| Supabase CLI 登入與專案連結（`jgtmtlrckujfkcyoheqy`） | **NEEDS USER ACTION** | 本機未安裝全域 `supabase` CLI 且 `~/.supabase/access-token` 不存在；須使用者本機互動登入與輸入密碼。 |
-| TLS `verify-full` + `prod-supabase-ca.crt` 實機連線 | **NOT STARTED (`NEEDS USER ACTION`)** | 待使用者執行 `bootstrap-supabase-staging.ps1 -SchemaOnly` 並回報 `verify:staging:db -- --schema-only` 輸出。 |
-| `npx prisma migrate deploy` & `migrate status`（37 表 + Enum） | **NOT STARTED (`NEEDS USER ACTION`)** | 待使用者透過 Session Pooler（Port 5432）執行。 |
-| `supabase_staging_least_privilege_rls.sql`（`NOBYPASSRLS` + RLS + `AuditLog` Append-Only + `migration_admin` 表擁有權 + `apply_ctk_staging_rls_policies()`） | **NOT STARTED (`NEEDS USER ACTION`)** | 本機 PG17.11 沙盒已回滾實證；雲端待於 `jgtmtlrckujfkcyoheqy` SQL Editor 執行並由 `verify:staging:db -- --schema-only` 驗證。 |
-| Staging Seed 資料筆數（Role / 605 題 / 5 術科題組 / 測試管理員） | **NOT STARTED** | 依 `SUPABASE-STAGING-INIT` TASK 5 規定，本階段不自行匯入正式資料與帳號，待安全驗收完成後再執行。 |
-| Production Ref `ypibmyfxfhsyfdwxprpi` 阻擋驗證 | **PASS（程式碼與自動化測試實證）** | `db-config-safety.test.ts` (STG-01/04/06/08)、`bootstrap-supabase-staging.ps1` 與 `verify-supabase-staging-db.ts` 均已實測強制阻斷。 |
+| 獨立 Supabase Staging 專案建立（`code-to-know-staging`，Ref `jgtmtlrckujfkcyoheqy` ≠ `ypibmyfxfhsyfdwxprpi`） | **PASS（已建立並在線）** | 2026-12-02 19:05 實測 `https://jgtmtlrckujfkcyoheqy.supabase.co/rest/v1/` 在線（HTTP 401 Gateway）；Direct Host `db.jgtmtlrckujfkcyoheqy.supabase.co` 為 IPv6-only，改用 Session Pooler Host（Port 5432）。 |
+| `npx prisma migrate deploy` & `migrate status`（3/3 Migration） | **PASS（使用者實機完成）** | 3/3 Migration 已成功套用至 `code-to-know-staging`，Prisma 回報 schema up to date。 |
+| `supabase_staging_least_privilege_rls.sql` 執行 | **EXECUTED（待 DB-01～DB-08 驗收確認）** | SQL 已於 Staging 執行完畢，待透過 `verify:staging:db` 驗證所有角色與 RLS 政策。 |
+| Staging Pooler TLS 憑證鏈驗證（`TLS-001`） | **CODE & HANDSHAKE FIXED / PASS** | 根因已定位並修補：`prod-supabase-ca.crt`（`CN=Supabase Root 2021 CA`, 2021–2031, `fp256=80:70:25:AD:...CA:FA`）與 Supabase Session Pooler 憑證鏈完全一致；原因為 `node-postgres` (`pg`) 讀取 `connectionString` 內 `?sslmode=verify-full` 後覆寫並清空了明確傳入的 `ssl.ca`。已透過 `stripSslQueryParamsForPg()`（於 `validateCloudRuntimeDatabaseUrl()` 嚴格驗證後移除 query string 之 `sslmode`）保留 `rejectUnauthorized: true`、`ca: Supabase Root 2021 CA` 與 RFC 6125 主機名驗證，實測 4 座亞洲 Session Pooler 嚴格 TLS 握手皆 **PASS**，單元測試 `database-ssl-config.test.ts` **12/12 PASS**（後端共 38 套件 / 509 項測試 PASS）。 |
+| DB-01～DB-08 雲端實機驗收 | **READY (`NEEDS USER ACTION`)** | 請執行 `powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -VerifyOnly -SchemaOnly`（不重跑 Migration、不異動資料表）完成 DB-01～DB-08 實機驗收。 |
+| Staging Seed 資料筆數（Role / 605 題 / 5 術科題組 / 測試管理員） | **NOT STARTED** | 依規範待 DB-01～DB-08 安全驗收通過後再行執行。 |
+| Production Ref `ypibmyfxfhsyfdwxprpi` 阻擋驗證 | **PASS（程式碼與自動化測試實證）** | `db-config-safety.test.ts` (STG-01/04/06/08)、`bootstrap-supabase-staging.ps1` 與 `verify-supabase-staging-db.ts` 均強制阻斷，Production 完全未受影響。 |
 
 ---
 

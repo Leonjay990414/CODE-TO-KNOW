@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { validateSeedDatabaseUrl } from '../src/config/db-validation.js';
-import { loadSupabaseCaCertificate } from '../src/config/supabase-ca.js';
+import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from '../src/config/supabase-ca.js';
 import { OFFICIAL_PRACTICAL_TASKS } from '../../frontend/src/data/practicalTasksData.js';
 import { UNIFIED_PRACTICAL_CURRICULUM_MAP } from '../../frontend/src/data/unifiedPracticalCurriculumData.js';
 
@@ -202,7 +202,7 @@ export async function runPracticalSeed(options: { execute?: boolean; useDatabase
         : undefined;
 
     client = new pg.Client({
-      connectionString: target.connectionString,
+      connectionString: sslConfig ? stripSslQueryParamsForPg(target.connectionString) : target.connectionString,
       ...(sslConfig ? { ssl: sslConfig } : {}),
     });
   } else {

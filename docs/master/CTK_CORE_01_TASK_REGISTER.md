@@ -660,3 +660,21 @@
      - `backend/scripts/verify-supabase-staging-db.ts`：新增 `--schema-only` 模式，並強化 `DB-06` 同步驗證 `migration_admin` 表擁有權（≥36 表）與 `public.apply_ctk_staging_rls_policies()` 新表 RLS 同步函式存在性。
   3. **阻斷原因（`NEEDS USER ACTION`）：** 本機未安裝全域 `supabase` CLI 且 `~/.supabase/access-token` 不存在；互動式資料庫密碼（`postgres`、`app_runtime`、`migration_admin`）須由使用者於本機安全終端機與 Supabase SQL Editor 親自輸入，嚴禁貼入對話或寫入 Git。
   4. **Production 保護確認：** `code-to-know-prod` (`ypibmyfxfhsyfdwxprpi`) 與 `main` 分支全程完全未接觸、未修改。
+
+### 25. 2026-12-02 Staging Session Pooler TLS 憑證鏈驗證根因修復 (TLS-001)
+
+- **任務代號：** CTK-CORE-01-TLS-001
+- **任務名稱：** 修正 Staging Session Pooler 憑證驗證（排除 `self-signed certificate in certificate chain`）
+- **WAVE：** SUPABASE-STAGING-TLS-RECOVERY
+- **BATCH：** STAGING DATABASE CERTIFICATE VERIFICATION
+- **治理狀態：** **PARTIAL（根因定位、4 處 `node-postgres` 修正、實機 Pooler TLS 握手與 509 項測試 PASS ／ DB-01～DB-08 實機密碼連線驗收待使用者以 `-VerifyOnly -SchemaOnly` 執行）**
+- **根因鑑定（實證）：**
+  1. 檢驗 `backend/certs/prod-supabase-ca.crt` 確認為有效官方根憑證（`CN=Supabase Root 2021 CA`, `O=Supabase Inc`, 效期 `2021-04-28 ~ 2031-04-26`, `fp256=80:70:25:AD:...:CA:FA`），與 4 座亞洲 Supabase Session Pooler（`aws-0/1-ap-northeast-1`, `aws-0/1-ap-southeast-1`）呈現的憑證鏈完全吻合，以 `rejectUnauthorized: true` + `ca` + RFC 6125 主機名校驗實機握手全數 **PASS**。
+  2. 真正根因：`node-postgres` (`pg/lib/connection-parameters.js`) 會於解析 `connectionString` 內的 `?sslmode=verify-full` 後，將明確傳入的 `config.ssl = { rejectUnauthorized: true, ca }` 覆寫為空物件 `{}`（`ca` 遺失），導致 Node.js 退回系統預設 CA 並報 `self-signed certificate in certificate chain`。
+- **安全修正內容（零降級，全程維持 `rejectUnauthorized: true` 與主機名驗證）：**
+  - `backend/src/config/supabase-ca.ts`：新增 `stripSslQueryParamsForPg()`，僅在 `validateCloudRuntimeDatabaseUrl()` / `validateSeedDatabaseUrl()` 已強制確認 `sslmode=require|verify-ca|verify-full` 後移除 URL 內之 `sslmode` 參數，避免 `pg` 覆寫 `ssl.ca`。
+  - 全面套用於 `backend/src/config/database.ts`、`backend/scripts/verify-supabase-staging-db.ts`、`backend/prisma/seed-theory-questions.ts`、`backend/prisma/seed-practical-tasks.ts`。
+  - `scripts/database/bootstrap-supabase-staging.ps1`：新增 `-VerifyOnly` 參數（跳過 Migration 與 RLS SQL，不更動資料庫結構或資料），供使用者直接完成 DB-01～DB-08 驗收。
+  - `backend/tests/database-ssl-config.test.ts`：新增 `[TLS-11]`、`[TLS-12]` 回歸測試驗證 `pg ConnectionParameters` 保留 `ca`、`rejectUnauthorized: true` 與預設 `checkServerIdentity`。
+- **測試結果：** 後端離線測試 **38 套件 / 509 項測試 PASS**（含 `database-ssl-config.test.ts` 12/12）；後端 `tsc` Build PASS；`bootstrap-supabase-staging.ps1` 語法 PASS；實機 `pg.Client` 對 `aws-0-ap-northeast-1.pooler.supabase.com:5432` 嚴格 TLS 握手零憑證錯誤（`TLS_CERT_ERROR_ABSENT=true`）。
+- **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。

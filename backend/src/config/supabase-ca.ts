@@ -42,3 +42,25 @@ export function loadSupabaseCaCertificate(customCertPath?: string): string {
 
   return fs.readFileSync(caPath, 'utf8');
 }
+
+/**
+ * Strips libpq SSL query parameters (`sslmode`, `sslrootcert`, etc.) from an ALREADY-VALIDATED
+ * PostgreSQL connection string before passing it to `node-postgres` (`pg.Pool` / `pg.Client`).
+ *
+ * Root cause prevented (TLS-001):
+ * `pg`'s `ConnectionParameters` parses `sslmode=verify-full` from `connectionString` AFTER reading
+ * explicit `config.ssl` and overwrites `config.ssl` with `{}`, silently discarding our pinned
+ * `ca: Supabase Root 2021 CA` and causing `self-signed certificate in certificate chain`.
+ *
+ * Security invariant:
+ * Callers MUST validate `sslmode=require|verify-ca|verify-full` via `validateCloudRuntimeDatabaseUrl()`
+ * or `validateSeedDatabaseUrl()` BEFORE calling this helper, and MUST pass an explicit
+ * `ssl: { rejectUnauthorized: true, ca }` (or `{ rejectUnauthorized: true }` for Render public CA).
+ */
+export function stripSslQueryParamsForPg(validatedConnectionString: string): string {
+  const parsed = new URL(validatedConnectionString);
+  for (const key of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslcrl', 'uselibpqcompat']) {
+    parsed.searchParams.delete(key);
+  }
+  return parsed.toString();
+}

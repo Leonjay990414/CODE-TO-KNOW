@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import tls from 'node:tls';
+import { createRequire } from 'node:module';
 import { resolveProductionSslConfig, createDatabasePool } from '../src/config/database.js';
+import { stripSslQueryParamsForPg } from '../src/config/supabase-ca.js';
+
+const require = createRequire(import.meta.url);
+const ConnectionParameters = require('pg/lib/connection-parameters');
 
 describe('PostgreSQL TLS CA Configuration & Safety (W-02)', () => {
   const originalEnv = { ...process.env };
@@ -108,5 +113,47 @@ describe('PostgreSQL TLS CA Configuration & Safety (W-02)', () => {
     expect(sslConfig).toHaveProperty('ca');
     const x509 = new crypto.X509Certificate((sslConfig as any).ca);
     expect(x509.subject).toContain('CN=Supabase Root 2021 CA');
+  });
+
+  it('[TLS-11] PASS (TLS-001 Regression): stripSslQueryParamsForPg 防止 pg ConnectionParameters 覆寫 ssl.ca 與 rejectUnauthorized', () => {
+    const stagingUrl =
+      'postgresql://app_runtime.jgtmtlrckujfkcyoheqy:dummy@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&application_name=ctk_verify';
+    const sslConfig = resolveProductionSslConfig(stagingUrl);
+    const sanitized = stripSslQueryParamsForPg(stagingUrl);
+
+    expect(sanitized).not.toContain('sslmode=');
+    expect(sanitized).toContain('application_name=ctk_verify');
+
+    const cp = new ConnectionParameters({
+      connectionString: sanitized,
+      ssl: sslConfig,
+    });
+
+    expect(cp.ssl).toBeDefined();
+    expect(cp.ssl.rejectUnauthorized).toBe(true);
+    expect(typeof cp.ssl.ca).toBe('string');
+    expect(cp.ssl.ca).toContain('-----BEGIN CERTIFICATE-----');
+    expect(cp.ssl.checkServerIdentity).toBeUndefined();
+  });
+
+  it('[TLS-12] PASS (TLS-001 Proof): 未移除 sslmode=verify-full 時 pg 會覆寫掉 ssl.ca，驗證修正必要性', () => {
+    const stagingUrl =
+      'postgresql://app_runtime.jgtmtlrckujfkcyoheqy:dummy@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full';
+    const sslConfig = resolveProductionSslConfig(stagingUrl);
+
+    // Raw URL with sslmode=verify-full gets clobbered by pg-connection-string
+    const rawCp = new ConnectionParameters({
+      connectionString: stagingUrl,
+      ssl: sslConfig,
+    });
+    expect(rawCp.ssl.ca).toBeUndefined();
+
+    // Stripped URL preserves explicit CA + rejectUnauthorized: true
+    const fixedCp = new ConnectionParameters({
+      connectionString: stripSslQueryParamsForPg(stagingUrl),
+      ssl: sslConfig,
+    });
+    expect(fixedCp.ssl.ca).toBe((sslConfig as any).ca);
+    expect(fixedCp.ssl.rejectUnauthorized).toBe(true);
   });
 });

@@ -16,6 +16,7 @@
 
 param(
   [switch]$SchemaOnly,
+  [switch]$VerifyOnly,
   [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy'
 )
 
@@ -75,8 +76,11 @@ if ($StagingWebOrigin -match 'code-to-know-web\.onrender\.com') {
   throw '[ISOLATION GUARD] Refusing to use Production static site origin for Staging.'
 }
 
-$PostgresSec = Read-Host '4. Enter Supabase postgres password (hidden input, used ONLY for prisma migrate deploy)' -AsSecureString
-$PostgresPassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $PostgresSec))
+$PostgresPassEnc = $null
+if (-not $VerifyOnly) {
+  $PostgresSec = Read-Host '4. Enter Supabase postgres password (hidden input, used ONLY for prisma migrate deploy)' -AsSecureString
+  $PostgresPassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $PostgresSec))
+}
 
 Push-Location $BackendDir
 try {
@@ -84,22 +88,27 @@ try {
   $env:STAGING_SUPABASE_PROJECT_REF = $StagingRef
   $env:STAGING_SUPABASE_POOLER_HOST = $PoolerHost
   $env:PGSSLROOTCERT = (Resolve-Path $CaCertPath).Path
-  $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
 
-  Write-Host "`n[Step 1/4] Running Prisma Migrate Deploy & Status against Staging ($StagingRef)..." -ForegroundColor Yellow
-  npx prisma migrate deploy
-  if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed with exit code $LASTEXITCODE" }
-  npx prisma migrate status
-  if ($LASTEXITCODE -ne 0) { throw "prisma migrate status failed with exit code $LASTEXITCODE" }
+  if ($VerifyOnly) {
+    Write-Host "`n[-VerifyOnly mode] Skipping Prisma Migration and RLS SQL execution (no schema or data changes)." -ForegroundColor Cyan
+  } else {
+    $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
 
-  # Immediately scrub postgres superuser connection string from process memory
-  Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
-  $PostgresPassEnc = $null
+    Write-Host "`n[Step 1/4] Running Prisma Migrate Deploy & Status against Staging ($StagingRef)..." -ForegroundColor Yellow
+    npx prisma migrate deploy
+    if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed with exit code $LASTEXITCODE" }
+    npx prisma migrate status
+    if ($LASTEXITCODE -ne 0) { throw "prisma migrate status failed with exit code $LASTEXITCODE" }
 
-  Write-Host "`n[Step 2/4] Apply Least-Privilege RLS SQL in Supabase Dashboard SQL Editor:" -ForegroundColor Yellow
-  Write-Host "  File: $RlsSqlPath"
-  Write-Host "  Replace <STRONG_MIGRATION_PASSWORD> & <STRONG_RUNTIME_PASSWORD> in SQL Editor and click Run."
-  Read-Host '  Press ENTER once the SQL Editor returns COMMIT with 0 errors' | Out-Null
+    # Immediately scrub postgres superuser connection string from process memory
+    Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+    $PostgresPassEnc = $null
+
+    Write-Host "`n[Step 2/4] Apply Least-Privilege RLS SQL in Supabase Dashboard SQL Editor:" -ForegroundColor Yellow
+    Write-Host "  File: $RlsSqlPath"
+    Write-Host "  Replace <STRONG_MIGRATION_PASSWORD> & <STRONG_RUNTIME_PASSWORD> in SQL Editor and click Run."
+    Read-Host '  Press ENTER once the SQL Editor returns COMMIT with 0 errors' | Out-Null
+  }
 
   $RuntimeSec = Read-Host '5. Enter app_runtime password set in SQL Editor (hidden input)' -AsSecureString
   $RuntimePassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $RuntimeSec))
@@ -109,11 +118,15 @@ try {
   $env:FRONTEND_URL = $StagingWebOrigin
   $env:SESSION_SECRET = ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
 
-  if ($SchemaOnly) {
-    Write-Host "`n[Step 3/4] -SchemaOnly mode: skipping Seeds and Admin account creation." -ForegroundColor Cyan
-    Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Security & Schema Verification (--schema-only)..." -ForegroundColor Green
-    npm run verify:staging:db -- --schema-only
-    if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db --schema-only failed' }
+  if ($VerifyOnly -or $SchemaOnly) {
+    Write-Host "`n[Step 3/4] Skipping Seeds and Admin account creation." -ForegroundColor Cyan
+    Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Security & Schema Verification..." -ForegroundColor Green
+    if ($SchemaOnly) {
+      npm run verify:staging:db -- --schema-only
+    } else {
+      npm run verify:staging:db
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db failed' }
   } else {
     Write-Host "`n[Step 3/4] Running Staging Seeds as least-privilege app_runtime..." -ForegroundColor Yellow
     npx tsx prisma/seed.ts

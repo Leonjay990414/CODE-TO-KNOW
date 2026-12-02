@@ -19,7 +19,7 @@ import {
   getApprovedStagingProjectRef,
   validateCloudRuntimeDatabaseUrl,
 } from '../src/config/db-validation.js';
-import { loadSupabaseCaCertificate } from '../src/config/supabase-ca.js';
+import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from '../src/config/supabase-ca.js';
 
 interface CheckItem {
   id: string;
@@ -49,11 +49,13 @@ async function main() {
   console.log(`  Staging Ref : ${stagingRef} (與 Prod Ref ${APPROVED_PROD_PROJECT_REF} 不同)`);
   console.log(`  Host        : ${parsed.hostname}:${parsed.port || '5432'}`);
   console.log(`  Mode        : ${schemaOnly ? 'SCHEMA + SECURITY ONLY (--schema-only)' : 'FULL (SCHEMA + SECURITY + SEED COUNTS)'}`);
-  console.log('  TLS Mode    : rejectUnauthorized=true + prod-supabase-ca.crt');
+  console.log('  TLS Mode    : rejectUnauthorized=true + prod-supabase-ca.crt (RFC 6125 hostname check)');
   console.log('=============================================================================\n');
 
   const client = new pg.Client({
-    connectionString: validatedUrl,
+    // Strip sslmode from URL after validateCloudRuntimeDatabaseUrl() verified it,
+    // preventing pg-connection-string from clobbering explicit ssl.ca (TLS-001).
+    connectionString: stripSslQueryParamsForPg(validatedUrl),
     ssl: {
       rejectUnauthorized: true,
       ca: caCert,
