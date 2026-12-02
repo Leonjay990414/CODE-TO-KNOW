@@ -14,6 +14,11 @@
   - Clears all sensitive environment variables automatically in finally {}.
 #>
 
+param(
+  [switch]$SchemaOnly,
+  [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy'
+)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -44,7 +49,8 @@ Write-Host '  CODE TO KNOW - Independent Supabase Staging Bootstrapper' -Foregro
 Write-Host '  (Zero passwords logged; Production Ref permanently blocked)' -ForegroundColor Cyan
 Write-Host '======================================================================' -ForegroundColor Cyan
 
-$StagingRef = (Read-Host '1. Enter Supabase Staging Project Ref (from code-to-know-staging)').Trim()
+$StagingRefInput = (Read-Host "1. Enter Supabase Staging Project Ref [default: $ProjectRef]").Trim()
+$StagingRef = if ([string]::IsNullOrWhiteSpace($StagingRefInput)) { $ProjectRef } else { $StagingRefInput }
 if ([string]::IsNullOrWhiteSpace($StagingRef)) {
   throw 'Staging Project Ref cannot be empty.'
 }
@@ -55,7 +61,8 @@ if ($StagingRef -notmatch '^[a-z0-9]{12,32}$') {
   throw "Unexpected Supabase Project Ref format: $StagingRef"
 }
 
-$PoolerHost = (Read-Host '2. Enter Supabase Session Pooler Host (e.g. aws-0-ap-southeast-1.pooler.supabase.com)').Trim()
+Write-Host '  Note: db.<ref>.supabase.co is IPv6-only on Free Tier. Use the IPv4 Session Pooler Host from Supabase Dashboard -> Connect -> Session pooler (Port 5432).' -ForegroundColor Gray
+$PoolerHost = (Read-Host '2. Enter Supabase Session Pooler Host (e.g. aws-0-ap-northeast-1.pooler.supabase.com)').Trim()
 if ($PoolerHost -notmatch '\.pooler\.supabase\.com$') {
   throw "Expected a *.pooler.supabase.com Session Pooler host, got: $PoolerHost"
 }
@@ -79,9 +86,11 @@ try {
   $env:PGSSLROOTCERT = (Resolve-Path $CaCertPath).Path
   $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
 
-  Write-Host "`n[Step 1/4] Running Prisma Migrate Deploy against Staging ($StagingRef)..." -ForegroundColor Yellow
+  Write-Host "`n[Step 1/4] Running Prisma Migrate Deploy & Status against Staging ($StagingRef)..." -ForegroundColor Yellow
   npx prisma migrate deploy
   if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed with exit code $LASTEXITCODE" }
+  npx prisma migrate status
+  if ($LASTEXITCODE -ne 0) { throw "prisma migrate status failed with exit code $LASTEXITCODE" }
 
   # Immediately scrub postgres superuser connection string from process memory
   Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
@@ -100,23 +109,30 @@ try {
   $env:FRONTEND_URL = $StagingWebOrigin
   $env:SESSION_SECRET = ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
 
-  Write-Host "`n[Step 3/4] Running Staging Seeds as least-privilege app_runtime..." -ForegroundColor Yellow
-  npx tsx prisma/seed.ts
-  if ($LASTEXITCODE -ne 0) { throw 'prisma/seed.ts failed' }
+  if ($SchemaOnly) {
+    Write-Host "`n[Step 3/4] -SchemaOnly mode: skipping Seeds and Admin account creation." -ForegroundColor Cyan
+    Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Security & Schema Verification (--schema-only)..." -ForegroundColor Green
+    npm run verify:staging:db -- --schema-only
+    if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db --schema-only failed' }
+  } else {
+    Write-Host "`n[Step 3/4] Running Staging Seeds as least-privilege app_runtime..." -ForegroundColor Yellow
+    npx tsx prisma/seed.ts
+    if ($LASTEXITCODE -ne 0) { throw 'prisma/seed.ts failed' }
 
-  npm run seed:theory:staging
-  if ($LASTEXITCODE -ne 0) { throw 'seed:theory:staging failed' }
+    npm run seed:theory:staging
+    if ($LASTEXITCODE -ne 0) { throw 'seed:theory:staging failed' }
 
-  npm run seed:practical:staging
-  if ($LASTEXITCODE -ne 0) { throw 'seed:practical:staging failed' }
+    npm run seed:practical:staging
+    if ($LASTEXITCODE -ne 0) { throw 'seed:practical:staging failed' }
 
-  Write-Host "`nCreating initial Staging ADMIN account via create-admin.ts..." -ForegroundColor Yellow
-  npx tsx scripts/create-admin.ts
-  if ($LASTEXITCODE -ne 0) { throw 'create-admin.ts failed' }
+    Write-Host "`nCreating initial Staging ADMIN account via create-admin.ts..." -ForegroundColor Yellow
+    npx tsx scripts/create-admin.ts
+    if ($LASTEXITCODE -ne 0) { throw 'create-admin.ts failed' }
 
-  Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Verification..." -ForegroundColor Green
-  npm run verify:staging:db
-  if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db failed' }
+    Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Verification..." -ForegroundColor Green
+    npm run verify:staging:db
+    if ($LASTEXITCODE -ne 0) { throw 'verify:staging:db failed' }
+  }
 
   Write-Host "`nDONE! Supabase Staging ($StagingRef) is migrated, RLS-hardened, seeded, and verified." -ForegroundColor Green
 } finally {

@@ -645,3 +645,18 @@
      - 編譯版 Express + 實機 PostgreSQL 三角色（`STUDENT`/`TEACHER`/`ADMIN`）E2E：**16/16 PASS**，測試帳號全數清理完成（`CLEANUP_VERIFY: 605,5,0`）。
 - **阻斷與剩餘項目（`BLOCKED / NEEDS USER ACTION`）：**
   - 須由使用者完成 Supabase Free `code-to-know-staging`、Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web` 建立（或開啟 Chrome `chrome://inspect/#remote-debugging` 並登入雙 Dashboard），完成後再執行真實雲端 Staging 驗收，絕不提前標記雲端 PASS。
+
+### 24. 2026-12-02 獨立 Supabase Staging (`jgtmtlrckujfkcyoheqy`) 初始化前置核查與安全驗證器升級 (CTK-CORE-01-SUPABASE-STAGING-INIT)
+
+- **任務代號：** CTK-CORE-01-SUPABASE-STAGING-INIT
+- **任務名稱：** 建立並驗證獨立 Supabase Staging 資料庫（`code-to-know-staging` / `jgtmtlrckujfkcyoheqy`）
+- **WAVE：** CTK-CORE-01｜Staging Cloud Initialization
+- **BATCH：** SUPABASE-STAGING-INIT
+- **治理狀態：** **PARTIAL（TASK 1＋腳本/安全驗收升級＋TASK 6 同步 PASS ／ TASK 2–5 雲端實機連線與初始化 `NEEDS USER ACTION`）**
+- **2026-12-02 19:05 實測紀錄：**
+  1. **專案隔離與網路實測：** 確認 `code-to-know-staging` Ref `jgtmtlrckujfkcyoheqy` ≠ Production Ref `ypibmyfxfhsyfdwxprpi`、`https://jgtmtlrckujfkcyoheqy.supabase.co/rest/v1/` Gateway 在線（HTTP 401）。實測 `db.jgtmtlrckujfkcyoheqy.supabase.co` 僅具 IPv6 `AAAA` 紀錄（`2406:da14:1d4f:7400:89ce:d6f1:c055:70b8`），IPv4 TCP 5432 不可達（`TcpTestSucceeded: False`），確認必須使用 Supabase **Session Pooler Host（Port 5432）** 進行 Migration 與 Runtime 連線。
+  2. **腳本與驗證器升級（符合 TASK 4 & TASK 5）：**
+     - `scripts/database/bootstrap-supabase-staging.ps1`：新增 `-SchemaOnly` 模式（僅跑 `prisma migrate deploy`、`prisma migrate status`、引導執行 RLS SQL 並以 `verify:staging:db -- --schema-only` 驗收，不自行匯入正式資料或帳號），預設帶入 `jgtmtlrckujfkcyoheqy` 並永久阻斷 `ypibmyfxfhsyfdwxprpi`。
+     - `backend/scripts/verify-supabase-staging-db.ts`：新增 `--schema-only` 模式，並強化 `DB-06` 同步驗證 `migration_admin` 表擁有權（≥36 表）與 `public.apply_ctk_staging_rls_policies()` 新表 RLS 同步函式存在性。
+  3. **阻斷原因（`NEEDS USER ACTION`）：** 本機未安裝全域 `supabase` CLI 且 `~/.supabase/access-token` 不存在；互動式資料庫密碼（`postgres`、`app_runtime`、`migration_admin`）須由使用者於本機安全終端機與 Supabase SQL Editor 親自輸入，嚴禁貼入對話或寫入 Git。
+  4. **Production 保護確認：** `code-to-know-prod` (`ypibmyfxfhsyfdwxprpi`) 與 `main` 分支全程完全未接觸、未修改。

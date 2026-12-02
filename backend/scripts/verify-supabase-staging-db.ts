@@ -29,6 +29,7 @@ interface CheckItem {
 }
 
 async function main() {
+  const schemaOnly = process.argv.includes('--schema-only');
   const stagingRef = getApprovedStagingProjectRef();
   if (!stagingRef) {
     throw new Error(
@@ -47,6 +48,7 @@ async function main() {
   console.log('  CODE TO KNOW｜獨立 Supabase Staging 雲端資料庫安全與資料完整性驗收');
   console.log(`  Staging Ref : ${stagingRef} (與 Prod Ref ${APPROVED_PROD_PROJECT_REF} 不同)`);
   console.log(`  Host        : ${parsed.hostname}:${parsed.port || '5432'}`);
+  console.log(`  Mode        : ${schemaOnly ? 'SCHEMA + SECURITY ONLY (--schema-only)' : 'FULL (SCHEMA + SECURITY + SEED COUNTS)'}`);
   console.log('  TLS Mode    : rejectUnauthorized=true + prod-supabase-ca.crt');
   console.log('=============================================================================\n');
 
@@ -175,19 +177,32 @@ async function main() {
       `policies=${JSON.stringify(cmds)}, acl=${JSON.stringify(ap)}`
     );
 
-    // 6. anon / authenticated 撤權驗證（防 PostgREST 外洩）
+    // 6. anon / authenticated 撤權、migration_admin 表擁有權與新表 RLS 套用函式驗證
     const anonRes = await client.query(
       `SELECT
          CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
               THEN has_table_privilege('anon', 'public."User"', 'SELECT') ELSE false END AS anon_user,
          CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
-              THEN has_table_privilege('authenticated', 'public."User"', 'SELECT') ELSE false END AS auth_user`
+              THEN has_table_privilege('authenticated', 'public."User"', 'SELECT') ELSE false END AS auth_user,
+         EXISTS (
+           SELECT 1 FROM pg_proc p
+           JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.proname = 'apply_ctk_staging_rls_policies'
+         ) AS has_rls_sync_fn,
+         (
+           SELECT count(*)::int FROM pg_tables
+           WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' AND tableowner = 'migration_admin'
+         ) AS migration_owned_tables`
     );
+    const secRow = anonRes.rows[0];
     record(
       'DB-06',
-      'Supabase anon / authenticated 零存取防護',
-      !anonRes.rows[0].anon_user && !anonRes.rows[0].auth_user,
-      `anonUserSelect=${anonRes.rows[0].anon_user}, authenticatedUserSelect=${anonRes.rows[0].auth_user}`
+      'anon/authenticated 零存取、migration_admin 表擁有權與新表 RLS 套用函式',
+      !secRow.anon_user &&
+        !secRow.auth_user &&
+        Boolean(secRow.has_rls_sync_fn) &&
+        secRow.migration_owned_tables >= 36,
+      `anonUserSelect=${secRow.anon_user}, authenticatedUserSelect=${secRow.auth_user}, hasRlsSyncFn=${secRow.has_rls_sync_fn}, migrationAdminOwnedTables=${secRow.migration_owned_tables}`
     );
 
     // 7. AuditLog Append-Only 與 _prisma_migrations 隔離實機回滾測試
@@ -231,7 +246,7 @@ async function main() {
       `insert=${insertOk}, updBlocked=${updBlocked}, delBlocked=${delBlocked}, trcBlocked=${trcBlocked}, prismaMigBlocked=${migBlocked}`
     );
 
-    // 8. Seed 測試資料完整性檢核
+    // 8. Seed 測試資料完整性檢核（--schema-only 模式僅回報筆數，不要求預先匯入資料）
     const countRes = await client.query(`
       SELECT
         (SELECT count(*)::int FROM public."Role") AS roles,
@@ -244,19 +259,29 @@ async function main() {
         (SELECT count(*)::int FROM public."User") AS users
     `);
     const c = countRes.rows[0];
-    record(
-      'DB-08',
-      '基礎角色、題庫、術科與初始帳號資料完整性',
-      c.roles >= 3 &&
-        c.certs === 1 &&
-        c.subjects === 4 &&
-        c.questions === 605 &&
-        c.options === 2420 &&
-        c.tasks === 5 &&
-        c.steps === 71 &&
-        c.users >= 1,
-      `Role=${c.roles}, Cert=${c.certs}, Subject=${c.subjects}, Question=${c.questions}, Option=${c.options}, PracticalTask=${c.tasks}, PracticalStep=${c.steps}, User=${c.users}`
-    );
+    const countsSummary = `Role=${c.roles}, Cert=${c.certs}, Subject=${c.subjects}, Question=${c.questions}, Option=${c.options}, PracticalTask=${c.tasks}, PracticalStep=${c.steps}, User=${c.users}`;
+    if (schemaOnly) {
+      record(
+        'DB-08',
+        '資料表筆數快照（--schema-only 模式：不自行匯入正式資料與帳號）',
+        true,
+        countsSummary
+      );
+    } else {
+      record(
+        'DB-08',
+        '基礎角色、題庫、術科與初始帳號資料完整性',
+        c.roles >= 3 &&
+          c.certs === 1 &&
+          c.subjects === 4 &&
+          c.questions === 605 &&
+          c.options === 2420 &&
+          c.tasks === 5 &&
+          c.steps === 71 &&
+          c.users >= 1,
+        countsSummary
+      );
+    }
 
     const failed = checks.filter((item) => !item.passed);
     console.log('\n=============================================================================');

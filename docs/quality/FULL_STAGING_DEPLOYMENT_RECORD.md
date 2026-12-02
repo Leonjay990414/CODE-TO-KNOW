@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :---: | :---: |
 | **正式前端（保留不動）** | `code-to-know-web` | `https://code-to-know-web.onrender.com` | `main` / Free | **LIVE（未更動）** |
 | **正式資料庫（封存禁止連線）** | `code-to-know-prod` | Ref: `ypibmyfxfhsyfdwxprpi` | Supabase Free | **ISOLATED（AUTH-03 零接觸）** |
-| **Staging 資料庫** | `code-to-know-staging` | Ref: `<待建立取得>` | Supabase Free（\$0/月） | **NOT CREATED (`NEEDS USER ACTION`)** |
+| **Staging 資料庫** | `code-to-know-staging` | Ref: `jgtmtlrckujfkcyoheqy`（URL: `https://jgtmtlrckujfkcyoheqy.supabase.co`；Direct Host `db.jgtmtlrckujfkcyoheqy.supabase.co` 為 IPv6-only，須使用 Session Pooler Port 5432） | Supabase Free（\$0/月） | **CREATED — AWAITING INITIALIZATION (`NEEDS USER ACTION`)** |
 | **Staging 後端 API** | `code-to-know-staging-api` | `https://code-to-know-staging-api.onrender.com` | `develop` / Render Free（\$0/月） | **NOT CREATED (`NEEDS USER ACTION`)** |
 | **Staging 前端網站** | `code-to-know-staging-web` | `https://code-to-know-staging-web.onrender.com` | `develop` / Render Free（\$0/月） | **NOT CREATED (`NEEDS USER ACTION`)** |
 
@@ -29,15 +29,20 @@
 
 ## 三、一次集中式 Dashboard 操作清單（請使用者依序執行；切勿貼出任何密碼或連線字串）
 
-### Part 1｜Supabase Dashboard 建立 `code-to-know-staging`（Free \$0/月）
-1. 確認 Free 組織尚有第 2 座專案免費額度 -> **New project** -> Name: `code-to-know-staging`、Region: `Singapore`（若不可選則選合適亞洲區）、Plan: **Free (\$0/month)** -> 設定高強度隨機密碼自行保管。
-2. 記錄兩項非機密值：`<STAGING_REF>`（確認**不等於 `ypibmyfxfhsyfdwxprpi`**）與 **Connect -> Session pooler (Port 5432)** 的 `<STAGING_POOLER_HOST>`。
+### Part 1｜Supabase Staging (`code-to-know-staging`) 狀態確認（已完成建立）
+- Project Name: `code-to-know-staging`
+- Project Ref: `jgtmtlrckujfkcyoheqy`（**已確認 ≠ Production Ref `ypibmyfxfhsyfdwxprpi`**）
+- Project URL: `https://jgtmtlrckujfkcyoheqy.supabase.co`（實測 HTTP 401 Gateway 在線）
+- **重要網路實測（2026-12-02 19:05）：** `db.jgtmtlrckujfkcyoheqy.supabase.co` 僅具備 IPv6 `AAAA` 紀錄（`2406:da14:1d4f:7400:89ce:d6f1:c055:70b8`），由本機 IPv4 測試 TCP 5432 回報 `TcpTestSucceeded: False`。因此請從 Supabase Dashboard -> **Connect -> Method: Session pooler (Port 5432)** 複製實際的 IPv4 `<STAGING_POOLER_HOST>`（例如 `aws-0-ap-northeast-1.pooler.supabase.com`）。
 
 ### Part 2｜本機 PowerShell 一鍵安全初始化（推薦：零密碼留存互動式腳本）
-已提供零機密自動化腳本 [`scripts/database/bootstrap-supabase-staging.ps1`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/bootstrap-supabase-staging.ps1)（密碼透過 `Read-Host -AsSecureString` 隱藏輸入、永久阻斷 `ypibmyfxfhsyfdwxprpi`、`finally {}` 自動清除環境變數），只需於專案根目錄執行：
+已提供零機密自動化腳本 [`scripts/database/bootstrap-supabase-staging.ps1`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/bootstrap-supabase-staging.ps1)（密碼透過 `Read-Host -AsSecureString` 隱藏輸入、預設帶入 `jgtmtlrckujfkcyoheqy`、永久阻斷 `ypibmyfxfhsyfdwxprpi`、`finally {}` 自動清除環境變數）：
 ```powershell
-pwsh -File .\scripts\database\bootstrap-supabase-staging.ps1
-# （或 Windows PowerShell 5.1：powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1）
+# 階段 A：僅初始化 Schema、Migration、RLS、角色權限與安全驗收（不匯入任何正式資料或帳號）
+powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -SchemaOnly
+
+# 階段 B：核准後再執行完整資料初始化（605 題學科 + 5 術科 + 初始管理員 + 8 項完整驗收）
+powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1
 ```
 
 > 或手動分步執行下列指令（完全等效）：

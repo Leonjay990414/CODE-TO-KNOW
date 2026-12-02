@@ -32,12 +32,13 @@
 
 | 項目 | 狀態 | 說明 |
 | :--- | :---: | :--- |
-| 獨立 Supabase Staging 專案建立（Project Ref ≠ `ypibmyfxfhsyfdwxprpi`） | **NEEDS USER ACTION** | AI 代理無使用者 Supabase Dashboard 帳號授權，須由使用者於 Dashboard 建立 Free 專案。 |
-| TLS `verify-full` + `prod-supabase-ca.crt` 實機連線 | **PENDING** | 待 `code-to-know-staging` 建立後透過 `npm run verify:staging:db` 實測。 |
-| `npx prisma migrate deploy`（37 表 + Enum） | **PENDING** | 待使用者於本機安全終端機執行。 |
-| `supabase_staging_least_privilege_rls.sql`（`NOBYPASSRLS` + RLS + `AuditLog` Append-Only） | **PENDING** | 待於 `code-to-know-staging` SQL Editor 執行並由 `verify:staging:db` 驗證。 |
-| Staging Seed 資料筆數（Role / 605 題 / 5 術科題組 / 測試管理員） | **PENDING** | 待使用者執行 Seed 後由 `verify:staging:db` 驗證。 |
-| Production Ref `ypibmyfxfhsyfdwxprpi` 阻擋驗證 | **PASS（程式碼與自動化測試實證）** | `db-config-safety.test.ts` (STG-01/04/06/08) 與 `verify-supabase-staging-db.ts` 均已實測強制阻斷。 |
+| 獨立 Supabase Staging 專案建立（`code-to-know-staging`，Ref `jgtmtlrckujfkcyoheqy` ≠ `ypibmyfxfhsyfdwxprpi`） | **PASS（已建立並在線）** | 2026-12-02 19:05 實測 `https://jgtmtlrckujfkcyoheqy.supabase.co/rest/v1/` 在線（HTTP 401 Gateway）；Direct Host `db.jgtmtlrckujfkcyoheqy.supabase.co` 為 IPv6-only（IPv4 TCP 5432 不可達），須改用 Dashboard Session Pooler Host（Port 5432）。 |
+| Supabase CLI 登入與專案連結（`jgtmtlrckujfkcyoheqy`） | **NEEDS USER ACTION** | 本機未安裝全域 `supabase` CLI 且 `~/.supabase/access-token` 不存在；須使用者本機互動登入與輸入密碼。 |
+| TLS `verify-full` + `prod-supabase-ca.crt` 實機連線 | **NOT STARTED (`NEEDS USER ACTION`)** | 待使用者執行 `bootstrap-supabase-staging.ps1 -SchemaOnly` 並回報 `verify:staging:db -- --schema-only` 輸出。 |
+| `npx prisma migrate deploy` & `migrate status`（37 表 + Enum） | **NOT STARTED (`NEEDS USER ACTION`)** | 待使用者透過 Session Pooler（Port 5432）執行。 |
+| `supabase_staging_least_privilege_rls.sql`（`NOBYPASSRLS` + RLS + `AuditLog` Append-Only + `migration_admin` 表擁有權 + `apply_ctk_staging_rls_policies()`） | **NOT STARTED (`NEEDS USER ACTION`)** | 本機 PG17.11 沙盒已回滾實證；雲端待於 `jgtmtlrckujfkcyoheqy` SQL Editor 執行並由 `verify:staging:db -- --schema-only` 驗證。 |
+| Staging Seed 資料筆數（Role / 605 題 / 5 術科題組 / 測試管理員） | **NOT STARTED** | 依 `SUPABASE-STAGING-INIT` TASK 5 規定，本階段不自行匯入正式資料與帳號，待安全驗收完成後再執行。 |
+| Production Ref `ypibmyfxfhsyfdwxprpi` 阻擋驗證 | **PASS（程式碼與自動化測試實證）** | `db-config-safety.test.ts` (STG-01/04/06/08)、`bootstrap-supabase-staging.ps1` 與 `verify-supabase-staging-db.ts` 均已實測強制阻斷。 |
 
 ---
 
