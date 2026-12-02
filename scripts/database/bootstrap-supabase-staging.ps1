@@ -1,6 +1,6 @@
-﻿<#
+<#
 .SYNOPSIS
-  CODE TO KNOW — Zero-Secret Interactive Supabase Staging Bootstrapper
+  CODE TO KNOW - Zero-Secret Interactive Supabase Staging Bootstrapper
 .DESCRIPTION
   Runs Prisma Migration, guides SQL Editor Least-Privilege RLS execution,
   runs all official Staging Seeds (Role + 605 Theory + 5 Practical Tasks + Admin),
@@ -40,7 +40,7 @@ function ConvertFrom-SecureStringPlain([Security.SecureString]$Secure) {
 }
 
 Write-Host '======================================================================' -ForegroundColor Cyan
-Write-Host '  CODE TO KNOW — Independent Supabase Staging Bootstrapper' -ForegroundColor Cyan
+Write-Host '  CODE TO KNOW - Independent Supabase Staging Bootstrapper' -ForegroundColor Cyan
 Write-Host '  (Zero passwords logged; Production Ref permanently blocked)' -ForegroundColor Cyan
 Write-Host '======================================================================' -ForegroundColor Cyan
 

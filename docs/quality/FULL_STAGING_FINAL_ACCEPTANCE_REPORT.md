@@ -4,24 +4,25 @@
 **WAVE：** `FULL WEBSITE COMPLETION`
 **BATCH：** `STAGING DATABASE + BACKEND + FRONTEND + DEPLOYMENT`
 **TASK：** `FULL-STAGING-IMPLEMENTATION-AND-FINAL-ACCEPTANCE`
-**驗收日期：** 2026-12-01
-**最終驗收判定：** **LOCAL PRE-FLIGHT PASS / CLOUD STAGING ACCEPTANCE PENDING (`NEEDS USER ACTION`)**
+**驗收日期：** 2026-12-02（最新實查）
+**最終驗收判定：** **PARTIAL（本機 507 單元測試＋16 項實機 PostgreSQL 三角色 E2E 全數 PASS ／ 雲端 Staging 建置與線上驗收 `BLOCKED / NEEDS USER ACTION`）**
 
 > [!IMPORTANT]
-> 本報告嚴格區分「本機已實測通過項目」與「雲端待建置驗收項目」，**絕不將本機測試冒充雲端驗收，亦不預先填寫 PASS**。
+> 本報告嚴格區分「本機實機 PostgreSQL 已通過項目」與「雲端 Staging 待建置驗收項目」，**絕不將本機測試冒充雲端驗收，亦不預先填寫雲端 PASS**。
 
 ---
 
-## 一、9.1 程式測試與建置驗收（本機實際執行結果）
+## 一、9.1 程式測試、建置與本機實機 PostgreSQL 16 項 E2E 驗收（2026-12-02 實際執行結果）
 
-| 驗收項目 | 執行指令 | 實際結果 | 判定 |
+| 驗收項目 | 執行指令 / 範圍 | 實際結果 | 判定 |
 | :--- | :--- | :--- | :---: |
-| **Backend Offline Tests** | `npm --prefix backend run test:offline` | **38 個測試套件、507 項測試全部通過（0 失敗，4.59s）**；含 `db-config-safety.test.ts` (91/91)、`database-ssl-config.test.ts` (10/10)、`announcements-api.test.ts` (5/5)、`admin-questions-api.test.ts` (6/6)、`admin-practicals-and-session-renewal.test.ts` (4/4) | **PASS** |
+| **Backend Offline Tests** | `npm --prefix backend run test:offline` | **38 個測試套件、507 項測試全部通過（0 失敗，7.53s）**；含修補後 `admin-practicals-and-session-renewal.test.ts` (`task-1`/`step-task1-a-1` 實機 ID 驗證) | **PASS** |
 | **Backend TypeScript Build** | `npm --prefix backend run build` | `tsc` Exit Code `0`（0 型別錯誤） | **PASS** |
-| **Frontend Production Build** | `npm --prefix frontend run build` | `tsc && vite build` Exit Code `0`（2.72s，1,682 modules） | **PASS** |
+| **Frontend Production Build** | `npm --prefix frontend run build` | `tsc && vite build` Exit Code `0`（4.68s，1,682 modules） | **PASS** |
 | **Prisma Schema Validate** | `cd backend; npx prisma validate` | `The schema at prisma\schema.prisma is valid` | **PASS** |
-| **Staging Bootstrapper Syntax** | `PSParser::Tokenize` on `scripts/database/bootstrap-supabase-staging.ps1` | `PS1 Syntax OK`（0 語法錯誤） | **PASS** |
-| **Seed Dry-Run（學科 & 術科）** | `seed-theory-questions.ts --dry-run` & `seed-practical-tasks.ts` | 605 題 / 2,420 選項、5 術科題組 / 71 步驟全數通過，0 寫入 | **PASS** |
+| **本機 PG17 沙盒資料筆數核對** | `ctk_core01_db001_scratch` (`127.0.0.1:5433`) | `public_tables=37`, `roles=4`, `questions=605`, `options=2420`, `practical_tasks=5`, `practical_steps=71` | **PASS（本機 PG17）** |
+| **編譯版 Express + 實機 PostgreSQL 16 項三角色 E2E** | `node backend/dist/server.js` 實機 HTTP 驗收（註冊原子 Session、Bcrypt `$2a$`、CSRF 403、Profile/Password 變更、登出撤銷、滑動 Session 延長至 7 天、605 題/5 術科/學習時間、STUDENT RBAC 403、教師申請＋管理員核准、公告 CRUD、管理員題庫 CRUD、管理員術科管理、測試帳號全數清理） | **16/16 PASS**，`CLEANUP_VERIFY: questions=605, practicals=5, leftoverTestUsers=0`；並在實測過程中攔截且修復 `admin.schema.ts` 拒絕正式術科 ID（`task-1`/`step-task1-a-1`）之 400 缺陷 | **PASS（本機實機）** |
+| **Staging Bootstrapper Syntax** | `PSParser::Tokenize` on `scripts/database/bootstrap-supabase-staging.ps1` | `PS1 Syntax OK`（純 ASCII，消除 Windows PS 5.1 BOM 編碼風險） | **PASS** |
 | **RLS SQL 本機 PG17.11 回滾實測** | `supabase_staging_least_privilege_rls.sql` 於 `ctk_core01_db001_scratch` 交易回滾測試 | `rls_enabled_tables=36`, `anon_sel=f`, `auth_sel=f`, `audit_ins=t`, `audit_upd=f`, `audit_del=f`, `visible_questions_under_nobypassrls=605`, `leftover_roles=0` | **PASS（本機沙盒）** |
 | **Git Diff Check** | `git diff --check` | Exit Code `0`（0 空白格式錯誤） | **PASS** |
 

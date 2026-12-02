@@ -126,11 +126,21 @@ export const updateAdminQuestionSchema = z.object({
 });
 
 export const practicalTaskIdParamSchema = z.object({
-  id: z.string().uuid('術科題組識別碼格式不正確'),
+  id: z
+    .string()
+    .trim()
+    .min(1, '術科題組識別碼不得為空')
+    .max(100, '術科題組識別碼長度不正確')
+    .regex(/^[A-Za-z0-9_-]+$/, '術科題組識別碼格式不正確'),
 });
 
 export const practicalStepIdParamSchema = z.object({
-  stepId: z.string().uuid('術科步驟識別碼格式不正確'),
+  stepId: z
+    .string()
+    .trim()
+    .min(1, '術科步驟識別碼不得為空')
+    .max(100, '術科步驟識別碼長度不正確')
+    .regex(/^[A-Za-z0-9_-]+$/, '術科步驟識別碼格式不正確'),
 });
 
 export const updateAdminPracticalTaskSchema = z.object({

@@ -49,8 +49,8 @@ import { hashToken } from '../src/utils/tokens.js';
 const ADMIN_TOKEN = 'admin-practical-session-token';
 const STUDENT_TOKEN = 'student-practical-session-token';
 const EXPIRING_TOKEN = 'sliding-renewal-session-token';
-const TASK_ID = '550e8400-e29b-41d4-a716-446655440201';
-const STEP_ID = '550e8400-e29b-41d4-a716-446655440202';
+const TASK_ID = 'task-1';
+const STEP_ID = 'step-task1-a-1';
 
 function mockSessionFor(token: string, userId: string, roleName: 'ADMIN' | 'STUDENT', expiresInMs = 6 * 24 * 60 * 60 * 1000) {
   prismaMock.session.findUnique.mockImplementation(({ where }: any) => {

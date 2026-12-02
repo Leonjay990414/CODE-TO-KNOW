@@ -627,3 +627,21 @@
      - `npm --prefix backend run build` (`tsc`)：Exit Code `0`；`npm --prefix frontend run build` (`tsc && vite build`)：Exit Code `0`（2.72s，1,682 modules）；`npx prisma validate`：PASS；`git diff --check`：Exit Code `0`。
 - **尚未完成項目（須使用者完成雲端授權/建立後執行）：**
   - 建立獨立 Supabase Free `code-to-know-staging`（執行 `bootstrap-supabase-staging.ps1`）、建立 Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web`，隨後執行真實雲端註冊/登入/18 項最終 E2E 驗收。
+
+### 23. 2026-12-02 完整雲端部署實查、術科 ID 校驗缺陷修復與 16 項實機 PostgreSQL 三角色 E2E 驗收 (CTK-CORE-01-FULL-STAGING-DEPLOYMENT-AND-ACCEPTANCE)
+
+- **任務代號：** CTK-CORE-01-FULL-STAGING-DEPLOYMENT-AND-ACCEPTANCE
+- **任務名稱：** 完整雲端部署與網站功能驗收（Full Staging Deployment & Website Acceptance）
+- **WAVE：** FULL WEBSITE COMPLETION
+- **BATCH：** FULL STAGING DEPLOYMENT & WEBSITE ACCEPTANCE
+- **治理狀態：** **PARTIAL（TASK 01＋本機實機 16 項三角色 E2E 與資安驗收 PASS ／ TASK 02–05 雲端建置與線上 E2E `BLOCKED / NEEDS USER ACTION`）**
+- **2026-12-02 實時環境與程式碼驗證成果：**
+  1. **三方實時連線實查：** GitHub `develop` 與 `origin/develop` 一致、`main` 未動；正式站 `https://code-to-know-web.onrender.com` 回應 **HTTP 200**；`code-to-know-staging-api` 與 `code-to-know-staging-web` 均回傳 **HTTP 404**（尚未建立）；本機無 `supabase`/`render`/`gh` CLI、無已登入插件，且 Chrome `DevToolsActivePort` 為 `False`。
+  2. **實機 E2E 攔截並修復真實缺陷：** 針對編譯版 `backend/dist/server.js` 搭配實機 PostgreSQL 執行 16 項三角色驗收時，發現 `backend/src/modules/admin/admin.schema.ts` 的 `practicalTaskIdParamSchema` 與 `practicalStepIdParamSchema` 誤限制為 UUID，導致正式匯入之術科 ID（`task-1`、`step-task1-a-1`）被拒回傳 HTTP 400。已修正為安全英數連字號白名單 `/^[A-Za-z0-9_-]+$/` 並更新單元測試與重測通過；同步將 `scripts/database/bootstrap-supabase-staging.ps1` 清理為純 ASCII，避免 Windows PowerShell 5.1 編碼問題。
+  3. **完整驗證結果：**
+     - 後端離線測試：**38 套件 / 507 項測試 100% PASS（7.53s）**。
+     - 後端建置（`tsc`）PASS；前端建置（`tsc && vite build`，4.68s，1,682 modules）PASS；`npx prisma validate` PASS。
+     - 本機 PG17 (`ctk_core01_db001_scratch`) 核對：`public_tables=37`, `roles=4`, `questions=605`, `options=2420`, `practical_tasks=5`, `practical_steps=71`。
+     - 編譯版 Express + 實機 PostgreSQL 三角色（`STUDENT`/`TEACHER`/`ADMIN`）E2E：**16/16 PASS**，測試帳號全數清理完成（`CLEANUP_VERIFY: 605,5,0`）。
+- **阻斷與剩餘項目（`BLOCKED / NEEDS USER ACTION`）：**
+  - 須由使用者完成 Supabase Free `code-to-know-staging`、Render Free `code-to-know-staging-api` 與 `code-to-know-staging-web` 建立（或開啟 Chrome `chrome://inspect/#remote-debugging` 並登入雙 Dashboard），完成後再執行真實雲端 Staging 驗收，絕不提前標記雲端 PASS。
