@@ -739,3 +739,19 @@
   3. 核對 `git ls-files` 與 `.gitignore` 確認零密碼／`.env`／私鑰納入版控。
   4. 產出完整交付報告：[`docs/quality/STAGING_01_DEPLOYMENT_READINESS_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/STAGING_01_DEPLOYMENT_READINESS_REPORT.md)（含 Render 兩項服務無秘密環境變數清單、連線架構圖、Seed／題庫匯入計畫與兩層整合測試計畫）。
 - **Production 保護確認：** Production Supabase（`ypibmyfxfhsyfdwxprpi`）、`main` 分支與正式站 `code-to-know-web` 完全未動；未執行任何 Seed 或資料寫入。
+
+### 30. 2026-12-03 Render Staging API / Web 建立前實查與部署後唯讀煙霧驗證工具整備 (STAGING-02)
+
+- **任務代號：** CTK-CORE-01-STAGING-02
+- **任務名稱：** Render Staging API (`code-to-know-staging-api`) / Web (`code-to-know-staging-web`) 建立與部署執行準備
+- **WAVE：** STAGING-DEPLOYMENT
+- **BATCH：** STAGING-02
+- **治理狀態：** **`NEEDS USER ACTION`（2026-12-03 18:39 實測兩項 Render Staging 服務尚未建立，均回傳 HTTP 404；已補齊部署後唯讀零寫入煙霧驗證腳本 `verify:staging:smoke` 並同步 `develop`）**
+- **2026-12-03 18:39 實時查核結果：**
+  1. `https://code-to-know-staging-api.onrender.com/api/health` → **HTTP 404**（尚未建立）
+  2. `https://code-to-know-staging-web.onrender.com` → **HTTP 404**（尚未建立）
+  3. `https://code-to-know-web.onrender.com` → **HTTP 200**（正式站維持不變）
+  4. 本機無 `render` CLI、無已登入 Render 插件且 Chrome 遠端除錯（`DevToolsActivePort`）為 `False`，AI 無法代登入 Render Dashboard。
+- **本次新增工具：**
+  - `backend/scripts/verify-staging-smoke.ts`（`npm --prefix backend run verify:staging:smoke`）：專為 STAGING-02 設計之零資料庫寫入、免 Seed 部署後唯讀驗證工具（涵蓋 `SMK-01～SMK-07`：Production 隔離守衛、`/api/health` 與 `app_runtime` 連線、CORS 白名單/拒絕 Production Origin、`XSRF-TOKEN` `SameSite=None; Secure` 無 Domain 屬性、無 CSRF 403 阻斷、Staging Web 首頁＋SPA Rewrite＋前端 bundle API 指向與零機密洩漏檢查、正式站 HTTP 200 覆檢）。
+- **嚴格遵循限制：** 未執行 Seed、未匯入題庫、未建立管理員、未動 Production、未合併 `main`。

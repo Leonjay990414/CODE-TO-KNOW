@@ -101,18 +101,19 @@ npm run verify:staging:db
      - `VITE_API_URL` = `https://code-to-know-staging-api.onrender.com/api` *(若 Render 幫服務加上隨機後綴，請改填實際網址 + `/api` 並同步更新 API 的 `CORS_ORIGIN`/`FRONTEND_URL`)*
      - `VITE_DEMO_MODE` = `false`
 
-## 四、雲端操作阻斷原因實查紀錄（2026-12-02 18:28 最新複檢）
+## 四、雲端操作阻斷原因實查紀錄（2026-12-03 18:39 STAGING-02 最新複檢）
 
-- **即時 HTTP 探測（2026-12-02 18:28）：**
+- **即時 HTTP 探測（2026-12-03 18:39）：**
   - `https://code-to-know-web.onrender.com` -> **`HTTP 200`**（正式站維持正常且零異動）
-  - `https://code-to-know-staging-api.onrender.com/api/health` -> **`HTTP 404`**（尚未建立）
-  - `https://code-to-know-staging-web.onrender.com` -> **`HTTP 404`**（尚未建立）
-- **授權與工具實查（2026-12-02 18:28）：**
-  - 本機僅安裝 `docker.exe`，未安裝 `supabase` / `render` / `gh` CLI；無已簽入之第三方插件帳號。
-  - Chrome 遠端除錯尚未開啟（`C:\Users\user\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` 回報 `False` / `ENOENT`），因此無法代使用者登入 Supabase 或 Render Dashboard。
-- **兩種最快繼續方式（二選一）：**
-  1. **方式 A（建議，零帳號暴露）：** 由使用者依上方 **Part 1 → Part 3** 一次於 Dashboard 完成免費資源建立並執行 `powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1`，完成後回報 **Part 4** 的非機密資訊（不含任何密碼），代理隨即自動執行雲端 API 與真機 E2E 最終驗收。
-  2. **方式 B（交由瀏覽器代理協助操作 Dashboard）：** 於本機 Chrome 開啟 `chrome://inspect/#remote-debugging` 啟用遠端除錯並確認已登入 Supabase 與 Render Dashboard 後通知代理繼續。
+  - `https://code-to-know-staging-api.onrender.com/api/health` -> **`HTTP 404`**（尚未建立 -> `NEEDS USER ACTION`）
+  - `https://code-to-know-staging-web.onrender.com` -> **`HTTP 404`**（尚未建立 -> `NEEDS USER ACTION`）
+- **授權與工具實查（2026-12-03 18:39）：**
+  - 本機未安裝 `render` CLI、無已簽入之 Render 插件，且 Chrome 遠端除錯尚未開啟（`DevToolsActivePort` 回報 `False`），因此 AI 無法代使用者登入 Render Dashboard 建立服務。
+- **部署後一鍵唯讀驗證工具（已就緒，零資料庫寫入、不執行 Seed）：**
+  ```powershell
+  npm --prefix backend run verify:staging:smoke -- --api-url https://code-to-know-staging-api.onrender.com --web-url https://code-to-know-staging-web.onrender.com
+  ```
+  *(若 Render 幫服務加上隨機後綴，請改代入實際網址。)*
 
 ### Part 4｜完成後回報以下非機密資訊，我即接續完成最後雲端 API 與瀏覽器 12 項 E2E 最終驗收
 1. Staging Supabase `<STAGING_REF>` 與 `<STAGING_POOLER_HOST>`
