@@ -47,8 +47,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-s
 # 階段 A（全新初始化：執行 Migration、引導 RLS SQL 與安全驗收，不匯入正式資料或帳號）：
 powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -SchemaOnly
 
-# 階段 B（核准後再執行完整資料初始化：605 題學科 + 5 術科 + 初始管理員 + 8 項完整驗收）：
-powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1
+# 階段 B（Render Staging API 確認 Healthy 後執行：僅做 Staging Seed + 605 題 + 5 術科 + 1 測試管理員 + 8/8 完整驗收，不重跑 Migration）：
+powershell -ExecutionPolicy Bypass -File .\scripts\database\bootstrap-supabase-staging.ps1 -SeedOnly
 ```
 
 > 或手動分步執行下列指令（完全等效）：

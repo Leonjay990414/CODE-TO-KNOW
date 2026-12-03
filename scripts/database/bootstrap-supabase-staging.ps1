@@ -17,6 +17,7 @@
 param(
   [switch]$SchemaOnly,
   [switch]$VerifyOnly,
+  [switch]$SeedOnly,
   [switch]$ResetRuntimePassword,
   [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy',
   [string]$DefaultPoolerHost = 'aws-1-ap-northeast-1.pooler.supabase.com'
@@ -80,7 +81,7 @@ if ($StagingWebOrigin -match 'code-to-know-web\.onrender\.com') {
 }
 
 $PostgresPassEnc = $null
-if ((-not $VerifyOnly) -or $ResetRuntimePassword) {
+if (((-not $VerifyOnly) -and (-not $SeedOnly)) -or $ResetRuntimePassword) {
   $pgPrompt = if ($ResetRuntimePassword) {
     '4. Enter Supabase postgres password (hidden input, used ONLY to reset app_runtime password on Staging)'
   } else {
@@ -109,8 +110,9 @@ try {
   $env:STAGING_SUPABASE_POOLER_HOST = $PoolerHost
   $env:PGSSLROOTCERT = (Resolve-Path $CaCertPath).Path
 
-  if ($VerifyOnly) {
-    Write-Host "`n[-VerifyOnly mode] Skipping Prisma Migration and RLS SQL execution (no schema or data changes)." -ForegroundColor Cyan
+  if ($VerifyOnly -or $SeedOnly) {
+    $skipLabel = if ($SeedOnly) { '-SeedOnly mode' } else { '-VerifyOnly mode' }
+    Write-Host "`n[$skipLabel] Skipping Prisma Migration and RLS SQL execution (no schema changes)." -ForegroundColor Cyan
   } else {
     $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
 
@@ -192,9 +194,30 @@ try {
     npm run seed:practical:staging
     if ($LASTEXITCODE -ne 0) { throw 'seed:practical:staging failed' }
 
-    Write-Host "`nCreating initial Staging ADMIN account via create-admin.ts..." -ForegroundColor Yellow
-    npx tsx scripts/create-admin.ts
-    if ($LASTEXITCODE -ne 0) { throw 'create-admin.ts failed' }
+    Write-Host "`nCreating initial Staging ADMIN account via create-admin.ts (hidden password input)..." -ForegroundColor Yellow
+    $AdminEmail = (Read-Host '6. Enter Staging Admin Email (e.g. admin.staging@codetoknow.edu)').Trim()
+    if ([string]::IsNullOrWhiteSpace($AdminEmail) -or (-not $AdminEmail.Contains('@'))) {
+      throw 'Invalid Staging Admin Email.'
+    }
+    $AdminName = (Read-Host '7. Enter Staging Admin Display Name [default: Staging Admin]').Trim()
+    if ([string]::IsNullOrWhiteSpace($AdminName)) { $AdminName = 'Staging Admin' }
+    $AdminPassSec = Read-Host '8. Enter Staging Admin Password (>=8 chars, hidden input)' -AsSecureString
+    $AdminPassPlain = (ConvertFrom-SecureStringPlain $AdminPassSec).TrimEnd("`r", "`n")
+    if ($AdminPassPlain.Length -lt 8) {
+      throw 'Staging Admin Password must be at least 8 characters.'
+    }
+    $env:ADMIN_EMAIL = $AdminEmail
+    $env:ADMIN_NAME = $AdminName
+    $env:ADMIN_PASSWORD = $AdminPassPlain
+    $AdminPassPlain = $null
+    try {
+      npx tsx scripts/create-admin.ts
+      if ($LASTEXITCODE -ne 0) { throw 'create-admin.ts failed' }
+    } finally {
+      Remove-Item Env:ADMIN_EMAIL -ErrorAction SilentlyContinue
+      Remove-Item Env:ADMIN_NAME -ErrorAction SilentlyContinue
+      Remove-Item Env:ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    }
 
     Write-Host "`n[Step 4/4] Running 8-point zero-secret Staging DB Verification..." -ForegroundColor Green
     npm run verify:staging:db
@@ -204,6 +227,9 @@ try {
   Write-Host "`nDONE! Supabase Staging ($StagingRef) is migrated, RLS-hardened, seeded, and verified." -ForegroundColor Green
 } finally {
   Pop-Location
+  Remove-Item Env:ADMIN_EMAIL -ErrorAction SilentlyContinue
+  Remove-Item Env:ADMIN_NAME -ErrorAction SilentlyContinue
+  Remove-Item Env:ADMIN_PASSWORD -ErrorAction SilentlyContinue
   Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
   Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue

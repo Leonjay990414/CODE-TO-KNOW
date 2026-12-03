@@ -754,4 +754,5 @@
   4. 本機無 `render` CLI、無已登入 Render 插件且 Chrome 遠端除錯（`DevToolsActivePort`）為 `False`，AI 無法代登入 Render Dashboard。
 - **本次新增工具：**
   - `backend/scripts/verify-staging-smoke.ts`（`npm --prefix backend run verify:staging:smoke`）：專為 STAGING-02 設計之零資料庫寫入、免 Seed 部署後唯讀驗證工具（涵蓋 `SMK-01～SMK-07`：Production 隔離守衛、`/api/health` 與 `app_runtime` 連線、CORS 白名單/拒絕 Production Origin、`XSRF-TOKEN` `SameSite=None; Secure` 無 Domain 屬性、無 CSRF 403 阻斷、Staging Web 首頁＋SPA Rewrite＋前端 bundle API 指向與零機密洩漏檢查、正式站 HTTP 200 覆檢）。
-- **嚴格遵循限制：** 未執行 Seed、未匯入題庫、未建立管理員、未動 Production、未合併 `main`。
+  - `scripts/database/bootstrap-supabase-staging.ps1`：新增 `-SeedOnly` 模式與隱藏輸入之 Staging Admin 建立流程（`Read-Host -AsSecureString` 寫入暫時記憶體 `ADMIN_PASSWORD` 並於 `finally` 清除），供 Render API 確認健康後單行完成 TASK 04 Seed 與 8/8 完整驗證。
+- **2026-12-03 19:24 複檢：** Render 兩項 Staging 網址仍為 HTTP 404、正式站 HTTP 200、Chrome 遠端除錯 `False`，維持 `NEEDS USER ACTION`（未執行 Seed、未動 Production、未合併 `main`）。
