@@ -816,3 +816,15 @@
   3. 唯讀公開端點實測 `GET /api/announcements` 與 `GET /api/certifications` 均回傳 **HTTP 200**，確認 Prisma Client v7 + `@prisma/adapter-pg` + `app_runtime` RLS 查詢真實資料表正常（尚未執行 Staging Seed，資料為空屬預期）。
   4. `verify:staging:smoke` 實測：`SMK-01`、`SMK-02`、`SMK-03`（CORS）、`SMK-04`（`XSRF-TOKEN` `SameSite=None; Secure; 無 Domain`）、`SMK-05`（無 CSRF 403 阻斷）、`SMK-07`（Production Web HTTP 200）全部 **PASS**；`SMK-06` 僅剩 Render Staging Web 尚缺 `/* → /index.html` SPA Rewrite（已順手修復腳本 `./assets/` 相對路徑正則）。
   5. Production 保護確認：`https://code-to-know-web.onrender.com` HTTP `200`、`main` `857ebc87` 與 Supabase Production `ypibmyfxfhsyfdwxprpi` 全程零異動。
+
+### 35. 2026-12-03 正式發布前 `develop` / `main` 分支差異整理與發布風險評估 (WAVE CTK-PRODUCTION-RELEASE-RECONCILIATION-20261203)
+
+- **任務代號：** `CTK-PRODUCTION-RELEASE-RECONCILIATION-20261203`
+- **任務名稱：** `develop` 與 `main` 分支差異完整分析、正式發布安全檢查與 Draft PR 準備
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（分支差異分析、零衝突驗證、Production 相容性與 CI `.xml` 白名單修補完成；Staging Smoke Test 6/7 PASS 尚缺 `SMK-06` SPA Rewrite，且因本機無 `gh` CLI，PR 須由使用者透過一鍵連結建立為 Draft PR — 嚴禁合併 `main` 或觸發正式部署）**
+- **查核與處置成果：**
+  1. 確認 `origin/develop`（`5b5d7ab`）領先 `origin/main`（`857ebc8`）31 筆提交（共 215 檔：155 新增、60 修改、0 刪除）；落後 2 筆（`b499222`、`857ebc8`）均為純合併提交，`git diff 97b2df56..origin/main` 零獨有變更，`git merge-tree` 實測 **0 衝突**。
+  2. 發現 `.github/workflows/deploy-preview.yml` 副檔名白名單漏列 `.xml`（合併 `main` 會因 `frontend/dist/sitemap.xml` 觸發 CI 失敗），已於 `develop` 預先補齊 `".xml"` 並完成 52 檔模擬掃描零違規。
+  3. 產出完整報告與 Draft PR 範本：[`docs/quality/CTK_PRODUCTION_RELEASE_RECONCILIATION_20261203.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_PRODUCTION_RELEASE_RECONCILIATION_20261203.md)。
+  4. 嚴格遵守禁令：未 force push、未重設 `main`、未刪分支、未合併 PR、未部署 Production、未接觸 Production Supabase（`ypibmyfxfhsyfdwxprpi`）。

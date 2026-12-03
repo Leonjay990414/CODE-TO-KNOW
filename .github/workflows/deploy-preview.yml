@@ -100,7 +100,7 @@ jobs:
             console.log("Total files in dist: " + distFiles.length);
 
             // 1. File Type & Name Whitelist Verification
-            const allowedExtensions = [".html", ".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".ico", ".json", ".map", ".txt"];
+            const allowedExtensions = [".html", ".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".ico", ".json", ".map", ".txt", ".xml"];
             for (const file of distFiles) {
               const ext = path.extname(file).toLowerCase();
               const base = path.basename(file).toLowerCase();
