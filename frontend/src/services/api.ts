@@ -416,6 +416,24 @@ export const authApi = {
     });
   },
 
+  resendVerification: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          cooldownSeconds: 60,
+          deliveryStatus: 'MOCKED',
+          message: '【展示模式模擬】已模擬重新寄送驗證信（展示環境不發送真實郵件）。',
+        },
+      };
+    }
+
+    return request<{ cooldownSeconds: number; deliveryStatus: string; message: string }>(
+      '/auth/resend-verification',
+      { method: 'POST' }
+    );
+  },
+
   updateProfile: async (data: {
     nickname?: string | null;
     timezone?: string | null;
@@ -2604,5 +2622,236 @@ export const announcementsApi = {
     return request<{ id: string }>(`/announcements/${id}`, {
       method: 'DELETE',
     });
+  },
+};
+
+// ==========================================
+// CTK-EMAIL-01: User Notifications & Admin Email APIs
+// (Backend-only; frontend NEVER accesses GAS URL or HMAC secrets)
+// ==========================================
+
+export type ServerNotificationCategory =
+  | 'EMAIL_VERIFICATION'
+  | 'PASSWORD_RESET'
+  | 'SECURITY_ALERT'
+  | 'TEACHER_REVIEW'
+  | 'SYSTEM_ANNOUNCEMENT'
+  | 'EXAM_REMINDER'
+  | 'PRACTICAL_REMINDER'
+  | 'LEARNING_TASK';
+
+export interface ServerNotificationItem {
+  id: string;
+  templateCode: string;
+  category: ServerNotificationCategory;
+  isMandatory: boolean;
+  recipientMasked: string;
+  subject: string;
+  payloadJson: Record<string, unknown>;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  status: 'PENDING' | 'QUEUED' | 'SENDING' | 'SENT_TO_GAS' | 'FAILED' | 'SUPPRESSED' | 'DEAD_LETTER';
+  suppressedReason?: string | null;
+  sentAt?: string | null;
+  readAt?: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferenceSettings {
+  emailAnnouncement: boolean;
+  emailExamReminder: boolean;
+  emailPracticalReminder: boolean;
+  emailLearningTask: boolean;
+  emailTeacherNotice: boolean;
+  isGloballyMuted: boolean;
+  updatedAt: string | null;
+  mandatoryCategories: ServerNotificationCategory[];
+}
+
+export interface NotificationListResponse {
+  notifications: ServerNotificationItem[];
+  unreadCount: number;
+  emailVerification: {
+    isVerified: boolean;
+    verifiedAt: string | null;
+    emailMasked: string;
+  };
+  pagination: PaginationMeta;
+}
+
+const DEMO_PREFS_KEY = 'ctk_demo_email_prefs_v1';
+
+export const notificationsApi = {
+  list: async (params?: {
+    page?: number;
+    limit?: number;
+    category?: ServerNotificationCategory;
+    unreadOnly?: boolean;
+  }): Promise<ApiResponse<NotificationListResponse>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          notifications: [],
+          unreadCount: 0,
+          emailVerification: {
+            isVerified: true,
+            verifiedAt: '2026-01-01T00:00:00.000Z',
+            emailMasked: 'st***o@codetoknow.edu',
+          },
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+        },
+      };
+    }
+
+    const search = new URLSearchParams();
+    if (params?.page) search.set('page', String(params.page));
+    if (params?.limit) search.set('limit', String(params.limit));
+    if (params?.category) search.set('category', params.category);
+    if (params?.unreadOnly) search.set('unreadOnly', 'true');
+    const qs = search.toString();
+
+    return request<NotificationListResponse>(`/notifications${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  },
+
+  markRead: async (id: string) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { id, readAt: new Date().toISOString(), unreadCount: 0 },
+      };
+    }
+    return request<{ id: string; readAt: string; unreadCount: number }>(
+      `/notifications/${encodeURIComponent(id)}/read`,
+      { method: 'PATCH' }
+    );
+  },
+
+  markAllRead: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { updatedCount: 0, unreadCount: 0 },
+      };
+    }
+    return request<{ updatedCount: number; unreadCount: number }>('/notifications/read-all', {
+      method: 'POST',
+    });
+  },
+
+  getPreferences: async (): Promise<ApiResponse<{ preferences: NotificationPreferenceSettings }>> => {
+    if (isDemoMode) {
+      let stored: Partial<NotificationPreferenceSettings> = {};
+      try {
+        stored = JSON.parse(localStorage.getItem(DEMO_PREFS_KEY) || '{}');
+      } catch {
+        stored = {};
+      }
+      return {
+        success: true,
+        data: {
+          preferences: {
+            emailAnnouncement: stored.emailAnnouncement ?? true,
+            emailExamReminder: stored.emailExamReminder ?? true,
+            emailPracticalReminder: stored.emailPracticalReminder ?? true,
+            emailLearningTask: stored.emailLearningTask ?? true,
+            emailTeacherNotice: stored.emailTeacherNotice ?? true,
+            isGloballyMuted: stored.isGloballyMuted ?? false,
+            updatedAt: stored.updatedAt ?? null,
+            mandatoryCategories: [
+              'EMAIL_VERIFICATION',
+              'PASSWORD_RESET',
+              'SECURITY_ALERT',
+              'TEACHER_REVIEW',
+            ],
+          },
+        },
+      };
+    }
+
+    return request<{ preferences: NotificationPreferenceSettings }>('/notifications/preferences', {
+      method: 'GET',
+    });
+  },
+
+  updatePreferences: async (
+    payload: Partial<
+      Pick<
+        NotificationPreferenceSettings,
+        | 'emailAnnouncement'
+        | 'emailExamReminder'
+        | 'emailPracticalReminder'
+        | 'emailLearningTask'
+        | 'emailTeacherNotice'
+        | 'isGloballyMuted'
+      >
+    >
+  ): Promise<ApiResponse<{ preferences: NotificationPreferenceSettings; message: string }>> => {
+    if (isDemoMode) {
+      const current = await notificationsApi.getPreferences();
+      const next: NotificationPreferenceSettings = {
+        ...(current.data!.preferences),
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(DEMO_PREFS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage error
+      }
+      return {
+        success: true,
+        data: { preferences: next, message: '【展示模式模擬】通知偏好設定已儲存' },
+      };
+    }
+
+    return request<{ preferences: NotificationPreferenceSettings; message: string }>(
+      '/notifications/preferences',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+};
+
+export const adminEmailApi = {
+  getStatus: async (probeGas: boolean = false) => {
+    return request<Record<string, unknown>>(
+      `/admin/email/status${probeGas ? '?probeGas=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  getLogs: async (params?: { page?: number; limit?: number; status?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.page) search.set('page', String(params.page));
+    if (params?.limit) search.set('limit', String(params.limit));
+    if (params?.status) search.set('status', params.status);
+    const qs = search.toString();
+    return request<Record<string, unknown>>(`/admin/email/logs${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  },
+
+  listTemplates: async () => {
+    return request<Record<string, unknown>>('/admin/email/templates', { method: 'GET' });
+  },
+
+  testSend: async (payload: { recipientEmail: string; note?: string }) => {
+    return request<Record<string, unknown>>('/admin/email/test-send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  retry: async (notificationId: string) => {
+    return request<Record<string, unknown>>(
+      `/admin/email/retry/${encodeURIComponent(notificationId)}`,
+      { method: 'POST' }
+    );
   },
 };

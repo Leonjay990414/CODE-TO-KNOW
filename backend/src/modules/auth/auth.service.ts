@@ -1,5 +1,6 @@
 import { prisma } from '../../config/database.js';
 import { emailService } from '../../services/email.service.js';
+import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { generateSecureToken, hashToken } from '../../utils/tokens.js';
@@ -8,6 +9,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  TooManyRequestsError,
   UnauthorizedError,
 } from '../../utils/errors.js';
 import {
@@ -102,8 +104,23 @@ export class AuthService {
       userAgent,
     });
 
-    // Send verification email via unified EmailService
+    // Send verification email via unified EmailService & persistent CTK-EMAIL-01 pipeline
     await emailService.sendVerificationEmail(user.email, rawVerificationToken, user.displayName);
+    await persistentEmailService.notifySafely({
+      userId: user.id,
+      recipientEmail: user.email,
+      templateCode: 'VERIFY_EMAIL',
+      persistedPayload: {
+        displayName: user.displayName,
+        expiresMinutes: 1440,
+      },
+      ephemeralVariables: {
+        actionPath: `/verify-email?token=${encodeURIComponent(rawVerificationToken)}`,
+      },
+      referenceType: 'USER_REGISTER',
+      referenceId: user.id,
+      dedupeKey: `verify:${user.id}:${hashedVerificationToken.slice(0, 16)}`,
+    });
 
     return {
       sessionToken: rawSessionToken,
@@ -328,6 +345,114 @@ export class AuthService {
   }
 
   /**
+   * Resend email verification link for authenticated unverified user.
+   * Enforces 60-second cooldown and daily cap of 3 resends per user; invalidates previous unused tokens.
+   */
+  async resendVerificationEmail(userId: string, ipAddress?: string, userAgent?: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.deletedAt !== null) {
+      throw new NotFoundError('找不到使用者帳號');
+    }
+
+    if (user.status === 'SUSPENDED' || user.status === 'DISABLED') {
+      throw new ForbiddenError('此帳號已停用或凍結，無法寄送驗證信', 'ACCOUNT_DISABLED');
+    }
+
+    if (user.emailVerifiedAt !== null) {
+      throw new BadRequestError('您的電子郵件已完成驗證，無需重複寄送', 'EMAIL_ALREADY_VERIFIED');
+    }
+
+    const now = Date.now();
+    const twentyFourHoursAgo = new Date(now - 24 * 60 * 60 * 1000);
+    const recentTokens = await prisma.emailVerificationToken.findMany({
+      where: {
+        userId: user.id,
+        createdAt: { gte: twentyFourHoursAgo },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (recentTokens.length > 0) {
+      const elapsedMs = now - new Date(recentTokens[0].createdAt).getTime();
+      if (elapsedMs < 60_000) {
+        const retryAfterSeconds = Math.ceil((60_000 - elapsedMs) / 1000);
+        throw new TooManyRequestsError(
+          `請稍候 ${retryAfterSeconds} 秒後再重新寄送驗證信`,
+          'EMAIL_RESEND_COOLDOWN'
+        );
+      }
+    }
+
+    if (recentTokens.length >= 4) {
+      // Initial registration token + up to 3 resends in 24h
+      throw new TooManyRequestsError(
+        '您今日重新寄送驗證信次數已達上限，請稍後再試',
+        'EMAIL_RESEND_DAILY_LIMIT'
+      );
+    }
+
+    const rawToken = generateSecureToken(32);
+    const hashedToken = hashToken(rawToken);
+    const nowDate = new Date(now);
+    const expiresAt = new Date(now + 24 * 60 * 60 * 1000);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.emailVerificationToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: nowDate },
+      });
+
+      await tx.emailVerificationToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashedToken,
+          expiresAt,
+        },
+      });
+
+      await logAuditEvent(
+        {
+          userId: user.id,
+          action: 'EMAIL_VERIFICATION_RESENT',
+          details: { userId: user.id },
+          ipAddress,
+          userAgent,
+        },
+        tx
+      );
+    });
+
+    await emailService.sendVerificationEmail(user.email, rawToken, user.displayName);
+    const dispatchResult = await persistentEmailService.notifySafely({
+      userId: user.id,
+      recipientEmail: user.email,
+      templateCode: 'VERIFY_EMAIL',
+      persistedPayload: {
+        displayName: user.displayName,
+        expiresMinutes: 1440,
+      },
+      ephemeralVariables: {
+        actionPath: `/verify-email?token=${encodeURIComponent(rawToken)}`,
+      },
+      referenceType: 'EMAIL_VERIFICATION_RESEND',
+      referenceId: user.id,
+      dedupeKey: `verify_resend:${user.id}:${hashedToken.slice(0, 16)}`,
+    });
+
+    return {
+      success: true,
+      data: {
+        cooldownSeconds: 60,
+        deliveryStatus: dispatchResult?.status ?? 'PENDING',
+        message: '系統已處理您的驗證信重新寄送請求，請留意您的收件匣與垃圾信件匣。',
+      },
+    };
+  }
+
+  /**
    * Create password reset token.
    */
   async requestPasswordReset(email: string, ipAddress?: string, userAgent?: string) {
@@ -366,8 +491,23 @@ export class AuthService {
       userAgent,
     });
 
-    // Send reset email via unified EmailService
+    // Send reset email via unified EmailService & persistent CTK-EMAIL-01 pipeline
     await emailService.sendPasswordResetEmail(user.email, rawToken, user.displayName);
+    await persistentEmailService.notifySafely({
+      userId: user.id,
+      recipientEmail: user.email,
+      templateCode: 'PASSWORD_RESET',
+      persistedPayload: {
+        displayName: user.displayName,
+        expiresMinutes: 60,
+      },
+      ephemeralVariables: {
+        actionPath: `/reset-password?token=${encodeURIComponent(rawToken)}`,
+      },
+      referenceType: 'PASSWORD_RESET',
+      referenceId: user.id,
+      dedupeKey: `pwreset:${user.id}:${hashedToken.slice(0, 16)}`,
+    });
 
     return {
       success: true,
@@ -428,6 +568,20 @@ export class AuthService {
         },
         tx
       );
+    });
+
+    await persistentEmailService.notifySafely({
+      userId: account.id,
+      recipientEmail: record.user.email,
+      templateCode: 'SECURITY_ALERT',
+      persistedPayload: {
+        displayName: record.user.displayName,
+        eventType: '密碼已透過重設連結變更',
+        occurredAt: now.toISOString(),
+      },
+      referenceType: 'PASSWORD_RESET_COMPLETED',
+      referenceId: record.id,
+      dedupeKey: `sec:pwreset:${account.id}:${record.id}`,
     });
 
     return { success: true, message: '密碼已成功更新，請使用新密碼登入' };
@@ -571,6 +725,20 @@ export class AuthService {
         },
         tx
       );
+    });
+
+    await persistentEmailService.notifySafely({
+      userId,
+      recipientEmail: user.email,
+      templateCode: 'SECURITY_ALERT',
+      persistedPayload: {
+        displayName: user.displayName,
+        eventType: '帳號密碼已更新',
+        occurredAt: now.toISOString(),
+      },
+      referenceType: 'USER_PASSWORD_CHANGED',
+      referenceId: userId,
+      dedupeKey: `sec:pwchange:${userId}:${Math.floor(now.getTime() / 60000)}`,
     });
 
     return {

@@ -770,3 +770,17 @@
   4. [`docs/quality/CTK_EMAIL_01_GAS_DEPLOYMENT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_GAS_DEPLOYMENT.md)：GAS 四檔案模組設計（`Main.gs` / `Security.gs` / `Templates.gs` / `Mailer.gs`）、Script Properties 清單、使用者建置專用 Gmail（2FA）與部署 Web App 操作清單（`NEEDS USER ACTION`）、Render Staging API 郵件環境變數與 30 秒緊急止血程序。
   5. [`docs/quality/CTK_EMAIL_01_TEST_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_TEST_REPORT.md)：涵蓋 `EM-01～EM-11` 共 11 類驗收測試矩陣（誠實標記 `NOT STARTED`）與 Phase 5 受控真實測試信安全規則。
 - **第一階段安全與限制遵守確認：** 未執行資料庫 Migration、未寄送真實郵件、未建立第二套資料庫、未修改 `main`／Production Supabase（`ypibmyfxfhsyfdwxprpi`）／正式站 `code-to-know-web`、零機密入版控。
+
+### 32. 2026-12-03 CTK-EMAIL-01 全鏈路程式碼實作、GAS 原始碼、前端整合與 539 項離線驗收 (WAVE CTK-EMAIL-01 FULL IMPLEMENTATION)
+
+- **任務代號：** `CTK-EMAIL-01-FULL-IMPL`
+- **任務名稱：** 資料庫 Schema／增量 Migration SQL／Staging RLS、後端 GAS 郵件與通知 API、完整 GAS 專案、前端通知中心與全量自動化測試
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（程式碼、Migration SQL、RLS SQL、GAS 原始碼、前端整合、雙端建置與 43 套件 / 539 項離線測試全數 `PASS` ／ Supabase Staging 雲端 Migration 套用、專用 Gmail 與 GAS Web App 部署、Render Staging API/Web 建立部署、受控真實測試信 `NEEDS USER ACTION`）**
+- **本次完成交付：**
+  1. **資料庫與 RLS（`PASS` 程式碼就緒／雲端套用 `NEEDS USER ACTION`）：** `backend/prisma/schema.prisma` 新增 4 Enum + 5 張增量 Model（總計 41 模型，複用既有驗證與稽核表）、產出純增量 Migration SQL（`20261203120000_add_ctk_email_01_notification_module/migration.sql`）、更新 `scripts/database/supabase_staging_least_privilege_rls.sql` 使 `EmailDeliveryLog` 與 `AuditLog` 同享雙重 Append-Only、同步更新 `backend/src/utils/ownership.ts` 41 模型 IDOR 清單。
+  2. **後端 Email 與通知 API（`PASS`）：** 新增 `gas-signing.ts`、`gas-email.provider.ts`、`persistent-email.service.ts`、`modules/notifications/*`（`/api/notifications/*`、`/api/admin/email/*`）、`POST /api/auth/resend-verification`（60s 冷卻＋每日上限），並完成註冊／重設密碼／密碼變更／教師申請與審核／系統公告之非阻塞掛鉤；未設 `EMAIL_PROVIDER=gas` 時維持 `DisabledEmailProvider`，確保 Staging API 啟動不阻斷。
+  3. **完整 GAS 專案（`PASS` 原始碼與 VM 實測／雲端部署 `NEEDS USER ACTION`）：** 新增 `gas/appsscript.json`、`Main.gs`、`Security.gs`、`Templates.gs`、`Mailer.gs`、`README_GAS_DEPLOYMENT.md`，零硬編碼 Secret。
+  4. **前端網站整合（`PASS` 建置與零洩漏掃描）：** 擴充 `frontend/src/services/api.ts`（`resendVerification`、`notificationsApi`、`adminEmailApi`）、升級 `NotificationCenterModal.tsx`（雲端清單、未讀同步、已讀／全部已讀、通知偏好設定、Email 驗證狀態與 60s 冷卻重送）與 `Navbar.tsx` 未讀數同步。
+  5. **自動化驗證結果：** `prisma validate` & `prisma generate` Exit `0`、後端 `tsc` Exit `0`、後端全量 **43 套件 / 539 項測試 100% PASS**（含 4 個新增 `CTK-EMAIL-01` 套件共 25 項，實跑 Node VM 驗證實際 `gas/*.gs`）、前端 `tsc && vite build` Exit `0`（2.43s）且 `frontend/dist` 零 GAS 機密洩漏。
+  6. **雲端實時唯讀覆檢（2026-12-03 20:15）：** Staging API HTTP `404`、Staging Web HTTP `404`、Production Web HTTP `200`（未動）；Production Supabase（`ypibmyfxfhsyfdwxprpi`）與 `main`（`857ebc87`）零異動。

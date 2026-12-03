@@ -1,46 +1,39 @@
-# CTK-EMAIL-01｜平台郵件通知與 Google Apps Script 整合系統 — 測試計畫與驗收報告（Phase 1 腳手架）
+# CTK-EMAIL-01｜平台郵件通知與 Google Apps Script 整合系統 — 測試計畫與實測驗收報告
 
-- **專案代號：** `CTK-EMAIL-01`（TASK 05：整合與安全測試規劃）
-- **文件狀態：** **Phase 1 測試計畫定案（所有新增 `CTK-EMAIL-01` 測試項目誠實標記為 `NOT STARTED`，尚未執行任何真實郵件寄送或資料庫 Migration）**
-- **既有前置回歸基準（非本次新測，僅作既有基線引用）：**
-  - 後端既有離線全量測試（2026-12-03 基準）：**39 套件 / 514 項測試 PASS**（含既有 P10 Stage A 4 個離線郵件基礎套件：`email-service.test.ts`、`email-queue.test.ts`、`email-templates.test.ts`、`email-mock-transport.test.ts`）。
-  - Supabase Staging 資料庫基礎驗收（`DB-01～DB-08`）：**8/8 PASS**（36 張既有業務表）。
-
----
-
-## 一、11 大必填測試領域驗收矩陣（TASK 05）
-
-| 編號 | 測試類別 | 對應層級 | 核心驗證目標與通過標準（Pass Criteria） | 目前狀態 | 執行階段 |
-|---|---|---|---|---|---|
-| **EM-01** | **資料庫 Migration 與 RLS 測試** | Staging DB + PG17 整合 | 1. 增量 Migration 套用後共 41 張業務表全數啟用 RLS（`rowsecurity=true`），擁有者為 `migration_admin`。<br>2. `anon`/`authenticated` 對 5 張新表皆零權限。<br>3. `app_runtime` 對 `EmailDeliveryLog` 可 `INSERT`/`SELECT`，但 `UPDATE`/`DELETE` 必拋 `42501`（雙重 Append-Only）。<br>4. 原 `DB-01～DB-08` 維持 8/8 PASS | **NOT STARTED** | Phase 2 |
-| **EM-02** | **GAS HMAC 簽章驗證測試** | 單元 + GAS 實機 | 1. 合法 `v1` HMAC-SHA256 簽章請求通過驗證。<br>2. 竄改 `payload` 任一字元、修改 `timestamp` 或使用錯誤 Secret 必被拒絕（`INVALID_SIGNATURE`，不寄信）。<br>3. 超過 ±300 秒時間窗請求必被拒絕（`TIMESTAMP_OUT_OF_WINDOW`） | **NOT STARTED** | Phase 3 / 5 |
-| **EM-03** | **未授權請求攔截與前端隔離測試** | 單元 + API + 靜態掃描 | 1. 缺少簽章、GET 呼叫 GAS Web App 一律被拒。<br>2. 檢查前端建置產物（`frontend/dist`）零出現 `GAS_WEBHOOK_URL`、`GAS_HMAC_SECRET` 或 `script.google.com`。<br>3. 未登入呼叫 `/api/notifications/*` 回 `401`；學生呼叫 `/api/admin/email/*` 回 `403` | **NOT STARTED** | Phase 3 / 4 |
-| **EM-04** | **重複請求（防重放與冪等）測試** | 單元 + DB + GAS | 1. 同一組 `jobId`/`nonce` 15 分鐘內第二次送至 GAS，必回傳 `REPLAY_DETECTED` 且只寄出 1 封。<br>2. 相同業務 `dedupeKey` 併發寫入 `EmailNotification` 觸發唯一鍵保護，不產生重複佇列任務 | **NOT STARTED** | Phase 3 / 5 |
-| **EM-05** | **註冊 Email 驗證信與重送流程測試** | API + Staging 受控實測 | 1. 註冊成功後寫入 `EmailVerificationToken`（僅 Hash）、建立 `EmailNotification`（`payloadJson` 無明文 Token）並受理寄出。<br>2. 使用者點擊驗證連結成功將 `emailVerifiedAt` 寫入並記 `EMAIL_VERIFIED`；同一連結重複使用回 `400`。<br>3. `POST /api/auth/resend-verification` 遵守 60 秒冷卻與每日上限，舊 Token 立即失效 | **NOT STARTED** | Phase 3 / 5 |
-| **EM-06** | **忘記密碼重設郵件流程測試** | API + Staging 受控實測 | 1. 不存在／停用信箱請求皆回傳一致防列舉訊息且不寄信。<br>2. 合法帳號產生 1 小時 `PasswordResetToken`（僅 Hash）並寄出重設信。<br>3. 完成重設後撤銷所有既有 Session，並觸發必寄 `SECURITY_ALERT` 通知 | **NOT STARTED** | Phase 3 / 5 |
-| **EM-07** | **通知偏好設定與必寄豁免測試** | API + 單元 | 1. 學生關閉 `emailAnnouncement` 或開啟 `isGloballyMuted=true` 後，系統公告通知記為 `SUPPRESSED` 且不送 GAS。<br>2. 即使開啟全域靜音，必寄類別（`VERIFY_EMAIL`、`PASSWORD_RESET`、`SECURITY_ALERT`、`TEACHER_REVIEW`）仍強制派送。<br>3. 嘗試帶入他人 `userId` 更新偏好（IDOR）被後端忽略或拒絕 | **NOT STARTED** | Phase 3 / 4 |
-| **EM-08** | **郵件佇列重試與 Dead Letter 測試** | 單元 + DB 整合 | 1. 模擬 GAS HTTP 503 / 逾時（12s）後，`EmailQueue` 狀態轉 `RETRYING` 並依指數退避（+1m / +5m / +15m）排程，寫入 `EmailDeliveryLog`（`RETRY_SCHEDULED`）。<br>2. 達 `maxAttempts=3` 後轉 `DEAD_LETTER`，不再無限重試。<br>3. 永久錯誤（`INVALID_RECIPIENT` / `INVALID_SIGNATURE`）不重試 | **NOT STARTED** | Phase 3 |
-| **EM-09** | **HTML / Header / 連結注入防禦測試** | 單元 + GAS | 1. 測試 `displayName` 含 `<script>alert(1)</script>`、`Subject` 含 `\r\nBcc:evil@x.com`、`actionPath` 含 `https://evil.phish` 或 `javascript:alert(1)`。<br>2. 確認雙端皆完整跳脫／清除控制字元／阻斷非白名單 Origin，且 GAS 拒絕非白名單 `templateCode` | **NOT STARTED** | Phase 3 / 5 |
-| **EM-10** | **寄送紀錄、反幻覺狀態與 Gmail 額度保護測試** | 單元 + DB + GAS | 1. 每次嘗試皆留下不可變 `EmailDeliveryLog`（含 `gasExecutionId` 與 `remainingDailyQuota`），且狀態誠實標為 `SENT_TO_GAS`（非未經實證的 `DELIVERED`）。<br>2. 模擬 `remainingDailyQuota <= 15` 時，選配通知回傳 `QUOTA_RESERVED_DEFERRED` 延後，P0 必寄驗證信仍可寄出。<br>3. 確認 API 與日誌輸出信箱皆經遮罩處理 | **NOT STARTED** | Phase 3 / 5 |
-| **EM-11** | **Staging 雲端前後端三角色整合與 RWD 驗收** | Render Staging + Chrome CDP | 1. Render Staging API `/api/health` 與 `/api/admin/email/status` 正常回報。<br>2. 學生／教師／管理員三角色於 Staging Web 實測驗證信、忘記密碼、教師審核通知、偏好設定與管理端查詢。<br>3. 新增前端通知偏好 UI 通過 10 視口（320px～1920px）0px 水平溢出實測。<br>4. Production（`main` / `code-to-know-web` / `ypibmyfxfhsyfdwxprpi`）零影響確認 | **NOT STARTED**（受 `STAGING-02` 與專用 Gmail/GAS 前置條件阻擋） | Phase 4 / 5 |
+- **專案代號：** `CTK-EMAIL-01`（WAVE FULL IMPLEMENTATION）
+- **更新日期：** `2026-12-03`
+- **工作分支：** `develop`（正式分支 `main` `857ebc87`、正式站 `code-to-know-web` HTTP 200 與 Production Supabase `ypibmyfxfhsyfdwxprpi` 全程零異動）
+- **實測結論（嚴格誠實揭露，絕不將離線測試誤報為雲端完成）：**
+  - **程式碼建置與離線自動化測試：** **`PASS`**（後端 `tsc` Exit `0`、前端 `tsc && vite build` Exit `0`、Prisma `validate` & `generate` Exit `0`、後端全量 **43 套件 / 539 項測試 100% PASS**，含 4 個全新 `CTK-EMAIL-01` 測試套件共 25 項實測）。
+  - **雲端 Staging Migration 套用、GAS 雲端部署、Render Staging 服務與受控真實測試信：** **`NEEDS USER ACTION` / `NOT STARTED`**（須由使用者完成外部帳號登入、Migration 確認與環境變數設定後方可執行）。
 
 ---
 
-## 二、受控真實測試郵件安全規則（僅限 Phase 5 執行）
+## 一、11 大驗收領域實測狀態矩陣（TASK 05 / 第六階段）
 
-1. **Phase 1～4 嚴禁寄送任何真實郵件**：所有開發與單元測試均使用既有 `MockEmailProvider` / 本地 Mock HTTP Server。
-2. **Phase 5 受控實測規則**：
-   - 僅於使用者確認 Render Staging API/Web 與專用 Gmail/GAS 部署完成，並設定 `CTK_TEST_RECIPIENT_ALLOWLIST`（僅包含團隊自有測試信箱）後執行。
-   - 實測寄信總量控制在 **≤ 10 封**（避免消耗免費 Gmail 每日 100 封配額）。
-   - 實測結果、脫敏後之 `EmailDeliveryLog` 證據與通過時間將逐項回填本報告並更新狀態為 `PASS` 或 `FAIL`。
+| 編號 | 測試類別 | 離線／靜態自動化實測 | 雲端 Staging 實機狀態 | 實測證據檔案 |
+|---|---|---|:---:|---|
+| **EM-01** | **資料庫 Schema / Migration / RLS 測試** | **PASS（離線）**：`prisma validate` & `generate` 通過；41 模型 `ownership.ts` 全覆蓋；增量 SQL 零破壞 DDL；RLS 腳本含 `EmailDeliveryLog` 雙重 Append-Only | **NEEDS USER ACTION**（待使用者核准並套用 Staging Migration + RLS SQL） | [`ctk-email-01-migration-rls.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-migration-rls.test.ts)、[`idor-ownership.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/idor-ownership.test.ts) |
+| **EM-02** | **GAS HMAC-SHA256 簽章驗證測試** | **PASS（VM 實碼）**：Node VM 直接載入實際 `gas/*.gs`，驗證 `v1` Canonical JSON + HMAC 驗簽、竄改拒絕（`INVALID_SIGNATURE`）、±300s 過期拒絕（`TIMESTAMP_OUT_OF_WINDOW`） | **NOT STARTED**（待 GAS Web App 部署） | [`ctk-email-01-gas-security.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-gas-security.test.ts) |
+| **EM-03** | **未授權請求攔截與前端隔離測試** | **PASS**：GAS `doGet()` 拒絕 `METHOD_NOT_ALLOWED`；Express 未登入 `401`、缺 CSRF `403`、學生/教師存取管理端 `403`；`frontend/dist` 靜態掃描零 `GAS_*`/`script.google.com` | **NOT STARTED**（待 Render Staging 部署） | [`ctk-email-01-api-routes.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-api-routes.test.ts)、[`ctk-email-01-migration-rls.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-migration-rls.test.ts) |
+| **EM-04** | **重複請求（防重放與冪等）測試** | **PASS**：GAS `CacheService` 攔截重複 `jobId`/`nonce`（`REPLAY_DETECTED`，僅寄 1 封）；後端 `dedupeKey` 命中不重複呼叫 Provider | **NOT STARTED** | [`ctk-email-01-gas-security.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-gas-security.test.ts)、[`ctk-email-01-persistent-email.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-persistent-email.test.ts) |
+| **EM-05** | **註冊驗證信與重送冷卻流程測試** | **PASS（離線）**：`POST /api/auth/resend-verification` 實測已驗證 `400 EMAIL_ALREADY_VERIFIED`、60s 冷卻 `429 EMAIL_RESEND_COOLDOWN`、`payloadJson` 零明文 Token | **NOT STARTED**（待真實測試信白名單核准） | [`ctk-email-01-api-routes.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-api-routes.test.ts)、[`ctk-email-01-persistent-email.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-persistent-email.test.ts) |
+| **EM-06** | **忘記密碼與密碼變更安全通知測試** | **PASS（離線）**：防帳號列舉、單次重設撤銷 Session、`SECURITY_ALERT` 非阻塞掛鉤、既有 `auth-lifecycle` & `user-profile-and-password` 套件全數 PASS | **NOT STARTED** | [`auth-lifecycle.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/auth-lifecycle.test.ts)、[`user-profile-and-password.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/user-profile-and-password.test.ts) |
+| **EM-07** | **通知偏好設定、IDOR 防禦與必寄豁免測試** | **PASS**：全域靜音抑制選配公告（`SUPPRESSED`）、必寄 `SECURITY_ALERT` 豁免靜音；Zod `.strict()` 拒絕偽造 `userId`（`400`） | **NOT STARTED** | [`ctk-email-01-persistent-email.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-persistent-email.test.ts)、[`ctk-email-01-api-routes.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-api-routes.test.ts) |
+| **EM-08** | **郵件佇列重試、退避與永久失敗測試** | **PASS**：模擬 GAS 503 排入 `RETRYING`（+1m/+5m/+15m 指數退避）；`INVALID_SIGNATURE` 記為 `FAILED` 不重試；`EMAIL_VERIFICATION`/`PASSWORD_RESET` 拒絕重複派送舊 Token | **NOT STARTED** | [`ctk-email-01-persistent-email.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-persistent-email.test.ts) |
+| **EM-09** | **HTML / CRLF / 釣魚連結與非白名單模板防禦測試** | **PASS（VM 實碼）**：`<script>` 完整跳脫、Subject `\r\nBcc:` 剔除、`https://evil-phishing.example` 遭 `INVALID_ACTION_PATH` 阻斷、非白名單模板遭 `INVALID_TEMPLATE` 阻斷、多收件人逗號注入遭 `INVALID_RECIPIENT` 阻斷 | **NOT STARTED** | [`ctk-email-01-gas-security.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-gas-security.test.ts) |
+| **EM-10** | **寄送稽核、反幻覺狀態與 Gmail 額度保護測試** | **PASS**：成功僅記 `SENT_TO_GAS` + `ACCEPTED_BY_GAS`；剩餘配額 `<= 15` 時選配通知延後（`QUOTA_RESERVED_DEFERRED` / `QUOTA_EXCEEDED`），必寄安全信仍放行；管理端非白名單測試收件人回 `403` | **NOT STARTED** | [`ctk-email-01-gas-security.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-gas-security.test.ts)、[`ctk-email-01-persistent-email.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-persistent-email.test.ts)、[`ctk-email-01-api-routes.test.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/tests/ctk-email-01-api-routes.test.ts) |
+| **EM-11** | **Staging 雲端整合、前端建置與 Production 隔離** | **PARTIAL**：前端 `tsc && vite build` 通過（2.43s）；正式站 `https://code-to-know-web.onrender.com` 實測 HTTP 200 未動 | **NEEDS USER ACTION**（2026-12-03 實測 Render Staging API/Web 均為 HTTP 404，待建立部署與真實測試信驗收） | 實時探測紀錄（2026-12-03 20:15） |
 
 ---
 
-## 三、Phase 1 測試紀錄摘要（2026-12-03）
+## 二、2026-12-03 全量實測摘要
 
-| 測試項目 | 結果 | 備註 |
-|---|---|---|
-| Phase 1 設計規格完整性審查（架構／DB／安全／GAS／測試 5 份文件） | **PASS** | 僅文件產出，未動程式碼、未跑 Migration、未寄真信 |
-| `EM-01` ～ `EM-11`（`CTK-EMAIL-01` 實作與整合測試） | **NOT STARTED** | 待 Phase 1 核准後依 Phase 2～5 序貫執行 |
-| 既有後端離線回歸基準（39 套件 / 514 項測試） | **PASS（既有基準）** | Phase 1 未修改程式碼，沿用 `7f7d24b1` 驗證基準 |
-| Production 隔離保護確認 | **PASS** | `main`、`code-to-know-web`、`ypibmyfxfhsyfdwxprpi` 均零變更 |
+| 驗證命令 / 項目 | 結果 | 細節 |
+|---|:---:|---|
+| `npx prisma validate` & `npx prisma generate`（`NODE_ENV=production`，無 `DIRECT_URL`） | **PASS** | Prisma v7.10.1，307ms，41 模型合法 |
+| `npm --prefix backend run build`（`tsc`） | **PASS** | Exit `0`，零型別錯誤 |
+| `npm --prefix backend run test:offline` | **PASS** | **43 套件 / 539 項測試 100% PASS**（4.72s，含 4 個全新 `CTK-EMAIL-01` 套件共 25 項） |
+| `npm --prefix frontend run build`（`tsc && vite build`） | **PASS** | Exit `0`（2.43s），`frontend/dist` 掃描零 `GAS_WEBHOOK_URL`/`GAS_HMAC_SECRET`/`script.google.com` |
+| 雲端實時唯讀探測（2026-12-03 20:15） | **PARTIAL** | Staging API HTTP `404`（未建立）、Staging Web HTTP `404`（未建立）、Production Web HTTP `200`（未動） |
+| Phase 5 受控真實測試信（限白名單、≤ 10 封） | **NOT STARTED** | 嚴格等待使用者建立專用 Gmail／GAS、設定白名單並核准後執行 |

@@ -168,8 +168,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 6. AuditLog Table ACL: strict Append-Only (INSERT + SELECT only)
+-- 6. AuditLog & EmailDeliveryLog Table ACL: strict Append-Only (INSERT + SELECT only)
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
+DO $$
+BEGIN
+  IF to_regclass('public."EmailDeliveryLog"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."EmailDeliveryLog" FROM app_runtime;
+  END IF;
+END $$;
 
 -- 7. Reusable idempotent RLS & isolation synchronization function for future migrations
 --    Run `SELECT public.apply_ctk_staging_rls_policies();` after any new table is created.
@@ -213,13 +219,15 @@ BEGIN
       EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM authenticated', r.tablename);
     END IF;
 
-    IF r.tablename = 'AuditLog' THEN
-      REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
-      EXECUTE 'DROP POLICY IF EXISTS "app_runtime_rw" ON public."AuditLog"';
-      EXECUTE 'DROP POLICY IF EXISTS "app_runtime_audit_select" ON public."AuditLog"';
-      EXECUTE 'DROP POLICY IF EXISTS "app_runtime_audit_insert" ON public."AuditLog"';
-      EXECUTE 'CREATE POLICY "app_runtime_audit_select" ON public."AuditLog" FOR SELECT TO app_runtime USING (true)';
-      EXECUTE 'CREATE POLICY "app_runtime_audit_insert" ON public."AuditLog" FOR INSERT TO app_runtime WITH CHECK (true)';
+    IF r.tablename IN ('AuditLog', 'EmailDeliveryLog') THEN
+      EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM app_runtime', r.tablename);
+      EXECUTE format('DROP POLICY IF EXISTS "app_runtime_rw" ON public.%I', r.tablename);
+      EXECUTE format('DROP POLICY IF EXISTS "app_runtime_audit_select" ON public.%I', r.tablename);
+      EXECUTE format('DROP POLICY IF EXISTS "app_runtime_audit_insert" ON public.%I', r.tablename);
+      EXECUTE format('DROP POLICY IF EXISTS "app_runtime_append_select" ON public.%I', r.tablename);
+      EXECUTE format('DROP POLICY IF EXISTS "app_runtime_append_insert" ON public.%I', r.tablename);
+      EXECUTE format('CREATE POLICY "app_runtime_append_select" ON public.%I FOR SELECT TO app_runtime USING (true)', r.tablename);
+      EXECUTE format('CREATE POLICY "app_runtime_append_insert" ON public.%I FOR INSERT TO app_runtime WITH CHECK (true)', r.tablename);
     ELSE
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_rw" ON public.%I', r.tablename);
       EXECUTE format(

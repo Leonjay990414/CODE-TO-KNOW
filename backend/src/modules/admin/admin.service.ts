@@ -1,6 +1,7 @@
 import { prisma } from '../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent, sanitizeAuditDetails } from '../../utils/audit.js';
+import { persistentEmailService } from '../../services/persistent-email.service.js';
 import {
   MAX_ADMIN_PAGE_LIMIT,
   ReviewApplicationInput,
@@ -153,6 +154,22 @@ export class AdminService {
       }),
     ]);
 
+    await persistentEmailService.notifySafely({
+      userId: application.userId,
+      recipientEmail: application.user.email,
+      templateCode: 'TEACHER_REVIEW_RESULT',
+      subject: '[碼上學 CODE TO KNOW] 恭喜！您的教師資格申請已通過審核',
+      persistedPayload: {
+        displayName: application.user.displayName,
+        decision: 'APPROVED',
+        decisionLabel: '審核通過',
+        reviewNote: (input.reviewNote || '審核通過，已開通教師權限').slice(0, 500),
+      },
+      referenceType: 'TEACHER_APPLICATION',
+      referenceId: applicationId,
+      dedupeKey: `tapp_rev:${applicationId}:APPROVED`,
+    });
+
     return updatedApp;
   }
 
@@ -211,6 +228,22 @@ export class AdminService {
         userAgent,
       }),
     ]);
+
+    await persistentEmailService.notifySafely({
+      userId: application.userId,
+      recipientEmail: application.user.email,
+      templateCode: 'TEACHER_REVIEW_RESULT',
+      subject: '[碼上學 CODE TO KNOW] 教師資格申請審核結果通知',
+      persistedPayload: {
+        displayName: application.user.displayName,
+        decision: 'REJECTED',
+        decisionLabel: '審核未通過',
+        reviewNote: (input.reviewNote || '審核未通過，請補齊相關證明後重新申請').slice(0, 500),
+      },
+      referenceType: 'TEACHER_APPLICATION',
+      referenceId: applicationId,
+      dedupeKey: `tapp_rev:${applicationId}:REJECTED`,
+    });
 
     return updatedApp;
   }

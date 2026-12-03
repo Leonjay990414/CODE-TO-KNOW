@@ -91,6 +91,13 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'AIChatSession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
   { model: 'AIChatMessage', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'session.userId (via AIChatSession)', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No direct userId; owned via sessionId -> AIChatSession.userId' },
   { model: 'StudentWeaknessAnalysis', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / class teacher authorized analytics', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+
+  // 9. Platform Email Notifications & Delivery Audit (CTK-EMAIL-01 - 5 Models)
+  { model: 'EmailTemplate', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (admin template catalog)', adminOverride: 'ADMIN / PLATFORM_ADMIN manage', apiStatus: 'IMPLEMENTED', notes: 'Managed via /api/admin/email/templates; allowlisted against GAS templates' },
+  { model: 'NotificationPreference', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Owner only via req.user.id', apiStatus: 'IMPLEMENTED', notes: 'Strict owner-scoped preferences via /api/notifications/preferences' },
+  { model: 'EmailNotification', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN support read & retry via /api/admin/email/*', apiStatus: 'IMPLEMENTED', notes: 'Owner-scoped read/mark-read via /api/notifications; payloadJson strips secrets/tokens' },
+  { model: 'EmailQueue', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'notification.userId (backend queue)', adminOverride: 'ADMIN queue monitoring & retry only', apiStatus: 'IMPLEMENTED', notes: 'Internal persistent delivery queue managed by backend & /api/admin/email/*' },
+  { model: 'EmailDeliveryLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'notification.userId (append-only audit)', adminOverride: 'ADMIN read-only audit via /api/admin/email/logs', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable GAS delivery audit trail' },
 ] as const;
 
 const ADMIN_OVERRIDE_ROLES = expandCompatibleRoles(['ADMIN']);

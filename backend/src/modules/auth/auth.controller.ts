@@ -149,6 +149,22 @@ export class AuthController {
     }
   }
 
+  async resendVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const result = await authService.resendVerificationEmail(
+        req.user.id,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async forgotPassword(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.requestPasswordReset(

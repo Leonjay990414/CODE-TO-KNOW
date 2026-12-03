@@ -30,3 +30,33 @@ export const generalRateLimiter = rateLimit({
   },
   skip: () => env.NODE_ENV === 'test',
 });
+
+export const emailResendRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute cooldown window per IP
+  max: env.NODE_ENV === 'production' ? 3 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'EMAIL_RESEND_COOLDOWN',
+      message: '驗證信發送過於頻繁，請於 60 秒後再試',
+    },
+  },
+  skip: () => env.NODE_ENV === 'test',
+});
+
+export const adminEmailTestRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: env.NODE_ENV === 'production' ? 5 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: '管理員測試寄信頻率過高，請於 1 分鐘後再試',
+    },
+  },
+  skip: () => env.NODE_ENV === 'test',
+});

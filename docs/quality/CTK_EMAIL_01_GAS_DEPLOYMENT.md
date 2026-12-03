@@ -1,10 +1,10 @@
 # CTK-EMAIL-01｜Google Apps Script 模組設計與使用者建置部署清單
 
 - **專案代號：** `CTK-EMAIL-01`（TASK 03：專用 Gmail 與 Google Apps Script 系統規格）
-- **目前狀態：**
+- **目前狀態（2026-12-03 更新）：**
+  - GAS 可部署原始碼（[`gas/`](file:///c:/Users/user/Documents/CODE-TO-KNOW/gas/README_GAS_DEPLOYMENT.md)：`appsscript.json`、`Main.gs`、`Security.gs`、`Templates.gs`、`Mailer.gs`、`README_GAS_DEPLOYMENT.md`）：**`PASS`（已實作完成並通過 Node VM 跨端簽章／安全實測，零硬編碼 Secret）**
   - 專用 Gmail 帳號：**`NOT STARTED / NEEDS USER ACTION`**
-  - Google Apps Script 專案與 Web App 部署：**`NOT STARTED / NEEDS USER ACTION`**
-  - GAS 模組規格設計：**`PASS`（Phase 1 設計完成，尚未於 Google 雲端部署）**
+  - Google Apps Script 專案建立、Script Properties 填入與 Web App 雲端部署：**`NOT STARTED / NEEDS USER ACTION`**
 - **安全警告：** 帳號建立、2FA 設定、Script Properties 填入與 Web App 授權皆**必須由使用者本人在瀏覽器完成**；**嚴禁在對話中提供 Gmail 密碼、驗證碼、GAS Secret 或 Web App 完整秘密網址**。
 
 ---

@@ -5,8 +5,14 @@
 - **核心原則：**
   1. **不建立第二套資料庫**，沿用既有 `public` Schema 與既有 Prisma 專案（`backend/prisma/schema.prisma`）。
   2. **零破壞性增量變更（Additive Only）**，完全複用既有資料表，絕不重複建立已存在之功能表。
-  3. **第一階段（Phase 1）嚴禁執行 `prisma migrate`**；本文件僅作為 Phase 2 實作與審查依據。
+  3. **目前進度（2026-12-03 更新）：** `schema.prisma`（41 模型）、增量 Migration SQL（`backend/prisma/migrations/20261203120000_add_ctk_email_01_notification_module/migration.sql`）、Staging RLS SQL（`scripts/database/supabase_staging_least_privilege_rls.sql`，含 `EmailDeliveryLog` 雙重 Append-Only）與 `ownership.ts` 清單已全數實作並通過 `prisma validate`、`prisma generate` 與離線測試；**Supabase Staging 雲端套用標記為 `NEEDS USER ACTION`（待使用者確認核准後執行，未自動寫入雲端）**。
   4. **嚴禁連線或修改 Production Supabase（Ref：`ypibmyfxfhsyfdwxprpi`）。**
+
+> [!NOTE]
+> **Migration SQL 審查紀錄（2026-12-03）：**
+> - 檔案：[`backend/prisma/migrations/20261203120000_add_ctk_email_01_notification_module/migration.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/prisma/migrations/20261203120000_add_ctk_email_01_notification_module/migration.sql)
+> - 結構確認：僅含 `CREATE TYPE`（4 個 Enum）、`CREATE TABLE`（5 張新表，含 `EmailNotification.readAt` 支援站內已讀／未讀）、`CREATE UNIQUE INDEX`／`CREATE INDEX` 與 `ADD CONSTRAINT ... FOREIGN KEY`；**0 筆 `DROP`、0 筆 `TRUNCATE`、0 筆修改既有表欄位**。
+> - 風險評級：**低（純增量）**；套用後須同步執行 `scripts/database/supabase_staging_least_privilege_rls.sql` 或 `SELECT public.apply_ctk_staging_rls_policies();` 以對 5 張新表啟用 RLS、移轉擁有者至 `migration_admin`，並鎖定 `EmailDeliveryLog` 雙重 Append-Only。
 
 ---
 

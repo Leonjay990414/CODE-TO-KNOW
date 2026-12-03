@@ -140,15 +140,15 @@ flowchart TD
     P4 --> P5
 ```
 
-### 2. 分階段執行路線圖與現況狀態
+### 2. 分階段執行路線圖與現況狀態（2026-12-03 實作更新）
 
 | 階段 | 對應任務 | 內容摘要 | 前置依賴 | 目前狀態 |
 |---|---|---|---|---|
-| **Phase 1（本次執行）** | `TASK 01` + `TASK 02 (設計)` + `TASK 03 (規格)` + `TASK 05 (測試計畫)` | 盤點現有程式碼與雲端狀態、完成 5 份架構／資料庫／安全／GAS 部署／測試規格書、更新任務登記簿 | 無（已可立即完成） | **IN PROGRESS -> PASS（完成後）** |
-| **Phase 2（待核准）** | `TASK 02 (實作)` | 於 `develop` 新增 5 張 Prisma Model、產出前向 Migration、於 Supabase Staging 套用並同步 `apply_ctk_staging_rls_policies()`（含 `EmailDeliveryLog` Append-Only） | Phase 1 審查核准 | **NOT STARTED** |
-| **Phase 3（待核准）** | `TASK 03` + `TASK 04 (後端)` | 實作 `GasEmailProvider`（HMAC-SHA256）、持久佇列與排程派送器、`resend-verification`、`notifications` 與 `admin/email` API、補齊 GAS 原始碼範本與離線單元／安全測試 | Phase 2 完成 | **NOT STARTED** |
-| **Phase 4（待核准）** | `TASK 04 (前端)` | 升級 `NotificationCenterModal` 串接真實 API、新增通知偏好設定面板、補齊註冊驗證信重送冷卻倒數與忘記密碼回饋體驗、執行 10 視口 RWD 驗證 | Phase 3 完成 | **NOT STARTED** |
-| **Phase 5（待核准）** | `TASK 05` + `TASK 06` | 於 Render Staging 設定 `EMAIL_PROVIDER=gas` 與秘密環境變數，執行全套 11 類驗收測試（含受控真實測試信、無效簽章拒收、重試、額度保護與三角色整合）並產出最終驗收報告 | Render Staging 已建立（`NEEDS USER ACTION`）+ 專用 Gmail & GAS 已部署（`NEEDS USER ACTION`）+ Phase 4 完成 | **BLOCKED / NEEDS USER ACTION** |
+| **Phase 1** | `TASK 01` + `TASK 02~05 (設計)` | 現況盤點、5 份設計規格書與登記簿建檔 | 無 | **PASS** |
+| **Phase 2（程式碼）** | `TASK 02 (Schema / SQL)` | `schema.prisma` 新增 5 表 + 4 Enum、產出純增量 Migration SQL、更新 Staging RLS 腳本（`EmailDeliveryLog` 雙重 Append-Only）、更新 `ownership.ts`（41 模型）並通過 `prisma validate/generate` | Phase 1 完成 | **PASS（程式碼與 SQL 就緒）／ 雲端套用 `NEEDS USER ACTION`** |
+| **Phase 3（後端＋GAS）** | `TASK 03` + `TASK 04 (後端)` | 實作 `gas-signing.ts`、`gas-email.provider.ts`、`persistent-email.service.ts`、`/api/notifications/*`、`/api/admin/email/*`、`/api/auth/resend-verification`、業務掛鉤與 `gas/` 6 支可部署原始碼，全量 43 套件 / 539 項離線測試 PASS | Phase 2 程式碼完成 | **PASS（程式碼與 VM/單元實測完成）／ GAS 雲端部署 `NEEDS USER ACTION`** |
+| **Phase 4（前端）** | `TASK 04 (前端)` | 升級 `NotificationCenterModal`（雲端清單、未讀同步、已讀／全部已讀、通知偏好面板、Email 驗證狀態與 60s 冷卻重送）、`Navbar` 未讀同步與 `api.ts` 串接，`tsc && vite build` PASS 且 `dist` 零 GAS 機密洩漏 | Phase 3 完成 | **PASS（建置與靜態隔離完成）／ 雲端實機 RWD 驗收待 Staging 上線** |
+| **Phase 5（雲端整合）** | `TASK 05` + `TASK 06` | 套用 Supabase Staging Migration + RLS、部署專用 Gmail & GAS Web App、部署 Render Staging API/Web 並設定環境變數、執行受控真實測試信（限白名單 ≤ 10 封）與三角色整合驗收 | 使用者完成雲端操作與核准 | **NEEDS USER ACTION / NOT STARTED** |
 
 ---
 

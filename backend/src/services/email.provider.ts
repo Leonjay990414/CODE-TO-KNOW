@@ -95,8 +95,38 @@ export class MockEmailProvider implements EmailProvider {
 }
 
 import { env } from '../config/env.js';
+import { GasEmailProvider } from './gas-email.provider.js';
 
-export const emailProvider: EmailProvider =
-  env.NODE_ENV === 'production'
+export function resolveConfiguredEmailProvider(): EmailProvider {
+  const mode = env.EMAIL_PROVIDER;
+
+  if (mode === 'gas') {
+    if (env.GAS_WEBHOOK_URL && env.GAS_HMAC_SECRET && env.GAS_HMAC_SECRET.length >= 32) {
+      return new GasEmailProvider({
+        webhookUrl: env.GAS_WEBHOOK_URL,
+        hmacSecret: env.GAS_HMAC_SECRET,
+        environment: env.STAGING_SUPABASE_PROJECT_REF ? 'staging' : env.NODE_ENV,
+        timeoutMs: env.GAS_REQUEST_TIMEOUT_MS,
+      });
+    }
+    return new DisabledEmailProvider();
+  }
+
+  if (mode === 'mock') {
+    return new MockEmailProvider();
+  }
+
+  if (mode === 'console') {
+    return new ConsoleEmailProvider();
+  }
+
+  if (mode === 'disabled') {
+    return new DisabledEmailProvider();
+  }
+
+  return env.NODE_ENV === 'production'
     ? new DisabledEmailProvider()
     : new ConsoleEmailProvider();
+}
+
+export const emailProvider: EmailProvider = resolveConfiguredEmailProvider();

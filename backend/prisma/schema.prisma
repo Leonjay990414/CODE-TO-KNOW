@@ -47,6 +47,10 @@ model User {
   aiChatSessions           AIChatSession[]
   weaknessAnalyses         StudentWeaknessAnalysis[]
 
+  // 郵件與通知關聯 (CTK-EMAIL-01 Additive Relations)
+  notificationPreference   NotificationPreference?
+  emailNotifications       EmailNotification[]
+
   @@index([email])
   @@index([status])
 }
@@ -707,4 +711,160 @@ model StudentWeaknessAnalysis {
   @@unique([userId, subjectId])
   @@index([userId])
   @@index([subjectId])
+}
+
+// ==========================================
+// 9. 第六層：平台郵件通知與派送稽核 (CTK-EMAIL-01 - 5 Models, Additive)
+//    複用既有 EmailVerificationToken / PasswordResetToken / Announcement / AuditLog
+// ==========================================
+
+enum EmailNotificationCategory {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  SECURITY_ALERT
+  TEACHER_REVIEW
+  SYSTEM_ANNOUNCEMENT
+  EXAM_REMINDER
+  PRACTICAL_REMINDER
+  LEARNING_TASK
+}
+
+enum EmailNotificationStatus {
+  PENDING
+  QUEUED
+  SENDING
+  SENT_TO_GAS
+  FAILED
+  SUPPRESSED
+  DEAD_LETTER
+}
+
+enum EmailQueueStatus {
+  QUEUED
+  LOCKED
+  RETRYING
+  COMPLETED
+  DEAD_LETTER
+}
+
+enum EmailDeliveryAttemptStatus {
+  ACCEPTED_BY_GAS
+  RETRY_SCHEDULED
+  FAILED
+  QUOTA_EXCEEDED
+  REJECTED_SIGNATURE
+  SUPPRESSED
+  MOCKED
+  DISABLED
+}
+
+model EmailTemplate {
+  id              String                    @id @default(uuid())
+  code            String                    @unique // 與 GAS 白名單對齊，如 VERIFY_EMAIL, PASSWORD_RESET
+  name            String
+  category        EmailNotificationCategory
+  isMandatory     Boolean                   @default(false)
+  subjectTemplate String
+  previewText     String?
+  version         Int                       @default(1)
+  isActive        Boolean                   @default(true)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  notifications   EmailNotification[]
+
+  @@index([category, isActive])
+}
+
+model NotificationPreference {
+  id                     String   @id @default(uuid())
+  userId                 String   @unique
+  emailAnnouncement      Boolean  @default(true)
+  emailExamReminder      Boolean  @default(true)
+  emailPracticalReminder Boolean  @default(true)
+  emailLearningTask      Boolean  @default(true)
+  emailTeacherNotice     Boolean  @default(true)
+  isGloballyMuted        Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailNotification {
+  id               String                    @id @default(uuid())
+  userId           String?
+  templateId       String?
+  templateCode     String
+  category         EmailNotificationCategory
+  isMandatory      Boolean                   @default(false)
+  recipientEmail   String
+  recipientMasked  String
+  subject          String
+  payloadJson      Json                      // 嚴禁保存明文驗證/重設 Token、密碼或任何 Secret
+  referenceType    String?
+  referenceId      String?
+  dedupeKey        String                    @unique
+  status           EmailNotificationStatus   @default(PENDING)
+  suppressedReason String?
+  sentAt           DateTime?
+  readAt           DateTime?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  user             User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  template         EmailTemplate?            @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  queueItem        EmailQueue?
+  deliveryLogs     EmailDeliveryLog[]
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([status, createdAt])
+  @@index([category, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model EmailQueue {
+  id             String            @id @default(uuid())
+  notificationId String            @unique
+  jobId          String            @unique // UUID，傳給 GAS 作為防重放鍵
+  priority       Int               @default(50) // 10=P0必寄, 30=P1教師審核, 50=P2提醒, 80=P3摘要
+  status         EmailQueueStatus  @default(QUEUED)
+  attempts       Int               @default(0)
+  maxAttempts    Int               @default(3)
+  nextRetryAt    DateTime          @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?
+  lastErrorCode  String?
+  lastError      String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  notification   EmailNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextRetryAt, priority])
+  @@index([lockedAt])
+}
+
+model EmailDeliveryLog {
+  id                  String                     @id @default(uuid())
+  notificationId      String
+  queueId             String?
+  jobId               String
+  provider            String                     // GAS_GMAIL | MOCK | CONSOLE | DISABLED
+  attemptNumber       Int
+  status              EmailDeliveryAttemptStatus
+  gasExecutionId      String?
+  httpStatus          Int?
+  remainingDailyQuota Int?
+  latencyMs           Int?
+  errorCode           String?
+  errorMessage        String?                    // 脫敏且限制 <= 500 字元，嚴禁記錄 Header/Secret
+  createdAt           DateTime                   @default(now())
+
+  notification        EmailNotification          @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId, attemptNumber])
+  @@index([createdAt])
+  @@index([status, createdAt])
 }

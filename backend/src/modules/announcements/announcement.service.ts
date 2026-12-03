@@ -1,6 +1,7 @@
 import { prisma } from '../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
+import { persistentEmailService } from '../../services/persistent-email.service.js';
 import {
   CreateAnnouncementInput,
   ListAnnouncementsQuery,
@@ -92,6 +93,10 @@ export class AnnouncementService {
       userAgent,
     });
 
+    if (announcement.status === 'PUBLISHED') {
+      await this.dispatchAnnouncementNotifications(announcement);
+    }
+
     return announcement;
   }
 
@@ -147,7 +152,57 @@ export class AnnouncementService {
       userAgent,
     });
 
+    if (existing.status !== 'PUBLISHED' && updated.status === 'PUBLISHED') {
+      await this.dispatchAnnouncementNotifications(updated);
+    }
+
     return updated;
+  }
+
+  private async dispatchAnnouncementNotifications(announcement: {
+    id: string;
+    title: string;
+    content: string;
+    category: string;
+    targetRole: string;
+  }) {
+    try {
+      const roleFilter =
+        announcement.targetRole && announcement.targetRole !== 'ALL'
+          ? { roles: { some: { role: { name: announcement.targetRole } } } }
+          : {};
+
+      const recipients = await prisma.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          deletedAt: null,
+          ...roleFilter,
+        },
+        select: { id: true, email: true, displayName: true },
+        take: 50, // Bounded fan-out to protect free Gmail daily quota
+      });
+
+      const summary = announcement.content.replace(/[\r\n]+/g, ' ').trim().slice(0, 240);
+      for (const recipient of recipients) {
+        await persistentEmailService.notifySafely({
+          userId: recipient.id,
+          recipientEmail: recipient.email,
+          templateCode: 'SYSTEM_ANNOUNCEMENT',
+          subject: `[碼上學 CODE TO KNOW] 公告：${announcement.title.slice(0, 100)}`,
+          persistedPayload: {
+            displayName: recipient.displayName,
+            title: announcement.title.slice(0, 120),
+            summary,
+            category: announcement.category,
+          },
+          referenceType: 'ANNOUNCEMENT',
+          referenceId: announcement.id,
+          dedupeKey: `ann:${announcement.id}:${recipient.id}`,
+        });
+      }
+    } catch {
+      // Non-fatal: announcement persistence must never fail due to notification fan-out
+    }
   }
 
   async deleteAnnouncement(

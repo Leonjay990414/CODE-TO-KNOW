@@ -11,7 +11,7 @@ import {
   changePasswordSchema,
 } from './auth.schema.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { authRateLimiter } from '../../middleware/rate-limiter.js';
+import { authRateLimiter, emailResendRateLimiter } from '../../middleware/rate-limiter.js';
 
 const router = Router();
 
@@ -68,6 +68,13 @@ router.patch(
   authenticate,
   validateBody(updateProfileSchema),
   (req, res, next) => authController.updateProfile(req, res, next)
+);
+
+router.post(
+  '/resend-verification',
+  authenticate,
+  emailResendRateLimiter,
+  (req, res, next) => authController.resendVerification(req, res, next)
 );
 
 router.post(

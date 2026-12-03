@@ -1,6 +1,7 @@
 import { prisma } from '../../config/database.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { BadRequestError, ConflictError } from '../../utils/errors.js';
+import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { ApplyTeacherInput } from './teacher.schema.js';
 
 export class TeacherService {
@@ -49,6 +50,29 @@ export class TeacherService {
       ipAddress,
       userAgent,
     });
+
+    const applicant =
+      typeof (prisma as any).user?.findUnique === 'function'
+        ? await prisma.user
+            .findUnique({ where: { id: userId }, select: { email: true, displayName: true } })
+            .catch(() => null)
+        : null;
+    if (applicant?.email) {
+      await persistentEmailService.notifySafely({
+        userId,
+        recipientEmail: applicant.email,
+        templateCode: 'TEACHER_APPLICATION_SUBMITTED',
+        persistedPayload: {
+          displayName: applicant.displayName,
+          schoolName: input.schoolName,
+          subject: input.subject,
+          applicationId: application.id,
+        },
+        referenceType: 'TEACHER_APPLICATION',
+        referenceId: application.id,
+        dedupeKey: `tapp_sub:${application.id}`,
+      });
+    }
 
     return application;
   }

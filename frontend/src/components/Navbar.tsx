@@ -4,6 +4,7 @@ import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { NotificationCenterModal } from './NotificationCenterModal';
 import { getUnreadCount } from '../utils/notificationStorage';
+import { notificationsApi } from '../services/api';
 
 interface NavbarProps {
   onOpenAuth?: (mode: AuthModalMode) => void;
@@ -19,8 +20,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    setUnreadCount(getUnreadCount(user?.id || 'guest'));
-  }, [user?.id]);
+    if (!user?.id || isDemoMode) {
+      setUnreadCount(getUnreadCount(user?.id || 'guest'));
+      return;
+    }
+    let cancelled = false;
+    notificationsApi
+      .list({ limit: 1 })
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setUnreadCount(res.data.unreadCount);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUnreadCount(getUnreadCount(user.id));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, isDemoMode]);
 
   const handleOpenAuth = (mode: AuthModalMode) => {
     if (onOpenAuth) {
@@ -738,8 +758,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
         isOpen={isNotificationOpen}
         onClose={() => setIsNotificationOpen(false)}
         userId={user?.id || 'guest'}
+        userEmailVerifiedAt={user?.emailVerifiedAt}
         onNavigate={navigate}
-        onNotificationsUpdated={() => setUnreadCount(getUnreadCount(user?.id || 'guest'))}
+        onNotificationsUpdated={(count) =>
+          setUnreadCount(typeof count === 'number' ? count : getUnreadCount(user?.id || 'guest'))
+        }
       />
     </>
   );

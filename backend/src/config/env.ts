@@ -28,6 +28,22 @@ const envSchema = z.object({
 
   EMAIL_FROM: z.string().email().default('noreply@codetoknow.edu'),
 
+  EMAIL_PROVIDER: z.enum(['disabled', 'console', 'mock', 'gas']).optional(),
+
+  GAS_WEBHOOK_URL: z.string().trim().optional(),
+
+  GAS_HMAC_SECRET: z.string().trim().optional(),
+
+  GAS_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
+
+  EMAIL_APP_BASE_URL: z.string().trim().optional(),
+
+  EMAIL_DAILY_SOFT_LIMIT: z.coerce.number().int().min(1).max(1500).default(85),
+
+  EMAIL_MANDATORY_RESERVE: z.coerce.number().int().min(1).max(500).default(15),
+
+  EMAIL_TEST_RECIPIENT_ALLOWLIST: z.string().trim().optional(),
+
   SUPABASE_CA_CERT_PATH: z.string().optional(),
 
   STAGING_SUPABASE_PROJECT_REF: z.string().trim().optional(),
@@ -103,6 +119,30 @@ if (config.NODE_ENV === 'production') {
 
       if (name === 'CORS_ORIGIN' && url.origin !== value) {
         throw new Error('CORS_ORIGIN must contain only an origin, without a path.');
+      }
+    }
+
+    if (config.EMAIL_PROVIDER === 'gas') {
+      if (!config.GAS_WEBHOOK_URL) {
+        throw new Error('GAS_WEBHOOK_URL is required when EMAIL_PROVIDER=gas.');
+      }
+      const gasUrl = new URL(config.GAS_WEBHOOK_URL);
+      if (gasUrl.protocol !== 'https:') {
+        throw new Error('GAS_WEBHOOK_URL must use HTTPS in production.');
+      }
+      if (
+        !config.GAS_HMAC_SECRET ||
+        config.GAS_HMAC_SECRET.length < 32 ||
+        config.GAS_HMAC_SECRET.includes('dev-insecure')
+      ) {
+        throw new Error('GAS_HMAC_SECRET must be a secure secret of at least 32 characters when EMAIL_PROVIDER=gas.');
+      }
+    }
+
+    if (config.EMAIL_APP_BASE_URL) {
+      const appBaseUrl = new URL(config.EMAIL_APP_BASE_URL);
+      if (appBaseUrl.protocol !== 'https:') {
+        throw new Error('EMAIL_APP_BASE_URL must use HTTPS in production.');
       }
     }
   } catch (error) {

@@ -115,3 +115,15 @@ GAS Web App 一律回傳 `ContentService.MimeType.JSON`（不回傳任何堆疊�
 3. **Render Staging API 端保管位置：** 僅存放於 Render Dashboard → `code-to-know-staging-api` → **Environment Variables**（Secret 欄位），絕不寫入 `render.yaml` 明文。
 4. **輪換機制（Key Rotation）：** 建議設計支援 `CTK_GAS_HMAC_SECRET` 與選配 `CTK_GAS_HMAC_SECRET_PREVIOUS`，未來輪換金鑰時可達成零停機平滑切換。
 5. **嚴禁於對話傳遞機密：** 專案團隊與使用者絕對不得在任何 AI 對話視窗貼上 Gmail 密碼、2FA 驗證碼、GAS Secret 或資料庫連線字串。
+
+---
+
+## 四、實作與安全驗證對應紀錄（2026-12-03 更新）
+
+| 安全控制項 | 實作檔案 | 離線自動化實測狀態 |
+|---|---|:---:|
+| `v1` Canonical JSON + HMAC-SHA256 簽章與常數時間比對 | [`backend/src/services/gas-signing.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/services/gas-signing.ts)、[`gas/Security.gs`](file:///c:/Users/user/Documents/CODE-TO-KNOW/gas/Security.gs) | **PASS**（Node VM 實跑 `gas/*.gs` 跨端互通驗證通過） |
+| ±300s 時間窗與 15 分鐘 `CacheService` 防重放 | [`gas/Security.gs`](file:///c:/Users/user/Documents/CODE-TO-KNOW/gas/Security.gs) | **PASS**（`TIMESTAMP_OUT_OF_WINDOW`、`REPLAY_DETECTED` 驗證通過） |
+| 8 種白名單樣板、HTML 跳脫、CRLF 剔除、`CTK_ALLOWED_ORIGIN` 鎖定 | [`gas/Templates.gs`](file:///c:/Users/user/Documents/CODE-TO-KNOW/gas/Templates.gs) | **PASS**（XSS、Bcc 注入、釣魚外連與非白名單模板全數阻斷） |
+| `payloadJson` 零明文 Token／密碼入庫與 `EmailDeliveryLog` 雙重 Append-Only | [`backend/src/services/persistent-email.service.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/services/persistent-email.service.ts)、[`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql) | **PASS（離線＋靜態）**／雲端 Staging 套用 `NEEDS USER ACTION` |
+| 41 模型 IDOR 清單、Session＋CSRF＋RBAC 與前端零 GAS 機密洩漏 | [`backend/src/utils/ownership.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/utils/ownership.ts)、[`backend/src/modules/notifications/`](file:///c:/Users/user/Documents/CODE-TO-KNOW/backend/src/modules/notifications/notification.routes.ts)、[`frontend/src/services/api.ts`](file:///c:/Users/user/Documents/CODE-TO-KNOW/frontend/src/services/api.ts) | **PASS**（全量 43 套件 / 539 項測試與 `frontend/dist` 掃描通過） |
