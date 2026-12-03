@@ -12,14 +12,20 @@
  *   npm run verify:staging:db
  */
 
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import pg from 'pg';
+import { APPROVED_PROD_PROJECT_REF } from '../src/config/db-validation.js';
 import {
-  APPROVED_PROD_PROJECT_REF,
-  getApprovedStagingProjectRef,
-  validateCloudRuntimeDatabaseUrl,
-} from '../src/config/db-validation.js';
-import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from '../src/config/supabase-ca.js';
+  buildStagingVerifyClientConfig,
+  connectWithSupavisorRetry,
+  isPasswordAuthError,
+} from '../src/config/staging-verify-config.js';
+
+// Load backend/.env ONLY if DATABASE_URL was not already supplied by caller/bootstrapper.
+// Never override in-memory Staging credentials set by bootstrap-supabase-staging.ps1 (STAGING-DB-VERIFY-04).
+if (!process.env.DATABASE_URL) {
+  dotenv.config({ override: false });
+}
 
 interface CheckItem {
   id: string;
@@ -30,37 +36,17 @@ interface CheckItem {
 
 async function main() {
   const schemaOnly = process.argv.includes('--schema-only');
-  const stagingRef = getApprovedStagingProjectRef();
-  if (!stagingRef) {
-    throw new Error(
-      '[VERIFY STAGING DB ERROR] 必須先設定 STAGING_SUPABASE_PROJECT_REF 環境變數（且嚴禁等於 Production Ref）。'
-    );
-  }
-  if (stagingRef === APPROVED_PROD_PROJECT_REF) {
-    throw new Error('[AUTH-03 BLOCK] 嚴禁針對 Production Supabase 執行驗證！');
-  }
-
-  const validatedUrl = validateCloudRuntimeDatabaseUrl(process.env.DATABASE_URL);
-  const parsed = new URL(validatedUrl);
-  const caCert = loadSupabaseCaCertificate();
+  const afterPasswordReset = process.env.STAGING_AFTER_PASSWORD_RESET === '1';
+  const { stagingRef, host, port, authSource, clientConfig } = buildStagingVerifyClientConfig(process.env);
 
   console.log('=============================================================================');
   console.log('  CODE TO KNOW｜獨立 Supabase Staging 雲端資料庫安全與資料完整性驗收');
   console.log(`  Staging Ref : ${stagingRef} (與 Prod Ref ${APPROVED_PROD_PROJECT_REF} 不同)`);
-  console.log(`  Host        : ${parsed.hostname}:${parsed.port || '5432'}`);
+  console.log(`  Host        : ${host}:${port}`);
   console.log(`  Mode        : ${schemaOnly ? 'SCHEMA + SECURITY ONLY (--schema-only)' : 'FULL (SCHEMA + SECURITY + SEED COUNTS)'}`);
+  console.log(`  Auth Source : ${authSource}`);
   console.log('  TLS Mode    : rejectUnauthorized=true + prod-supabase-ca.crt (RFC 6125 hostname check)');
   console.log('=============================================================================\n');
-
-  const client = new pg.Client({
-    // Strip sslmode from URL after validateCloudRuntimeDatabaseUrl() verified it,
-    // preventing pg-connection-string from clobbering explicit ssl.ca (TLS-001).
-    connectionString: stripSslQueryParamsForPg(validatedUrl),
-    ssl: {
-      rejectUnauthorized: true,
-      ca: caCert,
-    },
-  });
 
   const checks: CheckItem[] = [];
   const record = (id: string, name: string, passed: boolean, detail: string) => {
@@ -68,7 +54,14 @@ async function main() {
     console.log(`${passed ? '[PASS]' : '[FAIL]'} [${id}] ${name} — ${detail}`);
   };
 
-  await client.connect();
+  const client = await connectWithSupavisorRetry(() => new pg.Client(clientConfig), {
+    afterPasswordReset,
+    onRetry: (nextAttempt, maxAttempts, waitMs) => {
+      console.log(
+        `[RETRY] Supavisor auth cache may still be syncing the newly rotated app_runtime password; retrying in ${Math.round(waitMs / 1000)}s (attempt ${nextAttempt}/${maxAttempts})...`
+      );
+    },
+  });
 
   try {
     // 1. 連線身分與版本
@@ -299,15 +292,14 @@ async function main() {
 }
 
 main().catch((err) => {
-  const code = (err as any)?.code;
   const msg = err instanceof Error ? err.message : String(err);
   console.error('[VERIFY STAGING DB FATAL ERROR]', msg);
-  if (code === '28P01' || /password authentication failed/i.test(msg)) {
+  if (isPasswordAuthError(err)) {
     console.error(
-      '[DIAGNOSTIC] TLS certificate chain & hostname verification SUCCEEDED, but PostgreSQL rejected the app_runtime password.'
+      '[DIAGNOSTIC] TLS certificate chain & hostname verification SUCCEEDED, but PostgreSQL/Supavisor rejected the app_runtime password.'
     );
     console.error(
-      '[HINT] Re-run with `-ResetRuntimePassword -VerifyOnly -SchemaOnly` to safely reset app_runtime password on Staging (no NOSUPERUSER clause), OR run in Staging SQL Editor: ALTER ROLE app_runtime WITH LOGIN PASSWORD \'<NEW_STRONG_PASSWORD>\' NOCREATEDB NOCREATEROLE NOBYPASSRLS;'
+      '[HINT] If you just rotated the password, wait ~60s for Supabase Supavisor cache refresh and re-run with `-VerifyOnly -SchemaOnly` (no reset needed), or verify `rolvaliduntil` and SCRAM-SHA-256 in Staging SQL Editor.'
     );
   }
   process.exit(1);

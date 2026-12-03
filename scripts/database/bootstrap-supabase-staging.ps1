@@ -97,6 +97,13 @@ if ((-not $VerifyOnly) -or $ResetRuntimePassword) {
 
 Push-Location $BackendDir
 try {
+  # Scrub any inherited stale DB credentials before assigning this session's Staging values
+  Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_AFTER_PASSWORD_RESET -ErrorAction SilentlyContinue
+
   $env:NODE_ENV = 'production'
   $env:STAGING_SUPABASE_PROJECT_REF = $StagingRef
   $env:STAGING_SUPABASE_POOLER_HOST = $PoolerHost
@@ -144,6 +151,7 @@ try {
     try {
       npx tsx scripts/reset-staging-app-runtime-password.ts
       if ($LASTEXITCODE -ne 0) { throw 'reset-staging-app-runtime-password.ts failed' }
+      $env:STAGING_AFTER_PASSWORD_RESET = '1'
     } finally {
       Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
       Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
@@ -151,10 +159,15 @@ try {
     }
   }
 
+  # Same-session in-memory credential handoff (STAGING-DB-VERIFY-04):
+  # Pass exact raw password in-memory via STAGING_APP_RUNTIME_PASSWORD so verify-supabase-staging-db.ts
+  # never suffers URL encoding drift or reads stale DATABASE_URL/backend/.env values.
   $RuntimePassEnc = [Uri]::EscapeDataString($RuntimePlain)
+  $env:STAGING_APP_RUNTIME_PASSWORD = $RuntimePlain
   $RuntimePlain = $null
 
   $env:DATABASE_URL = "postgresql://app_runtime.${StagingRef}:${RuntimePassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full"
+  $RuntimePassEnc = $null
   $env:CORS_ORIGIN = $StagingWebOrigin
   $env:FRONTEND_URL = $StagingWebOrigin
   $env:SESSION_SECRET = ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
@@ -193,6 +206,8 @@ try {
   Pop-Location
   Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:STAGING_AFTER_PASSWORD_RESET -ErrorAction SilentlyContinue
   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:SESSION_SECRET -ErrorAction SilentlyContinue
   Remove-Item Env:PGSSLROOTCERT -ErrorAction SilentlyContinue

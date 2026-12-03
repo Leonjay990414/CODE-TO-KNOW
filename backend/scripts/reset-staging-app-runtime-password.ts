@@ -92,6 +92,11 @@ async function main() {
     );
     const bypassClause = callerBypass ? ' NOBYPASSRLS' : '';
 
+    // Enforce SCRAM-SHA-256 (required by Supabase Supavisor) and non-expiring role validity
+    await client.query(`SET password_encryption = 'scram-sha-256'`);
+    const encRes = await client.query(`SHOW password_encryption`);
+    console.log('[AUDIT] Session password_encryption:', encRes.rows[0]?.password_encryption);
+
     // Safe parameterized literal escaping via PostgreSQL format('%L', $1) — zero password logging
     const escapedRes = await client.query(`SELECT format('%L', $1::text) AS lit`, [newRuntimePassword]);
     const literalPw: string = escapedRes.rows[0].lit;
@@ -99,18 +104,18 @@ async function main() {
     const appExists = rolesBefore.rows.some((r) => r.rolname === 'app_runtime');
     if (appExists) {
       await client.query(
-        `ALTER ROLE app_runtime WITH LOGIN PASSWORD ${literalPw} NOCREATEDB NOCREATEROLE${bypassClause}`
+        `ALTER ROLE app_runtime WITH LOGIN PASSWORD ${literalPw} VALID UNTIL 'infinity' NOCREATEDB NOCREATEROLE${bypassClause}`
       );
-      console.log('[PASS] ALTER ROLE app_runtime password updated (Hosted-Supabase compatible, NO NOSUPERUSER).');
+      console.log('[PASS] ALTER ROLE app_runtime password updated (SCRAM-SHA-256, VALID UNTIL infinity, NO NOSUPERUSER).');
     } else {
       await client.query(
-        `CREATE ROLE app_runtime WITH LOGIN PASSWORD ${literalPw} NOCREATEDB NOCREATEROLE${bypassClause}`
+        `CREATE ROLE app_runtime WITH LOGIN PASSWORD ${literalPw} VALID UNTIL 'infinity' NOCREATEDB NOCREATEROLE${bypassClause}`
       );
-      console.log('[PASS] CREATE ROLE app_runtime succeeded.');
+      console.log('[PASS] CREATE ROLE app_runtime succeeded (SCRAM-SHA-256, VALID UNTIL infinity).');
     }
 
     const verifyRes = await client.query(
-      `SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin, rolbypassrls
+      `SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin, rolbypassrls, rolvaliduntil
        FROM pg_roles
        WHERE rolname = 'app_runtime'`
     );

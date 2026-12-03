@@ -707,3 +707,20 @@
   - 本機 PG17.11 模擬 Hosted Supabase 非超管 `sim_supa_postgres` 雙輪執行（Run 1 `CREATE ROLE` + Run 2 `ALTER ROLE` 輪換密碼）：`RUN_1_OK`、`RUN_2_IDEMPOTENT_ALTER_OK`、`36/36` 資料表啟用 RLS 且由 `migration_admin` 擁有、`app_runtime` 與 `migration_admin` 皆 `rolsuper=f, rolcreatedb=f, rolcreaterole=f, rolcanlogin=t, rolbypassrls=f`、`ROLLBACK` 零殘留。
   - 後端離線測試：**38 套件 / 509 項測試 PASS**；後端 `tsc` Build **PASS**；PS1 語法 **PASS**。
 - **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。
+
+### 28. 2026-12-03 `app_runtime` 密碼重設後同工作階段記憶體憑證傳遞與 Supavisor 快取重試強化 (STAGING-DB-VERIFY-04)
+
+- **任務代號：** CTK-CORE-01-STAGING-DB-VERIFY-04
+- **任務名稱：** 修正 `app_runtime` 密碼重設後的驗證憑證傳遞與 Supavisor 認證快取同步
+- **WAVE：** STAGING-DB-VERIFY-04
+- **治理狀態：** **PARTIAL（憑證傳遞與 Supavisor 重試修復＋514 項測試＋建置＋PS1 語法 PASS ／ 雲端 Staging 實機密碼輸入與 DB-01～DB-08 執行 `NEEDS USER ACTION`）**
+- **問題分析與修正：**
+  1. **同工作階段記憶體憑證傳遞（零寫檔、零 CLI 參數、零日誌）：**
+     - `scripts/database/bootstrap-supabase-staging.ps1`：於 `try` 起始清除任何繼承之舊 `DATABASE_URL`／密碼環境變數，並將同一次互動輸入之原始密碼透過同工作階段暫時記憶體變數 `STAGING_APP_RUNTIME_PASSWORD` 傳給驗證腳本，於 `finally {}` 強制清除。
+     - 新增 `backend/src/config/staging-verify-config.ts` 並更新 `backend/scripts/verify-supabase-staging-db.ts`：不再無條件以 `dotenv/config` 載入本機 `backend/.env`；改以驗證後的離散欄位 `{ host, port, user, database, password, ssl: { rejectUnauthorized: true, ca, servername } }` 建構 `pg.Client`，優先使用同工作階段 `STAGING_APP_RUNTIME_PASSWORD`（徹底消除 URL 特殊字元編碼歧義與舊 `DATABASE_URL` 干擾）。
+  2. **Supabase Supavisor SCRAM-SHA-256 與快取同步處理：**
+     - `backend/scripts/reset-staging-app-runtime-password.ts`：於 `ALTER ROLE app_runtime` 前明確執行 `SET password_encryption = 'scram-sha-256'` 並設定 `VALID UNTIL 'infinity'`。
+     - `verify-supabase-staging-db.ts`：在 `-ResetRuntimePassword` 成功後（`STAGING_AFTER_PASSWORD_RESET=1`），針對 Supavisor 密碼輪換後短暫快取所導致之 `28P01` 加入有限次數漸進重試（最多 6 次：5s/10s/15s/20s/25s），非 `28P01` 錯誤（如 TLS 失敗）立即失敗不重試。
+- **驗證結果：**
+  - 新增 `backend/tests/staging-db-verify-handoff.test.ts`（5/5 PASS），全後端離線測試 **39 套件 / 514 項測試 PASS**；後端 `tsc` Build **PASS**；`bootstrap-supabase-staging.ps1` 語法 **PASS**。
+- **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。
