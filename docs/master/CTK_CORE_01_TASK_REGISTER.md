@@ -756,3 +756,17 @@
   - `backend/scripts/verify-staging-smoke.ts`（`npm --prefix backend run verify:staging:smoke`）：專為 STAGING-02 設計之零資料庫寫入、免 Seed 部署後唯讀驗證工具（涵蓋 `SMK-01～SMK-07`：Production 隔離守衛、`/api/health` 與 `app_runtime` 連線、CORS 白名單/拒絕 Production Origin、`XSRF-TOKEN` `SameSite=None; Secure` 無 Domain 屬性、無 CSRF 403 阻斷、Staging Web 首頁＋SPA Rewrite＋前端 bundle API 指向與零機密洩漏檢查、正式站 HTTP 200 覆檢）。
   - `scripts/database/bootstrap-supabase-staging.ps1`：新增 `-SeedOnly` 模式與隱藏輸入之 Staging Admin 建立流程（`Read-Host -AsSecureString` 寫入暫時記憶體 `ADMIN_PASSWORD` 並於 `finally` 清除），供 Render API 確認健康後單行完成 TASK 04 Seed 與 8/8 完整驗證。
 - **2026-12-03 19:24 複檢：** Render 兩項 Staging 網址仍為 HTTP 404、正式站 HTTP 200、Chrome 遠端除錯 `False`，維持 `NEEDS USER ACTION`（未執行 Seed、未動 Production、未合併 `main`）。
+
+### 31. 2026-12-03 平台郵件通知與 Google Apps Script 整合系統 — 第一階段現況盤點與規格設計 (CTK-EMAIL-01 Phase 1)
+
+- **任務代號：** `CTK-EMAIL-01-PHASE-01`
+- **任務名稱：** 平台郵件通知與 Google Apps Script（GAS）整合系統 — 第一階段現況盤點、架構／資料庫／安全／GAS 部署與測試規格設計
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度維持 `UNCALCULATED`；原 20 階段基準 `49.166860% LOCKED`；原 P10 基準 `8.00% LOCKED`）
+- **治理狀態：** **PASS（Phase 1 現況盤點與 5 份設計文件完成）／ 後續實作與雲端設定狀態分項誠實標記：Phase 2 Migration `NOT STARTED`、Phase 3 後端實作 `NOT STARTED`、Phase 4 前端整合 `NOT STARTED`、Phase 5 雲端實測 `BLOCKED / NEEDS USER ACTION`（待 Render Staging 建立 + 專用 Gmail/GAS 部署）**
+- **Phase 1 交付文件（全數位於 `docs/quality/`，純設計零程式碼／零 DB 異動）：**
+  1. [`docs/quality/CTK_EMAIL_01_ARCHITECTURE.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_ARCHITECTURE.md)：TASK 01 既有程式碼與雲端狀態盤點、端對端架構圖、8 大通知情境（P0～P3 必寄 vs 選配）、免費 Gmail 100 封／日三段水位配額保留機制、API 契約與 Phase 1～5 實作路線圖。
+  2. [`docs/quality/CTK_EMAIL_01_DATABASE_DESIGN.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_DATABASE_DESIGN.md)：複用既有 `EmailVerificationToken` / `PasswordResetToken` / `Announcement` / `AuditLog`（零重複建表），設計 5 張增量 Prisma Model（`EmailTemplate`、`NotificationPreference`、`EmailNotification`、`EmailQueue`、`EmailDeliveryLog`）、零明文 Token 入庫規則與 Supabase Staging `apply_ctk_staging_rls_policies()` 擴充（`EmailDeliveryLog` 雙重 Append-Only）。
+  3. [`docs/quality/CTK_EMAIL_01_SECURITY_SPEC.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_SECURITY_SPEC.md)：9 項威脅防禦矩陣、後端 ↔ GAS `v1` HMAC-SHA256 簽章規範、±300 秒時間窗、`CacheService` 15 分鐘防重放、前端零直連、白名單樣板與 `CTK_ALLOWED_ORIGIN` 連結鎖定、Script Properties 金鑰管理。
+  4. [`docs/quality/CTK_EMAIL_01_GAS_DEPLOYMENT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_GAS_DEPLOYMENT.md)：GAS 四檔案模組設計（`Main.gs` / `Security.gs` / `Templates.gs` / `Mailer.gs`）、Script Properties 清單、使用者建置專用 Gmail（2FA）與部署 Web App 操作清單（`NEEDS USER ACTION`）、Render Staging API 郵件環境變數與 30 秒緊急止血程序。
+  5. [`docs/quality/CTK_EMAIL_01_TEST_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_TEST_REPORT.md)：涵蓋 `EM-01～EM-11` 共 11 類驗收測試矩陣（誠實標記 `NOT STARTED`）與 Phase 5 受控真實測試信安全規則。
+- **第一階段安全與限制遵守確認：** 未執行資料庫 Migration、未寄送真實郵件、未建立第二套資料庫、未修改 `main`／Production Supabase（`ypibmyfxfhsyfdwxprpi`）／正式站 `code-to-know-web`、零機密入版控。
