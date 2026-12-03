@@ -692,3 +692,18 @@
   - `scripts/database/bootstrap-supabase-staging.ps1`：預設 `DefaultPoolerHost` 為 `aws-1-ap-northeast-1.pooler.supabase.com`、清除貼上尾端換行並攔截空白密碼或字面佔位符。
   - `backend/scripts/verify-supabase-staging-db.ts`：於 `28P01` 認證失敗時明確輸出「TLS 已通過、密碼不符」之零機密指引。
 - **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響；未執行任何 `DROP`/`TRUNCATE`。
+
+### 27. 2026-12-03 Hosted Supabase 非超管 `ALTER ROLE` 權限修正與一鍵安全密碼重設流程 (STAGING-DB-VERIFY-03)
+
+- **任務代號：** CTK-CORE-01-STAGING-DB-VERIFY-03
+- **任務名稱：** 修正 Hosted Supabase 非超管 `NOSUPERUSER` 42501 錯誤、完成 PG17 非超管雙輪實測與 Staging 一鍵安全密碼重設流程
+- **WAVE：** STAGING-DB-RECOVERY
+- **治理狀態：** **PARTIAL（根因定位、SQL 修正、PG17 非超管雙輪實測、509 項測試、後端建置與 `-ResetRuntimePassword` 工具全數 PASS ／ 雲端 Staging 密碼互動輸入與 DB-01～DB-08 實機輸出待使用者於本機隱藏輸入密碼完成）**
+- **根因與修正：**
+  1. **根因：** Hosted Supabase `postgres` 為非超管角色（`rolsuper=f, rolcreaterole=t, rolbypassrls=t`），PostgreSQL 16/17 在 `ALTER ROLE` 中只要出現 `NOSUPERUSER` 關鍵字即會強制要求呼叫者具備 `SUPERUSER`，因而拋出 `42501: permission denied to alter role`。
+  2. **修正 `scripts/database/supabase_staging_least_privilege_rls.sql`：** 移除 `CREATE ROLE`/`ALTER ROLE` 中的 `NOSUPERUSER`，動態依呼叫者 `rolbypassrls` 附加 `NOBYPASSRLS`，並於區塊尾端加入強制最小權限斷言（確認 `migration_admin` 與 `app_runtime` 皆 `rolsuper=f, rolcreatedb=f, rolcreaterole=f, rolcanlogin=t, rolbypassrls=f`），並改用 `GRANT migration_admin TO current_user`。
+  3. **新增零機密 Staging 專用重設工具：** 新增 `backend/scripts/reset-staging-app-runtime-password.ts` 與 `bootstrap-supabase-staging.ps1 -ResetRuntimePassword` 參數，於嚴格 TLS（`rejectUnauthorized=true` + `prod-supabase-ca.crt`）下自動查核 `current_user`/`pg_roles`/`pg_auth_members`、以免 `NOSUPERUSER` 語法更新 `app_runtime` 密碼、清除 `postgres` 連線字串後立即執行 `verify:staging:db -- --schema-only`。
+- **實測結果：**
+  - 本機 PG17.11 模擬 Hosted Supabase 非超管 `sim_supa_postgres` 雙輪執行（Run 1 `CREATE ROLE` + Run 2 `ALTER ROLE` 輪換密碼）：`RUN_1_OK`、`RUN_2_IDEMPOTENT_ALTER_OK`、`36/36` 資料表啟用 RLS 且由 `migration_admin` 擁有、`app_runtime` 與 `migration_admin` 皆 `rolsuper=f, rolcreatedb=f, rolcreaterole=f, rolcanlogin=t, rolbypassrls=f`、`ROLLBACK` 零殘留。
+  - 後端離線測試：**38 套件 / 509 項測試 PASS**；後端 `tsc` Build **PASS**；PS1 語法 **PASS**。
+- **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。

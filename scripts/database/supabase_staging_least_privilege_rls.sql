@@ -26,44 +26,72 @@
 
 BEGIN;
 
--- 1. Create or update least-privilege roles (both NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS)
+-- 1. Create or update least-privilege roles compatible with Hosted Supabase non-SUPERUSER `postgres`
+--    PostgreSQL 16/17 rule: Non-superuser roles with CREATEROLE cannot pass `NOSUPERUSER` in
+--    `ALTER ROLE` (triggers 42501 even when target role already has rolsuper = false).
+--    Omitting `NOSUPERUSER` preserves `rolsuper = false` (non-superusers cannot grant SUPERUSER),
+--    and explicit post-assertions below enforce strict least-privilege invariants.
 --    Guard: Abort immediately if placeholder strings were not replaced in SQL Editor.
 DO $$
 DECLARE
   v_mig_pw TEXT := '<STRONG_MIGRATION_PASSWORD>';
   v_rt_pw  TEXT := '<STRONG_RUNTIME_PASSWORD>';
+  v_caller_bypassrls BOOLEAN;
+  v_bypass_clause TEXT;
+  v_bad_role RECORD;
 BEGIN
   IF v_mig_pw = '' OR v_mig_pw LIKE '<STRONG_%' OR v_rt_pw = '' OR v_rt_pw LIKE '<STRONG_%' THEN
     RAISE EXCEPTION 'Please replace <STRONG_MIGRATION_PASSWORD> and <STRONG_RUNTIME_PASSWORD> with strong passwords before executing.';
   END IF;
 
+  SELECT rolbypassrls INTO v_caller_bypassrls
+  FROM pg_roles
+  WHERE rolname = current_user;
+
+  v_bypass_clause := CASE WHEN COALESCE(v_caller_bypassrls, false) THEN ' NOBYPASSRLS' ELSE '' END;
+
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'migration_admin') THEN
     EXECUTE format(
-      'CREATE ROLE migration_admin WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      'CREATE ROLE migration_admin WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_mig_pw
     );
   ELSE
     EXECUTE format(
-      'ALTER ROLE migration_admin WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      'ALTER ROLE migration_admin WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_mig_pw
     );
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_runtime') THEN
     EXECUTE format(
-      'CREATE ROLE app_runtime WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      'CREATE ROLE app_runtime WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_rt_pw
     );
   ELSE
     EXECUTE format(
-      'ALTER ROLE app_runtime WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+      'ALTER ROLE app_runtime WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_rt_pw
     );
   END IF;
-END $$;
 
--- Allow postgres (Supabase admin role) to grant/transfer ownership cleanly
-GRANT migration_admin TO postgres;
+  -- Enforce strict least-privilege invariants (must NEVER have SUPERUSER, CREATEDB, CREATEROLE, or BYPASSRLS)
+  FOR v_bad_role IN
+    SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin, rolbypassrls
+    FROM pg_roles
+    WHERE rolname IN ('migration_admin', 'app_runtime')
+      AND (rolsuper OR rolcreatedb OR rolcreaterole OR NOT rolcanlogin OR rolbypassrls)
+  LOOP
+    RAISE EXCEPTION
+      'Least-privilege assertion failed for role % (super=%, createdb=%, createrole=%, login=%, bypassrls=%)',
+      v_bad_role.rolname, v_bad_role.rolsuper, v_bad_role.rolcreatedb,
+      v_bad_role.rolcreaterole, v_bad_role.rolcanlogin, v_bad_role.rolbypassrls;
+  END LOOP;
+
+  -- Allow executing admin role (e.g. Hosted Supabase `postgres`) to transfer object ownership cleanly
+  IF current_user <> 'migration_admin' THEN
+    EXECUTE format('GRANT migration_admin TO %I', current_user);
+  END IF;
+END $$;
 
 -- 2. Schema privileges
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;

@@ -307,7 +307,7 @@ main().catch((err) => {
       '[DIAGNOSTIC] TLS certificate chain & hostname verification SUCCEEDED, but PostgreSQL rejected the app_runtime password.'
     );
     console.error(
-      '[HINT] In Supabase Staging (code-to-know-staging) SQL Editor ONLY, run: ALTER ROLE app_runtime WITH LOGIN PASSWORD \'<NEW_STRONG_PASSWORD>\'; then re-run -VerifyOnly -SchemaOnly with the exact same password.'
+      '[HINT] Re-run with `-ResetRuntimePassword -VerifyOnly -SchemaOnly` to safely reset app_runtime password on Staging (no NOSUPERUSER clause), OR run in Staging SQL Editor: ALTER ROLE app_runtime WITH LOGIN PASSWORD \'<NEW_STRONG_PASSWORD>\' NOCREATEDB NOCREATEROLE NOBYPASSRLS;'
     );
   }
   process.exit(1);

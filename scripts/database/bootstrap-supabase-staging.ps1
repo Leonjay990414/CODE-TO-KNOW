@@ -17,6 +17,7 @@
 param(
   [switch]$SchemaOnly,
   [switch]$VerifyOnly,
+  [switch]$ResetRuntimePassword,
   [string]$ProjectRef = 'jgtmtlrckujfkcyoheqy',
   [string]$DefaultPoolerHost = 'aws-1-ap-northeast-1.pooler.supabase.com'
 )
@@ -79,9 +80,19 @@ if ($StagingWebOrigin -match 'code-to-know-web\.onrender\.com') {
 }
 
 $PostgresPassEnc = $null
-if (-not $VerifyOnly) {
-  $PostgresSec = Read-Host '4. Enter Supabase postgres password (hidden input, used ONLY for prisma migrate deploy)' -AsSecureString
-  $PostgresPassEnc = [Uri]::EscapeDataString((ConvertFrom-SecureStringPlain $PostgresSec))
+if ((-not $VerifyOnly) -or $ResetRuntimePassword) {
+  $pgPrompt = if ($ResetRuntimePassword) {
+    '4. Enter Supabase postgres password (hidden input, used ONLY to reset app_runtime password on Staging)'
+  } else {
+    '4. Enter Supabase postgres password (hidden input, used ONLY for prisma migrate deploy)'
+  }
+  $PostgresSec = Read-Host $pgPrompt -AsSecureString
+  $PostgresPlain = (ConvertFrom-SecureStringPlain $PostgresSec).TrimEnd("`r", "`n")
+  if ([string]::IsNullOrWhiteSpace($PostgresPlain)) {
+    throw 'Supabase postgres password cannot be empty.'
+  }
+  $PostgresPassEnc = [Uri]::EscapeDataString($PostgresPlain)
+  $PostgresPlain = $null
 }
 
 Push-Location $BackendDir
@@ -112,7 +123,12 @@ try {
     Read-Host '  Press ENTER once the SQL Editor returns COMMIT with 0 errors' | Out-Null
   }
 
-  $RuntimeSec = Read-Host '5. Enter app_runtime password set in SQL Editor (hidden input)' -AsSecureString
+  $rtPrompt = if ($ResetRuntimePassword) {
+    '5. Enter NEW strong app_runtime password (>=12 chars, hidden input)'
+  } else {
+    '5. Enter app_runtime password set in SQL Editor (hidden input)'
+  }
+  $RuntimeSec = Read-Host $rtPrompt -AsSecureString
   $RuntimePlain = (ConvertFrom-SecureStringPlain $RuntimeSec).TrimEnd("`r", "`n")
   if ([string]::IsNullOrWhiteSpace($RuntimePlain)) {
     throw 'app_runtime password cannot be empty.'
@@ -120,6 +136,21 @@ try {
   if ($RuntimePlain -eq '<STRONG_RUNTIME_PASSWORD>') {
     throw 'Literal placeholder <STRONG_RUNTIME_PASSWORD> was entered. Set a real strong password in Staging SQL Editor first.'
   }
+
+  if ($ResetRuntimePassword) {
+    Write-Host "`n[-ResetRuntimePassword] Updating app_runtime password on Staging ($StagingRef) via strict TLS..." -ForegroundColor Yellow
+    $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${StagingRef}:${PostgresPassEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full"
+    $env:NEW_APP_RUNTIME_PASSWORD = $RuntimePlain
+    try {
+      npx tsx scripts/reset-staging-app-runtime-password.ts
+      if ($LASTEXITCODE -ne 0) { throw 'reset-staging-app-runtime-password.ts failed' }
+    } finally {
+      Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+      Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
+      $PostgresPassEnc = $null
+    }
+  }
+
   $RuntimePassEnc = [Uri]::EscapeDataString($RuntimePlain)
   $RuntimePlain = $null
 
@@ -161,6 +192,7 @@ try {
 } finally {
   Pop-Location
   Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
+  Remove-Item Env:NEW_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:SESSION_SECRET -ErrorAction SilentlyContinue
   Remove-Item Env:PGSSLROOTCERT -ErrorAction SilentlyContinue
