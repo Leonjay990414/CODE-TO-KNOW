@@ -51,6 +51,20 @@ img, svg {
   outline-offset: var(--focus-ring-offset, 2px);
 }
 
+/* Global Spinner Utility (used by Lucide Loader2 / RefreshCw across modals & dashboards) */
+@keyframes ctk-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: ctk-spin 0.9s linear infinite;
+}
+
 /* Accessibility: Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -784,3 +784,22 @@
   4. **前端網站整合（`PASS` 建置與零洩漏掃描）：** 擴充 `frontend/src/services/api.ts`（`resendVerification`、`notificationsApi`、`adminEmailApi`）、升級 `NotificationCenterModal.tsx`（雲端清單、未讀同步、已讀／全部已讀、通知偏好設定、Email 驗證狀態與 60s 冷卻重送）與 `Navbar.tsx` 未讀數同步。
   5. **自動化驗證結果：** `prisma validate` & `prisma generate` Exit `0`、後端 `tsc` Exit `0`、後端全量 **43 套件 / 539 項測試 100% PASS**（含 4 個新增 `CTK-EMAIL-01` 套件共 25 項，實跑 Node VM 驗證實際 `gas/*.gs`）、前端 `tsc && vite build` Exit `0`（2.43s）且 `frontend/dist` 零 GAS 機密洩漏。
   6. **雲端實時唯讀覆檢（2026-12-03 20:15）：** Staging API HTTP `404`、Staging Web HTTP `404`、Production Web HTTP `200`（未動）；Production Supabase（`ypibmyfxfhsyfdwxprpi`）與 `main`（`857ebc87`）零異動。
+
+### 33. 2026-12-03 全站完整檢查、修改、補強與多視口實測驗收 (WAVE CTK-FULLSITE-AUDIT)
+
+- **任務代號：** `CTK-FULLSITE-AUDIT`
+- **任務名稱：** 全站 27 頁／12 組 API 盤點、UI/UX／品牌／動態／無障礙補強、Render 啟動容錯加固與本機 Chrome 實測
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（本機盤點、6 項程式碼/UI 修正、雙端建置、43 套件 / 539 項測試與 28 組 Headless Chrome RWD 實測全數 `PASS` ／ 雲端 Render Staging API 啟動失敗排查、Staging Web SPA Rewrite、Staging Email Migration 套用與 GAS 部署 `NEEDS USER ACTION`）**
+- **已修正問題（6 項全部實測 PASS）：**
+  1. `ISS-AUDIT-01`（P1）：強化 `backend/src/config/env.ts`（`COOKIE_SAME_SITE`／`EMAIL_PROVIDER` 自動轉小寫與去空白、`CORS_ORIGIN`/`FRONTEND_URL` 去尾斜線、輸出零機密鍵名診斷），實測 `node dist/server.js` 穩定啟動。
+  2. `ISS-AUDIT-02`（P1）：補齊 `frontend` `/verify-email?token=…` 與 `/reset-password?token=…`（含 `#` 雜湊雙相容與 `hashchange` 監聽、落地即清除網址 Token、`authApi.verifyEmail()`、品牌驗證結果彈窗），Headless Chrome 實測通過。
+  3. `ISS-AUDIT-03`（P2）：於 `frontend/src/styles/base.css` 補齊全站 22 處遺漏之 `.animate-spin`（遵守 `prefers-reduced-motion`）。
+  4. `ISS-AUDIT-04`（P2）：將 `NotificationCenterModal.tsx` 全面對齊 `tokens.css` 品牌色票（`#26343D`、`#7C663D`、`#5A7D6C`、`#FAF8F2`、`#EBE5D8`）。
+  5. `ISS-AUDIT-05`（P2）：移除 `AuthContext.register()` 重複呼叫 `authApi.login()` 之冗餘請求。
+  6. `ISS-AUDIT-06`（P2）：為 `frontend/src/services/api.ts` 加入 45 秒 `AbortController` 逾時防護。
+- **雲端實時觀測（2026-12-03 20:50）：**
+  - Staging Web（`code-to-know-staging-web.onrender.com`）：首頁 HTTP `200`（`VITE_API_URL` 正確指向 Staging API、零 GAS 洩漏），但 `/verify-email` HTTP `404`（缺 SPA Rewrite）。
+  - Staging API（`code-to-know-staging-api.onrender.com/api/health`）：65 秒逾時（`NEEDS USER ACTION` 查看 Render Runtime Logs 並補齊 8 項環境變數）。
+  - Production Web（`code-to-know-web.onrender.com`）：HTTP `200` 正常運作、`main` `857ebc87` 與 Production Supabase `ypibmyfxfhsyfdwxprpi` 零異動。
+- **交付報告：** [`docs/quality/CTK_FULLSITE_AUDIT_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_FULLSITE_AUDIT_REPORT.md)。

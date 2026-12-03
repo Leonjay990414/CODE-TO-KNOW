@@ -73,14 +73,30 @@ function getDeliveryStatusBadge(status: ServerNotificationItem['status']): {
 } {
   switch (status) {
     case 'SENT_TO_GAS':
-      return { label: '已送交郵件閘道', bg: '#ECFDF5', color: '#047857' };
+      return {
+        label: '已送交郵件閘道',
+        bg: 'var(--color-brand-sage-light, #EBF2EE)',
+        color: 'var(--color-brand-sage, #5A7D6C)',
+      };
     case 'SUPPRESSED':
-      return { label: '依偏好靜音', bg: '#F1F5F9', color: '#475569' };
+      return {
+        label: '依偏好靜音',
+        bg: 'var(--color-brand-oat, #EBE5D8)',
+        color: 'var(--color-brand-deep-slate, #526B7B)',
+      };
     case 'FAILED':
     case 'DEAD_LETTER':
-      return { label: '派送未完成', bg: '#FEF2F2', color: '#B91C1C' };
+      return {
+        label: '派送未完成',
+        bg: 'var(--status-error-bg, #F8EFEF)',
+        color: 'var(--status-error, #A24B46)',
+      };
     default:
-      return { label: '佇列處理中', bg: '#FEF9C3', color: '#854D0E' };
+      return {
+        label: '佇列處理中',
+        bg: 'var(--status-warning-bg, #FAF5EB)',
+        color: 'var(--color-brand-gold-text, #7C663D)',
+      };
   }
 }
 
@@ -342,7 +358,7 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
       case 'SECURITY_ALERT':
         return <ShieldCheck size={16} color="#526B7B" />;
       case 'TEACHER_REVIEW':
-        return <GraduationCap size={16} color="#92754A" />;
+        return <GraduationCap size={16} color="var(--color-brand-gold-text, #7C663D)" />;
       case 'SYSTEM_ANNOUNCEMENT':
         return <Megaphone size={16} color="#526B7B" />;
       default:
@@ -362,7 +378,7 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
         position: 'fixed',
         inset: 0,
         zIndex: 1100,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+        backgroundColor: 'rgba(38, 52, 61, 0.48)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
@@ -377,10 +393,10 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
           width: '100%',
           maxWidth: '640px',
           maxHeight: '88vh',
-          backgroundColor: '#FFFFFF',
+          backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
           borderRadius: '16px',
-          border: '1px solid #D9D2C4',
-          boxShadow: '0 24px 64px rgba(15, 23, 42, 0.18)',
+          border: '1px solid var(--color-brand-sand, #D9D2C4)',
+          boxShadow: 'var(--shadow-xl)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -418,11 +434,11 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
             <div style={{ minWidth: 0 }}>
               <h2
                 id="ctk-notification-modal-title"
-                style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#1E293B' }}
+                style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--color-brand-charcoal, #26343D)' }}
               >
                 通知中心與郵件偏好
               </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>
+              <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted, #6C7F8C)' }}>
                 {unreadCount > 0 ? `您有 ${unreadCount} 則未讀通知` : '目前沒有未讀通知'}
               </p>
             </div>
@@ -455,8 +471,10 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
           <div
             style={{
               padding: '12px 20px',
-              backgroundColor: isEmailVerified ? '#F0FDF4' : '#FFFBEB',
-              borderBottom: '1px solid #E2E8F0',
+              backgroundColor: isEmailVerified
+                ? 'var(--color-brand-sage-light, #EBF2EE)'
+                : 'var(--status-warning-bg, #FAF5EB)',
+              borderBottom: '1px solid var(--color-brand-ice-slate, #D9E2EA)',
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
@@ -466,15 +484,17 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: '1 1 220px' }}>
               {isEmailVerified ? (
-                <ShieldCheck size={16} color="#15803D" style={{ flexShrink: 0 }} />
+                <ShieldCheck size={16} color="var(--color-brand-sage, #5A7D6C)" style={{ flexShrink: 0 }} />
               ) : (
-                <ShieldAlert size={16} color="#B45309" style={{ flexShrink: 0 }} />
+                <ShieldAlert size={16} color="var(--color-brand-gold-text, #7C663D)" style={{ flexShrink: 0 }} />
               )}
               <span
                 style={{
                   fontSize: '13px',
-                  color: isEmailVerified ? '#166534' : '#92400E',
-                  fontWeight: 500,
+                  color: isEmailVerified
+                    ? 'var(--color-brand-sage, #5A7D6C)'
+                    : 'var(--color-brand-gold-text, #7C663D)',
+                  fontWeight: 600,
                 }}
               >
                 {isEmailVerified

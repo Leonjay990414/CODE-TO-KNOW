@@ -21,6 +21,7 @@ import { AuthLoadingView } from './AuthLoadingView';
 interface AuthModalProps {
   isOpen: boolean;
   mode: AuthModalMode;
+  initialResetToken?: string;
   onClose: () => void;
   onSuccess?: (user: User) => void;
 }
@@ -28,6 +29,7 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   mode: initialMode,
+  initialResetToken,
   onClose,
   onSuccess,
 }) => {
@@ -62,6 +64,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setCurrentMode(initialMode);
+      if (initialMode === 'reset-password' && initialResetToken) {
+        setResetToken(initialResetToken);
+      }
       setErrorMessage(null);
       setSuccessMessage(null);
       setShowPassword(false);
@@ -76,7 +81,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         timerRef.current = null;
       }
     }
-  }, [initialMode, isOpen]);
+  }, [initialMode, initialResetToken, isOpen]);
 
   // Clean up timers on component unmount
   useEffect(() => {

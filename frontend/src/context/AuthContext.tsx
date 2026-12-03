@@ -120,13 +120,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const register = async (data: { email: string; password: string; displayName: string }) => {
     const res = await authApi.register(data);
     if (res.success && res.data?.user) {
-      // Automatic login after successful registration
-      const loginRes = await authApi.login({ email: data.email, password: data.password });
-      if (loginRes.success && loginRes.data?.user) {
-        setUser(loginRes.data.user);
-        setAuthStatus('authenticated');
-        setAuthError(null);
-      }
+      // Backend POST /api/auth/register atomically establishes Session & CSRF cookies
+      setUser(res.data.user);
+      setAuthStatus('authenticated');
+      setAuthError(null);
       return { success: true };
     }
     return { success: false, error: res.error?.message || '註冊失敗，請稍後再試' };

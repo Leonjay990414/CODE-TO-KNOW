@@ -194,22 +194,31 @@ async function request<T = unknown>(
       }
     }
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 45_000) : null;
+
     let response: Response;
     try {
       response = await fetch(url, {
         ...options,
         headers,
         credentials: 'include', // Transmit session cookie
+        signal: options.signal ?? controller?.signal,
       });
     } catch (networkError) {
+      const isTimeout = networkError instanceof Error && networkError.name === 'AbortError';
       return {
         success: false,
         error: {
-          code: 'NETWORK_ERROR',
-          message: '無法連線至伺服器，請檢查網路連線或後端服務狀態',
+          code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+          message: isTimeout
+            ? '伺服器回應逾時（雲端服務可能正在冷啟動中），請稍候幾秒後再試'
+            : '無法連線至伺服器，請檢查網路連線或後端服務狀態',
           details: networkError,
         },
       };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
 
     const contentType = response.headers.get('content-type') || '';
@@ -432,6 +441,20 @@ export const authApi = {
       '/auth/resend-verification',
       { method: 'POST' }
     );
+  },
+
+  verifyEmail: async (token: string) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        message: '【展示模式模擬】電子郵件驗證模擬成功。',
+      };
+    }
+
+    return request<{ message: string }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
   },
 
   updateProfile: async (data: {

@@ -115,7 +115,7 @@ export class AuthService {
         expiresMinutes: 1440,
       },
       ephemeralVariables: {
-        actionPath: `/verify-email?token=${encodeURIComponent(rawVerificationToken)}`,
+        actionPath: `/#verify-email?token=${encodeURIComponent(rawVerificationToken)}`,
       },
       referenceType: 'USER_REGISTER',
       referenceId: user.id,
@@ -435,7 +435,7 @@ export class AuthService {
         expiresMinutes: 1440,
       },
       ephemeralVariables: {
-        actionPath: `/verify-email?token=${encodeURIComponent(rawToken)}`,
+        actionPath: `/#verify-email?token=${encodeURIComponent(rawToken)}`,
       },
       referenceType: 'EMAIL_VERIFICATION_RESEND',
       referenceId: user.id,
@@ -502,7 +502,7 @@ export class AuthService {
         expiresMinutes: 60,
       },
       ephemeralVariables: {
-        actionPath: `/reset-password?token=${encodeURIComponent(rawToken)}`,
+        actionPath: `/#reset-password?token=${encodeURIComponent(rawToken)}`,
       },
       referenceType: 'PASSWORD_RESET',
       referenceId: user.id,

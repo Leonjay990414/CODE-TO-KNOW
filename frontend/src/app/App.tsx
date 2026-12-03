@@ -1,4 +1,4 @@
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { NavigationProvider, useNavigation } from '../context/NavigationContext';
 import { HomePage } from '../pages/public/HomePage';
@@ -8,6 +8,7 @@ import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/Protec
 import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { authApi } from '../services/api';
 
 // ============================================================================
 // Dynamic Route Code-Splitting with Resilient Single-Retry Chunk Loading
@@ -339,6 +340,88 @@ export const AppContent: React.FC = () => {
   const { route, navigate } = useNavigation();
   const { authModalOpen, authModalMode, openAuth, closeAuth, refreshUser } = useAuth();
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [initialResetToken, setInitialResetToken] = useState<string | undefined>(undefined);
+  const [emailVerifyModal, setEmailVerifyModal] = useState<{
+    open: boolean;
+    status: 'verifying' | 'success' | 'error';
+    message: string;
+  }>({ open: false, status: 'verifying', message: '' });
+
+  // Handle /verify-email?token=... or /#verify-email?token=... and /reset-password?token=... or /#reset-password?token=...
+  useEffect(() => {
+    const parseAuthLinkAction = (): { kind: 'verify-email' | 'reset-password'; token: string } | null => {
+      const path = window.location.pathname.replace(/\/+$/, '');
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashRaw = window.location.hash.replace(/^#\/?/, '');
+      const [hashPath, hashQuery = ''] = hashRaw.split('?');
+      const hashParams = new URLSearchParams(hashQuery);
+
+      if (path === '/verify-email' || hashPath === 'verify-email') {
+        const token = (searchParams.get('token') || hashParams.get('token') || '').trim();
+        if (token) return { kind: 'verify-email', token };
+      }
+      if (path === '/reset-password' || hashPath === 'reset-password') {
+        const token = (searchParams.get('token') || hashParams.get('token') || '').trim();
+        if (token) return { kind: 'reset-password', token };
+      }
+      return null;
+    };
+
+    const handleAuthLinkLanding = () => {
+      const action = parseAuthLinkAction();
+      if (!action) return;
+
+      // Immediately strip sensitive one-time token from URL bar & browser history
+      try {
+        window.history.replaceState(null, '', '/#hero');
+      } catch {
+        // ignore history errors
+      }
+
+      if (action.kind === 'reset-password') {
+        setInitialResetToken(action.token);
+        openAuth('reset-password');
+        return;
+      }
+
+      // verify-email flow
+      setEmailVerifyModal({
+        open: true,
+        status: 'verifying',
+        message: '正在驗證您的電子郵件地址，請稍候...',
+      });
+
+      authApi
+        .verifyEmail(action.token)
+        .then((res) => {
+          if (res.success) {
+            setEmailVerifyModal({
+              open: true,
+              status: 'success',
+              message: res.message || '電子郵件驗證成功！您現在可完整使用帳號與通知服務。',
+            });
+            refreshUser();
+          } else {
+            setEmailVerifyModal({
+              open: true,
+              status: 'error',
+              message: res.error?.message || '驗證連結無效或已逾期，請登入後於通知中心重新寄送驗證信。',
+            });
+          }
+        })
+        .catch(() => {
+          setEmailVerifyModal({
+            open: true,
+            status: 'error',
+            message: '驗證過程中發生網路錯誤，請稍後再試。',
+          });
+        });
+    };
+
+    handleAuthLinkLanding();
+    window.addEventListener('hashchange', handleAuthLinkLanding);
+    return () => window.removeEventListener('hashchange', handleAuthLinkLanding);
+  }, []);
 
   // Sync dynamic SEO title and meta description
   useRouteSeo(route.page);
@@ -548,8 +631,13 @@ export const AppContent: React.FC = () => {
       <AuthModal
         isOpen={authModalOpen}
         mode={authModalMode}
-        onClose={closeAuth}
+        initialResetToken={initialResetToken}
+        onClose={() => {
+          setInitialResetToken(undefined);
+          closeAuth();
+        }}
         onSuccess={() => {
+          setInitialResetToken(undefined);
           refreshUser();
           try {
             const intended = sessionStorage.getItem(INTENDED_ROUTE_STORAGE_KEY);
@@ -562,6 +650,78 @@ export const AppContent: React.FC = () => {
           }
         }}
       />
+
+      {/* Global Email Verification Landing Result Modal */}
+      {emailVerifyModal.open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ctk-email-verify-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1200,
+            backgroundColor: 'rgba(38, 52, 61, 0.5)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+              border: '1px solid var(--color-brand-sand, #D9D2C4)',
+              borderRadius: '16px',
+              padding: '28px 24px',
+              boxShadow: 'var(--shadow-xl)',
+              textAlign: 'center',
+            }}
+          >
+            <h2
+              id="ctk-email-verify-title"
+              style={{
+                margin: '0 0 10px',
+                fontSize: '18px',
+                fontWeight: 700,
+                color: 'var(--color-brand-charcoal, #26343D)',
+              }}
+            >
+              {emailVerifyModal.status === 'verifying'
+                ? '正在驗證電子郵件'
+                : emailVerifyModal.status === 'success'
+                  ? '電子郵件驗證成功'
+                  : '電子郵件驗證未完成'}
+            </h2>
+            <p
+              style={{
+                margin: '0 0 20px',
+                fontSize: '14px',
+                lineHeight: 1.65,
+                color:
+                  emailVerifyModal.status === 'error'
+                    ? 'var(--status-error, #A24B46)'
+                    : emailVerifyModal.status === 'success'
+                      ? 'var(--color-brand-sage, #5A7D6C)'
+                      : 'var(--text-secondary, #526B7B)',
+              }}
+            >
+              {emailVerifyModal.message}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={emailVerifyModal.status === 'verifying'}
+              onClick={() => setEmailVerifyModal((prev) => ({ ...prev, open: false }))}
+            >
+              我知道了
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Global Teacher Accreditation Modal */}
       <TeacherApplyModal

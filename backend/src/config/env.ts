@@ -3,58 +3,94 @@ import { z } from 'zod';
 
 dotenv.config();
 
+const trimmedString = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim() : v),
+  z.string()
+);
+
+const optionalTrimmedString = z.preprocess(
+  (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+  z.string().optional()
+);
+
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  NODE_ENV: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.enum(['development', 'production', 'test']).default('development')
+  ),
 
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 
-  DATABASE_URL: z.string().min(1).default(
-    'postgresql://codetoknow:codetoknow_secret@127.0.0.1:5432/code_to_know?schema=public'
+  DATABASE_URL: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim() : v),
+    z
+      .string()
+      .min(1)
+      .default('postgresql://codetoknow:codetoknow_secret@127.0.0.1:5432/code_to_know?schema=public')
   ),
 
-  SESSION_SECRET: z.string().min(16).default(
-    'dev-insecure-session-secret-must-be-changed-in-production-min32'
+  SESSION_SECRET: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim() : v),
+    z
+      .string()
+      .min(16)
+      .default('dev-insecure-session-secret-must-be-changed-in-production-min32')
   ),
 
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(14).default(12),
 
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CORS_ORIGIN: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().replace(/\/+$/, '') : v),
+    z.string().default('http://localhost:3000')
+  ),
 
-  FRONTEND_URL: z.string().default('http://localhost:3000'),
+  FRONTEND_URL: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().replace(/\/+$/, '') : v),
+    z.string().default('http://localhost:3000')
+  ),
 
-  COOKIE_DOMAIN: z.string().optional(),
+  COOKIE_DOMAIN: optionalTrimmedString,
 
-  COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
+  COOKIE_SAME_SITE: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.enum(['lax', 'none', 'strict']).default('lax')
+  ),
 
-  EMAIL_FROM: z.string().email().default('noreply@codetoknow.edu'),
+  EMAIL_FROM: trimmedString.pipe(z.string().email()).default('noreply@codetoknow.edu'),
 
-  EMAIL_PROVIDER: z.enum(['disabled', 'console', 'mock', 'gas']).optional(),
+  EMAIL_PROVIDER: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
+    z.enum(['disabled', 'console', 'mock', 'gas']).optional()
+  ),
 
-  GAS_WEBHOOK_URL: z.string().trim().optional(),
+  GAS_WEBHOOK_URL: optionalTrimmedString,
 
-  GAS_HMAC_SECRET: z.string().trim().optional(),
+  GAS_HMAC_SECRET: optionalTrimmedString,
 
   GAS_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
 
-  EMAIL_APP_BASE_URL: z.string().trim().optional(),
+  EMAIL_APP_BASE_URL: optionalTrimmedString,
 
   EMAIL_DAILY_SOFT_LIMIT: z.coerce.number().int().min(1).max(1500).default(85),
 
   EMAIL_MANDATORY_RESERVE: z.coerce.number().int().min(1).max(500).default(15),
 
-  EMAIL_TEST_RECIPIENT_ALLOWLIST: z.string().trim().optional(),
+  EMAIL_TEST_RECIPIENT_ALLOWLIST: optionalTrimmedString,
 
-  SUPABASE_CA_CERT_PATH: z.string().optional(),
+  SUPABASE_CA_CERT_PATH: optionalTrimmedString,
 
-  STAGING_SUPABASE_PROJECT_REF: z.string().trim().optional(),
+  STAGING_SUPABASE_PROJECT_REF: optionalTrimmedString,
 
-  STAGING_SUPABASE_POOLER_HOST: z.string().trim().optional(),
+  STAGING_SUPABASE_POOLER_HOST: optionalTrimmedString,
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Invalid environment variables:', parsed.error.format());
+  const invalidKeys = Object.keys(parsed.error.flatten().fieldErrors);
+  console.error(
+    `[STARTUP CONFIG ERROR] Invalid environment variable format for keys: ${invalidKeys.join(', ') || 'unknown'}`
+  );
   process.exit(1);
 }
 
