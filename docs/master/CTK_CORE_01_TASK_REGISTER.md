@@ -724,3 +724,18 @@
 - **驗證結果：**
   - 新增 `backend/tests/staging-db-verify-handoff.test.ts`（5/5 PASS），全後端離線測試 **39 套件 / 514 項測試 PASS**；後端 `tsc` Build **PASS**；`bootstrap-supabase-staging.ps1` 語法 **PASS**。
 - **Production 保護確認：** Production Ref `ypibmyfxfhsyfdwxprpi` 與 `main` 完全未受影響。
+
+### 29. 2026-12-03 Staging 雲端資料庫 8/8 PASS 後之 Render 部署準備、Seed 計畫與整合測試計畫 (STAGING-01)
+
+- **任務代號：** CTK-CORE-01-STAGING-01
+- **任務名稱：** Staging 雲端資料庫驗收完成後的部署準備與整合測試計畫
+- **WAVE：** STAGING-DEPLOYMENT
+- **BATCH：** STAGING-01
+- **前置實證更新：** Supabase Staging（`code-to-know-staging` / `jgtmtlrckujfkcyoheqy`）`DB-01～DB-08` **8/8 PASS**、Schema／RLS／AuditLog **PASS**、STAGING-DB-VERIFY-04 **PASS**。
+- **治理狀態：** **PASS（部署準備、設定審查、無秘密環境變數清單、Seed 計畫與整合測試計畫完成；實際 Seed 匯入與 Render Dashboard 建置標記 `NEEDS USER ACTION`，未擅自執行）**
+- **本次查核成果：**
+  1. 實機模擬 Render Build 條件（`NODE_ENV=production`、無 `DIRECT_URL`/`MIGRATION_DATABASE_URL`）執行 `npx prisma generate` 回傳 `Exit Code 0`（311ms），確認 Render Web Service 不須且不應設定 Migration 憑證。
+  2. 核對後端 `env.ts`/`database.ts`/`db-validation.ts`（AUTH-03 Production Ref 阻斷 + TLS-001 `stripSslQueryParamsForPg()` + `rejectUnauthorized=true`）與前端 `api.ts`/`AuthContext.tsx`/`AuthModal.tsx`（`VITE_DEMO_MODE=false` 反模擬登入防護）。
+  3. 核對 `git ls-files` 與 `.gitignore` 確認零密碼／`.env`／私鑰納入版控。
+  4. 產出完整交付報告：[`docs/quality/STAGING_01_DEPLOYMENT_READINESS_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/STAGING_01_DEPLOYMENT_READINESS_REPORT.md)（含 Render 兩項服務無秘密環境變數清單、連線架構圖、Seed／題庫匯入計畫與兩層整合測試計畫）。
+- **Production 保護確認：** Production Supabase（`ypibmyfxfhsyfdwxprpi`）、`main` 分支與正式站 `code-to-know-web` 完全未動；未執行任何 Seed 或資料寫入。

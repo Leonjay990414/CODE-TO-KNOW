@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :---: | :---: |
 | **正式前端（保留不動）** | `code-to-know-web` | `https://code-to-know-web.onrender.com` | `main` / Free | **LIVE（未更動）** |
 | **正式資料庫（封存禁止連線）** | `code-to-know-prod` | Ref: `ypibmyfxfhsyfdwxprpi` | Supabase Free | **ISOLATED（AUTH-03 零接觸）** |
-| **Staging 資料庫** | `code-to-know-staging` | Ref: `jgtmtlrckujfkcyoheqy`（URL: `https://jgtmtlrckujfkcyoheqy.supabase.co`；Direct Host `db.jgtmtlrckujfkcyoheqy.supabase.co` 為 IPv6-only，須使用 Session Pooler Port 5432） | Supabase Free（\$0/月） | **CREATED — AWAITING INITIALIZATION (`NEEDS USER ACTION`)** |
+| **Staging 資料庫** | `code-to-know-staging` | Ref: `jgtmtlrckujfkcyoheqy`（Session Pooler: `aws-1-ap-northeast-1.pooler.supabase.com:5432`） | Supabase Free（\$0/月） | **LIVE & DB-01～DB-08 8/8 PASS（Seed 待核准）** |
 | **Staging 後端 API** | `code-to-know-staging-api` | `https://code-to-know-staging-api.onrender.com` | `develop` / Render Free（\$0/月） | **NOT CREATED (`NEEDS USER ACTION`)** |
 | **Staging 前端網站** | `code-to-know-staging-web` | `https://code-to-know-staging-web.onrender.com` | `develop` / Render Free（\$0/月） | **NOT CREATED (`NEEDS USER ACTION`)** |
 
