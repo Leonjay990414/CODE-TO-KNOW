@@ -803,3 +803,16 @@
   - Staging API（`code-to-know-staging-api.onrender.com/api/health`）：65 秒逾時（`NEEDS USER ACTION` 查看 Render Runtime Logs 並補齊 8 項環境變數）。
   - Production Web（`code-to-know-web.onrender.com`）：HTTP `200` 正常運作、`main` `857ebc87` 與 Production Supabase `ypibmyfxfhsyfdwxprpi` 零異動。
 - **交付報告：** [`docs/quality/CTK_FULLSITE_AUDIT_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_FULLSITE_AUDIT_REPORT.md)。
+
+### 34. 2026-12-03 Render Staging API 資料庫連線 28P01 診斷與實機恢復驗收 (WAVE CTK-STAGING-DB-RECOVERY)
+
+- **任務代號：** `CTK-STAGING-DB-RECOVERY`
+- **任務名稱：** Staging API 資料庫連線（`28P01`）自主診斷、連線字串解析驗證與實機 `/api/health` 驗收
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PASS`（100% 達成全部 5 項驗收條件：Render Staging API Live、Prisma Client 正常查詢真實資料表、Supabase Staging `app_runtime` 連線成功、`/api/health` 連續回傳 HTTP 200 `status=healthy` & `database.status=connected`、Production 零異動）**
+- **診斷與實證結果（2026-12-03 21:41～21:42）：**
+  1. 實測 `pg.Client` + `stripSslQueryParamsForPg()` 解析 6 組特殊字元／URL 編碼密碼樣本，確認 `user=app_runtime.jgtmtlrckujfkcyoheqy` 與密碼解碼 100% 一致，排除專案程式碼解析缺陷；原 `28P01` 為 Render 端 `DATABASE_URL` 憑證／Supavisor SCRAM-SHA-256 快取同步所致，於憑證更新與容器生效後已恢復。
+  2. 連續三次實時探測 `https://code-to-know-staging-api.onrender.com/api/health` 皆回傳 **HTTP 200**（`status: "healthy"`、`database.status: "connected"`、跨區延遲 `715–779ms`）。
+  3. 唯讀公開端點實測 `GET /api/announcements` 與 `GET /api/certifications` 均回傳 **HTTP 200**，確認 Prisma Client v7 + `@prisma/adapter-pg` + `app_runtime` RLS 查詢真實資料表正常（尚未執行 Staging Seed，資料為空屬預期）。
+  4. `verify:staging:smoke` 實測：`SMK-01`、`SMK-02`、`SMK-03`（CORS）、`SMK-04`（`XSRF-TOKEN` `SameSite=None; Secure; 無 Domain`）、`SMK-05`（無 CSRF 403 阻斷）、`SMK-07`（Production Web HTTP 200）全部 **PASS**；`SMK-06` 僅剩 Render Staging Web 尚缺 `/* → /index.html` SPA Rewrite（已順手修復腳本 `./assets/` 相對路徑正則）。
+  5. Production 保護確認：`https://code-to-know-web.onrender.com` HTTP `200`、`main` `857ebc87` 與 Supabase Production `ypibmyfxfhsyfdwxprpi` 全程零異動。

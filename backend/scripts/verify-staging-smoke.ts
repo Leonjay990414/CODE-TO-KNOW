@@ -185,12 +185,12 @@ async function main() {
   const webSpaRes = await fetch(`${webOrigin}/certifications`, { method: 'GET' });
   const webSpaHtml = await webSpaRes.text();
 
-  const scriptMatch = webHomeHtml.match(/src="(\/assets\/index-[^"]+\.js)"/);
+  const scriptMatch = webHomeHtml.match(/src="(\.?\/assets\/index-[^"]+\.js)"/);
   let bundleHasStagingApi = false;
   let bundleLeakFree = true;
-  let bundleRef = scriptMatch?.[1] || 'NOT_FOUND';
-  if (scriptMatch?.[1]) {
-    const jsRes = await fetch(`${webOrigin}${scriptMatch[1]}`);
+  let bundleRef = scriptMatch?.[1] ? scriptMatch[1].replace(/^\.\//, '/') : 'NOT_FOUND';
+  if (bundleRef !== 'NOT_FOUND') {
+    const jsRes = await fetch(`${webOrigin}${bundleRef}`);
     const jsText = await jsRes.text();
     bundleHasStagingApi = jsText.includes(`${apiBase}/api`);
     bundleLeakFree =
