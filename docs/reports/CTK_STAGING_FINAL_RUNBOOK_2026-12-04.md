@@ -86,3 +86,19 @@
    - Render **`code-to-know-staging-api`** → **Environment** 新增 3 項 Storage 變數（`SUPABASE_STORAGE_URL`、`SUPABASE_STORAGE_SERVICE_KEY`、`TEACHER_DOCS_BUCKET`）。
    - 依 [`gas/README_GAS_DEPLOYMENT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/gas/README_GAS_DEPLOYMENT.md) 建立專用 Gmail（2FA）、貼上 `gas/`、設定 Script Properties、部署 Web App 並完成 Google OAuth，最後填入 Render Email 環境變數。
    - 最後執行 `npm --prefix backend run verify:staging:smoke` 複檢 **7/7 PASS**。
+
+---
+
+## 三、2026-12-04 20:40 Render Staging 部署收尾實測紀錄（BATCH 01）
+
+### 3.1 線上端點實測結果（唯讀零寫入）
+- **Staging API（`https://code-to-know-staging-api.onrender.com`）：Live（行為驗證 `PASS`／確切 Render 部署 SHA 與 Dashboard 欄位 `UNKNOWN`）**
+  - `GET /api/health` → **HTTP 200**（`status=healthy`、`database.status=connected`、`latencyMs=1100`）
+  - 唯讀路由探測：`/api/notifications/preferences` → `HTTP 401`、`/api/admin/teacher-applications/<uuid>` → `HTTP 401`、`/api/teachers/applications` → `HTTP 401`、`OPTIONS` `x-file-name` → `allowFileName=true`（實證已包含 CTK-EMAIL-01 與 BATCH 02 路由與 CORS；因本環境無 Render CLI／Dashboard 權限，確切 Render Deployed Commit SHA、Root Directory、Build/Start Command、Auto-Deploy 設定誠實標記為 **`UNKNOWN`**）。
+- **Staging Web（`https://code-to-know-staging-web.onrender.com`）：Live（行為驗證 `PASS`／確切 Render 部署 SHA 與 Dashboard 欄位 `UNKNOWN`）**
+  - `/` → **HTTP 200**（`hasRoot=True`）、`/certifications` → **HTTP 200**、`/verify-email` → **HTTP 200**、`/reset-password` → **HTTP 200**。
+  - 線上 Bundle：`./assets/index-B_4TYmWE.js`（實測內含 `resubmit`、`request-revision`、`purge-expired`、`https://code-to-know-staging-api.onrender.com/api`，且 `leakFree=True` 零機密外洩）。
+- **Staging Smoke Test（`verify:staging:smoke`，20:40:27）：7／7 PASS（0 FAIL）**。
+- **雲端資料庫 Migration #4/#5 與 DB-01～DB-09 狀態：`UNKNOWN`**（本機無 Staging 資料庫憑證，未直連雲端庫；待使用者確認或執行 `rollout-supabase-staging.ps1` 後回填）。
+- **Production 隔離確認（`PASS`）：** `main === origin/main === 857ebc8770b1dcce06ba9b6c550531642ce02918` 凍結未動；Production Web（`https://code-to-know-web.onrender.com`）HTTP 200 正常；Production Supabase（`ypibmyfxfhsyfdwxprpi`）全程零存取。
+

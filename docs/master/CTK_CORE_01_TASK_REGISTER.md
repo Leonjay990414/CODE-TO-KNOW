@@ -853,3 +853,15 @@
   2. **TASK 03 一鍵安全 Rollout 與 DB-09：** 新增 `scripts/database/rollout-supabase-staging.ps1`（備份閘門失敗即硬中止 → `prisma migrate deploy` #4/#5 → PG 17 `psql` 套用 Private Bucket SQL 與 `<KEEP_EXISTING>` 安全 RLS 同步 → `verify:staging:db`），升級 `verify-supabase-staging-db.ts` 新增 `DB-09`（43 表＋三表雙重 Append-Only），實測 `-DryRun` **PASS**。
   3. **TASK 04～06 核對與乾跑實證：** 升級 `verify-staging-smoke.ts`（`SMK-03` 驗證 `x-file-name` CORS、`SMK-06` 強化 Storage/GAS Secret 零洩漏檢查），2026-12-04 20:17 實測 **7/7 PASS**（含 `spa=200`）；Theory（605 題 / 2,420 選項）與 Practical（5 題組 / 71 步驟）Seed `--dry-run` 雙雙 **PASS（0 DB 寫入）**；GAS 6 檔與 26 項 Email 測試 **PASS**。
   4. **TASK 07 品質驗證與交付：** 新增 `backend/tests/staging-rollout-automation.test.ts`（4/4 PASS），全後端 **45 套件 / 553 項離線測試 100% PASS**、前後端 Build 0 錯誤、`dist` 52 檔零洩漏、產出最終手冊 [`docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md)；Production `main`（`857ebc87`）、Production Supabase（`ypibmyfxfhsyfdwxprpi`）與 Production Render（HTTP 200）全程凍結零異動。
+
+### 38. 2026-12-04 每日收尾｜GitHub `develop` 同步與 Render Staging API / Web 部署驗證 (WAVE CTK-DAILY-FINAL｜BATCH 01)
+
+- **任務代號：** `CTK-DAILY-FINAL-20261204-DEPLOY-CLOSE`
+- **任務名稱：** GitHub `develop` 完整盤點同步、Render Staging API / Web 線上驗證與 7/7 Smoke 最終收尾
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（GitHub `develop` 同步、前後端建置、45 套件 / 553 項離線測試、Staging Smoke 7/7、API/Web 線上行為驗證與 Production 凍結確認全數 `PASS` ／ Render Dashboard 確切部署 SHA 與建置設定、雲端 Staging Migration #4/#5 與 DB-01～DB-09 因無外部平台憑證誠實標記 `UNKNOWN`）**
+- **2026-12-04 20:40 實測紀錄：**
+  1. **Staging API Live 驗證：** `/api/health` HTTP 200（`healthy` / `connected` / `1100ms`），`/api/notifications/preferences`、`/api/admin/teacher-applications/<uuid>`、`/api/teachers/applications` 皆回傳 401（確認 BATCH 02 路由上線），CORS `x-file-name` 放行。
+  2. **Staging Web Live 驗證：** `/`、`/certifications`、`/verify-email`、`/reset-password` 全數 HTTP 200（`hasRoot=True`），線上 Bundle `./assets/index-B_4TYmWE.js` 實測包含 BATCH 02 端點、指向 Staging API 且零機密洩漏。
+  3. **Staging Smoke Test：** **7／7 PASS**（含 `SMK-03` `allowFileName=true` 與 `SMK-06` `spa=200`）。
+  4. **嚴格遵守停止條件：** 未執行 Staging Seed、未動 Render Storage Secret、未做 Gmail OAuth／GAS 部署、未觸碰 Production（`main` 維持 `857ebc87`、Production Web HTTP 200、Production Supabase 零存取）、未動 `新增 文字文件.txt`。
