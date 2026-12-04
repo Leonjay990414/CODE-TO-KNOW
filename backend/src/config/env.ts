@@ -189,6 +189,23 @@ if (config.NODE_ENV === 'production') {
       if (appBaseUrl.protocol !== 'https:') {
         throw new Error('EMAIL_APP_BASE_URL must use HTTPS in production.');
       }
+      if (
+        config.STAGING_SUPABASE_PROJECT_REF &&
+        appBaseUrl.hostname.toLowerCase() === 'code-to-know-web.onrender.com'
+      ) {
+        throw new Error(
+          'Staging EMAIL_APP_BASE_URL cannot point to the Production Web origin (AUTH-03).'
+        );
+      }
+    }
+
+    if (
+      config.STAGING_SUPABASE_PROJECT_REF &&
+      config.DATABASE_URL.toLowerCase().includes('ypibmyfxfhsyfdwxprpi')
+    ) {
+      throw new Error(
+        'Staging DATABASE_URL cannot target the Production Supabase project (AUTH-03).'
+      );
     }
 
     if (config.SUPABASE_STORAGE_URL) {

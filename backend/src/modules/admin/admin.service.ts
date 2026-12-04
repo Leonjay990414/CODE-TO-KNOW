@@ -258,7 +258,8 @@ export class AdminService {
     adminId: string,
     input: ReviewApplicationInput,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     const application = await prisma.teacherApplication.findUnique({
       where: { id: applicationId },
@@ -359,7 +360,7 @@ export class AdminService {
         await appendTeacherReviewLogSafely(tx, {
           applicationId,
           actorUserId: adminId,
-          actorRole: 'ADMIN',
+          actorRole,
           action: 'APPROVED',
           previousStatus: application.status,
           nextStatus: 'APPROVED',
@@ -452,7 +453,8 @@ export class AdminService {
     adminId: string,
     input: RequestRevisionInput,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     const application = await prisma.teacherApplication.findUnique({
       where: { id: applicationId },
@@ -511,7 +513,7 @@ export class AdminService {
       await appendTeacherReviewLogSafely(tx, {
         applicationId,
         actorUserId: adminId,
-        actorRole: 'ADMIN',
+        actorRole,
         action: 'REQUEST_REVISION',
         previousStatus: application.status,
         nextStatus: 'NEEDS_REVISION',
@@ -568,7 +570,8 @@ export class AdminService {
     adminId: string,
     input: RejectApplicationInput,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     const trimmedNote = (input.reviewNote || '').trim();
     if (trimmedNote.length < 10) {
@@ -645,7 +648,7 @@ export class AdminService {
         await appendTeacherReviewLogSafely(tx, {
           applicationId,
           actorUserId: adminId,
-          actorRole: 'ADMIN',
+          actorRole,
           action: 'REJECTED',
           previousStatus: application.status,
           nextStatus: 'REJECTED',
@@ -721,7 +724,12 @@ export class AdminService {
    * Purge expired verification documents for CLOSED cases ONLY (APPROVED / REJECTED, >= 30 days).
    * Strictly NEVER deletes documents belonging to PENDING, NEEDS_REVISION, or RESUBMITTED cases.
    */
-  async purgeExpiredTeacherDocuments(adminId: string, ipAddress?: string, userAgent?: string) {
+  async purgeExpiredTeacherDocuments(
+    adminId: string,
+    ipAddress?: string,
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
+  ) {
     const now = new Date();
     const candidates = await prisma.teacherVerificationDocument.findMany({
       where: {
@@ -763,7 +771,7 @@ export class AdminService {
       await appendTeacherReviewLogSafely(prisma, {
         applicationId: doc.applicationId,
         actorUserId: adminId,
-        actorRole: 'ADMIN',
+        actorRole,
         action: 'DOCUMENT_PURGED',
         previousStatus: doc.application.status,
         nextStatus: doc.application.status,
@@ -1040,7 +1048,8 @@ export class AdminService {
     targetUserId: string,
     input: UpdateUserRoleInput,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     const isAdminTierRole = input.role === 'ADMIN' || input.role === 'PLATFORM_ADMIN';
 
@@ -1152,7 +1161,7 @@ export class AdminService {
           await appendTeacherReviewLogSafely(tx, {
             applicationId: latestApp.id,
             actorUserId: adminId,
-            actorRole: 'ADMIN',
+            actorRole,
             action: 'ROLE_REVOKED',
             previousStatus: latestApp.status,
             nextStatus: latestApp.status,

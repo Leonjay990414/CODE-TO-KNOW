@@ -128,7 +128,7 @@
 | Prisma Schema 驗證 | `npx prisma validate` | **PASS** | Exit `0`（43 模型合法） |
 | Prisma Client 生成 | `npx prisma generate` | **PASS** | Exit `0`（v7.10.1，330ms） |
 | 後端 TypeScript Build | `npm --prefix backend run build` | **PASS** | Exit `0`（0 errors） |
-| 後端全量離線測試 | `npm --prefix backend run test:offline` | **PASS** | **44／44 測試套件、548／548 測試案例 100% 通過**（0 failed，4.52s；含新增 `teacher-verification-batch02.test.ts` 9/9 PASS） |
+| 後端全量離線測試 | `npm --prefix backend run test:offline` | **PASS** | **44／44 測試套件、549／549 測試案例 100% 通過**（0 failed，6.08s；含 BATCH 02 安全套件 9/9 與 Email 雙層白名單測試 7/7 PASS） |
 | 前端 TypeScript + Vite Build | `npm --prefix frontend run build` | **PASS** | Exit `0`（1682 modules，2.82s，0 errors） |
 | 前端 `dist` 零洩漏與副檔名白名單 | PowerShell 掃描 `frontend/dist` | **PASS** | `DIST_FILES=52`、`BAD_EXT=0`、`LEAKS=0` |
 | ESLint 檢查 | 檢查 `.eslintrc*` / `eslint.config.*` | **N/A（無設定檔）** | 本專案前後端尚未設置 ESLint 設定檔（已誠實記錄，由 `tsc` 嚴格型別編譯把關） |
@@ -137,18 +137,18 @@
 
 ---
 
-## 8. Staging Web / API 狀態（2026-12-04 18:22 實測）
+## 8. Staging Web / API 狀態（2026-12-04 19:08 實測）
 
 透過 `npm --prefix backend run verify:staging:smoke`（唯讀零資料庫寫入）實測結果：**6／7 PASS，1 FAIL（`NEEDS USER ACTION`）**
 
 | 項目 | 檢測目標 | 狀態 | 實測結果 |
 |---|---|:---:|---|
 | `SMK-01` | Production 隔離守衛 | **PASS** | HTTPS 且非正式站網址 |
-| `SMK-02` | Staging API `/api/health` 與 `app_runtime` DB 連線 | **PASS** | **HTTP 200**、`status=healthy`、`database.status=connected`（`latencyMs=2773`） |
+| `SMK-02` | Staging API `/api/health` 與 `app_runtime` DB 連線 | **PASS** | **HTTP 200**、`status=healthy`、`database.status=connected`（`latencyMs=2499`） |
 | `SMK-03` | CORS 精確白名單 | **PASS** | 允許 Staging Web、拒絕 Production Origin、`credentials=true` |
 | `SMK-04` | CSRF Cookie 屬性 | **PASS** | HTTP 200、`XSRF-TOKEN` 具 `SameSite=None; Secure` 且無 `Domain` |
 | `SMK-05` | 無 CSRF 標頭阻斷 | **PASS** | HTTP 403 `CSRF_VALIDATION_FAILED` |
-| `SMK-06` | Staging Web 首頁、SPA Rewrite 與 bundle 檢查 | **FAIL (`NEEDS USER ACTION`)** | `home=200`、`pointsToStagingApi=true`、`leakFree=true`，但 **`spa=404`**（`/verify-email`、`/reset-password` 直接訪問須設定 Render Static Site Rewrite） |
+| `SMK-06` | Staging Web 首頁、SPA Rewrite 與 bundle 檢查 | **FAIL (`NEEDS USER ACTION`)** | `home=200`、最新 bundle `/assets/index-B_4TYmWE.js`、`pointsToStagingApi=true`、`leakFree=true`，僅 **`spa=404`**（須於 Render Dashboard 新增 `/* → /index.html` Rewrite） |
 | `SMK-07` | 正式網站 `code-to-know-web` 零影響 | **PASS** | `https://code-to-know-web.onrender.com` → **HTTP 200** |
 
 ---
@@ -183,8 +183,8 @@
 3. **建立私有 Storage Bucket**：
    - 於 Supabase Staging **SQL Editor** 執行 [`scripts/database/supabase_staging_teacher_storage_bucket.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_teacher_storage_bucket.sql)。
    - 驗證 Storage 面板出現 **`teacher-verification-docs`** 且標示 **Private（非 Public）**。
-4. **更新 Least-Privilege RLS（含三表雙重 Append-Only）**：
-   - 於 Supabase Staging **SQL Editor** 重新執行 [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)。
+4. **更新 Least-Privilege RLS（含三表雙重 Append-Only，保留既有密碼不斷線）**：
+   - 於 Supabase Staging **SQL Editor** 貼上 [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql)，**將 `v_mig_pw` 與 `v_rt_pw` 兩者皆改為 `'<KEEP_EXISTING>'`** 後執行（確保不輪換既有 `app_runtime` 密碼、避免 Render API 斷線，同時完成全部 43 張表之權限、所有權、零 PostgREST 與三表雙重 Append-Only 同步）。
 
 ### C. Render Dashboard — Staging API 環境變數（啟用私有證明文件上傳）
 1. 開啟 Web Service **`code-to-know-staging-api`** → **Environment**，新增：
@@ -216,4 +216,33 @@
 
 - **Git `main` 分支：** 維持完全凍結於 `857ebc8770b1dcce06ba9b6c550531642ce02918`（未切換、未合併、未推送）。
 - **Production Supabase（`ypibmyfxfhsyfdwxprpi`）：** 全程零連線、零 Migration、零 Seed、零 Storage 異動，並於 `env.ts` 與 `teacher-document-storage.service.ts` 加入 AUTH-03 程式級阻斷防線。
-- **Production Render 正式網站（`code-to-know-web`）：** 2026-12-04 18:22 實測 **HTTP 200** 正常服務，完全未受本次 Staging 開發影響。
+- **Production Render 正式網站（`code-to-know-web`）：** 2026-12-04 19:08 實測 **HTTP 200** 正常服務，完全未受本次 Staging 開發影響。
+
+---
+
+## 13. 最終收尾階段（2026-12-04 19:12）三項安全檢查與 7 大最終目標驗收總表
+
+### 13.1 三項安全檢查修正與驗證結果
+
+1. **教師資格審核與私有文件安全強化（`PASS`）**：
+   - `backend/src/middleware/error-handler.ts`：補齊 `PayloadTooLargeError`（`entity.too.large`）處理，超限檔案（> 5 MB）回傳明確 **HTTP 413 `PAYLOAD_TOO_LARGE`**（不再誤落為 HTTP 500）。
+   - `backend/src/middleware/rate-limiter.ts` ＋ `teacher.routes.ts`：新增專屬上傳節流 `teacherDocumentUploadRateLimiter`（Production 10 次／15 分鐘）。
+   - `backend/src/modules/teachers/teacher.service.ts`：產生 Signed URL 前增設 `storageKey` 案件前綴與 `..` 路徑穿越雙重防禦。
+   - `backend/src/modules/admin/admin.service.ts` ＋ `admin.controller.ts`：不可竄改 `TeacherApplicationReviewLog.actorRole` 精確記錄 `PLATFORM_ADMIN`／`ADMIN`。
+   - `backend/src/config/env.ts`：補齊 Staging `DATABASE_URL` 與 `EMAIL_APP_BASE_URL` 之 AUTH-03 Production 目標阻斷。
+2. **Email 整合雙層白名單安全防護（`PASS`）**：
+   - `backend/src/services/persistent-email.service.ts`：於 `enqueueAndDispatch()` 加入後端層 `EMAIL_TEST_RECIPIENT_ALLOWLIST` 守門（與 GAS `CTK_TEST_RECIPIENT_ALLOWLIST` 形成雙重防護）；若設定測試白名單，非白名單收件人於送往 GAS 前即安全壓制為 `SUPPRESSED`（`RECIPIENT_NOT_IN_TEST_ALLOWLIST`）並寫入 Append-Only `EmailDeliveryLog`。
+3. **Supabase Staging Migration 後 RLS 重跑不斷線保護（`PASS`）**：
+   - `scripts/database/supabase_staging_least_privilege_rls.sql`：修正過期 `37` 表註解為全部 `43` 張表，並加入既有角色 **`'<KEEP_EXISTING>'`** 安全模式，重跑 RLS 同步時絕不意外覆寫線上 `app_runtime` 密碼（避免重演 `28P01`），同時強制驗證最低權限不變量與三表雙重 Append-Only。
+
+### 13.2 七大最終目標總狀態表
+
+| # | 最終目標 | 狀態 | 備註 |
+|:---:|---|:---:|---|
+| 1 | 教師審核功能完整 | **PASS（程式碼／測試）／ `NEEDS USER ACTION`（雲端套用）** | 五態狀態機、私有文件、時間軸、`PLATFORM_ADMIN`、前端抽屜與 413／節流強化全數通過 |
+| 2 | Email 整合安全 | **PASS（程式碼／測試）／ `NEEDS USER ACTION`（GAS 部署）** | HMAC-SHA256 v1、雙層 Allowlist、防重放與 26 項 Email 測試 PASS；待 GAS OAuth 部署 |
+| 3 | Supabase Migration 與 Storage 正常 | **`NEEDS USER ACTION`** | Migration #4/#5 SQL、Private Bucket SQL、安全 `<KEEP_EXISTING>` RLS SQL 皆已驗證就緒，待使用者於 Staging 備份後執行 |
+| 4 | Staging Smoke Test 7/7 PASS | **PARTIAL（6/7 PASS，`NEEDS USER ACTION`）** | 19:08 實測 API 200 `healthy`/`connected`、Web 最新版上線；僅 `SMK-06` 待 Render Dashboard 新增 `/* → /index.html` Rewrite |
+| 5 | 全量測試通過 | **PASS** | **44／44 套件・549／549 測試 100% PASS**；雙端 Build 0 錯誤；`dist` 52 檔零洩漏 |
+| 6 | GitHub `develop` 同步 | **PASS** | 已提交並推送至 `origin/develop`，驗證 `HEAD === origin/develop`，`main` 維持凍結 |
+| 7 | 成果報告完成 | **PASS** | 本報告與 `CTK_CORE_01_TASK_REGISTER.md`（第 36 筆）完整更新，停止擴充 |

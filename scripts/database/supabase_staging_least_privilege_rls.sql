@@ -5,23 +5,26 @@
 --   1. ZERO BYPASSRLS: `app_runtime` is created with `NOBYPASSRLS`, eliminating
 --      both superuser creation failures on Hosted Supabase and blanket RLS bypass risk.
 --   2. PostgREST Defense-in-Depth: Revokes ALL privileges on `public` tables from
---      `PUBLIC`, `anon`, and `authenticated`, AND enables RLS on all 37 business tables
---      with ZERO policies for `anon`/`authenticated`.
+--      `PUBLIC`, `anon`, and `authenticated`, AND enables RLS on all public business tables
+--      (currently 43 models) with ZERO policies for `anon`/`authenticated`.
 --   3. Scoped RLS Policies: Explicitly grants RLS policies ONLY `TO app_runtime`.
---   4. AuditLog Double Append-Only Enforcement:
+--   4. Triple Append-Only Enforcement (`AuditLog`, `EmailDeliveryLog`, `TeacherApplicationReviewLog`):
 --      - Layer 1 (Table ACL): REVOKE UPDATE, DELETE, TRUNCATE FROM app_runtime.
 --      - Layer 2 (RLS Policy): ONLY `FOR SELECT` and `FOR INSERT` policies exist on
---        "AuditLog" (ZERO UPDATE/DELETE policies).
+--        append-only audit tables (ZERO UPDATE/DELETE policies).
 --   5. Migration Ownership & Isolation: Transfers ownership of public business tables,
---      sequences, and custom Enum (`AnnouncementStatus`) to `migration_admin`, configures
+--      sequences, and custom Enums to `migration_admin`, configures
 --      `ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin`, and blocks `app_runtime`
 --      from `_prisma_migrations`.
 --
 -- EXECUTION INSTRUCTIONS:
 --   - Verify you are in the **code-to-know-staging** Supabase SQL Editor (NEVER prod!).
---   - Replace `<STRONG_MIGRATION_PASSWORD>` and `<STRONG_RUNTIME_PASSWORD>` locally
---     in the SQL Editor before running (NEVER commit passwords to Git).
---   - Run AFTER `npx prisma migrate deploy` has created all 37 tables.
+--   - First-time bootstrap: Replace `<STRONG_MIGRATION_PASSWORD>` and `<STRONG_RUNTIME_PASSWORD>`
+--     locally in the SQL Editor before running (NEVER commit passwords to Git).
+--   - Post-migration RLS re-sync (when `migration_admin` & `app_runtime` ALREADY exist and
+--     Render Staging API is live): Set BOTH variables to `'<KEEP_EXISTING>'` so existing live
+--     role passwords are NOT rotated, while ownership, revocations & RLS policies are synced!
+--   - Run AFTER `npx prisma migrate deploy` has created all public tables.
 -- =============================================================================
 
 BEGIN;
@@ -41,7 +44,7 @@ DECLARE
   v_bad_role RECORD;
 BEGIN
   IF v_mig_pw = '' OR v_mig_pw LIKE '<STRONG_%' OR v_rt_pw = '' OR v_rt_pw LIKE '<STRONG_%' THEN
-    RAISE EXCEPTION 'Please replace <STRONG_MIGRATION_PASSWORD> and <STRONG_RUNTIME_PASSWORD> with strong passwords before executing.';
+    RAISE EXCEPTION 'Please replace <STRONG_MIGRATION_PASSWORD> and <STRONG_RUNTIME_PASSWORD> with strong passwords (or <KEEP_EXISTING> for post-migration RLS re-sync) before executing.';
   END IF;
 
   SELECT rolbypassrls INTO v_caller_bypassrls
@@ -51,11 +54,14 @@ BEGIN
   v_bypass_clause := CASE WHEN COALESCE(v_caller_bypassrls, false) THEN ' NOBYPASSRLS' ELSE '' END;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'migration_admin') THEN
+    IF v_mig_pw = '<KEEP_EXISTING>' THEN
+      RAISE EXCEPTION 'Role migration_admin does not exist yet; provide a real strong password instead of <KEEP_EXISTING>.';
+    END IF;
     EXECUTE format(
       'CREATE ROLE migration_admin WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_mig_pw
     );
-  ELSE
+  ELSIF v_mig_pw <> '<KEEP_EXISTING>' THEN
     EXECUTE format(
       'ALTER ROLE migration_admin WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_mig_pw
@@ -63,11 +69,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_runtime') THEN
+    IF v_rt_pw = '<KEEP_EXISTING>' THEN
+      RAISE EXCEPTION 'Role app_runtime does not exist yet; provide a real strong password instead of <KEEP_EXISTING>.';
+    END IF;
     EXECUTE format(
       'CREATE ROLE app_runtime WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_rt_pw
     );
-  ELSE
+  ELSIF v_rt_pw <> '<KEEP_EXISTING>' THEN
     EXECUTE format(
       'ALTER ROLE app_runtime WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE' || v_bypass_clause,
       v_rt_pw

@@ -15,6 +15,10 @@ function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
   return fallback;
 }
 
+function resolveAdminActorRole(roles?: string[]): 'ADMIN' | 'PLATFORM_ADMIN' {
+  return roles?.includes('PLATFORM_ADMIN') ? 'PLATFORM_ADMIN' : 'ADMIN';
+}
+
 export class AdminController {
   async listTeacherApplications(req: Request, res: Response, next: NextFunction) {
     try {
@@ -61,7 +65,8 @@ export class AdminController {
         req.user!.id,
         req.body,
         req.ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({
@@ -84,7 +89,8 @@ export class AdminController {
         req.user!.id,
         req.body,
         req.ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({
@@ -107,7 +113,8 @@ export class AdminController {
         req.user!.id,
         req.body,
         req.ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({
@@ -149,7 +156,8 @@ export class AdminController {
       const result = await adminService.purgeExpiredTeacherDocuments(
         req.user!.id,
         req.ip,
-        req.headers['user-agent']
+        req.headers['user-agent'],
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({
@@ -231,7 +239,8 @@ export class AdminController {
         targetUserId,
         req.body,
         req.ip,
-        req.headers['user-agent'] as string | undefined
+        req.headers['user-agent'] as string | undefined,
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({

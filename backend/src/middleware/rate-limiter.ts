@@ -60,3 +60,18 @@ export const adminEmailTestRateLimiter = rateLimit({
   },
   skip: () => env.NODE_ENV === 'test',
 });
+
+export const teacherDocumentUploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'production' ? 10 : 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: '證明文件上傳次數過於頻繁，請於 15 分鐘後再試',
+    },
+  },
+  skip: () => env.NODE_ENV === 'test',
+});

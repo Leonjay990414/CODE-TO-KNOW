@@ -317,4 +317,41 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
     expect(res.attemptStatus).toBe('QUOTA_EXCEEDED');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('enforces backend EMAIL_TEST_RECIPIENT_ALLOWLIST defense-in-depth and suppresses non-allowlisted recipients before GAS dispatch', async () => {
+    const { env } = await import('../src/config/env.js');
+    const prevAllowlist = env.EMAIL_TEST_RECIPIENT_ALLOWLIST;
+    (env as { EMAIL_TEST_RECIPIENT_ALLOWLIST?: string }).EMAIL_TEST_RECIPIENT_ALLOWLIST =
+      'allowed.tester@example.com';
+
+    try {
+      const fetchMock = vi.fn();
+      const svc = new PersistentEmailService({
+        prisma: store.mockPrisma,
+        provider: new GasEmailProvider({
+          webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
+          hmacSecret: TEST_SECRET,
+          fetchImpl: fetchMock as any,
+        }),
+      });
+
+      const blockedRes = await svc.enqueueAndDispatch({
+        userId: 'user-outside',
+        recipientEmail: 'outside.user@example.com',
+        templateCode: 'TEACHER_REVIEW_RESULT',
+        persistedPayload: { displayName: '外部使用者', decisionLabel: '審核通過' },
+        dedupeKey: 'allowlist:blocked:1',
+      });
+
+      expect(blockedRes.status).toBe('SUPPRESSED');
+      expect(blockedRes.suppressedReason).toBe('RECIPIENT_NOT_IN_TEST_ALLOWLIST');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(store.deliveryLogs[store.deliveryLogs.length - 1].errorCode).toBe(
+        'RECIPIENT_NOT_IN_TEST_ALLOWLIST'
+      );
+    } finally {
+      (env as { EMAIL_TEST_RECIPIENT_ALLOWLIST?: string }).EMAIL_TEST_RECIPIENT_ALLOWLIST =
+        prevAllowlist;
+    }
+  });
 });

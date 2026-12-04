@@ -557,6 +557,13 @@ export class TeacherService {
       );
     }
 
+    if (
+      !doc.storageKey.startsWith(`applications/${applicationId}/`) ||
+      doc.storageKey.includes('..')
+    ) {
+      throw new ForbiddenError('安全防護：證明文件儲存路徑異常，已拒絕存取');
+    }
+
     const ttlSeconds = Math.min(
       Math.max(1, Math.floor(requestedTtlSeconds)),
       MAX_SIGNED_URL_TTL_SECONDS

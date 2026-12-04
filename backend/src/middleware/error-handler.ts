@@ -62,6 +62,20 @@ export function errorHandler(
     });
   }
 
+  // PayloadTooLargeError from express.json / express.raw size ceiling
+  if (
+    (err as { type?: unknown }).type === 'entity.too.large' ||
+    (err as { status?: unknown }).status === 413
+  ) {
+    return res.status(413).json({
+      success: false,
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: '上傳檔案或請求內容超過大小上限（證明文件單檔上限 5 MB）',
+      },
+    });
+  }
+
   // Prisma Known Database Request Errors
   if (isPrismaKnownRequestError(err)) {
     // P2002: Unique constraint violation (e.g. duplicate email registration under race conditions)

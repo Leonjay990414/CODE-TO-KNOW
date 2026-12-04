@@ -10,6 +10,7 @@ import {
 } from './teacher.schema.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 import { MAX_TEACHER_DOC_BYTES } from '../../services/teacher-document-storage.service.js';
+import { teacherDocumentUploadRateLimiter } from '../../middleware/rate-limiter.js';
 
 const router = Router();
 
@@ -56,6 +57,7 @@ router.patch(
 
 router.post(
   '/applications/:id/documents',
+  teacherDocumentUploadRateLimiter,
   validateParams(teacherApplicationIdParamSchema),
   rawDocumentUploadParser,
   (req, res, next) => teacherController.uploadDocument(req, res, next)

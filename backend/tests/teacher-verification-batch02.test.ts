@@ -710,7 +710,7 @@ describe('Teacher Verification BATCH 02 — Complete State Machine, Private Stor
       const doc = Array.from(state.documents.values())[0];
       expect(doc.expiresAt).toBeInstanceOf(Date);
 
-      // Case detail endpoint returns full immutable timeline
+      // Case detail endpoint returns full immutable timeline with accurate PLATFORM_ADMIN actorRole
       const detail = await request(app)
         .get(`/api/admin/teacher-applications/${APP_IDS.A1}`)
         .set('Cookie', authCookies(TOKENS.PLATFORM_ADMIN_1));
@@ -719,6 +719,22 @@ describe('Teacher Verification BATCH 02 — Complete State Machine, Private Stor
       expect(actions).toEqual(
         expect.arrayContaining(['DOCUMENT_UPLOADED', 'REQUEST_REVISION', 'RESUBMITTED', 'APPROVED'])
       );
+      const approvedLog = detail.body.data.application.reviewLogs.find(
+        (l: any) => l.action === 'APPROVED'
+      );
+      expect(approvedLog?.actorRole).toBe('PLATFORM_ADMIN');
+
+      // Oversized (> 5 MB) binary upload returns clean HTTP 413 PAYLOAD_TOO_LARGE (never 500)
+      const hugePayload = Buffer.concat([SAMPLE_PDF_BUFFER, Buffer.alloc(MAX_TEACHER_DOC_BYTES + 2048)]);
+      const tooLargeRes = await request(app)
+        .post(`/api/teachers/applications/${APP_IDS.A1}/documents`)
+        .set('Cookie', authCookies(TOKENS.STUDENT_A, csrf))
+        .set('x-csrf-token', csrf)
+        .set('Content-Type', 'application/pdf')
+        .set('x-file-name', encodeURIComponent('huge.pdf'))
+        .send(hugePayload);
+      expect(tooLargeRes.status).toBe(413);
+      expect(tooLargeRes.body.error.code).toBe('PAYLOAD_TOO_LARGE');
     });
   });
 
@@ -913,7 +929,7 @@ describe('Teacher Verification BATCH 02 — Complete State Machine, Private Stor
       expect(sql).not.toMatch(/TO\s+anon\s+USING\s*\(\s*true\s*\)/i);
     });
 
-    it('Supabase Staging Least-Privilege RLS SQL enforces double Append-Only on TeacherApplicationReviewLog', () => {
+    it('Supabase Staging Least-Privilege RLS SQL enforces double Append-Only on TeacherApplicationReviewLog and supports safe <KEEP_EXISTING> re-sync', () => {
       const rlsSqlPath = path.join(
         repoRoot,
         'scripts',
@@ -923,6 +939,7 @@ describe('Teacher Verification BATCH 02 — Complete State Machine, Private Stor
       const sql = fs.readFileSync(rlsSqlPath, 'utf8');
       expect(sql).toContain('TeacherApplicationReviewLog');
       expect(sql).toMatch(/REVOKE\s+UPDATE,\s*DELETE,\s*TRUNCATE\s+ON\s+TABLE\s+public\."TeacherApplicationReviewLog"/i);
+      expect(sql).toContain('<KEEP_EXISTING>');
     });
   });
 });

@@ -315,6 +315,51 @@ export class PersistentEmailService {
       };
     }
 
+    // 1.5 Staging / controlled test recipient allowlist guard (defense-in-depth alongside GAS)
+    const configuredAllowlist = (env.EMAIL_TEST_RECIPIENT_ALLOWLIST || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (configuredAllowlist.length > 0 && !configuredAllowlist.includes(recipientEmail)) {
+      const suppressed = await this.prismaClient.emailNotification.create({
+        data: {
+          userId: input.userId || null,
+          templateId: null,
+          templateCode: input.templateCode,
+          category: templateDef.category,
+          isMandatory: templateDef.isMandatory,
+          recipientEmail,
+          recipientMasked,
+          subject,
+          payloadJson: safePayload as Prisma.InputJsonValue,
+          referenceType: input.referenceType,
+          referenceId: input.referenceId,
+          dedupeKey: input.dedupeKey,
+          status: 'SUPPRESSED',
+          suppressedReason: 'RECIPIENT_NOT_IN_TEST_ALLOWLIST',
+        },
+      });
+
+      await this.appendDeliveryLog({
+        notificationId: suppressed.id,
+        jobId: crypto.randomUUID(),
+        provider: this.getProviderName(),
+        attemptNumber: 1,
+        status: 'SUPPRESSED',
+        errorCode: 'RECIPIENT_NOT_IN_TEST_ALLOWLIST',
+        errorMessage: 'Suppressed by backend EMAIL_TEST_RECIPIENT_ALLOWLIST Staging guard.',
+      });
+
+      return {
+        notificationId: suppressed.id,
+        idempotentHit: false,
+        status: 'SUPPRESSED',
+        attemptStatus: 'SUPPRESSED',
+        suppressedReason: 'RECIPIENT_NOT_IN_TEST_ALLOWLIST',
+      };
+    }
+
     // 2. Preference gate (mandatory categories always pass)
     const prefCheck = await this.evaluatePreferenceGate(
       input.userId,
