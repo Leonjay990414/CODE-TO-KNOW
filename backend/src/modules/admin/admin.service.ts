@@ -1,10 +1,22 @@
 import { prisma } from '../../config/database.js';
-import { BadRequestError, NotFoundError } from '../../utils/errors.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../utils/errors.js';
 import { logAuditEvent, sanitizeAuditDetails } from '../../utils/audit.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import {
+  CLOSED_CASE_RETENTION_DAYS,
+  getTeacherDocumentStorage,
+} from '../../services/teacher-document-storage.service.js';
+import { appendTeacherReviewLogSafely } from '../teachers/teacher.service.js';
+import {
   MAX_ADMIN_PAGE_LIMIT,
   ReviewApplicationInput,
+  RejectApplicationInput,
+  RequestRevisionInput,
   ListUsersQuery,
   UpdateUserStatusInput,
   UpdateUserRoleInput,
@@ -14,6 +26,23 @@ import {
   UpdateAdminPracticalTaskInput,
   UpdateAdminPracticalStepInput,
 } from './admin.schema.js';
+
+type TeacherApplicationStatusFilter =
+  | 'PENDING'
+  | 'NEEDS_REVISION'
+  | 'RESUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+const REVIEWABLE_APPLICATION_STATUSES = ['PENDING', 'RESUBMITTED'] as const;
+const CLOSED_APPLICATION_STATUSES = ['APPROVED', 'REJECTED'] as const;
+
+function isMissingBatch02TableError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: string }).code;
+  const msg = (err as { message?: string }).message || '';
+  return code === 'P2021' || code === '42P01' || /does not exist/i.test(msg);
+}
 
 function normalizePagination(page: number, limit: number, defaultLimit: number) {
   const safePage = Number.isInteger(page) && page >= 1 ? page : 1;
@@ -30,34 +59,93 @@ function normalizePagination(page: number, limit: number, defaultLimit: number) 
 
 export class AdminService {
   /**
-   * List teacher applications with pagination and status filter.
+   * List teacher applications with pagination, status filter, and cross-page search.
    */
-  async listTeacherApplications(status?: 'PENDING' | 'APPROVED' | 'REJECTED', page = 1, limit = 20) {
+  async listTeacherApplications(
+    status?: TeacherApplicationStatusFilter,
+    page = 1,
+    limit = 20,
+    search?: string
+  ) {
     const pagination = normalizePagination(page, limit, 20);
     const skip = pagination.skip;
 
-    const where = status ? { status } : {};
+    const where: any = {};
+    if (status) {
+      where.status = status;
+    }
+    if (search && search.trim() !== '') {
+      const q = search.trim();
+      where.OR = [
+        { schoolName: { contains: q, mode: 'insensitive' } },
+        { subject: { contains: q, mode: 'insensitive' } },
+        { user: { displayName: { contains: q, mode: 'insensitive' } } },
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
 
-    const [applications, total] = await Promise.all([
-      prisma.teacherApplication.findMany({
-        where,
-        skip,
-        take: pagination.limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              displayName: true,
-              status: true,
-              createdAt: true,
+    let applications: any[];
+    let total: number;
+
+    try {
+      [applications, total] = await Promise.all([
+        prisma.teacherApplication.findMany({
+          where,
+          skip,
+          take: pagination.limit,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                displayName: true,
+                status: true,
+                createdAt: true,
+              },
+            },
+            reviewer: {
+              select: {
+                id: true,
+                email: true,
+                displayName: true,
+              },
+            },
+            _count: {
+              select: {
+                documents: true,
+                reviewLogs: true,
+              },
             },
           },
-        },
-      }),
-      prisma.teacherApplication.count({ where }),
-    ]);
+        }),
+        prisma.teacherApplication.count({ where }),
+      ]);
+    } catch (err) {
+      if (!isMissingBatch02TableError(err)) {
+        throw err;
+      }
+      [applications, total] = await Promise.all([
+        prisma.teacherApplication.findMany({
+          where,
+          skip,
+          take: pagination.limit,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                displayName: true,
+                status: true,
+                createdAt: true,
+              },
+            },
+          },
+        }),
+        prisma.teacherApplication.count({ where }),
+      ]);
+    }
 
     return {
       applications,
@@ -71,7 +159,99 @@ export class AdminService {
   }
 
   /**
-   * Approve teacher application and grant TEACHER role.
+   * Retrieve complete case detail for a teacher application including safe document metadata & review timeline.
+   */
+  async getTeacherApplicationDetail(applicationId: string) {
+    let application: any;
+    try {
+      application = await prisma.teacherApplication.findUnique({
+        where: { id: applicationId },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+              status: true,
+              createdAt: true,
+              roles: {
+                select: { role: { select: { name: true } } },
+              },
+            },
+          },
+          reviewer: {
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+            },
+          },
+          documents: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              applicationId: true,
+              originalFileName: true,
+              mimeType: true,
+              fileSizeBytes: true,
+              sha256Hash: true,
+              status: true,
+              expiresAt: true,
+              purgedAt: true,
+              createdAt: true,
+            },
+          },
+          reviewLogs: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              actorRole: true,
+              action: true,
+              previousStatus: true,
+              nextStatus: true,
+              note: true,
+              createdAt: true,
+              actor: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  email: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    } catch (err) {
+      if (!isMissingBatch02TableError(err)) {
+        throw err;
+      }
+      application = await prisma.teacherApplication.findUnique({
+        where: { id: applicationId },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+              status: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+    }
+
+    if (!application) {
+      throw new NotFoundError('找不到指定的教師身分申請記錄');
+    }
+
+    return application;
+  }
+
+  /**
+   * Approve teacher application (from PENDING or RESUBMITTED), grant TEACHER role,
+   * schedule 30-day closed-case document retention, and write immutable review log.
    */
   async approveTeacherApplication(
     applicationId: string,
@@ -89,7 +269,14 @@ export class AdminService {
       throw new NotFoundError('找不到指定的教師身分申請記錄');
     }
 
-    if (application.status !== 'PENDING') {
+    if (application.userId === adminId) {
+      throw new ForbiddenError(
+        '安全防護：管理員不得審核自己的教師資格申請',
+        'SELF_REVIEW_FORBIDDEN'
+      );
+    }
+
+    if (!REVIEWABLE_APPLICATION_STATUSES.includes(application.status as any)) {
       throw new BadRequestError(`該申請目前狀態為 ${application.status}，無法重複審核`);
     }
 
@@ -116,43 +303,127 @@ export class AdminService {
       });
     }
 
-    // Run in transaction: update application status & grant TEACHER role to applicant
-    const [updatedApp] = await prisma.$transaction([
-      prisma.teacherApplication.update({
-        where: { id: applicationId },
-        data: {
-          status: 'APPROVED',
-          reviewedBy: adminId,
-          reviewedAt: new Date(),
-          reviewNote: input.reviewNote || '審核通過，已開通教師權限',
-        },
-      }),
-      prisma.userRole.upsert({
-        where: {
-          userId_roleId: {
+    const reviewNote = input.reviewNote || '審核通過，已開通教師權限';
+    const reviewedAt = new Date();
+    const docExpiresAt = new Date(
+      reviewedAt.getTime() + CLOSED_CASE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+    );
+
+    let updatedApp: any;
+
+    if (typeof (prisma as any).teacherApplication?.updateMany === 'function') {
+      updatedApp = await prisma.$transaction(async (tx) => {
+        const transition = await tx.teacherApplication.updateMany({
+          where: {
+            id: applicationId,
+            status: { in: [...REVIEWABLE_APPLICATION_STATUSES] },
+          },
+          data: {
+            status: 'APPROVED',
+            reviewedBy: adminId,
+            reviewedAt,
+            reviewNote,
+            revisionDueAt: null,
+          },
+        });
+
+        if (transition.count !== 1) {
+          throw new ConflictError('該申請狀態已變更或已被其他管理員審核，無法重複核准');
+        }
+
+        await tx.userRole.upsert({
+          where: {
+            userId_roleId: {
+              userId: application.userId,
+              roleId: teacherRole!.id,
+            },
+          },
+          create: {
+            userId: application.userId,
+            roleId: teacherRole!.id,
+          },
+          update: {},
+        });
+
+        if (typeof (tx as any).teacherVerificationDocument?.updateMany === 'function') {
+          await tx.teacherVerificationDocument
+            .updateMany({
+              where: { applicationId, status: 'ACTIVE' },
+              data: { expiresAt: docExpiresAt },
+            })
+            .catch((err) => {
+              if (!isMissingBatch02TableError(err)) throw err;
+            });
+        }
+
+        await appendTeacherReviewLogSafely(tx, {
+          applicationId,
+          actorUserId: adminId,
+          actorRole: 'ADMIN',
+          action: 'APPROVED',
+          previousStatus: application.status,
+          nextStatus: 'APPROVED',
+          note: reviewNote,
+          ipAddress,
+          userAgent,
+        });
+
+        await logAuditEvent({
+          userId: adminId,
+          action: 'TEACHER_APPLICATION_APPROVED',
+          details: {
+            applicationId,
+            applicantUserId: application.userId,
+            applicantEmail: application.user.email,
+            fromStatus: application.status,
+            note: reviewNote,
+          },
+          ipAddress,
+          userAgent,
+        });
+
+        return tx.teacherApplication.findUnique({ where: { id: applicationId } });
+      });
+    } else {
+      const [legacyUpdated] = await prisma.$transaction([
+        prisma.teacherApplication.update({
+          where: { id: applicationId },
+          data: {
+            status: 'APPROVED',
+            reviewedBy: adminId,
+            reviewedAt,
+            reviewNote,
+          },
+        }),
+        prisma.userRole.upsert({
+          where: {
+            userId_roleId: {
+              userId: application.userId,
+              roleId: teacherRole.id,
+            },
+          },
+          create: {
             userId: application.userId,
             roleId: teacherRole.id,
           },
-        },
-        create: {
-          userId: application.userId,
-          roleId: teacherRole.id,
-        },
-        update: {},
-      }),
-      logAuditEvent({
-        userId: adminId,
-        action: 'TEACHER_APPLICATION_APPROVED',
-        details: {
-          applicationId,
-          applicantUserId: application.userId,
-          applicantEmail: application.user.email,
-          note: input.reviewNote,
-        },
-        ipAddress,
-        userAgent,
-      }),
-    ]);
+          update: {},
+        }),
+        logAuditEvent({
+          userId: adminId,
+          action: 'TEACHER_APPLICATION_APPROVED',
+          details: {
+            applicationId,
+            applicantUserId: application.userId,
+            applicantEmail: application.user.email,
+            fromStatus: application.status,
+            note: reviewNote,
+          },
+          ipAddress,
+          userAgent,
+        }),
+      ]);
+      updatedApp = legacyUpdated;
+    }
 
     await persistentEmailService.notifySafely({
       userId: application.userId,
@@ -163,7 +434,7 @@ export class AdminService {
         displayName: application.user.displayName,
         decision: 'APPROVED',
         decisionLabel: '審核通過',
-        reviewNote: (input.reviewNote || '審核通過，已開通教師權限').slice(0, 500),
+        reviewNote: reviewNote.slice(0, 500),
       },
       referenceType: 'TEACHER_APPLICATION',
       referenceId: applicationId,
@@ -174,12 +445,12 @@ export class AdminService {
   }
 
   /**
-   * Reject teacher application.
+   * Request revision on a teacher application (PENDING / RESUBMITTED -> NEEDS_REVISION).
    */
-  async rejectTeacherApplication(
+  async requestTeacherApplicationRevision(
     applicationId: string,
     adminId: string,
-    input: ReviewApplicationInput,
+    input: RequestRevisionInput,
     ipAddress?: string,
     userAgent?: string
   ) {
@@ -192,7 +463,135 @@ export class AdminService {
       throw new NotFoundError('找不到指定的教師身分申請記錄');
     }
 
-    if (application.status !== 'PENDING') {
+    if (application.userId === adminId) {
+      throw new ForbiddenError(
+        '安全防護：管理員不得審核自己的教師資格申請',
+        'SELF_REVIEW_FORBIDDEN'
+      );
+    }
+
+    if (!REVIEWABLE_APPLICATION_STATUSES.includes(application.status as any)) {
+      throw new BadRequestError(
+        `該申請目前狀態為 ${application.status}，僅「待審核」或「已補件待複審」案件可要求補件`
+      );
+    }
+
+    if (
+      !application.user ||
+      application.user.deletedAt != null ||
+      application.user.status === 'SUSPENDED' ||
+      application.user.status === 'DISABLED'
+    ) {
+      throw new BadRequestError('申請人帳號已停用、凍結或刪除，無法處理教師資格申請');
+    }
+
+    const now = new Date();
+    const dueDays = input.revisionDueDays ?? 14;
+    const revisionDueAt = new Date(now.getTime() + dueDays * 24 * 60 * 60 * 1000);
+
+    const updatedApp = await prisma.$transaction(async (tx) => {
+      const transition = await tx.teacherApplication.updateMany({
+        where: {
+          id: applicationId,
+          status: { in: [...REVIEWABLE_APPLICATION_STATUSES] },
+        },
+        data: {
+          status: 'NEEDS_REVISION',
+          reviewedBy: adminId,
+          reviewedAt: now,
+          reviewNote: input.reviewNote,
+          revisionDueAt,
+        },
+      });
+
+      if (transition.count !== 1) {
+        throw new ConflictError('該申請狀態已變更或已被其他管理員審核');
+      }
+
+      await appendTeacherReviewLogSafely(tx, {
+        applicationId,
+        actorUserId: adminId,
+        actorRole: 'ADMIN',
+        action: 'REQUEST_REVISION',
+        previousStatus: application.status,
+        nextStatus: 'NEEDS_REVISION',
+        note: input.reviewNote,
+        ipAddress,
+        userAgent,
+        metadata: { revisionDueAt: revisionDueAt.toISOString() },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'TEACHER_APPLICATION_REVISION_REQUESTED',
+        details: {
+          applicationId,
+          applicantUserId: application.userId,
+          applicantEmail: application.user.email,
+          fromStatus: application.status,
+          revisionDueAt: revisionDueAt.toISOString(),
+          note: input.reviewNote,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      return tx.teacherApplication.findUnique({ where: { id: applicationId } });
+    });
+
+    await persistentEmailService.notifySafely({
+      userId: application.userId,
+      recipientEmail: application.user.email,
+      templateCode: 'TEACHER_REVIEW_RESULT',
+      subject: '[碼上學 CODE TO KNOW] 教師資格申請需要補充資料通知',
+      persistedPayload: {
+        displayName: application.user.displayName,
+        decision: 'NEEDS_REVISION',
+        decisionLabel: '需要補件',
+        reviewNote: input.reviewNote.slice(0, 500),
+        revisionDueAt: revisionDueAt.toISOString(),
+      },
+      referenceType: 'TEACHER_APPLICATION',
+      referenceId: applicationId,
+      dedupeKey: `tapp_rev:${applicationId}:NEEDS_REVISION:v${(application.revisionCount ?? 0) + 1}`,
+    });
+
+    return updatedApp;
+  }
+
+  /**
+   * Reject teacher application (requires mandatory reviewNote >= 10 chars),
+   * schedules 30-day closed-case document retention, and logs immutable history.
+   */
+  async rejectTeacherApplication(
+    applicationId: string,
+    adminId: string,
+    input: RejectApplicationInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const trimmedNote = (input.reviewNote || '').trim();
+    if (trimmedNote.length < 10) {
+      throw new BadRequestError('退回申請時必須填寫至少 10 字元的審核原因', 'REVIEW_NOTE_REQUIRED');
+    }
+
+    const application = await prisma.teacherApplication.findUnique({
+      where: { id: applicationId },
+      include: { user: true },
+    });
+
+    if (!application) {
+      throw new NotFoundError('找不到指定的教師身分申請記錄');
+    }
+
+    if (application.userId === adminId) {
+      throw new ForbiddenError(
+        '安全防護：管理員不得審核自己的教師資格申請',
+        'SELF_REVIEW_FORBIDDEN'
+      );
+    }
+
+    if (!REVIEWABLE_APPLICATION_STATUSES.includes(application.status as any)) {
       throw new BadRequestError(`該申請目前狀態為 ${application.status}，無法重複審核`);
     }
 
@@ -205,29 +604,99 @@ export class AdminService {
       throw new BadRequestError('申請人帳號已停用、凍結或刪除，無法處理教師資格申請');
     }
 
-    const [updatedApp] = await prisma.$transaction([
-      prisma.teacherApplication.update({
-        where: { id: applicationId },
-        data: {
-          status: 'REJECTED',
-          reviewedBy: adminId,
-          reviewedAt: new Date(),
-          reviewNote: input.reviewNote || '審核未通過',
-        },
-      }),
-      logAuditEvent({
-        userId: adminId,
-        action: 'TEACHER_APPLICATION_REJECTED',
-        details: {
+    const reviewedAt = new Date();
+    const docExpiresAt = new Date(
+      reviewedAt.getTime() + CLOSED_CASE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+    );
+
+    let updatedApp: any;
+
+    if (typeof (prisma as any).teacherApplication?.updateMany === 'function') {
+      updatedApp = await prisma.$transaction(async (tx) => {
+        const transition = await tx.teacherApplication.updateMany({
+          where: {
+            id: applicationId,
+            status: { in: [...REVIEWABLE_APPLICATION_STATUSES] },
+          },
+          data: {
+            status: 'REJECTED',
+            reviewedBy: adminId,
+            reviewedAt,
+            reviewNote: trimmedNote,
+            revisionDueAt: null,
+          },
+        });
+
+        if (transition.count !== 1) {
+          throw new ConflictError('該申請狀態已變更或已被其他管理員審核，無法重複退回');
+        }
+
+        if (typeof (tx as any).teacherVerificationDocument?.updateMany === 'function') {
+          await tx.teacherVerificationDocument
+            .updateMany({
+              where: { applicationId, status: 'ACTIVE' },
+              data: { expiresAt: docExpiresAt },
+            })
+            .catch((err) => {
+              if (!isMissingBatch02TableError(err)) throw err;
+            });
+        }
+
+        await appendTeacherReviewLogSafely(tx, {
           applicationId,
-          applicantUserId: application.userId,
-          applicantEmail: application.user.email,
-          note: input.reviewNote,
-        },
-        ipAddress,
-        userAgent,
-      }),
-    ]);
+          actorUserId: adminId,
+          actorRole: 'ADMIN',
+          action: 'REJECTED',
+          previousStatus: application.status,
+          nextStatus: 'REJECTED',
+          note: trimmedNote,
+          ipAddress,
+          userAgent,
+        });
+
+        await logAuditEvent({
+          userId: adminId,
+          action: 'TEACHER_APPLICATION_REJECTED',
+          details: {
+            applicationId,
+            applicantUserId: application.userId,
+            applicantEmail: application.user.email,
+            fromStatus: application.status,
+            note: trimmedNote,
+          },
+          ipAddress,
+          userAgent,
+        });
+
+        return tx.teacherApplication.findUnique({ where: { id: applicationId } });
+      });
+    } else {
+      const [legacyUpdated] = await prisma.$transaction([
+        prisma.teacherApplication.update({
+          where: { id: applicationId },
+          data: {
+            status: 'REJECTED',
+            reviewedBy: adminId,
+            reviewedAt,
+            reviewNote: trimmedNote,
+          },
+        }),
+        logAuditEvent({
+          userId: adminId,
+          action: 'TEACHER_APPLICATION_REJECTED',
+          details: {
+            applicationId,
+            applicantUserId: application.userId,
+            applicantEmail: application.user.email,
+            fromStatus: application.status,
+            note: trimmedNote,
+          },
+          ipAddress,
+          userAgent,
+        }),
+      ]);
+      updatedApp = legacyUpdated;
+    }
 
     await persistentEmailService.notifySafely({
       userId: application.userId,
@@ -238,7 +707,7 @@ export class AdminService {
         displayName: application.user.displayName,
         decision: 'REJECTED',
         decisionLabel: '審核未通過',
-        reviewNote: (input.reviewNote || '審核未通過，請補齊相關證明後重新申請').slice(0, 500),
+        reviewNote: trimmedNote.slice(0, 500),
       },
       referenceType: 'TEACHER_APPLICATION',
       referenceId: applicationId,
@@ -246,6 +715,85 @@ export class AdminService {
     });
 
     return updatedApp;
+  }
+
+  /**
+   * Purge expired verification documents for CLOSED cases ONLY (APPROVED / REJECTED, >= 30 days).
+   * Strictly NEVER deletes documents belonging to PENDING, NEEDS_REVISION, or RESUBMITTED cases.
+   */
+  async purgeExpiredTeacherDocuments(adminId: string, ipAddress?: string, userAgent?: string) {
+    const now = new Date();
+    const candidates = await prisma.teacherVerificationDocument.findMany({
+      where: {
+        status: 'ACTIVE',
+        expiresAt: { lte: now },
+        application: {
+          status: { in: [...CLOSED_APPLICATION_STATUSES] },
+        },
+      },
+      include: {
+        application: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    const storage = getTeacherDocumentStorage();
+    const purgedDocumentIds: string[] = [];
+
+    for (const doc of candidates) {
+      // Double-guard in code: never delete active-review documents
+      if (!CLOSED_APPLICATION_STATUSES.includes(doc.application.status as any)) {
+        continue;
+      }
+
+      await storage.deleteObject({
+        bucket: doc.storageBucket,
+        storageKey: doc.storageKey,
+      });
+
+      await prisma.teacherVerificationDocument.update({
+        where: { id: doc.id },
+        data: {
+          status: 'PURGED',
+          purgedAt: new Date(),
+        },
+      });
+
+      await appendTeacherReviewLogSafely(prisma, {
+        applicationId: doc.applicationId,
+        actorUserId: adminId,
+        actorRole: 'ADMIN',
+        action: 'DOCUMENT_PURGED',
+        previousStatus: doc.application.status,
+        nextStatus: doc.application.status,
+        note: `依 30 日結案留存政策自動清理證明文件：${doc.originalFileName}（SHA-256 留存）`,
+        ipAddress,
+        userAgent,
+        metadata: { documentId: doc.id, sha256Hash: doc.sha256Hash },
+      });
+
+      await logAuditEvent({
+        userId: adminId,
+        action: 'TEACHER_DOCUMENT_PURGED',
+        details: {
+          applicationId: doc.applicationId,
+          documentId: doc.id,
+          sha256Hash: doc.sha256Hash,
+          applicationStatus: doc.application.status,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      purgedDocumentIds.push(doc.id);
+    }
+
+    return {
+      checkedCount: candidates.length,
+      purgedCount: purgedDocumentIds.length,
+      purgedDocumentIds,
+    };
   }
 
   /**
@@ -314,13 +862,13 @@ export class AdminService {
       prisma.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
       prisma.userRole.count({ where: { role: { name: 'STUDENT' } } }),
       prisma.userRole.count({ where: { role: { name: 'TEACHER' } } }),
-      prisma.userRole.count({ where: { role: { name: 'ADMIN' } } }),
+      prisma.userRole.count({ where: { role: { name: { in: ['ADMIN', 'PLATFORM_ADMIN'] } } } }),
       prisma.class.count(),
       prisma.class.count({ where: { status: 'ACTIVE' } }),
       prisma.question.count(),
       prisma.examAttempt.count({ where: { submittedAt: { not: null } } }),
       prisma.practicalProgress.count(),
-      prisma.teacherApplication.count({ where: { status: 'PENDING' } }),
+      prisma.teacherApplication.count({ where: { status: { in: ['PENDING', 'RESUBMITTED'] } } }),
       prisma.auditLog.count(),
     ]);
 
@@ -483,8 +1031,9 @@ export class AdminService {
   }
 
   /**
-   * Grants or revokes user roles (STUDENT, TEACHER, ADMIN).
-   * Prevents admin from revoking their own ADMIN role.
+   * Grants or revokes user roles (STUDENT, TEACHER, ADMIN, PLATFORM_ADMIN).
+   * Prevents self-lockout, protects the last active admin (LAST_ADMIN_PROTECTED),
+   * logs revocation reason, and notifies user when TEACHER role is revoked.
    */
   async updateUserRole(
     adminId: string,
@@ -493,7 +1042,9 @@ export class AdminService {
     ipAddress?: string,
     userAgent?: string
   ) {
-    if (adminId === targetUserId && input.role === 'ADMIN' && input.action === 'revoke') {
+    const isAdminTierRole = input.role === 'ADMIN' || input.role === 'PLATFORM_ADMIN';
+
+    if (adminId === targetUserId && isAdminTierRole && input.action === 'revoke') {
       throw new BadRequestError('安全防護：管理員無法撤銷自己的管理員權限');
     }
 
@@ -505,6 +1056,50 @@ export class AdminService {
       throw new NotFoundError('找不到指定的使用者帳號');
     }
 
+    // Last Active Admin protection (ADMIN / PLATFORM_ADMIN)
+    if (isAdminTierRole && input.action === 'revoke') {
+      const otherActiveAdmins =
+        typeof (prisma as any).user?.count === 'function'
+          ? await prisma.user.count({
+              where: {
+                id: { not: targetUserId },
+                deletedAt: null,
+                status: 'ACTIVE',
+                roles: {
+                  some: {
+                    role: { name: { in: ['ADMIN', 'PLATFORM_ADMIN'] } },
+                  },
+                },
+              },
+            })
+          : 1;
+
+      const alternateAdminRole = input.role === 'ADMIN' ? 'PLATFORM_ADMIN' : 'ADMIN';
+      const targetKeepsAlternateAdmin =
+        typeof (prisma as any).userRole?.count === 'function'
+          ? await prisma.userRole.count({
+              where: {
+                userId: targetUserId,
+                role: { name: alternateAdminRole },
+              },
+            })
+          : 0;
+
+      if (otherActiveAdmins === 0 && targetKeepsAlternateAdmin === 0) {
+        throw new BadRequestError(
+          '安全防護：系統必須至少保留一位啟用中的平台管理員（ADMIN 或 PLATFORM_ADMIN）',
+          'LAST_ADMIN_PROTECTED'
+        );
+      }
+    }
+
+    const roleDescriptions: Record<string, string> = {
+      PLATFORM_ADMIN: '平台總管理員',
+      ADMIN: '平台管理員',
+      TEACHER: '教師',
+      STUDENT: '一般學員',
+    };
+
     let role = await prisma.role.findUnique({
       where: { name: input.role },
     });
@@ -513,7 +1108,7 @@ export class AdminService {
       role = await prisma.role.create({
         data: {
           name: input.role,
-          description: input.role === 'ADMIN' ? '平台管理員' : input.role === 'TEACHER' ? '教師' : '一般學員',
+          description: roleDescriptions[input.role] || input.role,
         },
       });
     }
@@ -524,12 +1119,12 @@ export class AdminService {
           where: {
             userId_roleId: {
               userId: targetUserId,
-              roleId: role.id,
+              roleId: role!.id,
             },
           },
           create: {
             userId: targetUserId,
-            roleId: role.id,
+            roleId: role!.id,
           },
           update: {},
         });
@@ -537,9 +1132,35 @@ export class AdminService {
         await tx.userRole.deleteMany({
           where: {
             userId: targetUserId,
-            roleId: role.id,
+            roleId: role!.id,
           },
         });
+      }
+
+      if (input.role === 'TEACHER' && input.action === 'revoke') {
+        const latestApp =
+          typeof (tx as any).teacherApplication?.findFirst === 'function'
+            ? await tx.teacherApplication
+                .findFirst({
+                  where: { userId: targetUserId },
+                  orderBy: { createdAt: 'desc' },
+                  select: { id: true, status: true },
+                })
+                .catch(() => null)
+            : null;
+        if (latestApp) {
+          await appendTeacherReviewLogSafely(tx, {
+            applicationId: latestApp.id,
+            actorUserId: adminId,
+            actorRole: 'ADMIN',
+            action: 'ROLE_REVOKED',
+            previousStatus: latestApp.status,
+            nextStatus: latestApp.status,
+            note: input.reason || '平台管理員撤銷教師資格權限',
+            ipAddress,
+            userAgent,
+          });
+        }
       }
 
       await logAuditEvent({
@@ -549,11 +1170,32 @@ export class AdminService {
           targetUserId,
           targetUserEmail: targetUser.email,
           role: input.role,
+          ...(input.reason ? { reason: input.reason } : {}),
         },
         ipAddress,
         userAgent,
       });
     });
+
+    if (input.role === 'TEACHER' && input.action === 'revoke') {
+      await persistentEmailService.notifySafely({
+        userId: targetUserId,
+        recipientEmail: targetUser.email,
+        templateCode: 'TEACHER_REVIEW_RESULT',
+        subject: '[碼上學 CODE TO KNOW] 您的教師身分權限異動通知',
+        persistedPayload: {
+          displayName: targetUser.displayName,
+          decision: 'ROLE_REVOKED',
+          decisionLabel: '教師權限已撤銷',
+          reviewNote: (
+            input.reason || '您的教師身分權限已由平台管理員撤銷，如有疑問請聯繫系統管理員。'
+          ).slice(0, 500),
+        },
+        referenceType: 'USER_ROLE',
+        referenceId: targetUserId,
+        dedupeKey: `trole_rev:${targetUserId}:${Date.now()}`,
+      });
+    }
 
     const refreshedUser = await prisma.user.findUnique({
       where: { id: targetUserId },

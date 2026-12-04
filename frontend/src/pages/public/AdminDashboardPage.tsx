@@ -20,6 +20,10 @@ import {
   Search,
   School,
   Gamepad2,
+  Eye,
+  RotateCcw,
+  Trash2,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AdminGameSetting,
@@ -140,18 +144,27 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
   const [gameSettingFeedback, setGameSettingFeedback] = useState<string | null>(null);
 
   // Teacher Applications State
-  const [appStatusFilter, setAppStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
+  const [appStatusFilter, setAppStatusFilter] = useState<
+    'PENDING' | 'RESUBMITTED' | 'NEEDS_REVISION' | 'APPROVED' | 'REJECTED' | 'ALL'
+  >('PENDING');
   const [appSearchQuery, setAppSearchQuery] = useState<string>('');
   const [applications, setApplications] = useState<AdminTeacherApplicationWithUser[]>([]);
   const [appPagination, setAppPagination] = useState<PaginationMeta>({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [loadingApps, setLoadingApps] = useState<boolean>(false);
   const [appsError, setAppsError] = useState<string | null>(null);
+  const [purgingDocs, setPurgingDocs] = useState<boolean>(false);
+
+  // Case Detail Drawer State (BATCH 02)
+  const [detailDrawerApp, setDetailDrawerApp] = useState<AdminTeacherApplicationWithUser | null>(null);
+  const [loadingDetailDrawer, setLoadingDetailDrawer] = useState<boolean>(false);
+  const [viewingAdminDocId, setViewingAdminDocId] = useState<string | null>(null);
 
   // Review Action State
   const [reviewModalApp, setReviewModalApp] = useState<AdminTeacherApplicationWithUser | null>(null);
-  const [reviewAction, setReviewAction] = useState<'approve' | 'reject'>('approve');
+  const [reviewAction, setReviewAction] = useState<'approve' | 'request_revision' | 'reject'>('approve');
   const [reviewNote, setReviewNote] = useState<string>('');
+  const [revisionDueDays, setRevisionDueDays] = useState<number>(14);
   const [submittingReview, setSubmittingReview] = useState<boolean>(false);
   const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
 
@@ -177,7 +190,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
   // Platform User Governance State (INT-004)
   const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
   const [userPagination, setUserPagination] = useState<PaginationMeta>({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'STUDENT' | 'TEACHER' | 'ADMIN'>('ALL');
+  const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN'>('ALL');
   const [userStatusFilter, setUserStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL');
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
   const [loadingUsers, setLoadingUsers] = useState<boolean>(false);
@@ -393,17 +406,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
     }
   };
 
-  // 1. Fetch Applications
-  const fetchApplications = async (statusFilter = appStatusFilter, page = appPagination.page) => {
+  // 1. Fetch Applications (supports all 5 statuses & cross-page backend search)
+  const fetchApplications = async (
+    statusFilter = appStatusFilter,
+    page = appPagination.page,
+    search = appSearchQuery
+  ) => {
     setLoadingApps(true);
     setAppsError(null);
     try {
       const statusParam = statusFilter === 'ALL' ? undefined : statusFilter;
-      const res = await adminApi.listTeacherApplications(statusParam, page, 10);
+      const res = await adminApi.listTeacherApplications(statusParam, page, 10, search);
       if (res.success && res.data) {
         setApplications(res.data.applications);
         setAppPagination(res.data.pagination);
-        if (statusFilter === 'PENDING') {
+        if (statusFilter === 'PENDING' && !search.trim()) {
           setPendingCount(res.data.pagination.total);
         }
       } else {
@@ -413,6 +430,71 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
       setAppsError('無法連線至管理端 API，請確認管理員登入憑證有效性');
     } finally {
       setLoadingApps(false);
+    }
+  };
+
+  const handleOpenDetailDrawer = async (app: AdminTeacherApplicationWithUser) => {
+    setDetailDrawerApp(app);
+    setLoadingDetailDrawer(true);
+    try {
+      const res = await adminApi.getTeacherApplicationDetail(app.id);
+      if (res.success && res.data?.application) {
+        setDetailDrawerApp(res.data.application);
+      }
+    } catch {
+      // Keep summary data visible even if detail fetch fails
+    } finally {
+      setLoadingDetailDrawer(false);
+    }
+  };
+
+  const handleAdminViewDocument = async (applicationId: string, docId: string) => {
+    setViewingAdminDocId(docId);
+    try {
+      const res = await adminApi.getTeacherDocumentViewUrl(applicationId, docId);
+      if (res.success && res.data?.signedUrl) {
+        window.open(res.data.signedUrl, '_blank', 'noopener,noreferrer');
+        // Refresh drawer timeline so DOCUMENT_VIEWED audit appears
+        if (detailDrawerApp?.id === applicationId) {
+          const refreshed = await adminApi.getTeacherApplicationDetail(applicationId);
+          if (refreshed.success && refreshed.data?.application) {
+            setDetailDrawerApp(refreshed.data.application);
+          }
+        }
+      } else {
+        alert(res.error?.message || '無法取得限時檢視連結');
+      }
+    } catch {
+      alert('無法連線至伺服器取得證明文件檢視連結');
+    } finally {
+      setViewingAdminDocId(null);
+    }
+  };
+
+  const handlePurgeExpiredDocs = async () => {
+    if (
+      !confirm(
+        '確定要執行結案 30 日過期證明文件清理嗎？（系統僅會清理已核准／已退回且屆滿 30 日的文件，絕不刪除審核中或補件中案件文件）'
+      )
+    ) {
+      return;
+    }
+    setPurgingDocs(true);
+    try {
+      const res = await adminApi.purgeExpiredTeacherDocuments();
+      if (res.success && res.data) {
+        setFeedbackMessage(
+          `✓ 已完成結案證明文件保留政策清理：檢查 ${res.data.checkedCount} 份，清理 ${res.data.purgedCount} 份`
+        );
+        setTimeout(() => setFeedbackMessage(null), 4500);
+        fetchAuditLogs(1);
+      } else {
+        alert(res.error?.message || '執行清理失敗');
+      }
+    } catch {
+      alert('網路連線失敗，無法執行清理');
+    } finally {
+      setPurgingDocs(false);
     }
   };
 
@@ -550,22 +632,48 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
     }
   };
 
-  // 7. Update User Role (INT-004)
-  const handleUpdateUserRole = async (targetUser: AdminUserItem, newRole: 'STUDENT' | 'TEACHER' | 'ADMIN') => {
-    if (targetUser.id === user?.id && newRole !== 'ADMIN') {
-      alert('安全防護：管理員無法撤銷自身的 ADMIN 角色！');
+  // 7. Update User Role (INT-004 + BATCH 02 PLATFORM_ADMIN & Revocation Reason)
+  const handleUpdateUserRole = async (
+    targetUser: AdminUserItem,
+    targetRole: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN',
+    explicitAction?: 'grant' | 'revoke'
+  ) => {
+    const action: 'grant' | 'revoke' =
+      explicitAction ?? (targetUser.roles.includes(targetRole) ? 'revoke' : 'grant');
+
+    if (
+      targetUser.id === user?.id &&
+      (targetRole === 'ADMIN' || targetRole === 'PLATFORM_ADMIN') &&
+      action === 'revoke'
+    ) {
+      alert('安全防護：管理員無法撤銷自身的管理員權限！');
       return;
     }
-    if (!confirm(`確定要將「${targetUser.displayName}」的角色變更為 ${newRole} 嗎？`)) {
-      return;
+
+    let reason: string | undefined;
+    if (action === 'revoke' && (targetRole === 'TEACHER' || targetRole === 'ADMIN' || targetRole === 'PLATFORM_ADMIN')) {
+      const entered = prompt(
+        `確定要撤銷「${targetUser.displayName}」的 ${targetRole} 權限嗎？請輸入撤銷原因（將記錄於防竄改稽核日誌並通知當事人）：`
+      );
+      if (entered === null) {
+        return;
+      }
+      reason = entered.trim() || undefined;
+    } else {
+      const verb = action === 'grant' ? '授予' : '撤銷';
+      if (!confirm(`確定要為「${targetUser.displayName}」${verb} ${targetRole} 角色嗎？`)) {
+        return;
+      }
     }
+
     setUpdatingUserId(targetUser.id);
     try {
-      const action = targetUser.roles.includes(newRole) ? 'revoke' : 'grant';
-      const res = await adminApi.updateUserRole(targetUser.id, newRole, action);
+      const res = await adminApi.updateUserRole(targetUser.id, targetRole, action, reason);
       if (res.success) {
-        setFeedbackMessage(`✓ 已成功將「${targetUser.displayName}」角色更新為 ${newRole}`);
-        setTimeout(() => setFeedbackMessage(null), 3000);
+        setFeedbackMessage(
+          `✓ 已成功為「${targetUser.displayName}」${action === 'grant' ? '授予' : '撤銷'} ${targetRole} 權限`
+        );
+        setTimeout(() => setFeedbackMessage(null), 3500);
         fetchUsers();
         fetchOverview();
         fetchAuditLogs(1);
@@ -617,35 +725,63 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
     setReviewFeedback(null);
   };
 
+  const handleRequestRevision = (app: AdminTeacherApplicationWithUser) => {
+    setReviewModalApp(app);
+    setReviewAction('request_revision');
+    setReviewNote('');
+    setRevisionDueDays(14);
+    setReviewFeedback(null);
+  };
+
   const handleReject = (app: AdminTeacherApplicationWithUser) => {
     setReviewModalApp(app);
     setReviewAction('reject');
-    setReviewNote('資料不足，請補齊在職證明或檢定輔導聘書');
+    setReviewNote('');
     setReviewFeedback(null);
   };
 
   const submitReviewDecision = async () => {
     if (!reviewModalApp) return;
+    const trimmedNote = reviewNote.trim();
+
+    if ((reviewAction === 'reject' || reviewAction === 'request_revision') && trimmedNote.length < 10) {
+      setReviewFeedback(
+        reviewAction === 'reject'
+          ? '退回申請時必須填寫至少 10 字元的具體審核原因'
+          : '要求補件時必須填寫至少 10 字元的具體補件說明'
+      );
+      return;
+    }
+
     setSubmittingReview(true);
     setReviewFeedback(null);
     try {
       let res;
       if (reviewAction === 'approve') {
-        res = await adminApi.approveTeacherApplication(reviewModalApp.id, reviewNote);
+        res = await adminApi.approveTeacherApplication(reviewModalApp.id, trimmedNote || undefined);
+      } else if (reviewAction === 'request_revision') {
+        res = await adminApi.requestTeacherRevision(reviewModalApp.id, trimmedNote, revisionDueDays);
       } else {
-        res = await adminApi.rejectTeacherApplication(reviewModalApp.id, reviewNote);
+        res = await adminApi.rejectTeacherApplication(reviewModalApp.id, trimmedNote);
       }
 
       if (res.success) {
         setFeedbackMessage(
           reviewAction === 'approve'
             ? `✓ 已成功核准 ${reviewModalApp.user?.displayName || '教師'} 的教學資格`
-            : `✓ 已退回 ${reviewModalApp.user?.displayName || '教師'} 的申請`
+            : reviewAction === 'request_revision'
+              ? `✓ 已通知 ${reviewModalApp.user?.displayName || '申請人'} 補充資料 (NEEDS_REVISION)`
+              : `✓ 已退回 ${reviewModalApp.user?.displayName || '教師'} 的申請`
         );
         setTimeout(() => setFeedbackMessage(null), 3500);
+        const closedId = reviewModalApp.id;
         setReviewModalApp(null);
-        fetchApplications(appStatusFilter, appPagination.page);
+        fetchApplications(appStatusFilter, appPagination.page, appSearchQuery);
         fetchAuditLogs(1);
+        fetchOverview();
+        if (detailDrawerApp?.id === closedId) {
+          handleOpenDetailDrawer(reviewModalApp);
+        }
       } else {
         setReviewFeedback(res.error?.message || '審核操作失敗');
       }
@@ -909,18 +1045,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
             {/* Filter and Search controls */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => (
+                {(['PENDING', 'RESUBMITTED', 'NEEDS_REVISION', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => (
                   <button
                     key={st}
                     type="button"
                     className={`btn btn-sm ${appStatusFilter === st ? 'btn-primary' : 'btn-outline'}`}
                     onClick={() => {
                       setAppStatusFilter(st);
-                      fetchApplications(st, 1);
+                      fetchApplications(st, 1, appSearchQuery);
                     }}
                     style={{ fontSize: '12px' }}
                   >
                     {st === 'PENDING' && `待審核 (${pendingCount})`}
+                    {st === 'RESUBMITTED' && '已補件待複審'}
+                    {st === 'NEEDS_REVISION' && '待補件'}
                     {st === 'APPROVED' && '已核准'}
                     {st === 'REJECTED' && '已退回'}
                     {st === 'ALL' && '全部申請'}
@@ -928,7 +1066,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                 ))}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative', width: '220px' }}>
                   <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                   <input
@@ -936,6 +1074,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                     placeholder="搜尋申請人、學校或科目..."
                     value={appSearchQuery}
                     onChange={(e) => setAppSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        fetchApplications(appStatusFilter, 1, appSearchQuery);
+                      }
+                    }}
                     style={{
                       width: '100%',
                       padding: '6px 10px 6px 30px',
@@ -945,6 +1088,26 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                     }}
                   />
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => fetchApplications(appStatusFilter, 1, appSearchQuery)}
+                  disabled={loadingApps}
+                  style={{ fontSize: '12px' }}
+                >
+                  跨頁搜尋
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handlePurgeExpiredDocs}
+                  disabled={purgingDocs}
+                  title="清理已核准或已退回且超過 30 日保留期限的私有證明文件"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                >
+                  <Trash2 size={13} />
+                  <span>{purgingDocs ? '清理中...' : '清理 30 日過期文件'}</span>
+                </button>
                 <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                   共 {appPagination.total} 筆申請記錄 (第 {appPagination.page} / {appPagination.totalPages} 頁)
                 </span>
@@ -994,6 +1157,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                               <span>待審核</span>
                             </span>
                           )}
+                          {app.status === 'RESUBMITTED' && (
+                            <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <RotateCcw size={11} />
+                              <span>已補件待複審{app.revisionCount ? ` (#${app.revisionCount})` : ''}</span>
+                            </span>
+                          )}
+                          {app.status === 'NEEDS_REVISION' && (
+                            <span className="badge" style={{ backgroundColor: '#FEF3C7', color: '#92400E', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <AlertCircle size={11} />
+                              <span>待申請人補件</span>
+                            </span>
+                          )}
                           {app.status === 'APPROVED' && (
                             <span className="badge badge-neutral" style={{ color: '#15803D', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                               <CheckCircle2 size={11} />
@@ -1006,6 +1181,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                               <span>已退回</span>
                             </span>
                           )}
+                          {typeof app._count?.documents === 'number' && app._count.documents > 0 && (
+                            <span className="badge badge-neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}>
+                              <ShieldCheck size={11} />
+                              <span>證明文件 {app._count.documents} 份</span>
+                            </span>
+                          )}
                         </div>
 
                         <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '10px', lineHeight: 1.6 }}>
@@ -1014,14 +1195,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                           <div><strong>申請用途理由：</strong>{app.reason}</div>
                           {app.proofUrl && (
                             <div style={{ marginTop: '4px' }}>
-                              <strong>證明文件連結：</strong>
+                              <strong>公開證明連結：</strong>
                               <a
                                 href={app.proofUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 style={{ color: '#2563EB', display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '6px' }}
                               >
-                                <span>檢視上傳證明文件</span>
+                                <span>檢視外部公開連結</span>
                                 <ExternalLink size={12} />
                               </a>
                             </div>
@@ -1031,36 +1212,68 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                               <strong>管理員審核備註：</strong>{app.reviewNote}
                             </div>
                           )}
+                          {app.revisionDueAt && app.status === 'NEEDS_REVISION' && (
+                            <div style={{ marginTop: '4px', fontSize: '12px', color: '#92400E' }}>
+                              <strong>補件截止期限：</strong>{new Date(app.revisionDueAt).toLocaleDateString('zh-TW')}
+                            </div>
+                          )}
                         </div>
 
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          申請提交時間：{new Date(app.createdAt).toLocaleString()}
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+                          <span>申請提交時間：{new Date(app.createdAt).toLocaleString()}</span>
+                          {app.reviewer && (
+                            <span>
+                              審核人員：{app.reviewer.displayName}
+                              {app.reviewedAt ? `（${new Date(app.reviewedAt).toLocaleString()}）` : ''}
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       {/* Action buttons */}
-                      {app.status === 'PENDING' && (
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleApprove(app)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                          >
-                            <Check size={14} />
-                            <span>核准資格</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleReject(app)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#DC2626' }}
-                          >
-                            <X size={14} />
-                            <span>退回申請</span>
-                          </button>
-                        </div>
-                      )}
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => handleOpenDetailDrawer(app)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        >
+                          <Eye size={14} />
+                          <span>檢視詳情抽屜</span>
+                        </button>
+
+                        {(app.status === 'PENDING' || app.status === 'RESUBMITTED') && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => handleApprove(app)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                            >
+                              <Check size={14} />
+                              <span>核准資格</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => handleRequestRevision(app)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#B45309', borderColor: '#F59E0B' }}
+                            >
+                              <RotateCcw size={14} />
+                              <span>要求補件</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => handleReject(app)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#DC2626' }}
+                            >
+                              <X size={14} />
+                              <span>退回申請</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1149,6 +1362,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                     <option value="STUDENT">一般學員 (STUDENT)</option>
                     <option value="TEACHER">認證教師 (TEACHER)</option>
                     <option value="ADMIN">平台管理員 (ADMIN)</option>
+                    <option value="PLATFORM_ADMIN">平台總管理員 (PLATFORM_ADMIN)</option>
                   </select>
 
                   <select
@@ -1228,7 +1442,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                                 {u.roles.map((r) => (
                                   <span
                                     key={r}
-                                    className={`badge ${r === 'ADMIN' ? 'badge-gold' : r === 'TEACHER' ? 'badge-slate' : 'badge-neutral'}`}
+                                    className={`badge ${
+                                      r === 'PLATFORM_ADMIN' || r === 'ADMIN'
+                                        ? 'badge-gold'
+                                        : r === 'TEACHER'
+                                          ? 'badge-slate'
+                                          : 'badge-neutral'
+                                    }`}
                                     style={{ fontSize: '11px' }}
                                   >
                                     {r}
@@ -1251,19 +1471,45 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                               {new Date(u.createdAt).toLocaleDateString('zh-TW')}
                             </td>
                             <td style={{ padding: '12px 8px', textAlign: 'right' }}>
-                              <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                                {/* Role Switchers */}
+                              <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                {/* Role Grant / Switcher (includes PLATFORM_ADMIN) */}
                                 <select
-                                  value={u.roles.includes('ADMIN') ? 'ADMIN' : u.roles.includes('TEACHER') ? 'TEACHER' : 'STUDENT'}
+                                  value={
+                                    u.roles.includes('PLATFORM_ADMIN')
+                                      ? 'PLATFORM_ADMIN'
+                                      : u.roles.includes('ADMIN')
+                                        ? 'ADMIN'
+                                        : u.roles.includes('TEACHER')
+                                          ? 'TEACHER'
+                                          : 'STUDENT'
+                                  }
                                   onChange={(e) => handleUpdateUserRole(u, e.target.value as any)}
-                                  disabled={isPending || (isSelf && u.roles.includes('ADMIN'))}
-                                  title={isSelf ? '無法變更自身管理員角色' : '調整使用者角色'}
+                                  disabled={
+                                    isPending ||
+                                    (isSelf && (u.roles.includes('ADMIN') || u.roles.includes('PLATFORM_ADMIN')))
+                                  }
+                                  title={isSelf ? '無法變更自身管理員角色' : '授予或切換使用者角色'}
                                   style={{ padding: '4px 6px', fontSize: '11px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
                                 >
                                   <option value="STUDENT">學生 (STUDENT)</option>
                                   <option value="TEACHER">教師 (TEACHER)</option>
                                   <option value="ADMIN">管理員 (ADMIN)</option>
+                                  <option value="PLATFORM_ADMIN">總管理員 (PLATFORM_ADMIN)</option>
                                 </select>
+
+                                {/* Explicit Teacher Role Revocation Button */}
+                                {u.roles.includes('TEACHER') && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline btn-xs"
+                                    onClick={() => handleUpdateUserRole(u, 'TEACHER', 'revoke')}
+                                    disabled={isPending}
+                                    title="撤銷教師權限（強制留存稽核與通知）"
+                                    style={{ color: '#B45309', borderColor: 'rgba(245, 158, 11, 0.5)' }}
+                                  >
+                                    撤銷教師
+                                  </button>
+                                )}
 
                                 {/* Status Toggle */}
                                 <button
@@ -2510,7 +2756,210 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
           </div>
         )}
 
-        {/* Modal: Review Decision */}
+        {/* Drawer: Teacher Application Case Detail, Private Documents & Review History Timeline */}
+        {detailDrawerApp && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.55)',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              zIndex: 9998,
+            }}
+            onClick={() => setDetailDrawerApp(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="case-detail-drawer-title"
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '560px',
+                height: '100vh',
+                backgroundColor: '#FFFFFF',
+                boxShadow: 'var(--shadow-xl)',
+                padding: '24px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '18px',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
+                <div>
+                  <h3 id="case-detail-drawer-title" style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
+                    教師資格審核案件詳情
+                  </h3>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    案件編號：{detailDrawerApp.id}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={() => setDetailDrawerApp(null)}
+                  aria-label="關閉詳情抽屜"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {loadingDetailDrawer ? (
+                <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <RefreshCw size={22} className="animate-spin" style={{ margin: '0 auto 10px' }} />
+                  <div>載入案件完整證明文件與審核歷程中...</div>
+                </div>
+              ) : (
+                <>
+                  {/* Applicant Metadata */}
+                  <div style={{ padding: '14px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', fontSize: '13px', lineHeight: 1.7 }}>
+                    <div><strong>申請人：</strong>{detailDrawerApp.user?.displayName || '—'} ({detailDrawerApp.user?.email || '—'})</div>
+                    <div><strong>目前狀態：</strong><span className="badge badge-gold">{detailDrawerApp.status}</span></div>
+                    <div><strong>任教學校：</strong>{detailDrawerApp.schoolName}</div>
+                    <div><strong>任教學科：</strong>{detailDrawerApp.subject}</div>
+                    <div><strong>申請說明：</strong>{detailDrawerApp.reason}</div>
+                    {detailDrawerApp.revisionDueAt && (
+                      <div><strong>補件期限：</strong>{new Date(detailDrawerApp.revisionDueAt).toLocaleString('zh-TW')}</div>
+                    )}
+                    {detailDrawerApp.proofUrl && (
+                      <div>
+                        <strong>公開連結：</strong>
+                        <a href={detailDrawerApp.proofUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB' }}>
+                          {detailDrawerApp.proofUrl}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Private Verification Documents */}
+                  <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '14px', marginBottom: '10px' }}>
+                      <ShieldCheck size={16} color="var(--color-brand-deep-slate)" />
+                      <span>私有證明文件 ({detailDrawerApp.documents?.length || 0} 份)</span>
+                    </div>
+                    {!detailDrawerApp.documents || detailDrawerApp.documents.length === 0 ? (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        申請人尚未上傳私有證明文件。
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {detailDrawerApp.documents.map((doc) => (
+                          <div
+                            key={doc.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '10px',
+                              padding: '10px',
+                              backgroundColor: 'var(--surface-sunken)',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 600, wordBreak: 'break-all' }}>{doc.originalFileName}</div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                                {doc.mimeType} · {(doc.fileSizeBytes / 1024).toFixed(1)} KB · SHA-256: {doc.sha256Hash.slice(0, 12)}…
+                              </div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                                狀態：{doc.status}
+                                {doc.expiresAt ? ` · 預計清理日：${new Date(doc.expiresAt).toLocaleDateString('zh-TW')}` : ''}
+                              </div>
+                            </div>
+                            {doc.status === 'ACTIVE' && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-xs"
+                                disabled={viewingAdminDocId === doc.id}
+                                onClick={() => handleAdminViewDocument(detailDrawerApp.id, doc.id)}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              >
+                                <ExternalLink size={12} />
+                                <span>{viewingAdminDocId === doc.id ? '產生中...' : '安全檢視（120 秒）'}</span>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Immutable Review History Timeline */}
+                  <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '14px', marginBottom: '10px' }}>
+                      <Clock size={16} color="var(--color-brand-gold)" />
+                      <span>不可竄改審核歷程時間軸 ({detailDrawerApp.reviewLogs?.length || 0} 筆)</span>
+                    </div>
+                    {!detailDrawerApp.reviewLogs || detailDrawerApp.reviewLogs.length === 0 ? (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>尚無歷程紀錄。</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {detailDrawerApp.reviewLogs.map((entry) => (
+                          <div
+                            key={entry.id}
+                            style={{
+                              borderLeft: '3px solid var(--color-brand-gold)',
+                              paddingLeft: '10px',
+                              fontSize: '12px',
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                              <strong style={{ color: 'var(--color-brand-charcoal)' }}>
+                                {entry.action}
+                                {entry.previousStatus || entry.nextStatus
+                                  ? ` (${entry.previousStatus || '—'} → ${entry.nextStatus || '—'})`
+                                  : ''}
+                              </strong>
+                              <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                                {new Date(entry.createdAt).toLocaleString('zh-TW')}
+                              </span>
+                            </div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                              操作者：{entry.actor?.displayName || '系統'} ({entry.actorRole})
+                            </div>
+                            {entry.note && <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{entry.note}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quick Actions in Drawer */}
+                  {(detailDrawerApp.status === 'PENDING' || detailDrawerApp.status === 'RESUBMITTED') && (
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleApprove(detailDrawerApp)}>
+                        核准資格
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ color: '#B45309', borderColor: '#F59E0B' }}
+                        onClick={() => handleRequestRevision(detailDrawerApp)}
+                      >
+                        要求補件
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ color: '#DC2626', borderColor: '#DC2626' }}
+                        onClick={() => handleReject(detailDrawerApp)}
+                      >
+                        退回申請
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Review Decision (Approve / Request Revision / Reject) */}
         {reviewModalApp && (
           <div
             style={{
@@ -2530,24 +2979,75 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
             aria-modal="true"
             aria-labelledby="review-decision-title"
           >
-            <div className="card" style={{ maxWidth: '480px', width: '100%', padding: '24px', backgroundColor: '#FFFFFF' }}>
+            <div className="card" style={{ maxWidth: '500px', width: '100%', padding: '24px', backgroundColor: '#FFFFFF' }}>
               <h3 id="review-decision-title" style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 12px 0' }}>
-                {reviewAction === 'approve' ? '核准教師資格申請' : '退回教師資格申請'}
+                {reviewAction === 'approve'
+                  ? '核准教師資格申請'
+                  : reviewAction === 'request_revision'
+                    ? '要求申請人補充證明資料'
+                    : '退回教師資格申請'}
               </h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
                 申請人：<strong>{reviewModalApp.user?.displayName}</strong> ({reviewModalApp.schoolName} - {reviewModalApp.subject})
               </p>
 
+              {reviewAction === 'request_revision' && (
+                <div style={{ marginBottom: '12px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    補件期限天數：
+                  </label>
+                  <select
+                    value={revisionDueDays}
+                    onChange={(e) => setRevisionDueDays(Number(e.target.value))}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--border-default)',
+                      fontSize: '13px',
+                    }}
+                  >
+                    <option value={7}>7 天內補件</option>
+                    <option value={14}>14 天內補件（建議）</option>
+                    <option value={30}>30 天內補件</option>
+                  </select>
+                </div>
+              )}
+
               <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                  審核備註與通知理由：
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600 }}>
+                    {reviewAction === 'approve'
+                      ? '審核備註與通知理由（選填）：'
+                      : reviewAction === 'request_revision'
+                        ? '具體補件說明（必填，至少 10 字）：'
+                        : '退回審核原因（必填，至少 10 字）：'}
+                  </label>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      color:
+                        reviewAction === 'approve' || reviewNote.trim().length >= 10
+                          ? '#15803D'
+                          : '#DC2626',
+                    }}
+                  >
+                    {reviewNote.trim().length} / 500 字
+                  </span>
+                </div>
                 <textarea
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder={
+                    reviewAction === 'request_revision'
+                      ? '例如：請補充任職學校在職證明或教師聘書掃描檔（PDF 或清晰圖片），以便完成審核。'
+                      : reviewAction === 'reject'
+                        ? '請詳細說明退回原因（至少 10 字），系統將留存不可竄改審核歷程並通知申請人。'
+                        : '審核通過，已開通教師教學主控台權限'
+                  }
                   style={{
                     width: '100%',
-                    minHeight: '80px',
+                    minHeight: '90px',
                     padding: '8px 12px',
                     borderRadius: '4px',
                     border: '1px solid var(--border-default)',
@@ -2575,11 +3075,23 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                 <button
                   type="button"
                   className={`btn btn-sm ${reviewAction === 'approve' ? 'btn-primary' : 'btn-outline'}`}
-                  style={reviewAction === 'reject' ? { color: '#DC2626', borderColor: '#DC2626' } : {}}
+                  style={
+                    reviewAction === 'reject'
+                      ? { color: '#DC2626', borderColor: '#DC2626' }
+                      : reviewAction === 'request_revision'
+                        ? { color: '#B45309', borderColor: '#F59E0B' }
+                        : {}
+                  }
                   onClick={submitReviewDecision}
                   disabled={submittingReview}
                 >
-                  {submittingReview ? '處理中...' : reviewAction === 'approve' ? '確認核准' : '確認退回'}
+                  {submittingReview
+                    ? '處理中...'
+                    : reviewAction === 'approve'
+                      ? '確認核准'
+                      : reviewAction === 'request_revision'
+                        ? '確認要求補件'
+                        : '確認退回'}
                 </button>
               </div>
             </div>

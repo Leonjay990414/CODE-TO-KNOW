@@ -24,13 +24,43 @@ function createPositiveIntQuerySchema(
 }
 
 export const reviewApplicationSchema = z.object({
-  reviewNote: z.string().max(500, '審核備註長度不得超過 500 個字元').optional(),
+  reviewNote: z.string().trim().max(500, '審核備註長度不得超過 500 個字元').optional(),
+});
+
+export const rejectApplicationSchema = z.object({
+  reviewNote: z
+    .string({ required_error: '退回申請時必須填寫審核原因' })
+    .trim()
+    .min(10, '退回申請時必須填寫至少 10 字元的審核原因')
+    .max(500, '審核原因長度不得超過 500 個字元'),
+});
+
+export const requestRevisionSchema = z.object({
+  reviewNote: z
+    .string({ required_error: '要求補件時必須填寫補件說明' })
+    .trim()
+    .min(10, '要求補件時必須填寫至少 10 字元的補件說明')
+    .max(500, '補件說明長度不得超過 500 個字元'),
+  revisionDueDays: z
+    .number()
+    .int('補件期限天數必須為整數')
+    .min(1, '補件期限至少 1 天')
+    .max(30, '補件期限不得超過 30 天')
+    .default(14),
 });
 
 export const listApplicationsQuerySchema = z.object({
-  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+  status: z
+    .enum(['PENDING', 'NEEDS_REVISION', 'RESUBMITTED', 'APPROVED', 'REJECTED'])
+    .optional(),
+  search: z.string().trim().max(100, '搜尋關鍵字不得超過 100 個字元').optional(),
   page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
   limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
+});
+
+export const applicationDocumentParamSchema = z.object({
+  id: z.string().uuid('申請識別碼格式不正確'),
+  docId: z.string().uuid('證明文件識別碼格式不正確'),
 });
 
 export const listAuditLogsQuerySchema = z.object({
@@ -48,7 +78,7 @@ export const userIdParamSchema = z.object({
 
 export const listUsersQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN']).optional(),
+  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN']).optional(),
   status: z.enum(['ACTIVE', 'PENDING_VERIFICATION', 'SUSPENDED', 'DISABLED']).optional(),
   page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
   limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
@@ -61,12 +91,13 @@ export const updateUserStatusSchema = z.object({
 });
 
 export const updateUserRoleSchema = z.object({
-  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN'], {
-    errorMap: () => ({ message: '角色名稱無效' }),
+  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN'], {
+    errorMap: () => ({ message: '角色名稱無效（僅支援 STUDENT、TEACHER、ADMIN、PLATFORM_ADMIN）' }),
   }),
   action: z.enum(['grant', 'revoke'], {
     errorMap: () => ({ message: '操作必須為 grant 或 revoke' }),
   }),
+  reason: z.string().trim().max(500, '異動原因不得超過 500 個字元').optional(),
 });
 
 export const questionIdParamSchema = z.object({
@@ -160,6 +191,8 @@ export const updateAdminPracticalStepSchema = z.object({
 });
 
 export type ReviewApplicationInput = z.infer<typeof reviewApplicationSchema>;
+export type RejectApplicationInput = z.infer<typeof rejectApplicationSchema>;
+export type RequestRevisionInput = z.infer<typeof requestRevisionSchema>;
 export type ListApplicationsQuery = z.infer<typeof listApplicationsQuerySchema>;
 export type ListAuditLogsQuery = z.infer<typeof listAuditLogsQuerySchema>;
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;

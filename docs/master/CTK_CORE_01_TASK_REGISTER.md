@@ -828,3 +828,16 @@
   2. 發現 `.github/workflows/deploy-preview.yml` 副檔名白名單漏列 `.xml`（合併 `main` 會因 `frontend/dist/sitemap.xml` 觸發 CI 失敗），已於 `develop` 預先補齊 `".xml"` 並完成 52 檔模擬掃描零違規。
   3. 產出完整報告與 Draft PR 範本：[`docs/quality/CTK_PRODUCTION_RELEASE_RECONCILIATION_20261203.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_PRODUCTION_RELEASE_RECONCILIATION_20261203.md)。
   4. 嚴格遵守禁令：未 force push、未重設 `main`、未刪分支、未合併 PR、未部署 Production、未接觸 Production Supabase（`ypibmyfxfhsyfdwxprpi`）。
+
+### 36. 2026-12-04 教師資格審核系統 BATCH 02 完整實作與每日總整合收尾 (WAVE CTK-DAILY-FINAL｜2026-12-04)
+
+- **任務代號：** `CTK-DAILY-FINAL-20261204`
+- **任務名稱：** 教師資格審核系統 BATCH 02（五態狀態機／私有證明文件／不可竄改時間軸／PLATFORM_ADMIN 治理）、全站自動化驗收與 Staging 現況總整合
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（本機 BATCH 02 全鏈路實作、Migration #5 SQL、私有 Storage Bucket SQL、三表雙重 Append-Only RLS SQL、雙端 Build、44 套件 / 548 項離線測試與 `develop` 同步全數 `PASS` ／ Supabase Staging 套用 Migration #4 & #5、建立 Private Bucket、Staging Seed、Render Staging Web SPA Rewrite 與專用 Gmail/GAS OAuth 部署標記 `NEEDS USER ACTION`）**
+- **本次核心交付：**
+  1. **資料庫／儲存／RLS（43 模型）：** 擴充 `TeacherApplication`（`revisionDueAt`、`revisionCount`、`reviewer`）並新增 `TeacherVerificationDocument`、`TeacherApplicationReviewLog`；產出純增量 `20261204000000_add_teacher_verification_batch02/migration.sql`、`scripts/database/supabase_staging_teacher_storage_bucket.sql`（`public=false`、5 MB、4 種 MIME、零公開 Policy），並更新 `supabase_staging_least_privilege_rls.sql` 使 `TeacherApplicationReviewLog` 與 `AuditLog`、`EmailDeliveryLog` 同享雙重 Append-Only。
+  2. **後端安全與業務 API：** 實作五態狀態機（`PENDING → NEEDS_REVISION → RESUBMITTED → APPROVED / REJECTED`）、自審阻斷（`SELF_REVIEW_FORBIDDEN`）、退回／補件 ≥ 10 字必填理由、二進位證明文件上傳（Magic Bytes＋副檔名／MIME 一致性＋5 MB＋最多 3 份＋SHA-256）、≤ 120 秒 Signed URL＋`Cache-Control: no-store`＋檢視雙寫稽核、結案 30 日過期清理（嚴格不刪審核中／補件中文件）、`PLATFORM_ADMIN` 與 `LAST_ADMIN_PROTECTED` 防最後管理員被撤銷、教師撤銷稽核與通知。
+  3. **前端整合：** 更新 `api.ts`、`TeacherApplyModal.tsx`（五態顯示、補件重送、私有文件上傳與限時檢視）、`AdminDashboardPage.tsx`（五態篩選、跨頁搜尋、案件詳情抽屜、私有文件安全檢視、不可竄改時間軸、要求補件／退回驗證、30 日清理按鈕、`PLATFORM_ADMIN` 與教師撤銷治理）。
+  4. **自動化驗證與雲端覆檢：** `prisma validate`/`generate` Exit `0`、Backend `tsc` Exit `0`、全後端 **44 套件 / 548 項離線測試 100% PASS**（含新增 `teacher-verification-batch02.test.ts` 9/9 PASS）、Frontend `tsc && vite build` Exit `0`（`DIST_FILES=52`, `BAD_EXT=0`, `LEAKS=0`）；Staging Live Smoke 實測 **6/7 PASS**（API `/api/health` HTTP 200 `healthy`/`connected`；僅 `SMK-06` `spa=404` 待 Render Dashboard SPA Rewrite）；Production Web HTTP `200`、`main` `857ebc87` 與 Production Supabase `ypibmyfxfhsyfdwxprpi` 零異動。
+  5. **交付報告：** [`docs/reports/CTK_DAILY_FINAL_REPORT_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_DAILY_FINAL_REPORT_2026-12-04.md)。

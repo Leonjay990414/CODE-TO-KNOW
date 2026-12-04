@@ -51,6 +51,11 @@ model User {
   notificationPreference   NotificationPreference?
   emailNotifications       EmailNotification[]
 
+  // 教師審核進階關聯 (CTK-TEACHER-VERIFICATION BATCH 02 Additive Relations)
+  reviewedTeacherApplications   TeacherApplication[]          @relation("TeacherApplicationReviewer")
+  uploadedVerificationDocuments TeacherVerificationDocument[]
+  teacherReviewLogs             TeacherApplicationReviewLog[]
+
   @@index([email])
   @@index([status])
 }
@@ -107,23 +112,73 @@ model Session {
 }
 
 model TeacherApplication {
-  id         String    @id @default(uuid())
-  userId     String
-  schoolName String
-  subject    String
-  reason     String
-  proofUrl   String?
-  status     String    @default("PENDING") // PENDING, APPROVED, REJECTED
-  reviewedBy String?
-  reviewedAt DateTime?
-  reviewNote String?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id            String    @id @default(uuid())
+  userId        String
+  schoolName    String
+  subject       String
+  reason        String
+  proofUrl      String?
+  status        String    @default("PENDING") // PENDING, NEEDS_REVISION, RESUBMITTED, APPROVED, REJECTED
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  revisionDueAt DateTime?
+  revisionCount Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer   User?                         @relation("TeacherApplicationReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  documents  TeacherVerificationDocument[]
+  reviewLogs TeacherApplicationReviewLog[]
 
   @@index([userId])
   @@index([status])
+  @@index([reviewedBy])
+}
+
+model TeacherVerificationDocument {
+  id               String    @id @default(uuid())
+  applicationId    String
+  uploaderUserId   String
+  storageBucket    String    @default("teacher-verification-docs")
+  storageKey       String    @unique
+  originalFileName String
+  mimeType         String    // application/pdf, image/jpeg, image/png, image/webp
+  fileSizeBytes    Int       // <= 5242880 (5 MB)
+  sha256Hash       String    // 64-char hex SHA-256
+  status           String    @default("ACTIVE") // ACTIVE, SUPERSEDED, PURGED
+  expiresAt        DateTime? // Set to closedAt + 30 days ONLY when APPROVED/REJECTED
+  purgedAt         DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  application TeacherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  uploader    User               @relation(fields: [uploaderUserId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, status])
+  @@index([expiresAt, status])
+  @@index([uploaderUserId])
+}
+
+model TeacherApplicationReviewLog {
+  id             String   @id @default(uuid())
+  applicationId  String
+  actorUserId    String?
+  actorRole      String   // STUDENT, TEACHER, ADMIN, PLATFORM_ADMIN, SYSTEM
+  action         String   // SUBMITTED, REQUEST_REVISION, RESUBMITTED, APPROVED, REJECTED, ROLE_GRANTED, ROLE_REVOKED, DOCUMENT_UPLOADED, DOCUMENT_VIEWED, DOCUMENT_PURGED
+  previousStatus String?
+  nextStatus     String?
+  note           String?
+  metadataJson   Json?
+  createdAt      DateTime @default(now())
+
+  application TeacherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?              @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
 }
 
 model EmailVerificationToken {

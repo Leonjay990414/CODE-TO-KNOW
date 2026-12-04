@@ -60,7 +60,7 @@ describe('CTK-EMAIL-01: Schema, Additive Migration, RLS Append-Only & Secret Hyg
     );
 
     expect(rlsSql).toContain('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."EmailDeliveryLog" FROM app_runtime');
-    expect(rlsSql).toContain("IF r.tablename IN ('AuditLog', 'EmailDeliveryLog') THEN");
+    expect(rlsSql).toMatch(/IF r\.tablename IN \('AuditLog', 'EmailDeliveryLog'/);
     expect(rlsSql).toContain('app_runtime_append_select');
     expect(rlsSql).toContain('app_runtime_append_insert');
     // Must not target Production ref

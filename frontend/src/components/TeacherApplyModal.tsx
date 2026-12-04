@@ -11,6 +11,10 @@ import {
   Loader2,
   RefreshCw,
   LogIn,
+  Upload,
+  FileText,
+  ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import { teacherApi, TeacherApplication } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +23,35 @@ interface TeacherApplyModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenAuth?: (mode: 'login' | 'register') => void;
+}
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_UPLOAD_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getStatusBadgeMeta(status: TeacherApplication['status']) {
+  switch (status) {
+    case 'APPROVED':
+      return { label: '已核准 (APPROVED)', className: 'badge badge-success' };
+    case 'NEEDS_REVISION':
+      return { label: '需要補件 (NEEDS_REVISION)', className: 'badge badge-gold' };
+    case 'RESUBMITTED':
+      return { label: '已補件待複審 (RESUBMITTED)', className: 'badge badge-gold' };
+    case 'REJECTED':
+      return { label: '未通過 (REJECTED)', className: 'badge badge-neutral' };
+    default:
+      return { label: '審核中 (PENDING)', className: 'badge badge-gold' };
+  }
 }
 
 export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
@@ -33,20 +66,23 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
   const [subject, setSubject] = useState('');
   const [reason, setReason] = useState('');
   const [proofUrl, setProofUrl] = useState('');
+  const [revisionNote, setRevisionNote] = useState('');
 
   // Status & Data
   const [existingApp, setExistingApp] = useState<TeacherApplication | null>(null);
   const [fetchingExisting, setFetchingExisting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [viewingDocId, setViewingDocId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showFormAnyway, setShowFormAnyway] = useState(false);
 
   // Accessibility Refs
   const modalRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const triggerElementRef = useRef<HTMLElement | null>(null);
 
-  // Load existing application when modal opens
   const fetchMyApplication = async () => {
     if (!user) return;
     setFetchingExisting(true);
@@ -55,7 +91,6 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
       const res = await teacherApi.getMyApplication();
       if (res.success && res.data?.application) {
         setExistingApp(res.data.application);
-        // Pre-fill fields in case user wants to re-submit or view
         setSchoolName(res.data.application.schoolName || '');
         setSubject(res.data.application.subject || '');
         setReason(res.data.application.reason || '');
@@ -64,7 +99,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         setExistingApp(null);
       }
     } catch {
-      // Silently ignore or show friendly message
+      // Silently ignore
     } finally {
       setFetchingExisting(false);
     }
@@ -75,6 +110,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
       setErrorMessage(null);
       setSuccessMessage(null);
       setShowFormAnyway(false);
+      setRevisionNote('');
       triggerElementRef.current = document.activeElement as HTMLElement | null;
 
       if (user) {
@@ -159,6 +195,66 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
     }
   };
 
+  const handleUploadDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !existingApp) return;
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setErrorMessage('單一證明文件不得超過 5 MB，請壓縮後重新上傳。');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.type && !ALLOWED_UPLOAD_MIMES.has(file.type.toLowerCase())) {
+      setErrorMessage('僅支援 PDF、JPEG、PNG 或 WebP 格式的證明文件。');
+      e.target.value = '';
+      return;
+    }
+
+    const activeDocCount = (existingApp.documents || []).filter((d) => d.status === 'ACTIVE').length;
+    if (activeDocCount >= 3) {
+      setErrorMessage('每筆申請最多僅可上傳 3 份證明文件。');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingDoc(true);
+    try {
+      const res = await teacherApi.uploadDocument(existingApp.id, file);
+      if (res.success) {
+        setSuccessMessage(`證明文件「${file.name}」已通過格式安全驗證並上傳至私有儲存空間。`);
+        await fetchMyApplication();
+      } else {
+        setErrorMessage(res.error?.message || '證明文件上傳失敗');
+      }
+    } catch {
+      setErrorMessage('上傳證明文件時發生網路異常，請稍後再試');
+    } finally {
+      setUploadingDoc(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleViewDocument = async (applicationId: string, docId: string) => {
+    setErrorMessage(null);
+    setViewingDocId(docId);
+    try {
+      const res = await teacherApi.getDocumentViewUrl(applicationId, docId);
+      if (res.success && res.data?.signedUrl) {
+        window.open(res.data.signedUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        setErrorMessage(res.error?.message || '無法取得限時檢視連結');
+      }
+    } catch {
+      setErrorMessage('無法連線至伺服器取得證明文件檢視連結');
+    } finally {
+      setViewingDocId(null);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -168,6 +264,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
     const trimmedSubject = subject.trim();
     const trimmedReason = reason.trim();
     const trimmedProof = proofUrl.trim();
+    const trimmedRevisionNote = revisionNote.trim();
 
     if (trimmedSchool.length < 2 || trimmedSchool.length > 100) {
       setErrorMessage('學校或教育機構名稱長度需介於 2 至 100 個字元');
@@ -186,9 +283,13 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
 
     if (trimmedProof) {
       try {
-        new URL(trimmedProof);
+        const parsed = new URL(trimmedProof);
+        if (parsed.protocol !== 'https:') {
+          setErrorMessage('經歷證明連結僅支援安全的 https:// 網址格式');
+          return;
+        }
       } catch {
-        setErrorMessage('經歷證明若有填寫，必須為有效的 HTTP/HTTPS 網址格式');
+        setErrorMessage('經歷證明若有填寫，必須為有效的 https:// 網址格式');
         return;
       }
     }
@@ -196,16 +297,30 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
     setSubmitting(true);
 
     try {
-      const res = await teacherApi.submitApplication({
-        schoolName: trimmedSchool,
-        subject: trimmedSubject,
-        reason: trimmedReason,
-        proofUrl: trimmedProof || undefined,
-      });
+      const isRevisionMode = existingApp?.status === 'NEEDS_REVISION';
+      const res = isRevisionMode
+        ? await teacherApi.resubmitApplication(existingApp.id, {
+            schoolName: trimmedSchool,
+            subject: trimmedSubject,
+            reason: trimmedReason,
+            proofUrl: trimmedProof || undefined,
+            revisionNote: trimmedRevisionNote || undefined,
+          })
+        : await teacherApi.submitApplication({
+            schoolName: trimmedSchool,
+            subject: trimmedSubject,
+            reason: trimmedReason,
+            proofUrl: trimmedProof || undefined,
+          });
 
       if (res.success) {
-        setSuccessMessage('教育者資格申請已成功送出！管理員將盡快為您完成審核。');
+        setSuccessMessage(
+          isRevisionMode
+            ? '補件資料已成功重新送審！管理員將儘速完成複審。'
+            : '教育者資格申請已成功送出！您可在下方補上傳證明文件，管理員將儘快為您審核。'
+        );
         setShowFormAnyway(false);
+        setRevisionNote('');
         fetchMyApplication();
       } else {
         setErrorMessage(res.error?.message || '申請送出失敗，請確認資料後再試');
@@ -219,7 +334,17 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isTeacherOrAdmin = user && (user.roles.includes('TEACHER') || user.roles.includes('ADMIN'));
+  const isTeacherOrAdmin =
+    user &&
+    (user.roles.includes('TEACHER') ||
+      user.roles.includes('ADMIN') ||
+      user.roles.includes('PLATFORM_ADMIN'));
+
+  const isRevisionResubmitMode = existingApp?.status === 'NEEDS_REVISION' && showFormAnyway;
+  const canUploadDocsForExisting =
+    existingApp &&
+    (existingApp.status === 'PENDING' || existingApp.status === 'NEEDS_REVISION');
+  const activeDocs = (existingApp?.documents || []).filter((d) => d.status === 'ACTIVE');
 
   return (
     <div
@@ -249,8 +374,8 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         className="card"
         style={{
           width: '100%',
-          maxWidth: '560px',
-          padding: '32px',
+          maxWidth: '580px',
+          padding: '28px',
           borderRadius: 'var(--radius-xl)',
           position: 'relative',
           boxShadow: 'var(--shadow-xl)',
@@ -288,7 +413,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         </button>
 
         {/* Modal Header */}
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
             <School size={16} color="var(--color-brand-deep-slate)" />
             <span className="badge badge-gold">認證教育者申請</span>
@@ -299,7 +424,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
             className="text-h3"
             style={{ fontSize: '22px', marginBottom: '6px', color: 'var(--color-brand-charcoal)' }}
           >
-            加入「碼上學」教學先導計畫
+            {isRevisionResubmitMode ? '補件並重新送審教師資格' : '加入「碼上學」教學先導計畫'}
           </h2>
 
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, maxWidth: '440px', margin: '0 auto' }}>
@@ -315,7 +440,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
               border: '1px solid var(--border-gold)',
               borderRadius: 'var(--radius-md)',
               padding: '12px 14px',
-              marginBottom: '20px',
+              marginBottom: '18px',
               textAlign: 'left',
               fontSize: '12px',
               color: 'var(--text-secondary)',
@@ -371,9 +496,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
           </div>
         )}
 
-        {/* ============================================================ */}
-        {/* CASE 1: User Not Logged In                                   */}
-        {/* ============================================================ */}
+        {/* CASE 1: Not Logged In */}
         {!user && (
           <div
             style={{
@@ -402,9 +525,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
           </div>
         )}
 
-        {/* ============================================================ */}
-        {/* CASE 2: User Already Has Teacher or Admin Role               */}
-        {/* ============================================================ */}
+        {/* CASE 2: Already Teacher / Admin */}
         {user && isTeacherOrAdmin && (
           <div
             style={{
@@ -422,7 +543,11 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '16px' }}>
               您的帳號已包含{' '}
               <strong style={{ color: 'var(--color-brand-deep-slate)' }}>
-                {user.roles.includes('ADMIN') ? '系統管理員 (ADMIN)' : '認證教師 (TEACHER)'}
+                {user.roles.includes('PLATFORM_ADMIN')
+                  ? '平台總管理員 (PLATFORM_ADMIN)'
+                  : user.roles.includes('ADMIN')
+                    ? '系統管理員 (ADMIN)'
+                    : '認證教師 (TEACHER)'}
               </strong>{' '}
               權限，無需重複申請。教學中心所有班級數據與組卷功能已全部為您就緒！
             </p>
@@ -437,9 +562,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
           </div>
         )}
 
-        {/* ============================================================ */}
-        {/* CASE 3: Existing Application Found (Pending / Rejected)       */}
-        {/* ============================================================ */}
+        {/* CASE 3: Existing Application Status & Private Proof Documents */}
         {user && !isTeacherOrAdmin && existingApp && !showFormAnyway && (
           <div
             style={{
@@ -449,40 +572,148 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
               border: '1px solid var(--border-default)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', gap: '8px', flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Clock size={18} color="var(--color-brand-gold)" />
                 <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
                   申請審核狀態
                 </span>
               </div>
-              <span
-                className={`badge ${
-                  existingApp.status === 'APPROVED'
-                    ? 'badge-success'
-                    : existingApp.status === 'PENDING'
-                    ? 'badge-gold'
-                    : 'badge-neutral'
-                }`}
-              >
-                {existingApp.status === 'PENDING' && '審核中 (PENDING)'}
-                {existingApp.status === 'APPROVED' && '已核准 (APPROVED)'}
-                {existingApp.status === 'REJECTED' && '未通過 (REJECTED)'}
+              <span className={getStatusBadgeMeta(existingApp.status).className}>
+                {getStatusBadgeMeta(existingApp.status).label}
               </span>
             </div>
+
+            {existingApp.status === 'NEEDS_REVISION' && (
+              <div
+                style={{
+                  marginBottom: '14px',
+                  padding: '12px 14px',
+                  backgroundColor: '#FFFBEB',
+                  border: '1px solid #F59E0B',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '13px',
+                  color: '#92400E',
+                  lineHeight: 1.6,
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '4px' }}>管理員要求補充證明或說明</div>
+                <div>{existingApp.reviewNote || '請依管理員指示補充相關證明文件並重新送審。'}</div>
+                {existingApp.revisionDueAt && (
+                  <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                    建議補件期限：{new Date(existingApp.revisionDueAt).toLocaleDateString('zh-TW')}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '16px' }}>
               <div><strong>任教單位：</strong>{existingApp.schoolName}</div>
               <div><strong>主要科目：</strong>{existingApp.subject}</div>
               <div><strong>申請時間：</strong>{new Date(existingApp.createdAt).toLocaleString('zh-TW')}</div>
-              {existingApp.reviewNote && (
+              {typeof existingApp.revisionCount === 'number' && existingApp.revisionCount > 0 && (
+                <div><strong>補件次數：</strong>第 {existingApp.revisionCount} 次補件</div>
+              )}
+              {existingApp.reviewNote && existingApp.status !== 'NEEDS_REVISION' && (
                 <div style={{ marginTop: '6px', padding: '8px 12px', backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
                   <strong>審核意見：</strong>{existingApp.reviewNote}
                 </div>
               )}
             </div>
 
-            {existingApp.status === 'PENDING' && (
+            {/* Private Proof Documents Panel */}
+            <div
+              style={{
+                padding: '14px',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-subtle)',
+                marginBottom: '16px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                  <ShieldCheck size={15} color="var(--color-brand-deep-slate)" />
+                  <span>加密私有證明文件 ({activeDocs.length} / 3)</span>
+                </div>
+                {canUploadDocsForExisting && !isDemoMode && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      onChange={handleUploadDocument}
+                      style={{ display: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-xs"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingDoc || activeDocs.length >= 3}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                    >
+                      {uploadingDoc ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                      <span>{uploadingDoc ? '驗證上傳中...' : '上傳證明文件'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
+                僅接受 PDF、JPEG、PNG、WebP（單檔上限 5 MB，最多 3 份）。所有檔案皆儲存於私有加密空間並於結案 30 日後自動清理。
+              </p>
+
+              {(existingApp.documents || []).length === 0 ? (
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                  尚未上傳證明文件。可上傳教師證、在職證明或聘書掃描檔以加快審核。
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {(existingApp.documents || []).map((doc) => (
+                    <div
+                      key={doc.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        backgroundColor: 'var(--surface-sunken)',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                        <FileText size={14} color="var(--color-brand-deep-slate)" style={{ flexShrink: 0 }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {doc.originalFileName}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            {formatFileSize(doc.fileSizeBytes)} · {doc.status === 'PURGED' ? '已依保留政策清理' : '私有安全存檔'}
+                          </div>
+                        </div>
+                      </div>
+                      {doc.status === 'ACTIVE' && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-xs"
+                          disabled={viewingDocId === doc.id}
+                          onClick={() => handleViewDocument(existingApp.id, doc.id)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}
+                        >
+                          {viewingDocId === doc.id ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
+                          <span>限時檢視</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {(existingApp.status === 'PENDING' || existingApp.status === 'RESUBMITTED') && (
               <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.5 }}>
                 ✦ 管理員通常於 1 至 2 個工作天內完成資格查核。審核完成後，您登入時將自動解鎖教師中心功能。
               </p>
@@ -500,24 +731,48 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
                 <span>重新整理狀態</span>
               </button>
 
+              {existingApp.status === 'NEEDS_REVISION' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setShowFormAnyway(true)}
+                >
+                  前往補件並重新送審
+                </button>
+              )}
+
               {existingApp.status === 'REJECTED' && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => setShowFormAnyway(true)}
                 >
-                  重新編輯並送出申請
+                  重新編輯並送出新申請
                 </button>
               )}
             </div>
           </div>
         )}
 
-        {/* ============================================================ */}
-        {/* CASE 4: Fresh Application Form (or Re-submitting)             */}
-        {/* ============================================================ */}
+        {/* CASE 4: Fresh Application Form or Revision Resubmit Form */}
         {user && !isTeacherOrAdmin && (!existingApp || showFormAnyway) && (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {isRevisionResubmitMode && existingApp?.reviewNote && (
+              <div
+                style={{
+                  padding: '12px 14px',
+                  backgroundColor: '#FFFBEB',
+                  border: '1px solid #F59E0B',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '12px',
+                  color: '#92400E',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>管理員補件要求：</strong> {existingApp.reviewNote}
+              </div>
+            )}
+
             {/* School / Institution Field */}
             <div>
               <label
@@ -619,32 +874,30 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
                   {reason.trim().length} / 1000 字
                 </span>
               </div>
-              <div style={{ position: 'relative' }}>
-                <textarea
-                  id="teacher-reason"
-                  rows={4}
-                  placeholder="請簡述您預計如何運用「碼上學」進行班級教學、學生作業派送或診斷學習卡點..."
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    backgroundColor: '#FFFFFF',
-                    color: 'var(--text-primary)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    lineHeight: 1.6,
-                    resize: 'vertical',
-                    fontFamily: 'inherit',
-                  }}
-                />
-              </div>
+              <textarea
+                id="teacher-reason"
+                rows={4}
+                placeholder="請簡述您預計如何運用「碼上學」進行班級教學、學生作業派送或診斷學習卡點..."
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-default)',
+                  backgroundColor: '#FFFFFF',
+                  color: 'var(--text-primary)',
+                  fontSize: '14px',
+                  outline: 'none',
+                  lineHeight: 1.6,
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                }}
+              />
             </div>
 
-            {/* Teaching Proof Link Field (Optional) */}
+            {/* Teaching Proof Link Field (Optional HTTPS only) */}
             <div>
               <label
                 htmlFor="teacher-proof-url"
@@ -656,13 +909,13 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
                   marginBottom: '4px',
                 }}
               >
-                任教經歷公開證明連結 (選填)
+                任教經歷公開證明連結 (選填，僅限 https://)
               </label>
               <div style={{ position: 'relative' }}>
                 <input
                   id="teacher-proof-url"
                   type="url"
-                  placeholder="例如：學校教師專頁、LinkedIn、個人教學網站或證書連結 (https://...)"
+                  placeholder="例如：學校教師專頁、LinkedIn 或個人教學網站 (https://...)"
                   value={proofUrl}
                   onChange={(e) => setProofUrl(e.target.value)}
                   style={{
@@ -684,30 +937,78 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
                 />
               </div>
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                ✦ 提供公開機構連結有助於加快管理員審核進度。
+                ✦ 送出申請後，您可直接上傳 PDF／圖片證明文件至加密私有儲存空間。
               </p>
             </div>
 
-            {/* Submit Action */}
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting}
-              style={{
-                width: '100%',
-                height: '44px',
-                marginTop: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                opacity: submitting ? 0.75 : 1,
-              }}
-            >
-              {submitting && <Loader2 size={16} className="animate-spin" />}
-              <span>送出教育者資格申請</span>
-            </button>
+            {/* Revision Note when resubmitting */}
+            {isRevisionResubmitMode && (
+              <div>
+                <label
+                  htmlFor="teacher-revision-note"
+                  style={{
+                    display: 'block',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '4px',
+                  }}
+                >
+                  本次補件說明 (選填)
+                </label>
+                <textarea
+                  id="teacher-revision-note"
+                  rows={2}
+                  placeholder="說明您補充了哪些證明資料或修正內容..."
+                  value={revisionNote}
+                  onChange={(e) => setRevisionNote(e.target.value)}
+                  maxLength={500}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-default)',
+                    backgroundColor: '#FFFFFF',
+                    color: 'var(--text-primary)',
+                    fontSize: '13px',
+                    outline: 'none',
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+              {showFormAnyway && existingApp && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowFormAnyway(false)}
+                  disabled={submitting}
+                  style={{ height: '44px', padding: '0 18px' }}
+                >
+                  返回申請狀態
+                </button>
+              )}
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={submitting}
+                style={{
+                  flex: 1,
+                  height: '44px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  cursor: submitting ? 'not-allowed' : 'pointer',
+                  opacity: submitting ? 0.75 : 1,
+                }}
+              >
+                {submitting && <Loader2 size={16} className="animate-spin" />}
+                <span>{isRevisionResubmitMode ? '送出補件重新審核' : '送出教育者資格申請'}</span>
+              </button>
+            </div>
           </form>
         )}
       </div>

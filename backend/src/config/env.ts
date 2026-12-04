@@ -82,6 +82,15 @@ const envSchema = z.object({
   STAGING_SUPABASE_PROJECT_REF: optionalTrimmedString,
 
   STAGING_SUPABASE_POOLER_HOST: optionalTrimmedString,
+
+  SUPABASE_STORAGE_URL: optionalTrimmedString,
+
+  SUPABASE_STORAGE_SERVICE_KEY: optionalTrimmedString,
+
+  TEACHER_DOCS_BUCKET: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+    z.string().min(1).max(100).default('teacher-verification-docs')
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -179,6 +188,18 @@ if (config.NODE_ENV === 'production') {
       const appBaseUrl = new URL(config.EMAIL_APP_BASE_URL);
       if (appBaseUrl.protocol !== 'https:') {
         throw new Error('EMAIL_APP_BASE_URL must use HTTPS in production.');
+      }
+    }
+
+    if (config.SUPABASE_STORAGE_URL) {
+      const storageUrl = new URL(config.SUPABASE_STORAGE_URL);
+      if (storageUrl.protocol !== 'https:') {
+        throw new Error('SUPABASE_STORAGE_URL must use HTTPS in production.');
+      }
+      if (storageUrl.hostname.toLowerCase().includes('ypibmyfxfhsyfdwxprpi')) {
+        throw new Error(
+          'SUPABASE_STORAGE_URL cannot target the Production Supabase project (AUTH-03).'
+        );
       }
     }
   } catch (error) {

@@ -278,6 +278,51 @@ async function request<T = unknown>(
   return promise;
 }
 
+export type TeacherApplicationStatus =
+  | 'PENDING'
+  | 'NEEDS_REVISION'
+  | 'RESUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface TeacherVerificationDocumentItem {
+  id: string;
+  applicationId: string;
+  originalFileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256Hash: string;
+  status: 'ACTIVE' | 'SUPERSEDED' | 'PURGED' | string;
+  expiresAt?: string | null;
+  purgedAt?: string | null;
+  createdAt: string;
+}
+
+export interface TeacherApplicationReviewLogItem {
+  id: string;
+  actorRole: string;
+  action: string;
+  previousStatus?: string | null;
+  nextStatus?: string | null;
+  note?: string | null;
+  createdAt: string;
+  actor?: {
+    id: string;
+    displayName: string;
+    email?: string;
+  } | null;
+}
+
+export interface TeacherDocumentSignedUrlResponse {
+  documentId: string;
+  applicationId: string;
+  originalFileName: string;
+  mimeType: string;
+  signedUrl: string;
+  expiresInSeconds: number;
+  expiresAt: string;
+}
+
 export interface TeacherApplication {
   id: string;
   userId: string;
@@ -285,10 +330,25 @@ export interface TeacherApplication {
   subject: string;
   reason: string;
   proofUrl?: string | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: TeacherApplicationStatus;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
   reviewNote?: string | null;
+  revisionDueAt?: string | null;
+  revisionCount?: number;
   createdAt: string;
   updatedAt: string;
+  reviewer?: {
+    id: string;
+    displayName: string;
+    email: string;
+  } | null;
+  documents?: TeacherVerificationDocumentItem[];
+  reviewLogs?: TeacherApplicationReviewLogItem[];
+  _count?: {
+    documents: number;
+    reviewLogs: number;
+  };
 }
 
 export const authApi = {
@@ -537,6 +597,150 @@ export const teacherApi = {
       method: 'GET',
     });
   },
+
+  listMyApplications: async () => {
+    if (isDemoMode) {
+      const res = await teacherApi.getMyApplication();
+      return {
+        success: true,
+        data: {
+          applications: res.data?.application ? [res.data.application] : [],
+        },
+      };
+    }
+
+    return request<{ applications: TeacherApplication[] }>('/teachers/applications', {
+      method: 'GET',
+    });
+  },
+
+  resubmitApplication: async (
+    applicationId: string,
+    data: {
+      schoolName: string;
+      subject: string;
+      reason: string;
+      proofUrl?: string;
+      revisionNote?: string;
+    }
+  ) => {
+    if (isDemoMode) {
+      const updated: TeacherApplication = {
+        id: applicationId,
+        userId: 'demo-user-id',
+        schoolName: data.schoolName,
+        subject: data.subject,
+        reason: data.reason,
+        proofUrl: data.proofUrl || null,
+        status: 'RESUBMITTED',
+        revisionCount: 1,
+        reviewNote: data.revisionNote || '【展示模式】已模擬補件並重新送審。',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        sessionStorage.setItem(DEMO_TEACHER_APP_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore sessionStorage error
+      }
+      return {
+        success: true,
+        data: { application: updated, message: '補件資料已重新送審！（展示模式模擬）' },
+      };
+    }
+
+    return request<{ application: TeacherApplication; message: string }>(
+      `/teachers/applications/${applicationId}/resubmit`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }
+    );
+  },
+
+  uploadDocument: async (
+    applicationId: string,
+    file: File
+  ): Promise<ApiResponse<{ document: TeacherVerificationDocumentItem; message: string }>> => {
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: {
+          code: 'DEMO_MODE_NOTICE',
+          message: '公開展示模式不支援上傳實體檔案，請於正式或 Staging 環境操作。',
+        },
+      };
+    }
+
+    if (isProductionApiMissing || !API_BASE_URL) {
+      return {
+        success: false,
+        error: {
+          code: 'PRODUCTION_API_NOT_CONFIGURED',
+          message: '尚未設定後端 API 伺服器位址 (VITE_API_URL)，無法上傳證明文件。',
+        },
+      };
+    }
+
+    const csrfToken = await getCsrfToken();
+    const headers: Record<string, string> = {
+      'Content-Type': file.type || 'application/octet-stream',
+      'x-file-name': encodeURIComponent(file.name),
+    };
+    if (csrfToken) {
+      headers['x-csrf-token'] = csrfToken;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/teachers/applications/${applicationId}/documents`, {
+        method: 'POST',
+        headers,
+        body: file,
+        credentials: 'include',
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const body = (await response.json()) as ApiResponse<{
+          document: TeacherVerificationDocumentItem;
+          message: string;
+        }>;
+        if (!response.ok && body.error?.code === 'CSRF_VALIDATION_FAILED') {
+          cachedCsrfToken = null;
+        }
+        return body;
+      }
+
+      return {
+        success: false,
+        error: {
+          code: `HTTP_${response.status}`,
+          message:
+            response.status === 413
+              ? '檔案超過 5 MB 上限，請壓縮後重新上傳'
+              : `上傳失敗 (HTTP ${response.status})`,
+        },
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: {
+          code: 'NETWORK_ERROR',
+          message: '無法連線至伺服器，上傳證明文件失敗',
+          details: err,
+        },
+      };
+    }
+  },
+
+  getDocumentViewUrl: async (applicationId: string, docId: string) => {
+    return request<TeacherDocumentSignedUrlResponse>(
+      `/teachers/applications/${applicationId}/documents/${docId}/view`,
+      {
+        method: 'GET',
+      }
+    );
+  },
 };
 
 export interface AuditLogEntry {
@@ -568,6 +772,7 @@ export interface AdminTeacherApplicationWithUser extends TeacherApplication {
     displayName: string;
     status: string;
     createdAt: string;
+    roles?: Array<{ role: { name: string } }>;
   };
 }
 
@@ -626,9 +831,10 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
 
 export const adminApi = {
   listTeacherApplications: async (
-    status?: 'PENDING' | 'APPROVED' | 'REJECTED',
+    status?: TeacherApplicationStatus,
     page = 1,
-    limit = 20
+    limit = 20,
+    search?: string
   ) => {
     if (isDemoMode) {
       let apps: AdminTeacherApplicationWithUser[] = [
@@ -640,6 +846,7 @@ export const adminApi = {
           reason: '高中部實習處資訊課程授課教師，需掌握班級學生 17300 丙級證照模擬考練習歷程。',
           proofUrl: 'https://example.edu.tw/proof/cert-01.pdf',
           status: 'PENDING',
+          revisionCount: 0,
           createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
           updatedAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
           user: {
@@ -658,6 +865,7 @@ export const adminApi = {
           reason: '資訊科專任教師，輔導三年級學生考取 17300 網頁設計丙級。',
           proofUrl: null,
           status: 'APPROVED',
+          revisionCount: 0,
           reviewNote: '審核通過，已開通教師教學主控台權限',
           createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
           updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
@@ -673,6 +881,16 @@ export const adminApi = {
 
       if (status) {
         apps = apps.filter((a) => a.status === status);
+      }
+      if (search && search.trim()) {
+        const q = search.trim().toLowerCase();
+        apps = apps.filter(
+          (a) =>
+            a.schoolName.toLowerCase().includes(q) ||
+            a.subject.toLowerCase().includes(q) ||
+            (a.user?.displayName || '').toLowerCase().includes(q) ||
+            (a.user?.email || '').toLowerCase().includes(q)
+        );
       }
 
       return {
@@ -691,6 +909,7 @@ export const adminApi = {
 
     const queryParams = new URLSearchParams();
     if (status) queryParams.set('status', status);
+    if (search && search.trim()) queryParams.set('search', search.trim());
     queryParams.set('page', String(page));
     queryParams.set('limit', String(limit));
 
@@ -700,6 +919,15 @@ export const adminApi = {
     }>(`/admin/teacher-applications?${queryParams.toString()}`, {
       method: 'GET',
     });
+  },
+
+  getTeacherApplicationDetail: async (id: string) => {
+    return request<{ application: AdminTeacherApplicationWithUser }>(
+      `/admin/teacher-applications/${id}`,
+      {
+        method: 'GET',
+      }
+    );
   },
 
   approveTeacherApplication: async (id: string, reviewNote?: string): Promise<ApiResponse<{ application?: TeacherApplication; message: string }>> => {
@@ -721,7 +949,30 @@ export const adminApi = {
     });
   },
 
-  rejectTeacherApplication: async (id: string, reviewNote?: string): Promise<ApiResponse<{ application?: TeacherApplication; message: string }>> => {
+  requestTeacherRevision: async (
+    id: string,
+    reviewNote: string,
+    revisionDueDays = 14
+  ): Promise<ApiResponse<{ application?: TeacherApplication; message: string }>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          message: '【展示模式】已模擬通知申請人補件 (NEEDS_REVISION)',
+        },
+      };
+    }
+
+    return request<{
+      application?: TeacherApplication;
+      message: string;
+    }>(`/admin/teacher-applications/${id}/request-revision`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewNote, revisionDueDays }),
+    });
+  },
+
+  rejectTeacherApplication: async (id: string, reviewNote: string): Promise<ApiResponse<{ application?: TeacherApplication; message: string }>> => {
     if (isDemoMode) {
       return {
         success: true,
@@ -737,6 +988,25 @@ export const adminApi = {
     }>(`/admin/teacher-applications/${id}/reject`, {
       method: 'POST',
       body: JSON.stringify({ reviewNote }),
+    });
+  },
+
+  getTeacherDocumentViewUrl: async (applicationId: string, docId: string) => {
+    return request<TeacherDocumentSignedUrlResponse>(
+      `/admin/teacher-applications/${applicationId}/documents/${docId}/view`,
+      {
+        method: 'GET',
+      }
+    );
+  },
+
+  purgeExpiredTeacherDocuments: async () => {
+    return request<{
+      checkedCount: number;
+      purgedCount: number;
+      purgedDocumentIds: string[];
+    }>('/admin/teacher-applications/documents/purge-expired', {
+      method: 'POST',
     });
   },
 
@@ -857,10 +1127,15 @@ export const adminApi = {
     });
   },
 
-  updateUserRole: async (userId: string, role: 'STUDENT' | 'TEACHER' | 'ADMIN', action: 'grant' | 'revoke') => {
+  updateUserRole: async (
+    userId: string,
+    role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN',
+    action: 'grant' | 'revoke',
+    reason?: string
+  ) => {
     return request<{ message: string; data: AdminUserItem }>(`/admin/users/${userId}/role`, {
       method: 'PATCH',
-      body: JSON.stringify({ role, action }),
+      body: JSON.stringify({ role, action, ...(reason ? { reason } : {}) }),
     });
   },
 

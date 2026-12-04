@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { adminService } from './admin.service.js';
+import { teacherService } from '../teachers/teacher.service.js';
 
 function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
   if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1) {
@@ -17,15 +18,35 @@ function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
 export class AdminController {
   async listTeacherApplications(req: Request, res: Response, next: NextFunction) {
     try {
-      const status = req.query.status as 'PENDING' | 'APPROVED' | 'REJECTED' | undefined;
+      const status = req.query.status as
+        | 'PENDING'
+        | 'NEEDS_REVISION'
+        | 'RESUBMITTED'
+        | 'APPROVED'
+        | 'REJECTED'
+        | undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
       const page = parseValidatedPositiveInt(req.query.page, 1);
       const limit = parseValidatedPositiveInt(req.query.limit, 20);
 
-      const result = await adminService.listTeacherApplications(status, page, limit);
+      const result = await adminService.listTeacherApplications(status, page, limit, search);
 
       return res.status(200).json({
         success: true,
         data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getTeacherApplicationDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const application = await adminService.getTeacherApplicationDetail(req.params.id as string);
+
+      return res.status(200).json({
+        success: true,
+        data: { application },
       });
     } catch (error) {
       return next(error);
@@ -55,6 +76,29 @@ export class AdminController {
     }
   }
 
+  async requestTeacherApplicationRevision(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const updated = await adminService.requestTeacherApplicationRevision(
+        id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          application: updated,
+          message: '已通知申請人補件，狀態更新為 NEEDS_REVISION',
+        },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async rejectTeacherApplication(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
@@ -72,6 +116,46 @@ export class AdminController {
           application: updated,
           message: '教師身分審核已退回',
         },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getTeacherDocumentViewUrl(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await teacherService.getDocumentViewUrl(
+        { id: req.user!.id, roles: req.user!.roles },
+        req.params.id as string,
+        req.params.docId as string,
+        req.ip,
+        req.headers['user-agent']
+      );
+
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async purgeExpiredTeacherDocuments(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminService.purgeExpiredTeacherDocuments(
+        req.user!.id,
+        req.ip,
+        req.headers['user-agent']
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message: `已完成結案過期證明文件清理（共清理 ${result.purgedCount} 份）`,
       });
     } catch (error) {
       return next(error);

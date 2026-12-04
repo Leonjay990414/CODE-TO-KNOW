@@ -5,9 +5,12 @@ import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import {
   reviewApplicationSchema,
+  rejectApplicationSchema,
+  requestRevisionSchema,
   listApplicationsQuerySchema,
   listAuditLogsQuerySchema,
   applicationIdParamSchema,
+  applicationDocumentParamSchema,
   userIdParamSchema,
   listUsersQuerySchema,
   updateUserStatusSchema,
@@ -35,6 +38,17 @@ router.get(
 );
 
 router.post(
+  '/teacher-applications/documents/purge-expired',
+  (req, res, next) => adminController.purgeExpiredTeacherDocuments(req, res, next)
+);
+
+router.get(
+  '/teacher-applications/:id',
+  validateParams(applicationIdParamSchema),
+  (req, res, next) => adminController.getTeacherApplicationDetail(req, res, next)
+);
+
+router.post(
   '/teacher-applications/:id/approve',
   validateParams(applicationIdParamSchema),
   validateBody(reviewApplicationSchema),
@@ -42,10 +56,23 @@ router.post(
 );
 
 router.post(
+  '/teacher-applications/:id/request-revision',
+  validateParams(applicationIdParamSchema),
+  validateBody(requestRevisionSchema),
+  (req, res, next) => adminController.requestTeacherApplicationRevision(req, res, next)
+);
+
+router.post(
   '/teacher-applications/:id/reject',
   validateParams(applicationIdParamSchema),
-  validateBody(reviewApplicationSchema),
+  validateBody(rejectApplicationSchema),
   (req, res, next) => adminController.rejectTeacherApplication(req, res, next)
+);
+
+router.get(
+  '/teacher-applications/:id/documents/:docId/view',
+  validateParams(applicationDocumentParamSchema),
+  (req, res, next) => adminController.getTeacherDocumentViewUrl(req, res, next)
 );
 
 // Platform overview statistics

@@ -168,12 +168,15 @@ ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 6. AuditLog & EmailDeliveryLog Table ACL: strict Append-Only (INSERT + SELECT only)
+-- 6. AuditLog, EmailDeliveryLog & TeacherApplicationReviewLog Table ACL: strict Append-Only (INSERT + SELECT only)
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
 DO $$
 BEGIN
   IF to_regclass('public."EmailDeliveryLog"') IS NOT NULL THEN
     REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."EmailDeliveryLog" FROM app_runtime;
+  END IF;
+  IF to_regclass('public."TeacherApplicationReviewLog"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."TeacherApplicationReviewLog" FROM app_runtime;
   END IF;
 END $$;
 
@@ -219,7 +222,7 @@ BEGIN
       EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM authenticated', r.tablename);
     END IF;
 
-    IF r.tablename IN ('AuditLog', 'EmailDeliveryLog') THEN
+    IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog') THEN
       EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM app_runtime', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_rw" ON public.%I', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_audit_select" ON public.%I', r.tablename);

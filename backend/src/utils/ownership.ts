@@ -98,6 +98,10 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'EmailNotification', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN support read & retry via /api/admin/email/*', apiStatus: 'IMPLEMENTED', notes: 'Owner-scoped read/mark-read via /api/notifications; payloadJson strips secrets/tokens' },
   { model: 'EmailQueue', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'notification.userId (backend queue)', adminOverride: 'ADMIN queue monitoring & retry only', apiStatus: 'IMPLEMENTED', notes: 'Internal persistent delivery queue managed by backend & /api/admin/email/*' },
   { model: 'EmailDeliveryLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'notification.userId (append-only audit)', adminOverride: 'ADMIN read-only audit via /api/admin/email/logs', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable GAS delivery audit trail' },
+
+  // 10. Teacher Verification Documents & Review History (BATCH 02 - 2 Models)
+  { model: 'TeacherVerificationDocument', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'uploaderUserId / application.userId', adminOverride: 'ADMIN / PLATFORM_ADMIN signed <=120s view with audit log', apiStatus: 'IMPLEMENTED', notes: 'Private bucket metadata; Magic Bytes + SHA-256 + 30d closed-case retention purge' },
+  { model: 'TeacherApplicationReviewLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'application.userId (append-only review timeline)', adminOverride: 'ADMIN / PLATFORM_ADMIN timeline read; owner sees own sanitized timeline', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable teacher verification audit trail' },
 ] as const;
 
 const ADMIN_OVERRIDE_ROLES = expandCompatibleRoles(['ADMIN']);
