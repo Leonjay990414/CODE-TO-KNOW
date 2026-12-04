@@ -101,17 +101,18 @@ async function main() {
     `HTTP ${healthRes.status}, status=${healthJson?.status}, db=${healthJson?.database?.status}, latencyMs=${healthJson?.database?.latencyMs}`
   );
 
-  // SMK-03: CORS Allow Staging Web & Reject Production Web
+  // SMK-03: CORS Allow Staging Web (including x-file-name for binary doc upload) & Reject Production Web
   const corsStagingRes = await fetch(`${apiBase}/api/auth/register`, {
     method: 'OPTIONS',
     headers: {
       Origin: parsedWeb.origin,
       'Access-Control-Request-Method': 'POST',
-      'Access-Control-Request-Headers': 'content-type,x-csrf-token',
+      'Access-Control-Request-Headers': 'content-type,x-csrf-token,x-file-name',
     },
   });
   const acaoStaging = corsStagingRes.headers.get('access-control-allow-origin');
   const acacStaging = corsStagingRes.headers.get('access-control-allow-credentials');
+  const acahStaging = (corsStagingRes.headers.get('access-control-allow-headers') || '').toLowerCase();
 
   const corsProdRes = await fetch(`${apiBase}/api/auth/register`, {
     method: 'OPTIONS',
@@ -124,12 +125,13 @@ async function main() {
   const corsOk =
     acaoStaging === parsedWeb.origin &&
     acacStaging === 'true' &&
+    acahStaging.includes('x-file-name') &&
     acaoProd !== PRODUCTION_WEB_ORIGIN;
   record(
     'SMK-03',
-    'CORS 精確白名單（允許 Staging Web、拒絕 Production Web）',
+    'CORS 精確白名單（允許 Staging Web + x-file-name、拒絕 Production Web）',
     corsOk,
-    `stagingACAO=${acaoStaging}, credentials=${acacStaging}, prodACAO=${acaoProd}`
+    `stagingACAO=${acaoStaging}, credentials=${acacStaging}, allowFileName=${acahStaging.includes('x-file-name')}, prodACAO=${acaoProd}`
   );
 
   // SMK-04: CSRF Token Issuance + Cross-Site Cookie Attributes (SameSite=None; Secure; no Domain)
@@ -196,7 +198,9 @@ async function main() {
     bundleLeakFree =
       !jsText.includes('ypibmyfxfhsyfdwxprpi') &&
       !jsText.includes('postgresql://app_runtime') &&
-      !jsText.includes('SESSION_SECRET');
+      !jsText.includes('SESSION_SECRET') &&
+      !jsText.includes('SUPABASE_STORAGE_SERVICE_KEY') &&
+      !jsText.includes('GAS_HMAC_SECRET');
   }
   const webOk =
     webHomeRes.status === 200 &&

@@ -841,3 +841,15 @@
   3. **前端整合：** 更新 `api.ts`、`TeacherApplyModal.tsx`（五態顯示、補件重送、私有文件上傳與限時檢視）、`AdminDashboardPage.tsx`（五態篩選、跨頁搜尋、案件詳情抽屜、私有文件安全檢視、不可竄改時間軸、要求補件／退回驗證、30 日清理按鈕、`PLATFORM_ADMIN` 與教師撤銷治理）。
   4. **自動化驗證與雲端覆檢（含最終收尾三項安全強化）：** 補齊 HTTP 413 `PAYLOAD_TOO_LARGE` 處理、證明文件上傳節流與 `storageKey` 前綴防禦、精確 `PLATFORM_ADMIN` 稽核角色、AUTH-03 Staging 目標防護、後端層 `EMAIL_TEST_RECIPIENT_ALLOWLIST` 雙重防線，以及 `supabase_staging_least_privilege_rls.sql` `<KEEP_EXISTING>` 安全重跑模式；`prisma validate`/`generate` Exit `0`、Backend `tsc` Exit `0`、全後端 **44 套件 / 549 項離線測試 100% PASS**、Frontend `tsc && vite build` Exit `0`（`DIST_FILES=52`, `BAD_EXT=0`, `LEAKS=0`）；Staging Live Smoke（19:08）實測 **6/7 PASS**（API `/api/health` HTTP 200 `healthy`/`connected`、Web 已自動部署最新 bundle；僅 `SMK-06` `spa=404` 待 Render Dashboard SPA Rewrite）；Production Web HTTP `200`、`main` `857ebc87` 與 Production Supabase `ypibmyfxfhsyfdwxprpi` 零異動。
   5. **交付報告：** [`docs/reports/CTK_DAILY_FINAL_REPORT_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_DAILY_FINAL_REPORT_2026-12-04.md)。
+
+### 37. 2026-12-04 Staging 剩餘手動設定自動化整合與最終執行手冊 (WAVE CTK-STAGING-FINAL)
+
+- **任務代號：** `CTK-STAGING-FINAL`
+- **任務名稱：** Staging 專屬備份／一鍵安全 Rollout 腳本化、DB-09 三表 Append-Only 驗證強化、Smoke 7/7 實證與最終 Runbook 整合
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（本機備份腳本、Rollout 腳本、DB-09 驗證、Smoke 7/7 實測、雙端 Build 與 45 套件 / 553 項離線測試全數 `PASS` ／ 雲端 Staging 備份與 Migration #4/#5/Bucket/RLS 執行、Staging Seed 執行、Render Storage/Email 環境變數填入與 Gmail/GAS OAuth 授權維持 `NEEDS USER ACTION`）**
+- **核心交付與實證：**
+  1. **TASK 02 Staging 專屬安全備份：** 新增 `scripts/database/backup-supabase-staging.ps1`（UTF-8 BOM + LF、AUTH-03 永久阻斷 Production Ref/Pooler、固定 Digest PG 17.11 Docker 容器、`verify-full`、遮罩 Stdin 密碼管線、倉庫外部輸出＋SHA-256＋強制 `pg_restore --list`），實測 `-DryRun`、AUTH-03 阻斷、本機 dump `pg_restore --list`（256 TOC entries）與空 dump 攔截全數 **PASS**。
+  2. **TASK 03 一鍵安全 Rollout 與 DB-09：** 新增 `scripts/database/rollout-supabase-staging.ps1`（備份閘門失敗即硬中止 → `prisma migrate deploy` #4/#5 → PG 17 `psql` 套用 Private Bucket SQL 與 `<KEEP_EXISTING>` 安全 RLS 同步 → `verify:staging:db`），升級 `verify-supabase-staging-db.ts` 新增 `DB-09`（43 表＋三表雙重 Append-Only），實測 `-DryRun` **PASS**。
+  3. **TASK 04～06 核對與乾跑實證：** 升級 `verify-staging-smoke.ts`（`SMK-03` 驗證 `x-file-name` CORS、`SMK-06` 強化 Storage/GAS Secret 零洩漏檢查），2026-12-04 20:17 實測 **7/7 PASS**（含 `spa=200`）；Theory（605 題 / 2,420 選項）與 Practical（5 題組 / 71 步驟）Seed `--dry-run` 雙雙 **PASS（0 DB 寫入）**；GAS 6 檔與 26 項 Email 測試 **PASS**。
+  4. **TASK 07 品質驗證與交付：** 新增 `backend/tests/staging-rollout-automation.test.ts`（4/4 PASS），全後端 **45 套件 / 553 項離線測試 100% PASS**、前後端 Build 0 錯誤、`dist` 52 檔零洩漏、產出最終手冊 [`docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md)；Production `main`（`857ebc87`）、Production Supabase（`ypibmyfxfhsyfdwxprpi`）與 Production Render（HTTP 200）全程凍結零異動。

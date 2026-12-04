@@ -278,6 +278,72 @@ async function main() {
       );
     }
 
+    // 9. Migration #4 (CTK-EMAIL-01) & Migration #5 (Teacher Verification BATCH 02) + Triple Append-Only
+    const newTablesRes = await client.query(
+      `SELECT tablename, rowsecurity
+       FROM pg_tables
+       WHERE schemaname = 'public'
+         AND tablename IN (
+           'EmailTemplate', 'NotificationPreference', 'EmailNotification', 'EmailQueue', 'EmailDeliveryLog',
+           'TeacherVerificationDocument', 'TeacherApplicationReviewLog'
+         )
+       ORDER BY tablename`
+    );
+    const newTableMap = new Map<string, boolean>(
+      newTablesRes.rows.map((r) => [String(r.tablename), Boolean(r.rowsecurity)])
+    );
+    const expectedNewTables = [
+      'EmailTemplate',
+      'NotificationPreference',
+      'EmailNotification',
+      'EmailQueue',
+      'EmailDeliveryLog',
+      'TeacherVerificationDocument',
+      'TeacherApplicationReviewLog',
+    ];
+    const missingNewTables = expectedNewTables.filter((t) => !newTableMap.has(t));
+    const rlsMissingOnNew = expectedNewTables.filter((t) => newTableMap.get(t) === false);
+
+    let tripleAppendOnlyOk = false;
+    let appendOnlySummary = 'skipped (tables not yet migrated)';
+    if (missingNewTables.length === 0) {
+      const triplePrivRes = await client.query(
+        `SELECT
+           t.tbl,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'SELECT') AS sel,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'INSERT') AS ins,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'UPDATE') AS upd,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'DELETE') AS del,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'TRUNCATE') AS trc
+         FROM (VALUES ('AuditLog'), ('EmailDeliveryLog'), ('TeacherApplicationReviewLog')) AS t(tbl)`
+      );
+      tripleAppendOnlyOk = triplePrivRes.rows.every(
+        (r) => r.sel && r.ins && !r.upd && !r.del && !r.trc
+      );
+      appendOnlySummary = triplePrivRes.rows
+        .map((r) => `${r.tbl}(sel=${r.sel},ins=${r.ins},upd=${r.upd},del=${r.del},trc=${r.trc})`)
+        .join('; ');
+    }
+
+    const batch02ColsRes = await client.query(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'TeacherApplication'
+         AND column_name IN ('revisionDueAt', 'revisionCount')`
+    );
+    const hasBatch02Cols = batch02ColsRes.rows.length === 2;
+
+    record(
+      'DB-09',
+      'Migration #4/#5 資料表（43 表目標）、RLS 與三表雙重 Append-Only',
+      missingNewTables.length === 0 &&
+        rlsMissingOnNew.length === 0 &&
+        hasBatch02Cols &&
+        tripleAppendOnlyOk,
+      `newTables=${expectedNewTables.length - missingNewTables.length}/7, missing=${JSON.stringify(missingNewTables)}, rlsMissing=${JSON.stringify(rlsMissingOnNew)}, batch02Cols=${batch02ColsRes.rows.length}/2, appendOnly=[${appendOnlySummary}]`
+    );
+
     const failed = checks.filter((item) => !item.passed);
     console.log('\n=============================================================================');
     console.log(`  驗證總結：${checks.length} 項｜通過：${checks.length - failed.length} 項｜失敗：${failed.length} 項`);
