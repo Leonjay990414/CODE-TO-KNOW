@@ -57,11 +57,14 @@ function doPost(e) {
     // 1. Signed Health Check
     if (payload.action === 'health') {
       var remaining = getSafeRemainingQuota();
+      var senderCheck = validateEffectiveSenderAccount(config);
       return createJsonResponse({
         ok: true,
         status: 'HEALTHY',
         service: 'CTK-EMAIL-01 GAS Relay',
         environment: config.environment,
+        designatedSenderEmail: config.expectedSenderEmail,
+        senderAccountVerified: senderCheck.effectiveSenderVerified,
         remainingDailyQuota: remaining,
         mandatoryReserve: config.mandatoryReserve,
         checkedAt: new Date().toISOString(),

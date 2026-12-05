@@ -865,3 +865,15 @@
   2. **Staging Web Live 驗證：** `/`、`/certifications`、`/verify-email`、`/reset-password` 全數 HTTP 200（`hasRoot=True`），線上 Bundle `./assets/index-B_4TYmWE.js` 實測包含 BATCH 02 端點、指向 Staging API 且零機密洩漏。
   3. **Staging Smoke Test：** **7／7 PASS**（含 `SMK-03` `allowFileName=true` 與 `SMK-06` `spa=200`）。
   4. **嚴格遵守停止條件：** 未執行 Staging Seed、未動 Render Storage Secret、未做 Gmail OAuth／GAS 部署、未觸碰 Production（`main` 維持 `857ebc87`、Production Web HTTP 200、Production Supabase 零存取）、未動 `新增 文字文件.txt`。
+
+### 39. 2026-12-05 平台郵件通知系統最終整合收尾｜指定官方寄件帳號與 GAS 入口綁定 (WAVE CTK-EMAIL-01-FINAL)
+
+- **任務代號：** `CTK-EMAIL-01-FINAL`
+- **任務名稱：** 完成郵件系統剩餘可自動化工作（Gmail API OAuth 2.0 Provider、統一 8 種白名單樣板、過期佇列鎖定回收、認證防雙重寄信修正、管理員郵件維運控制台、唯一指定寄件帳號 `codetoknow.notification@gmail.com` 執行期守衛、全量測試＋Staging Smoke 7/7 實證與唯一整合人工設定清單）
+- **所屬主線：** `CTK-CORE-01`（`CTK-CORE-01` 整體進度：`UNCALCULATED`；原 20 階段基準：`49.166860% LOCKED`；原 P10 基準：`8.00% LOCKED`）
+- **治理狀態：** **`PARTIAL`（`CODE IMPLEMENTATION: PASS`、`DATABASE(Schema/Migration/RLS): PASS`、`GAS SOURCE: PASS`、`SECURITY SCAN: PASS`、`TESTS: PASS`、`GITHUB SYNC: PASS` ／ `GAS DEPLOYMENT`、`GMAIL OAUTH`、`RENDER STAGING ENV`、`REAL EMAIL TEST` 依授權邊界維持 `NEEDS USER ACTION`）**
+- **核心交付與實證（2026-12-05）：**
+  1. **指定帳號與 GAS 入口鎖定：** 綁定唯一指定官方信箱 `codetoknow.notification@gmail.com` 至 `backend/src/config/env.ts`、`backend/.env.example` 與 `gas/Security.gs`（新增 `Session.getEffectiveUser().getEmail()` 執行身分檢核，誤用其他個人 Gmail 自動以 `SENDER_ACCOUNT_MISMATCH` 阻斷），並於文件鎖定指定 GAS 建立入口 `https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`。
+  2. **後端與前端補齊：** 新增 `backend/src/services/gmail-oauth.provider.ts`、擴充 `email.templates.ts`（8 種白名單樣板）、修正 `auth.service.ts` 雙重寄信與 `persistent-email.service.ts` 資料庫自訂主旨優先序、新增 `recoverStaleLocks()` 與 `GET /api/notifications/history`、新增前端 `AdminEmailManagementPanel.tsx` 掛載於 `AdminDashboardPage.tsx`。
+  3. **全量驗證通過：** 後端 `tsc` Build PASS、後端 **46 套件 / 561 項離線測試 PASS**（含 9 套件 / 76 項 Email 專項測試）、前端 `notification-center.test.tsx` **11/11 PASS**、前端 `tsc && vite build` PASS、Secret Scan **0 命中**、即時 Staging Smoke Test **7/7 PASS**（Production 零異動）。
+  4. **單一整合人工清單與最終交付報告：** 產出 [`docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md) 與 [`docs/reports/CTK_EMAIL_01_FINAL_COMPLETION_2026-12-05.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_COMPLETION_2026-12-05.md)。

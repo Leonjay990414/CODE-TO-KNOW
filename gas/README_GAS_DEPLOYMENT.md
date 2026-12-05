@@ -18,13 +18,14 @@
 
 ## 二、建立與部署步驟（須由使用者親自於瀏覽器完成）
 
-### 步驟 1：建立獨立 Staging 專用 Gmail 帳號
-1. 建立專用 Gmail（與個人信箱區隔），並**立即開啟兩步驟驗證（2FA）**。
-2. 切勿於任何聊天視窗、程式碼或文件提供 Gmail 密碼與驗證碼。
+### 步驟 1：使用唯一指定 Gmail 帳號登入（不可更改）
+1. 統一使用唯一指定郵件帳號：**`codetoknow.notification@gmail.com`**（不可改用其他個人 Gmail，亦不可另建第二個寄件帳號）。
+2. 確認此帳號已開啟兩步驟驗證（2FA），且切勿於任何聊天視窗、程式碼或文件提供密碼或驗證碼。
 
-### 步驟 2：建立 Google Apps Script 專案並貼入原始碼
-1. 使用上述專用 Gmail 登入 [https://script.google.com](https://script.google.com)。
-2. 點選「**新專案**」，命名為 `CTK-EMAIL-01 Staging Mail Relay`。
+### 步驟 2：使用指定 Google Drive 資料夾入口建立 GAS 專案並貼入原始碼
+1. 先確認瀏覽器僅登入 **`codetoknow.notification@gmail.com`**，再開啟指定建立入口（不可更換 Drive 資料夾、不可重複建專案）：
+   `https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`
+2. 將專案命名為 `CTK-EMAIL-01 Staging Mail Relay`。
 3. 開啟左側「**專案設定（齒輪圖示）**」，勾選「**在編輯器中顯示 `appsscript.json` 資訊清單檔案**」。
 4. 回到編輯器：
    - 將預設 `Code.gs` 更名為 `Main.gs` 並貼入 `gas/Main.gs`。
@@ -45,6 +46,7 @@
 | `CTK_ENV` | 是 | `staging` | 鎖定環境標記 |
 | `CTK_ALLOWED_ORIGIN` | 是 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許之網域（若 Render 前端網址帶隨機後綴請同步更新） |
 | `CTK_SENDER_NAME` | 是 | `碼上學 CODE TO KNOW（測試環境）` | 寄件人名稱 |
+| `CTK_EXPECTED_SENDER_EMAIL` | 選填（預設鎖定） | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一寄件帳號，誤用他帳號自動阻斷 |
 | `CTK_MANDATORY_RESERVE` | 是 | `15` | 剩餘額度 `<= 15` 時僅放行必寄交易／安全郵件 |
 | `CTK_TEST_RECIPIENT_ALLOWLIST` | **強烈建議** | `your-test@example.com`（逗號分隔） | Staging 驗收防誤寄安全閥，僅允許寄給您指定的測試信箱 |
 

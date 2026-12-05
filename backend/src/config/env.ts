@@ -56,7 +56,7 @@ const envSchema = z.object({
     z.enum(['lax', 'none', 'strict']).default('lax')
   ),
 
-  EMAIL_FROM: trimmedString.pipe(z.string().email()).default('noreply@codetoknow.edu'),
+  EMAIL_FROM: trimmedString.pipe(z.string().email()).default('codetoknow.notification@gmail.com'),
 
   EMAIL_PROVIDER: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),

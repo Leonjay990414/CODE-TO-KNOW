@@ -18,11 +18,13 @@ interface GasHarness {
   sentEmails: Array<{ to: string; subject: string; body: string; htmlBody: string; name?: string }>;
   setRemainingQuota: (quota: number) => void;
   setProperty: (key: string, value: string) => void;
+  setEffectiveUserEmail: (email: string) => void;
 }
 
 function createGasVmHarness(initialQuota: number = 100): GasHarness {
   const sentEmails: GasHarness['sentEmails'] = [];
   let remainingQuota = initialQuota;
+  let effectiveUserEmail = 'codetoknow.notification@gmail.com';
   const cacheMap = new Map<string, string>();
   const propsMap = new Map<string, string>([
     ['CTK_GAS_HMAC_SECRET', TEST_SECRET],
@@ -77,6 +79,11 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
       },
       getUuid: () => crypto.randomUUID(),
     },
+    Session: {
+      getEffectiveUser: () => ({
+        getEmail: () => effectiveUserEmail,
+      }),
+    },
     MailApp: {
       getRemainingDailyQuota: () => remainingQuota,
       sendEmail: (opts: { to: string; subject: string; body: string; htmlBody: string; name?: string }) => {
@@ -102,6 +109,9 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     },
     setProperty: (k: string, v: string) => {
       propsMap.set(k, v);
+    },
+    setEffectiveUserEmail: (email: string) => {
+      effectiveUserEmail = email;
     },
   };
 }
@@ -354,5 +364,43 @@ describe('CTK-EMAIL-01: GAS HMAC Security, Replay Defense, Templates & Quota (VM
     const rMand = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(mandReq) } }).getContent());
     expect(rMand.ok).toBe(true);
     expect(rMand.remainingDailyQuota).toBe(11);
+  });
+
+  it('enforces designated sender account codetoknow.notification@gmail.com and blocks mismatched personal Gmail deployments', () => {
+    // 1. Designated account passes health probe with verified flag
+    const healthReq = signGasRequest({
+      environment: 'staging',
+      jobId: `health-${crypto.randomUUID()}`,
+      payload: { action: 'health' },
+      secret: TEST_SECRET,
+    });
+    const healthRes = JSON.parse(
+      gas.doPost({ postData: { contents: JSON.stringify(healthReq) } }).getContent()
+    );
+    expect(healthRes.ok).toBe(true);
+    expect(healthRes.designatedSenderEmail).toBe('codetoknow.notification@gmail.com');
+    expect(healthRes.senderAccountVerified).toBe(true);
+
+    // 2. Wrong personal Gmail account is blocked with SENDER_ACCOUNT_MISMATCH
+    gas.setEffectiveUserEmail('wrong.personal@gmail.com');
+    const sendReq = signGasRequest({
+      environment: 'staging',
+      jobId: crypto.randomUUID(),
+      payload: {
+        action: 'send',
+        to: 'student@example.com',
+        templateCode: 'SECURITY_ALERT',
+        isMandatory: true,
+        category: 'SECURITY_ALERT',
+        variables: { displayName: '測試員', eventType: '測試阻斷' },
+      },
+      secret: TEST_SECRET,
+    });
+    const mismatchRes = JSON.parse(
+      gas.doPost({ postData: { contents: JSON.stringify(sendReq) } }).getContent()
+    );
+    expect(mismatchRes.ok).toBe(false);
+    expect(mismatchRes.errorCode).toBe('SENDER_ACCOUNT_MISMATCH');
+    expect(gas.sentEmails).toHaveLength(0);
   });
 });

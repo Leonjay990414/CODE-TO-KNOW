@@ -14,7 +14,7 @@
 
 | 驗收維度 | 狀態 | 判定依據 |
 |---|:---:|---|
-| **A. CODE COMPLETE（程式實作完成）** | **`PASS`** | GAS Relay 5 支原始碼、後端 `GasEmailProvider` + 新增 `GmailOAuthEmailProvider`、8 種官方白名單樣板、持久佇列與過期鎖定回收、單次派送防重寄修正、`/api/notifications/*` + `/api/admin/email/*`、前端通知中心與新增管理員郵件維運控制台全數實作完成，前後端建置、Prisma 校驗、Secret Scan（0 命中）與全量離線測試（後端 46 套件 560 項 + 前端 11 項）全數通過。 |
+| **A. CODE COMPLETE（程式實作完成）** | **`PASS`** | GAS Relay 5 支原始碼（含 `codetoknow.notification@gmail.com` 執行身分驗證守衛）、後端 `GasEmailProvider` + 新增 `GmailOAuthEmailProvider`、8 種官方白名單樣板、持久佇列與過期鎖定回收、單次派送防重寄修正、`/api/notifications/*` + `/api/admin/email/*`、前端通知中心與新增管理員郵件維運控制台全數實作完成，前後端建置、Prisma 校驗、Secret Scan（0 命中）、Staging Smoke Test（7/7）與全量離線測試（後端 46 套件 561 項 + 前端 11 項）全數通過。 |
 | **B. CONFIGURATION COMPLETE（Google 與 Render 設定完成）** | **`NEEDS USER ACTION`（未完成）** | 專用 Gmail 帳號、Apps Script 專案建立、Script Properties、Gmail OAuth 授權、GAS Web App 部署與 Render Staging API 環境變數設定須由帳號擁有者親自於瀏覽器完成，AI 未代為授權或部署外部服務。 |
 | **C. DELIVERY VERIFIED（實際郵件寄送與收件驗證完成）** | **`NOT STARTED` / `NEEDS USER ACTION`** | 依最高安全原則未對真實收件人寄送測試信；須於完成階段 B 後，依手動清單針對白名單測試信箱執行受控寄收驗收。 |
 
@@ -85,8 +85,9 @@
 | 檢核項目 | 指令 | 結果 | 數量／細節 |
 |---|---|:---:|---|
 | Backend TypeScript Build | `npm --prefix backend run build` | **`PASS`** | Exit 0，零型別錯誤 |
-| Backend 全量離線測試 | `npm --prefix backend run test:offline` | **`PASS`** | **46/46 套件、560/560 項測試通過** |
-| Backend Email 專項測試 | 9 個 Email 測試套件（含新增 Gmail OAuth / Queue 套件） | **`PASS`** | **9/9 套件、75/75 項測試通過**（`ctk-email-01-gas-security` 8、`ctk-email-01-persistent-email` 7、`ctk-email-01-api-routes` 6、`ctk-email-01-migration-rls` 5、`ctk-email-01-gmail-oauth-and-queue` 7、`email-service` 21、`email-queue` 6、`email-templates` 11、`email-mock-transport` 4） |
+| Backend 全量離線測試 | `npm --prefix backend run test:offline` | **`PASS`** | **46/46 套件、561/561 項測試通過** |
+| Backend Email 專項測試 | 9 個 Email 測試套件（含新增 Gmail OAuth / Queue 與指定帳號守衛測試） | **`PASS`** | **9/9 套件、76/76 項測試通過**（`ctk-email-01-gas-security` 9、`ctk-email-01-persistent-email` 7、`ctk-email-01-api-routes` 6、`ctk-email-01-migration-rls` 5、`ctk-email-01-gmail-oauth-and-queue` 7、`email-service` 21、`email-queue` 6、`email-templates` 11、`email-mock-transport` 4） |
+| Live Staging Smoke Test | `npm --prefix backend run verify:staging:smoke` | **`PASS`** | **7/7 項通過**（API `/api/health` 200 healthy/connected、CORS、CSRF、Web SPA Rewrite 200、Production 200 零影響） |
 | Frontend 通知與管理員面板測試 | `vitest run frontend/tests/notification-center.test.tsx` | **`PASS`** | **1/1 套件、11/11 項測試通過** |
 | Frontend TypeScript Check | `tsc -p frontend/tsconfig.json --noEmit` | **`PASS`** | Exit 0，零型別錯誤 |
 | Frontend Production Build | `npm --prefix frontend run build` | **`PASS`** | `1683 modules transformed`，產出 `dist/` 成功 |
@@ -102,7 +103,7 @@
 | **GAS 部署狀態** | **`NOT STARTED` / `NEEDS USER ACTION`** | `gas/` 5 支原始碼與 VM 測試已完成，但尚未由帳號擁有者貼入 Google Apps Script、設定 Script Properties、完成 OAuth 授權與部署 Web App。 |
 | **Render Staging 狀態** | **`PARTIAL` / `NEEDS USER ACTION`** | `develop` 分支程式就緒，但 Render Staging API 之 `EMAIL_PROVIDER=gas`、`GAS_WEBHOOK_URL`、`GAS_HMAC_SECRET`、`EMAIL_TEST_RECIPIENT_ALLOWLIST`（或選用 `gmail_oauth` 變數）尚未由帳號擁有者填入並重新部署。 |
 | **寄信測試狀態** | **`NOT STARTED` / `NEEDS USER ACTION`** | 離線 Mock / Node VM / Gmail OAuth 模擬測試 75/75 通過；尚未執行雲端真實收件匣寄收驗證（需待帳號擁有者完成手動設定與白名單測試授權）。 |
-| **手動設定清單** | **`PASS`（文件完成）** | 完整 8 步驟規格、操作位置、變數來源、機密標記與驗證方式已整理於 [`CTK_EMAIL_01_MANUAL_SETUP_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/CTK_EMAIL_01_MANUAL_SETUP_CHECKLIST.md)。 |
+| **手動設定清單** | **`PASS`（文件完成）** | 唯一整合 10 步驟操作規格（鎖定 `codetoknow.notification@gmail.com` 與指定 GAS 入口）已整理於 [`CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md)。 |
 
 ---
 

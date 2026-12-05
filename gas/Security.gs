@@ -14,6 +14,7 @@ var CTK_SIGNING_VERSION = 'v1';
 var CTK_MAX_SKEW_MS = 300000; // ±5 minutes
 var CTK_REPLAY_TTL_SECONDS = 900; // 15 minutes
 var CTK_MAX_BODY_BYTES = 32768; // 32 KB ceiling
+var CTK_DESIGNATED_SENDER_EMAIL = 'codetoknow.notification@gmail.com';
 
 function loadGasRuntimeConfig() {
   var props = PropertiesService.getScriptProperties();
@@ -22,6 +23,11 @@ function loadGasRuntimeConfig() {
   var environment = (props.getProperty('CTK_ENV') || 'staging').trim();
   var allowedOrigin = (props.getProperty('CTK_ALLOWED_ORIGIN') || '').trim().replace(/\/+$/, '');
   var senderName = (props.getProperty('CTK_SENDER_NAME') || '碼上學 CODE TO KNOW（測試環境）').trim();
+  var expectedSenderEmail = (
+    props.getProperty('CTK_EXPECTED_SENDER_EMAIL') || CTK_DESIGNATED_SENDER_EMAIL
+  )
+    .trim()
+    .toLowerCase();
   var mandatoryReserveRaw = Number(props.getProperty('CTK_MANDATORY_RESERVE') || '15');
   var mandatoryReserve = isFinite(mandatoryReserveRaw) && mandatoryReserveRaw >= 0
     ? Math.floor(mandatoryReserveRaw)
@@ -41,8 +47,43 @@ function loadGasRuntimeConfig() {
     environment: environment,
     allowedOrigin: allowedOrigin,
     senderName: senderName,
+    expectedSenderEmail: expectedSenderEmail,
     mandatoryReserve: mandatoryReserve,
     recipientAllowlist: allowlist,
+  };
+}
+
+function getEffectiveSenderEmail() {
+  try {
+    if (typeof Session !== 'undefined' && Session && typeof Session.getEffectiveUser === 'function') {
+      var user = Session.getEffectiveUser();
+      if (user && typeof user.getEmail === 'function') {
+        return String(user.getEmail() || '').trim().toLowerCase();
+      }
+    }
+  } catch (_e) {
+    return '';
+  }
+  return '';
+}
+
+function validateEffectiveSenderAccount(config) {
+  var expected = String((config && config.expectedSenderEmail) || CTK_DESIGNATED_SENDER_EMAIL)
+    .trim()
+    .toLowerCase();
+  var effective = getEffectiveSenderEmail();
+  if (effective && expected && effective !== expected) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'SENDER_ACCOUNT_MISMATCH',
+      message: 'GAS Web App must execute as the designated CODE TO KNOW notification account.',
+    };
+  }
+  return {
+    ok: true,
+    expectedSenderEmail: expected,
+    effectiveSenderVerified: Boolean(effective && effective === expected),
   };
 }
 
@@ -306,6 +347,12 @@ function validateRequest(rawBody, nowMsOverride) {
       errorCode: replayCheck.errorCode,
       message: replayCheck.message,
     };
+  }
+
+  // 2.5 Verify GAS Web App executes under the designated official Gmail account
+  var senderAccountCheck = validateEffectiveSenderAccount(config);
+  if (!senderAccountCheck.ok) {
+    return senderAccountCheck;
   }
 
   // 3. Validate send-specific fields
