@@ -37,6 +37,7 @@ import {
   addNotification,
 } from '../src/utils/notificationStorage';
 import { NotificationCenterModal } from '../src/components/NotificationCenterModal';
+import { AdminEmailManagementPanel } from '../src/components/admin/AdminEmailManagementPanel';
 
 describe('Wave 6 Batch 1: In-App Notification Center (P10-EML-007)', () => {
   const TEST_USER = 'test-student-w6';
@@ -139,7 +140,7 @@ describe('Wave 6 Batch 1: In-App Notification Center (P10-EML-007)', () => {
       expect(html).toBe('');
     });
 
-    it('renders with role="dialog", aria-modal="true", and aria-label', () => {
+    it('renders with role="dialog", aria-modal="true", aria-labelledby, tabs and category filters', () => {
       const html = renderToStaticMarkup(
         <NotificationCenterModal
           isOpen={true}
@@ -150,16 +151,17 @@ describe('Wave 6 Batch 1: In-App Notification Center (P10-EML-007)', () => {
 
       expect(html).toContain('role="dialog"');
       expect(html).toContain('aria-modal="true"');
-      expect(html).toContain('aria-label="站內通知中心"');
-      expect(html).toContain('站內通知中心');
+      expect(html).toContain('aria-labelledby="ctk-notification-modal-title"');
+      expect(html).toContain('通知中心與郵件偏好');
+      expect(html).toContain('通知清單');
+      expect(html).toContain('郵件偏好設定');
+      expect(html).toContain('帳號安全');
+      expect(html).toContain('教師通知');
       expect(html).toContain('系統公告');
-      expect(html).toContain('測驗提醒');
-      expect(html).toContain('班級通知');
-      expect(html).toContain('學習成就');
-      expect(html).toContain('通知紀錄保存於當前瀏覽器本機');
+      expect(html).toContain('測驗與學習');
     });
 
-    it('renders category filter buttons and action buttons', () => {
+    it('renders category filter buttons and accessible close button', () => {
       const html = renderToStaticMarkup(
         <NotificationCenterModal
           isOpen={true}
@@ -171,6 +173,26 @@ describe('Wave 6 Batch 1: In-App Notification Center (P10-EML-007)', () => {
       expect(html).toContain('全部');
       expect(html).toContain('系統公告');
       expect(html).toContain('關閉通知中心');
+    });
+  });
+
+  describe('3. AdminEmailManagementPanel Component & Secret Hygiene', () => {
+    it('renders email operations console controls without exposing any backend secrets or GAS URLs', () => {
+      const html = renderToStaticMarkup(
+        <AdminEmailManagementPanel adminEmail="admin@example.com" />
+      );
+
+      expect(html).toContain('CTK-EMAIL-01 郵件通知系統監控與維運控制台');
+      expect(html).toContain('探測郵件閘道健康狀態');
+      expect(html).toContain('立即掃描到期佇列');
+      expect(html).toContain('受控測試郵件發送');
+      expect(html).toContain('官方白名單郵件樣板管理');
+      expect(html).toContain('不可變郵件發送與錯誤紀錄');
+      expect(html).not.toContain('GAS_HMAC_SECRET');
+      expect(html).not.toContain('GAS_WEBHOOK_URL');
+      expect(html).not.toContain('GMAIL_OAUTH_CLIENT_SECRET');
+      expect(html).not.toContain('GMAIL_OAUTH_REFRESH_TOKEN');
+      expect(html).not.toContain('script.google.com');
     });
   });
 });

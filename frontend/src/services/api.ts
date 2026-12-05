@@ -3116,40 +3116,210 @@ export const notificationsApi = {
   },
 };
 
+export interface AdminEmailHealthProbe {
+  ok: boolean;
+  httpStatus?: number;
+  environment?: string;
+  remainingDailyQuota?: number | null;
+  mandatoryReserve?: number | null;
+  latencyMs: number;
+  errorCode?: string;
+}
+
+export interface AdminEmailStatusResponse {
+  provider: string;
+  gasConfigured: boolean;
+  gmailOAuthConfigured?: boolean;
+  quotaPolicy: {
+    dailySoftLimit: number;
+    mandatoryReserve: number;
+    sentToday: number;
+    failedToday: number;
+    latestRemainingDailyQuota: number | null;
+    quotaObservedAt: string | null;
+  };
+  queue: {
+    queued: number;
+    locked?: number;
+    retrying: number;
+    deadLetter: number;
+  };
+  gasHealth?: AdminEmailHealthProbe;
+}
+
+export interface AdminEmailLogItem {
+  id: string;
+  notificationId: string;
+  queueId: string | null;
+  jobId: string;
+  provider: string;
+  attemptNumber: number;
+  status: string;
+  gasExecutionId: string | null;
+  httpStatus: number | null;
+  remainingDailyQuota: number | null;
+  latencyMs: number | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  notification?: {
+    id: string;
+    templateCode: string;
+    category: ServerNotificationCategory;
+    isMandatory: boolean;
+    recipientMasked: string;
+    subject: string;
+    status: string;
+  };
+}
+
+export interface AdminEmailLogsResponse {
+  logs: AdminEmailLogItem[];
+  pagination: PaginationMeta;
+}
+
+export interface AdminEmailTemplateItem {
+  code: string;
+  name: string;
+  category: ServerNotificationCategory;
+  isMandatory: boolean;
+  subjectTemplate: string;
+  previewText: string;
+  version: number;
+  isActive: boolean;
+  persistedInDb: boolean;
+}
+
+export interface AdminProcessQueueResponse {
+  processed: number;
+  succeeded: number;
+  deferredOrFailed: number;
+  recoveredLocks?: number;
+}
+
 export const adminEmailApi = {
-  getStatus: async (probeGas: boolean = false) => {
-    return request<Record<string, unknown>>(
+  getStatus: async (probeGas: boolean = false): Promise<ApiResponse<AdminEmailStatusResponse>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          provider: 'DISABLED',
+          gasConfigured: false,
+          gmailOAuthConfigured: false,
+          quotaPolicy: {
+            dailySoftLimit: 85,
+            mandatoryReserve: 15,
+            sentToday: 0,
+            failedToday: 0,
+            latestRemainingDailyQuota: null,
+            quotaObservedAt: null,
+          },
+          queue: { queued: 0, locked: 0, retrying: 0, deadLetter: 0 },
+        },
+      };
+    }
+    return request<AdminEmailStatusResponse>(
       `/admin/email/status${probeGas ? '?probeGas=true' : ''}`,
       { method: 'GET' }
     );
   },
 
-  getLogs: async (params?: { page?: number; limit?: number; status?: string }) => {
+  getLogs: async (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+  }): Promise<ApiResponse<AdminEmailLogsResponse>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          logs: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+        },
+      };
+    }
     const search = new URLSearchParams();
     if (params?.page) search.set('page', String(params.page));
     if (params?.limit) search.set('limit', String(params.limit));
     if (params?.status) search.set('status', params.status);
     const qs = search.toString();
-    return request<Record<string, unknown>>(`/admin/email/logs${qs ? `?${qs}` : ''}`, {
+    return request<AdminEmailLogsResponse>(`/admin/email/logs${qs ? `?${qs}` : ''}`, {
       method: 'GET',
     });
   },
 
-  listTemplates: async () => {
-    return request<Record<string, unknown>>('/admin/email/templates', { method: 'GET' });
+  listTemplates: async (): Promise<ApiResponse<{ templates: AdminEmailTemplateItem[] }>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { templates: [] },
+      };
+    }
+    return request<{ templates: AdminEmailTemplateItem[] }>('/admin/email/templates', { method: 'GET' });
+  },
+
+  updateTemplate: async (
+    code: string,
+    payload: { name?: string; subjectTemplate?: string; previewText?: string; isActive?: boolean }
+  ): Promise<ApiResponse<{ template: AdminEmailTemplateItem; message: string }>> => {
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: { code: 'DEMO_MODE_READONLY', message: '展示模式下不修改郵件樣板設定' },
+      };
+    }
+    return request<{ template: AdminEmailTemplateItem; message: string }>(
+      `/admin/email/templates/${encodeURIComponent(code)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   testSend: async (payload: { recipientEmail: string; note?: string }) => {
-    return request<Record<string, unknown>>('/admin/email/test-send', {
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: { code: 'DEMO_MODE_READONLY', message: '展示模式下停用真實測試信發送' },
+      };
+    }
+    return request<{
+      notificationId: string;
+      jobId?: string;
+      status: string;
+      attemptStatus?: string;
+      recipientMasked: string;
+      suppressedReason?: string | null;
+    }>('/admin/email/test-send', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
 
   retry: async (notificationId: string) => {
-    return request<Record<string, unknown>>(
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: { code: 'DEMO_MODE_READONLY', message: '展示模式下停用手動重試' },
+      };
+    }
+    return request<{ notificationId: string; jobId?: string; status: string; attemptStatus?: string }>(
       `/admin/email/retry/${encodeURIComponent(notificationId)}`,
       { method: 'POST' }
     );
+  },
+
+  processQueue: async (limit: number = 10): Promise<ApiResponse<AdminProcessQueueResponse>> => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { processed: 0, succeeded: 0, deferredOrFailed: 0, recoveredLocks: 0 },
+      };
+    }
+    return request<AdminProcessQueueResponse>('/admin/email/process-queue', {
+      method: 'POST',
+      body: JSON.stringify({ limit }),
+    });
   },
 };

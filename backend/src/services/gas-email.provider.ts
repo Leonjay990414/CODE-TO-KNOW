@@ -96,7 +96,7 @@ export class GasEmailProvider implements EmailProvider {
       isMandatory: true,
       category: 'EMAIL_VERIFICATION',
       variables: {
-        actionPath: `/verify-email?token=${encodeURIComponent(token)}`,
+        actionPath: `/#verify-email?token=${encodeURIComponent(token)}`,
         expiresMinutes: 1440,
       },
     });
@@ -111,7 +111,7 @@ export class GasEmailProvider implements EmailProvider {
       isMandatory: true,
       category: 'PASSWORD_RESET',
       variables: {
-        actionPath: `/reset-password?token=${encodeURIComponent(token)}`,
+        actionPath: `/#reset-password?token=${encodeURIComponent(token)}`,
         expiresMinutes: 60,
       },
     });

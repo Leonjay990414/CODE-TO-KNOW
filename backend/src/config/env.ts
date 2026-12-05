@@ -60,7 +60,7 @@ const envSchema = z.object({
 
   EMAIL_PROVIDER: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
-    z.enum(['disabled', 'console', 'mock', 'gas']).optional()
+    z.enum(['disabled', 'console', 'mock', 'gas', 'gmail_oauth']).optional()
   ),
 
   GAS_WEBHOOK_URL: optionalTrimmedString,
@@ -68,6 +68,20 @@ const envSchema = z.object({
   GAS_HMAC_SECRET: optionalTrimmedString,
 
   GAS_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
+
+  GMAIL_OAUTH_CLIENT_ID: optionalTrimmedString,
+
+  GMAIL_OAUTH_CLIENT_SECRET: optionalTrimmedString,
+
+  GMAIL_OAUTH_REFRESH_TOKEN: optionalTrimmedString,
+
+  GMAIL_SENDER_EMAIL: optionalTrimmedString,
+
+  GMAIL_SENDER_NAME: optionalTrimmedString,
+
+  GMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
+
+  EMAIL_QUEUE_SWEEP_INTERVAL_MS: z.coerce.number().int().min(0).max(3600000).default(0),
 
   EMAIL_APP_BASE_URL: optionalTrimmedString,
 
@@ -181,6 +195,22 @@ if (config.NODE_ENV === 'production') {
         config.GAS_HMAC_SECRET.includes('dev-insecure')
       ) {
         throw new Error('GAS_HMAC_SECRET must be a secure secret of at least 32 characters when EMAIL_PROVIDER=gas.');
+      }
+    }
+
+    if (config.EMAIL_PROVIDER === 'gmail_oauth') {
+      if (
+        !config.GMAIL_OAUTH_CLIENT_ID ||
+        !config.GMAIL_OAUTH_CLIENT_SECRET ||
+        !config.GMAIL_OAUTH_REFRESH_TOKEN ||
+        !config.GMAIL_SENDER_EMAIL
+      ) {
+        throw new Error(
+          'GMAIL_OAUTH_CLIENT_ID, GMAIL_OAUTH_CLIENT_SECRET, GMAIL_OAUTH_REFRESH_TOKEN, and GMAIL_SENDER_EMAIL are required when EMAIL_PROVIDER=gmail_oauth.'
+        );
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.GMAIL_SENDER_EMAIL)) {
+        throw new Error('GMAIL_SENDER_EMAIL must be a valid email address.');
       }
     }
 

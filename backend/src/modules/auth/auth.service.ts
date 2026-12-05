@@ -104,9 +104,8 @@ export class AuthService {
       userAgent,
     });
 
-    // Send verification email via unified EmailService & persistent CTK-EMAIL-01 pipeline
-    await emailService.sendVerificationEmail(user.email, rawVerificationToken, user.displayName);
-    await persistentEmailService.notifySafely({
+    // Send verification email via persistent CTK-EMAIL-01 pipeline (single dispatch; falls back to legacy EmailService only if email tables are unavailable)
+    const persistentVerifyRes = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
       templateCode: 'VERIFY_EMAIL',
@@ -121,6 +120,9 @@ export class AuthService {
       referenceId: user.id,
       dedupeKey: `verify:${user.id}:${hashedVerificationToken.slice(0, 16)}`,
     });
+    if (!persistentVerifyRes) {
+      await emailService.sendVerificationEmail(user.email, rawVerificationToken, user.displayName);
+    }
 
     return {
       sessionToken: rawSessionToken,
@@ -425,7 +427,6 @@ export class AuthService {
       );
     });
 
-    await emailService.sendVerificationEmail(user.email, rawToken, user.displayName);
     const dispatchResult = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
@@ -441,6 +442,9 @@ export class AuthService {
       referenceId: user.id,
       dedupeKey: `verify_resend:${user.id}:${hashedToken.slice(0, 16)}`,
     });
+    if (!dispatchResult) {
+      await emailService.sendVerificationEmail(user.email, rawToken, user.displayName);
+    }
 
     return {
       success: true,
@@ -491,9 +495,8 @@ export class AuthService {
       userAgent,
     });
 
-    // Send reset email via unified EmailService & persistent CTK-EMAIL-01 pipeline
-    await emailService.sendPasswordResetEmail(user.email, rawToken, user.displayName);
-    await persistentEmailService.notifySafely({
+    // Send reset email via persistent CTK-EMAIL-01 pipeline (single dispatch; falls back to legacy EmailService only if email tables are unavailable)
+    const persistentResetRes = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
       templateCode: 'PASSWORD_RESET',
@@ -508,6 +511,9 @@ export class AuthService {
       referenceId: user.id,
       dedupeKey: `pwreset:${user.id}:${hashedToken.slice(0, 16)}`,
     });
+    if (!persistentResetRes) {
+      await emailService.sendPasswordResetEmail(user.email, rawToken, user.displayName);
+    }
 
     return {
       success: true,

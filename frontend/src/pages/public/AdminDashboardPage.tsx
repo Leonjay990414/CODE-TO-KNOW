@@ -24,7 +24,9 @@ import {
   RotateCcw,
   Trash2,
   ShieldCheck,
+  Mail,
 } from 'lucide-react';
+import { AdminEmailManagementPanel } from '../../components/admin/AdminEmailManagementPanel';
 import {
   AdminGameSetting,
   getAllGameSettings,
@@ -62,7 +64,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
 
   // Active Admin Subsystem Tab
   const [activeTab, setActiveTab] = useState<
-    'applications' | 'governance' | 'announcements' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs'
+    'applications' | 'governance' | 'announcements' | 'email' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs'
   >('applications');
 
   // Platform Announcements State (Real PostgreSQL API)
@@ -981,6 +983,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
             >
               <FileText size={14} />
               <span>平台公告管理 (真實 API)</span>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${activeTab === 'email' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('email')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Mail size={14} />
+              <span>郵件通知系統 (CTK-EMAIL-01)</span>
             </button>
             <button
               type="button"
@@ -2632,6 +2643,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Tab: Email Notification System Operations (CTK-EMAIL-01) */}
+        {activeTab === 'email' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <AdminEmailManagementPanel adminEmail={user?.email} />
           </div>
         )}
 

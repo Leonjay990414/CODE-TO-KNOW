@@ -96,6 +96,7 @@ export class MockEmailProvider implements EmailProvider {
 
 import { env } from '../config/env.js';
 import { GasEmailProvider } from './gas-email.provider.js';
+import { GmailOAuthEmailProvider } from './gmail-oauth.provider.js';
 
 export function resolveConfiguredEmailProvider(): EmailProvider {
   const mode = env.EMAIL_PROVIDER;
@@ -107,6 +108,27 @@ export function resolveConfiguredEmailProvider(): EmailProvider {
         hmacSecret: env.GAS_HMAC_SECRET,
         environment: env.STAGING_SUPABASE_PROJECT_REF ? 'staging' : env.NODE_ENV,
         timeoutMs: env.GAS_REQUEST_TIMEOUT_MS,
+      });
+    }
+    return new DisabledEmailProvider();
+  }
+
+  if (mode === 'gmail_oauth') {
+    if (
+      env.GMAIL_OAUTH_CLIENT_ID &&
+      env.GMAIL_OAUTH_CLIENT_SECRET &&
+      env.GMAIL_OAUTH_REFRESH_TOKEN &&
+      env.GMAIL_SENDER_EMAIL
+    ) {
+      return new GmailOAuthEmailProvider({
+        clientId: env.GMAIL_OAUTH_CLIENT_ID,
+        clientSecret: env.GMAIL_OAUTH_CLIENT_SECRET,
+        refreshToken: env.GMAIL_OAUTH_REFRESH_TOKEN,
+        senderEmail: env.GMAIL_SENDER_EMAIL,
+        senderName: env.GMAIL_SENDER_NAME,
+        appBaseUrl: env.EMAIL_APP_BASE_URL || env.FRONTEND_URL,
+        environment: env.STAGING_SUPABASE_PROJECT_REF ? 'staging' : env.NODE_ENV,
+        timeoutMs: env.GMAIL_REQUEST_TIMEOUT_MS,
       });
     }
     return new DisabledEmailProvider();

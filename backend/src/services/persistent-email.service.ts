@@ -14,6 +14,7 @@ import {
   isAllowedTemplateCode,
 } from './gas-signing.js';
 import { GasEmailProvider, GasDispatchResponse, GasHealthResponse } from './gas-email.provider.js';
+import { GmailOAuthEmailProvider } from './gmail-oauth.provider.js';
 import {
   EmailProvider,
   DisabledEmailProvider,
@@ -29,6 +30,7 @@ const SENSITIVE_KEY_PATTERN =
 
 const RETRY_BACKOFF_MINUTES = [1, 5, 15] as const;
 const QUOTA_DEFER_MS = 6 * 60 * 60 * 1000; // 6 hours
+const STALE_LOCK_MS = 5 * 60 * 1000; // 5 minutes stale worker lock recovery
 const NON_RETRYABLE_ONE_TIME_CATEGORIES: readonly EmailNotificationCategory[] = [
   'EMAIL_VERIFICATION',
   'PASSWORD_RESET',
@@ -157,10 +159,18 @@ export class PersistentEmailService {
 
   public getProviderName(): string {
     if (this.provider instanceof GasEmailProvider) return 'GAS_GMAIL';
+    if (this.provider instanceof GmailOAuthEmailProvider) return 'GMAIL_OAUTH';
     if (this.provider instanceof MockEmailProvider) return 'MOCK';
     if (this.provider instanceof ConsoleEmailProvider) return 'CONSOLE';
     if (this.provider instanceof DisabledEmailProvider) return 'DISABLED';
     return 'CUSTOM';
+  }
+
+  private isExternalTemplateProvider(): boolean {
+    return (
+      this.provider instanceof GasEmailProvider ||
+      this.provider instanceof GmailOAuthEmailProvider
+    );
   }
 
   /**
@@ -295,7 +305,13 @@ export class PersistentEmailService {
     }
 
     const templateDef = EMAIL_TEMPLATE_DEFINITIONS[input.templateCode];
-    const subject = (input.subject || templateDef.subjectTemplate).replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+    const dbTemplate = await this.prismaClient.emailTemplate
+      .findUnique({ where: { code: input.templateCode } })
+      .catch(() => null);
+    const subject = (input.subject || dbTemplate?.subjectTemplate || templateDef.subjectTemplate)
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .slice(0, 200);
     const recipientMasked = maskEmailAddress(recipientEmail);
     const safePayload = sanitizeNotificationPayload(input.persistedPayload || {});
 
@@ -366,10 +382,6 @@ export class PersistentEmailService {
       templateDef.category,
       templateDef.isMandatory
     );
-
-    const dbTemplate = await this.prismaClient.emailTemplate
-      .findUnique({ where: { code: input.templateCode } })
-      .catch(() => null);
 
     if (dbTemplate && !dbTemplate.isActive && !templateDef.isMandatory) {
       const suppressed = await this.prismaClient.emailNotification.create({
@@ -529,8 +541,8 @@ export class PersistentEmailService {
     const attemptNumber = queueItem.attempts + 1;
     const providerName = this.getProviderName();
 
-    // Quota reserve guard before hitting GAS
-    if (this.provider instanceof GasEmailProvider) {
+    // Quota reserve guard before hitting external Gmail/GAS provider
+    if (this.isExternalTemplateProvider()) {
       const quotaCheck = await this.checkDailyQuotaReserve(notification.isMandatory);
       if (!quotaCheck.allowed) {
         const nextRetryAt = new Date(Date.now() + QUOTA_DEFER_MS);
@@ -629,7 +641,7 @@ export class PersistentEmailService {
       };
     }
 
-    if (this.provider instanceof GasEmailProvider) {
+    if (this.provider instanceof GasEmailProvider || this.provider instanceof GmailOAuthEmailProvider) {
       const response = await this.provider.sendTemplate({
         jobId: queueItem.jobId,
         to: notification.recipientEmail,
@@ -780,11 +792,7 @@ export class PersistentEmailService {
     const canRetryCategory = !NON_RETRYABLE_ONE_TIME_CATEGORIES.includes(notification.category);
     const shouldRetry = res.retryable && canRetryCategory && attemptNumber < queueItem.maxAttempts;
 
-    const nextQueueStatus: EmailQueueStatus = shouldRetry
-      ? 'RETRYING'
-      : attemptNumber >= queueItem.maxAttempts
-        ? 'DEAD_LETTER'
-        : 'DEAD_LETTER';
+    const nextQueueStatus: EmailQueueStatus = shouldRetry ? 'RETRYING' : 'DEAD_LETTER';
     const nextNotificationStatus: EmailNotificationStatus = shouldRetry
       ? 'QUEUED'
       : attemptNumber >= queueItem.maxAttempts && res.retryable
@@ -882,13 +890,63 @@ export class PersistentEmailService {
   }
 
   /**
+   * Reclaims stale LOCKED queue entries whose worker crashed or timed out (older than 5 minutes).
+   */
+  public async recoverStaleLocks(nowMs: number = Date.now()): Promise<number> {
+    if (typeof (this.prismaClient as any)?.emailQueue?.findMany !== 'function') {
+      return 0;
+    }
+    const staleBefore = new Date(nowMs - STALE_LOCK_MS);
+    const staleItems = await this.prismaClient.emailQueue.findMany({
+      where: {
+        status: 'LOCKED',
+        lockedAt: { lte: staleBefore },
+      },
+      take: 25,
+      include: { notification: true },
+    });
+
+    let recovered = 0;
+    for (const item of staleItems) {
+      const isOneTime = item.notification
+        ? NON_RETRYABLE_ONE_TIME_CATEGORIES.includes(item.notification.category)
+        : true;
+      const canRetry = !isOneTime && item.attempts < item.maxAttempts;
+
+      await this.prismaClient.emailQueue.update({
+        where: { id: item.id },
+        data: {
+          status: canRetry ? 'RETRYING' : 'DEAD_LETTER',
+          lockedAt: null,
+          lockedBy: null,
+          nextRetryAt: new Date(nowMs),
+          lastErrorCode: 'STALE_LOCK_RECOVERED',
+          lastError: 'Recovered stale LOCKED queue item after worker timeout/restart.',
+        },
+      });
+
+      if (item.notification) {
+        await this.prismaClient.emailNotification.update({
+          where: { id: item.notification.id },
+          data: { status: canRetry ? 'QUEUED' : 'DEAD_LETTER' },
+        });
+      }
+      recovered += 1;
+    }
+
+    return recovered;
+  }
+
+  /**
    * Sweeps due QUEUED / RETRYING non-token jobs (safe for Render Free wake-up recovery).
    */
   public async processDueQueue(limit: number = 10): Promise<{
     processed: number;
     succeeded: number;
     deferredOrFailed: number;
+    recoveredLocks: number;
   }> {
+    const recoveredLocks = await this.recoverStaleLocks();
     const safeLimit = Math.min(Math.max(limit, 1), 25);
     const dueItems = await this.prismaClient.emailQueue.findMany({
       where: {
@@ -946,6 +1004,7 @@ export class PersistentEmailService {
       processed: dueItems.length,
       succeeded,
       deferredOrFailed,
+      recoveredLocks,
     };
   }
 
@@ -1128,9 +1187,10 @@ export class PersistentEmailService {
     const startOfUtcDay = new Date();
     startOfUtcDay.setUTCHours(0, 0, 0, 0);
 
-    const [queueQueued, queueRetrying, queueDeadLetter, sentToday, failedToday, latestQuotaLog] =
+    const [queueQueued, queueLocked, queueRetrying, queueDeadLetter, sentToday, failedToday, latestQuotaLog] =
       await Promise.all([
         this.prismaClient.emailQueue.count({ where: { status: 'QUEUED' } }),
+        this.prismaClient.emailQueue.count({ where: { status: 'LOCKED' } }),
         this.prismaClient.emailQueue.count({ where: { status: 'RETRYING' } }),
         this.prismaClient.emailQueue.count({ where: { status: 'DEAD_LETTER' } }),
         this.prismaClient.emailDeliveryLog.count({
@@ -1150,13 +1210,23 @@ export class PersistentEmailService {
       ]);
 
     let gasHealth: GasHealthResponse | null = null;
-    if (includeGasHealth && this.provider instanceof GasEmailProvider) {
+    if (
+      includeGasHealth &&
+      (this.provider instanceof GasEmailProvider || this.provider instanceof GmailOAuthEmailProvider)
+    ) {
       gasHealth = await this.provider.checkHealth();
     }
 
     return {
       provider: this.getProviderName(),
       gasConfigured: Boolean(env.EMAIL_PROVIDER === 'gas' && env.GAS_WEBHOOK_URL && env.GAS_HMAC_SECRET),
+      gmailOAuthConfigured: Boolean(
+        env.EMAIL_PROVIDER === 'gmail_oauth' &&
+          env.GMAIL_OAUTH_CLIENT_ID &&
+          env.GMAIL_OAUTH_CLIENT_SECRET &&
+          env.GMAIL_OAUTH_REFRESH_TOKEN &&
+          env.GMAIL_SENDER_EMAIL
+      ),
       quotaPolicy: {
         dailySoftLimit: this.dailySoftLimit,
         mandatoryReserve: this.mandatoryReserve,
@@ -1167,6 +1237,7 @@ export class PersistentEmailService {
       },
       queue: {
         queued: queueQueued,
+        locked: queueLocked,
         retrying: queueRetrying,
         deadLetter: queueDeadLetter,
       },

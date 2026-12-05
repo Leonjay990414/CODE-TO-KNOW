@@ -29,6 +29,12 @@ userRouter.get(
   (req, res, next) => notificationController.listNotifications(req, res, next)
 );
 
+userRouter.get(
+  '/history',
+  validateQuery(listUserNotificationsQuerySchema),
+  (req, res, next) => notificationController.listNotifications(req, res, next)
+);
+
 userRouter.get('/preferences', (req, res, next) =>
   notificationController.getPreferences(req, res, next)
 );

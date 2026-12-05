@@ -244,9 +244,14 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
     case 'SYSTEM_ANNOUNCEMENT': {
       var annTitle = escapeHtml(vars.title || '平台公告');
       var summary = escapeHtml(vars.summary || '請登入平台查看最新公告內容。');
+      var annPath = vars.actionPath ? vars.actionPath : '/';
+      var annUrl = buildSafeActionUrl(allowedOrigin, annPath);
+      if (!annUrl) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
       title = annTitle;
       ctaLabel = '查看完整公告';
-      ctaUrl = buildSafeActionUrl(allowedOrigin, '/');
+      ctaUrl = annUrl;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
         '<p>' + summary + '</p>';
@@ -259,9 +264,14 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
     case 'EXAM_PRACTICAL_REMINDER': {
       var remTitle = escapeHtml(vars.title || '測驗／術科練習提醒');
       var remSummary = escapeHtml(vars.summary || '您有新的模擬測驗或術科練習待完成。');
+      var remPath = vars.actionPath ? vars.actionPath : '/#mock-exam';
+      var remUrl = buildSafeActionUrl(allowedOrigin, remPath);
+      if (!remUrl) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
       title = remTitle;
       ctaLabel = '立即前往練習';
-      ctaUrl = buildSafeActionUrl(allowedOrigin, '/');
+      ctaUrl = remUrl;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
         '<p>' + remSummary + '</p>';
@@ -274,9 +284,14 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
     case 'LEARNING_TASK': {
       var taskTitle = escapeHtml(vars.title || '本週學習任務摘要');
       var taskSummary = escapeHtml(vars.summary || '歡迎登入碼上學檢視您的學習進度與建議。');
+      var taskPath = vars.actionPath ? vars.actionPath : '/#progress';
+      var taskUrl = buildSafeActionUrl(allowedOrigin, taskPath);
+      if (!taskUrl) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
       title = taskTitle;
       ctaLabel = '檢視學習歷程';
-      ctaUrl = buildSafeActionUrl(allowedOrigin, '/');
+      ctaUrl = taskUrl;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
         '<p>' + taskSummary + '</p>';

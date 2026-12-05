@@ -338,3 +338,233 @@ export function renderMaintenanceNotificationEmail(params: MaintenanceNotificati
     html: wrapBrandEmailLayout(subject, bodyContent),
   };
 }
+
+// =========================================================================
+// CTK-EMAIL-01: 統一 8 種官方白名單樣板渲染器 (供 Gmail API OAuth 與後端預覽共用)
+// =========================================================================
+
+import {
+  EMAIL_TEMPLATE_DEFINITIONS,
+  EmailTemplateCode,
+  isAllowedTemplateCode,
+} from './gas-signing.js';
+
+/**
+ * 強制將相對路徑鎖定於允許之平台 Origin（拒絕外部釣魚網址、javascript:、data:、協定相對 //）。
+ */
+export function buildSafeActionUrl(allowedOrigin: string, rawPath?: string): string | null {
+  const origin = String(allowedOrigin || '').trim().replace(/\/+$/, '');
+  const isHttps = origin.startsWith('https://');
+  const isLocalDev = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  if (!isHttps && !isLocalDev) {
+    return null;
+  }
+  if (!rawPath) {
+    return `${origin}/`;
+  }
+  const trimmed = String(rawPath).trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\r\n\s]/.test(trimmed)) {
+    return null;
+  }
+  return `${origin}${trimmed}`;
+}
+
+export function renderOfficialTemplate(params: {
+  templateCode: EmailTemplateCode;
+  variables: Record<string, string | number | boolean>;
+  allowedOrigin: string;
+  customSubject?: string;
+}): EmailRenderOutput & { mandatory: boolean } {
+  if (!isAllowedTemplateCode(params.templateCode)) {
+    throw new Error('INVALID_TEMPLATE');
+  }
+
+  const def = EMAIL_TEMPLATE_DEFINITIONS[params.templateCode];
+  const vars = params.variables || {};
+  const rawDisplayName = String(vars.displayName || '學習者');
+  const displayName = escapeHtml(rawDisplayName);
+  const subject = sanitizeHeader(params.customSubject || def.subjectTemplate).slice(0, 180);
+
+  const resolveOptionalActionUrl = (defaultPath: string = '/'): string => {
+    const requestedPath =
+      typeof vars.actionPath === 'string' && vars.actionPath.trim()
+        ? vars.actionPath
+        : defaultPath;
+    const url = buildSafeActionUrl(params.allowedOrigin, requestedPath);
+    if (!url) {
+      throw new Error('INVALID_ACTION_PATH');
+    }
+    return url;
+  };
+
+  let heading = def.name;
+  let bodyContent = '';
+  let text = '';
+
+  switch (params.templateCode) {
+    case 'VERIFY_EMAIL': {
+      const verifyUrl = buildSafeActionUrl(params.allowedOrigin, String(vars.actionPath || ''));
+      if (!verifyUrl || !vars.actionPath) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
+      const expiresHours = Math.max(1, Math.round(Number(vars.expiresMinutes || 1440) / 60));
+      heading = '請驗證您的電子郵件地址';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>感謝您註冊 <strong>碼上學 CODE TO KNOW</strong>。請點擊下方按鈕完成電子郵件驗證，連結將於 <strong>${expiresHours} 小時</strong> 後失效。</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(verifyUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">立即驗證電子郵件</a>
+        </div>
+        <div class="info-card">
+          <strong>無法點擊按鈕？</strong> 請複製以下連結至瀏覽器開啟：<br>
+          <span style="word-break: break-all;">${escapeHtml(verifyUrl)}</span>
+        </div>
+        <p class="security-notice">若非本人註冊，請直接忽略此信件。</p>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n請點擊以下連結完成 碼上學 CODE TO KNOW 電子郵件驗證（${expiresHours} 小時內有效）：\n${verifyUrl}\n\n若非本人註冊，請忽略此信件。`;
+      break;
+    }
+
+    case 'PASSWORD_RESET': {
+      const resetUrl = buildSafeActionUrl(params.allowedOrigin, String(vars.actionPath || ''));
+      if (!resetUrl || !vars.actionPath) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
+      const resetMins = Math.max(1, Math.round(Number(vars.expiresMinutes || 60)));
+      heading = '密碼重設要求通知';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>我們收到您的密碼重設申請。請於 <strong>${resetMins} 分鐘</strong> 內點擊下方按鈕設定新密碼。完成重設後，所有既有裝置的登入階段將自動登出。</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(resetUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">重設帳號密碼</a>
+        </div>
+        <p class="security-notice">若非您本人申請，請忽略此信件並確認帳號安全。</p>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n請於 ${resetMins} 分鐘內透過以下連結重設您的密碼：\n${resetUrl}\n\n若非您本人操作，請忽略此信件。`;
+      break;
+    }
+
+    case 'SECURITY_ALERT': {
+      const eventType = String(vars.eventType || '帳號安全設定異動');
+      const occurredAt = String(vars.occurredAt || new Date().toISOString());
+      const ctaUrl = resolveOptionalActionUrl('/');
+      heading = '帳號安全異動通知';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #A24B46; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>系統偵測到您的帳號已完成以下安全異動：</p>
+        <div class="info-card" style="border-left-color: #A24B46;">
+          <div><strong>異動項目：</strong>${escapeHtml(eventType)}</div>
+          <div><strong>發生時間：</strong>${escapeHtml(occurredAt)}</div>
+        </div>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往檢視帳號安全</a>
+        </div>
+        <p class="security-notice">若此操作非您本人執行，請立即重設密碼並聯繫系統管理員。</p>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n您的帳號已完成安全異動：${eventType}\n時間：${occurredAt}\n\n若非本人操作，請立即重設密碼：${ctaUrl}`;
+      break;
+    }
+
+    case 'TEACHER_APPLICATION_SUBMITTED': {
+      const schoolName = String(vars.schoolName || '未填寫');
+      const subjectName = String(vars.subject || '未填寫');
+      const ctaUrl = resolveOptionalActionUrl('/');
+      heading = '已收到您的教師資格申請';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>我們已收到您提交的教師資格申請，平台管理員將儘速完成審核：</p>
+        <div class="info-card">
+          <div><strong>任教學校／機構：</strong>${escapeHtml(schoolName)}</div>
+          <div><strong>教學科目：</strong>${escapeHtml(subjectName)}</div>
+        </div>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">檢視申請進度</a>
+        </div>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n我們已收到您的教師資格申請（機構：${schoolName}，科目：${subjectName}），審核完成後將立即通知您。\n平台連結：${ctaUrl}`;
+      break;
+    }
+
+    case 'TEACHER_REVIEW_RESULT': {
+      const decisionLabel = String(vars.decisionLabel || '審核完成');
+      const reviewNote = String(vars.reviewNote || '請登入平台檢視詳細說明。');
+      const ctaUrl = resolveOptionalActionUrl('/');
+      heading = `教師資格審核結果：${decisionLabel}`;
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>您的教師資格申請審核結果為：<strong>${escapeHtml(decisionLabel)}</strong>。</p>
+        <div class="info-card" style="border-left-color: #526B7B;">
+          <strong>審核備註：</strong><br>${escapeHtml(reviewNote)}
+        </div>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+        </div>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n您的教師資格申請審核結果：${decisionLabel}\n審核備註：${reviewNote}\n平台連結：${ctaUrl}`;
+      break;
+    }
+
+    case 'SYSTEM_ANNOUNCEMENT': {
+      const annTitle = String(vars.title || '平台公告');
+      const summary = String(vars.summary || '請登入平台查看最新公告內容。');
+      const ctaUrl = resolveOptionalActionUrl('/');
+      heading = annTitle;
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(annTitle)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>${escapeHtml(summary)}</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">查看完整公告</a>
+        </div>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n${annTitle}\n${summary}\n查看公告：${ctaUrl}`;
+      break;
+    }
+
+    case 'EXAM_PRACTICAL_REMINDER': {
+      const remTitle = String(vars.title || '測驗／術科練習提醒');
+      const remSummary = String(vars.summary || '您有新的模擬測驗或術科練習待完成。');
+      const ctaUrl = resolveOptionalActionUrl('/#mock-exam');
+      heading = remTitle;
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(remTitle)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>${escapeHtml(remSummary)}</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">立即前往練習</a>
+        </div>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n${remTitle}\n${remSummary}\n立即前往：${ctaUrl}`;
+      break;
+    }
+
+    case 'LEARNING_TASK': {
+      const taskTitle = String(vars.title || '本週學習任務摘要');
+      const taskSummary = String(vars.summary || '歡迎登入碼上學檢視您的學習進度與建議。');
+      const ctaUrl = resolveOptionalActionUrl('/#progress');
+      heading = taskTitle;
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(taskTitle)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>${escapeHtml(taskSummary)}</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">檢視學習歷程</a>
+        </div>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n${taskTitle}\n${taskSummary}\n檢視進度：${ctaUrl}`;
+      break;
+    }
+  }
+
+  return {
+    subject,
+    text,
+    html: wrapBrandEmailLayout(heading, bodyContent),
+    mandatory: def.isMandatory,
+  };
+}

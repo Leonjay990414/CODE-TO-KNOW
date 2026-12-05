@@ -1,7 +1,32 @@
 import { app } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './config/database.js';
+import { persistentEmailService } from './services/persistent-email.service.js';
 import { logSafeError } from './utils/redaction.js';
+
+let emailQueueSweepTimer: ReturnType<typeof setInterval> | null = null;
+
+export function startEmailQueueWorker(intervalMs: number = env.EMAIL_QUEUE_SWEEP_INTERVAL_MS): void {
+  if (emailQueueSweepTimer || env.NODE_ENV === 'test' || intervalMs <= 0) {
+    return;
+  }
+  const safeInterval = Math.max(intervalMs, 30_000);
+  emailQueueSweepTimer = setInterval(async () => {
+    try {
+      await persistentEmailService.processDueQueue(10);
+    } catch (err) {
+      logSafeError('[CTK-EMAIL-01] Background queue sweep error:', err);
+    }
+  }, safeInterval);
+  emailQueueSweepTimer.unref();
+}
+
+export function stopEmailQueueWorker(): void {
+  if (emailQueueSweepTimer) {
+    clearInterval(emailQueueSweepTimer);
+    emailQueueSweepTimer = null;
+  }
+}
 
 export const server = app.listen(env.PORT, () => {
   console.log(`===============================================`);
@@ -10,12 +35,14 @@ export const server = app.listen(env.PORT, () => {
   console.log(`🌍 環境模式: ${env.NODE_ENV}`);
   console.log(`🔒 CORS 來源允許: ${env.CORS_ORIGIN}`);
   console.log(`===============================================`);
+  startEmailQueueWorker();
 });
 
 /**
  * Disconnects Prisma safely and logs shutdown failures without exposing raw credentials.
  */
 export async function disconnectDatabaseOnShutdown(): Promise<boolean> {
+  stopEmailQueueWorker();
   try {
     await prisma.$disconnect();
     console.log('PostgreSQL 資料庫連線已安全斷開。');
