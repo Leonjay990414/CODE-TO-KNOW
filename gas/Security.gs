@@ -15,6 +15,9 @@ var CTK_MAX_SKEW_MS = 300000; // ±5 minutes
 var CTK_REPLAY_TTL_SECONDS = 900; // 15 minutes
 var CTK_MAX_BODY_BYTES = 32768; // 32 KB ceiling
 var CTK_DESIGNATED_SENDER_EMAIL = 'codetoknow.notification@gmail.com';
+var CTK_DEFAULT_SENDER_NAME = 'CODE TO KNOW';
+var CTK_GAS_PROJECT_NAME = 'CODE TO KNOW - Email Notification';
+var CTK_GAS_PROJECT_DESCRIPTION = 'CODE TO KNOW 官方網站郵件通知服務';
 
 function loadGasRuntimeConfig() {
   var props = PropertiesService.getScriptProperties();
@@ -22,7 +25,7 @@ function loadGasRuntimeConfig() {
   var previousSecret = (props.getProperty('CTK_GAS_HMAC_SECRET_PREVIOUS') || '').trim();
   var environment = (props.getProperty('CTK_ENV') || 'staging').trim();
   var allowedOrigin = (props.getProperty('CTK_ALLOWED_ORIGIN') || '').trim().replace(/\/+$/, '');
-  var senderName = (props.getProperty('CTK_SENDER_NAME') || '碼上學 CODE TO KNOW（測試環境）').trim();
+  var senderName = (props.getProperty('CTK_SENDER_NAME') || CTK_DEFAULT_SENDER_NAME).trim();
   var expectedSenderEmail = (
     props.getProperty('CTK_EXPECTED_SENDER_EMAIL') || CTK_DESIGNATED_SENDER_EMAIL
   )

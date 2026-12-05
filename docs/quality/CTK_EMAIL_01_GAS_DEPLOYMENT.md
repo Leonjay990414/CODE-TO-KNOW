@@ -37,7 +37,7 @@
 | `CTK_GAS_HMAC_SECRET` | 是 | 64 位隨機十六進位字串（32 bytes） | 與 Render Staging API 的 `GAS_HMAC_SECRET` **完全一致** |
 | `CTK_ENV` | 是 | `staging` | 鎖定環境標記，避免環境誤送 |
 | `CTK_ALLOWED_ORIGIN` | 是 | `https://code-to-know-staging-web.onrender.com` | 郵件按鈕連結唯一允許之網域（阻斷外部釣魚連結） |
-| `CTK_SENDER_NAME` | 是 | `碼上學 CODE TO KNOW（測試環境）` | 寄件人顯示名稱（與正式區隔） |
+| `CTK_SENDER_NAME` | 是 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（不得顯示 `CHUANG`） |
 | `CTK_MANDATORY_RESERVE` | 是 | `15` | 當日剩餘額度 `<= 15` 時，僅放行必寄交易／安全郵件，選配通知延後 |
 | `CTK_TEST_RECIPIENT_ALLOWLIST` | 建議（Staging 初期） | 以逗號分隔之測試信箱清單（空白則不限） | Staging 初期驗收防誤寄安全閥，僅允許寄給團隊測試信箱 |
 
@@ -57,19 +57,19 @@
 - [ ] 於 Render Dashboard 建立 `code-to-know-staging-api`（分支 `develop`、Root `backend`、Health Check `/api/health`）並配置 Supabase Staging `app_runtime` 連線與基礎環境變數（詳見 [`STAGING_01_DEPLOYMENT_READINESS_REPORT.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/quality/STAGING_01_DEPLOYMENT_READINESS_REPORT.md)）。
 - [ ] 於 Render Dashboard 建立 `code-to-know-staging-web`（分支 `develop`、Root `frontend`、`VITE_DEMO_MODE=false`、`VITE_API_BASE_URL=https://code-to-know-staging-api.onrender.com/api`）。
 
-### B. 建立 Staging 專用 Gmail 帳號
-- [ ] 建立獨立專用 Gmail 帳號（與個人日常信箱分離），例如用途命名風格：`ctk.staging.notify@gmail.com`（實際名稱依 Google 可用帳號為準）。
-- [ ] 立即開啟 **兩步驟驗證（2-Step Verification / 2FA）**，並妥善離線保存備用碼。
-- [ ] 確認寄件人顯示名稱清楚標示測試用途，避免與正式品牌混淆。
+### B. 確認唯一指定官方郵件帳號（不可更改）
+- [ ] 使用唯一指定官方郵件帳號：**`codetoknow.notification@gmail.com`**（不可改用其他個人 Gmail，亦不可另建第二個寄件帳號）。
+- [ ] 確認已開啟 **兩步驟驗證（2-Step Verification / 2FA）**，並妥善離線保存備用碼。
+- [ ] 確認 Google 帳號與 Gmail 寄件者顯示名稱已更新為 **`CODE TO KNOW`**（不再顯示舊稱 `CHUANG`）。
 
-### C. 建立並部署 Google Apps Script Web App（於 Phase 3 提供 `.gs` 原始碼後執行）
-- [ ] 使用上述專用 Gmail 登入 [https://script.google.com](https://script.google.com)，建立新專案，建議命名：`CTK-EMAIL-01 Staging Mail Relay`。
+### C. 建立並部署 Google Apps Script Web App（於指定 Drive 資料夾入口操作）
+- [ ] 使用 `codetoknow.notification@gmail.com` 開啟指定建立入口：`https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`，將專案命名為 **`CODE TO KNOW - Email Notification`**（說明：`CODE TO KNOW 官方網站郵件通知服務`）。
 - [ ] 待 Phase 3 交付 4 支 `.gs` 檔案原始碼後，貼入 Apps Script 編輯器並儲存。
 - [ ] 於 **專案設定 → 指令碼屬性（Script Properties）** 填入上述 6 項屬性（特別是高熵 `CTK_GAS_HMAC_SECRET` 與 `CTK_ALLOWED_ORIGIN`）。
 - [ ] 點選右上角 **「部署（Deploy）→ 新增部署（New deployment）」**：
   - 類型：**網頁應用程式（Web app）**
-  - 說明：`CTK-EMAIL-01 Staging Relay v1`
-  - **執行身分（Execute as）：** `我（Me，專用 Gmail）`
+  - 說明：`CODE TO KNOW 官方網站郵件通知服務`
+  - **執行身分（Execute as）：** `我（codetoknow.notification@gmail.com）`
   - **誰可以存取（Who has access）：** `所有人（Anyone）`（必要條件：Render 後端伺服器以無瀏覽器 OAuth 狀態透過 HTTPS POST 呼叫，存取安全由 HMAC-SHA256 簽章 + 防重放機制完全接管）
 - [ ] 依畫面完成 Google OAuth 權限同意（授權此專案寄送郵件 `script.send_mail`）。
 - [ ] 複製部署產生之 **網頁應用程式網址（`https://script.google.com/macros/s/.../exec`）**，直接填入 Render Staging API 環境變數，**不貼入對話、不寫入 Git**。

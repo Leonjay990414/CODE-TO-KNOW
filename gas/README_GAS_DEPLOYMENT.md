@@ -25,7 +25,7 @@
 ### 步驟 2：使用指定 Google Drive 資料夾入口建立 GAS 專案並貼入原始碼
 1. 先確認瀏覽器僅登入 **`codetoknow.notification@gmail.com`**，再開啟指定建立入口（不可更換 Drive 資料夾、不可重複建專案）：
    `https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`
-2. 將專案命名為 `CTK-EMAIL-01 Staging Mail Relay`。
+2. 將專案命名為 `CODE TO KNOW - Email Notification`（專案說明：`CODE TO KNOW 官方網站郵件通知服務`）。
 3. 開啟左側「**專案設定（齒輪圖示）**」，勾選「**在編輯器中顯示 `appsscript.json` 資訊清單檔案**」。
 4. 回到編輯器：
    - 將預設 `Code.gs` 更名為 `Main.gs` 並貼入 `gas/Main.gs`。
@@ -45,7 +45,7 @@
 | `CTK_GAS_HMAC_SECRET` | 是 | 剛產生的 64 字元 hex | 須與 Render Staging API 的 `GAS_HMAC_SECRET` 完全一致 |
 | `CTK_ENV` | 是 | `staging` | 鎖定環境標記 |
 | `CTK_ALLOWED_ORIGIN` | 是 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許之網域（若 Render 前端網址帶隨機後綴請同步更新） |
-| `CTK_SENDER_NAME` | 是 | `碼上學 CODE TO KNOW（測試環境）` | 寄件人名稱 |
+| `CTK_SENDER_NAME` | 是 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（不得顯示 `CHUANG`） |
 | `CTK_EXPECTED_SENDER_EMAIL` | 選填（預設鎖定） | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一寄件帳號，誤用他帳號自動阻斷 |
 | `CTK_MANDATORY_RESERVE` | 是 | `15` | 剩餘額度 `<= 15` 時僅放行必寄交易／安全郵件 |
 | `CTK_TEST_RECIPIENT_ALLOWLIST` | **強烈建議** | `your-test@example.com`（逗號分隔） | Staging 驗收防誤寄安全閥，僅允許寄給您指定的測試信箱 |
@@ -53,8 +53,8 @@
 ### 步驟 4：部署為 Web App 並完成 OAuth 授權
 1. 點選右上角「**部署（Deploy）→ 新增部署（New deployment）**」。
 2. 類型選擇「**網頁應用程式（Web app）**」：
-   - 說明：`CTK-EMAIL-01 Staging Relay v1`
-   - **執行身分（Execute as）：** `我（Me，專用 Gmail）`
+   - 說明：`CODE TO KNOW 官方網站郵件通知服務`
+   - **執行身分（Execute as）：** `我（Me，codetoknow.notification@gmail.com）`
    - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；安全性由 `Security.gs` 的 HMAC-SHA256 簽章 + 防重放完全把關）
 3. 點選「**部署**」→「**授予存取權**」→ 完成 Google OAuth 同意畫面授權（`script.send_mail`）。
 4. 複製部署產生的「**網頁應用程式網址**（`https://script.google.com/macros/s/.../exec`）」，直接填入 Render Staging API 的 `GAS_WEBHOOK_URL` Secret 欄位。

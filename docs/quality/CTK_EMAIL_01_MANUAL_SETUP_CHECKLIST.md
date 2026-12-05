@@ -46,11 +46,11 @@
 - **操作平台：** Google Apps Script（`https://script.google.com`）
 - **具體頁面位置：** 左上角 `＋ 新專案` → 專案標題列改名 → 左側 `專案設定（齒輪圖示）`
 - **需要填入的變數名稱：** 無
-- **變數來源：** 建議專案名稱：`CTK-EMAIL-01 Staging Mail Relay`
+- **變數來源：** 專案名稱：`CODE TO KNOW - Email Notification`（說明：`CODE TO KNOW 官方網站郵件通知服務`）
 - **是否為機密：** 否
 - **操作內容：**
-  1. 使用步驟 1 的專用 Gmail 登入 [https://script.google.com](https://script.google.com)。
-  2. 點選「**新專案**」，將名稱改為 `CTK-EMAIL-01 Staging Mail Relay`。
+  1. 使用 `codetoknow.notification@gmail.com` 開啟指定建立入口：`https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`。
+  2. 將名稱改為 `CODE TO KNOW - Email Notification`。
   3. 開啟左側「**專案設定**」，勾選「**在編輯器中顯示 `appsscript.json` 資訊清單檔案**」。
 - **完成後的驗證方式：**
   - 回到編輯器左側「檔案」清單，確認可見 `appsscript.json` 與預設 `Code.gs`。
@@ -92,7 +92,7 @@
 | `CTK_GAS_HMAC_SECRET` | 本機 `crypto.randomBytes(32).toString('hex')` 產生之 64 字元 hex | **是（機密）** | 須與 Render Staging API 的 `GAS_HMAC_SECRET` **完全一致** |
 | `CTK_ENV` | 固定值 | 否 | `staging` |
 | `CTK_ALLOWED_ORIGIN` | Render Staging Web 實際 HTTPS 網址（無結尾斜線） | 否 | `https://code-to-know-staging-web.onrender.com` |
-| `CTK_SENDER_NAME` | 固定顯示名稱 | 否 | `碼上學 CODE TO KNOW（測試環境）` |
+| `CTK_SENDER_NAME` | 固定顯示名稱 | 否 | `CODE TO KNOW`（不得顯示 `CHUANG`） |
 | `CTK_MANDATORY_RESERVE` | 固定配額緩衝值 | 否 | `15`（剩餘配額 ≤ 15 僅放行必寄安全／交易信） |
 | `CTK_TEST_RECIPIENT_ALLOWLIST` | 您指定之測試收件人信箱（逗號分隔） | 建議保密（個資） | 例如 `your-test-inbox@example.com`（強烈建議 Staging 初期設定，防止誤寄） |
 
@@ -113,7 +113,7 @@
 - **是否為機密：** OAuth 授權憑證由 Google 託管於您的帳號內（**機密**，不離開 Google）
 - **操作內容：**
   1. 點擊「審查權限」→ 選擇步驟 1 的專用 Gmail 帳號。
-  2. 若出現「Google 尚未驗證這個應用程式」畫面（因屬自建未公開腳本），請點選「**進階 → 前往 CTK-EMAIL-01 Staging Mail Relay（不安全）**」→ 確認僅請求「**代表您傳送電子郵件（`script.send_mail`）**」→ 點擊「**允許**」。
+  2. 若出現「Google 尚未驗證這個應用程式」畫面（因屬自建未公開腳本），請點選「**進階 → 前往 CODE TO KNOW - Email Notification（不安全）**」→ 確認僅請求「**代表您傳送電子郵件（`script.send_mail`）**」→ 點擊「**允許**」。
 - **完成後的驗證方式：**
   - 執行紀錄顯示執行完成無錯誤，且無出現權限拒絕訊息。
 
@@ -132,8 +132,8 @@
 | `GMAIL_OAUTH_CLIENT_ID` | Google Cloud Console OAuth 用戶端 ID | 否（識別碼） |
 | `GMAIL_OAUTH_CLIENT_SECRET` | Google Cloud Console OAuth 用戶端密鑰 | **是（機密）** |
 | `GMAIL_OAUTH_REFRESH_TOKEN` | OAuth 2.0 授權碼交換取得之 Refresh Token | **是（高度機密）** |
-| `GMAIL_SENDER_EMAIL` | 步驟 1 專用 Gmail 信箱 | 否 |
-| `GMAIL_SENDER_NAME` | `碼上學 CODE TO KNOW（測試環境）` | 否 |
+| `GMAIL_SENDER_EMAIL` | 唯一指定官方信箱：`codetoknow.notification@gmail.com` | 否 |
+| `GMAIL_SENDER_NAME` | `CODE TO KNOW` | 否 |
 
 - **完成後的驗證方式：**
   - 於 Render Staging API 設定完成後，由 Admin 帳號執行 `GET /api/admin/email/status?probeGas=true`，確認 `provider === "GMAIL_OAUTH"` 且 `gasHealth.ok === true`（不會寄出任何信件）。
@@ -148,8 +148,8 @@
 - **變數來源：** 部署完成後畫面顯示的「**網頁應用程式網址**（格式 `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec`）」
 - **是否為機密：** **是（Secret）** — 僅能填入 Render Staging API 後端環境變數，嚴禁放入前端或貼到對話
 - **部署欄位設定：**
-  - 說明：`CTK-EMAIL-01 Staging Relay v1`
-  - **執行身分（Execute as）：** `我（步驟 1 專用 Gmail）`
+  - 說明：`CODE TO KNOW 官方網站郵件通知服務`
+  - **執行身分（Execute as）：** `我（codetoknow.notification@gmail.com）`
   - **誰可以存取（Who has access）：** `所有人（Anyone）`（Render 後端無瀏覽器登入態所需；安全完全由 `Security.gs` HMAC-SHA256 簽章 + ±300s 時間窗 + 15 分鐘防重放把關）
 - **完成後的驗證方式：**
   - 以瀏覽器或本機終端對該網址發送 **未授權 GET 請求**，預期立即收到 JSON：

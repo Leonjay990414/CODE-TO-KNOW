@@ -24,8 +24,8 @@ function createGmailTestConfig(fetchMock: typeof fetch) {
     clientId: 'test-client-id.apps.googleusercontent.com',
     clientSecret: 'test-oauth-client-secret-value',
     refreshToken: '1//test-refresh-token-value',
-    senderEmail: 'ctk.staging.test@example.com',
-    senderName: '碼上學 CODE TO KNOW（測試環境）',
+    senderEmail: 'codetoknow.notification@gmail.com',
+    senderName: 'CODE TO KNOW',
     appBaseUrl: MOCK_ORIGIN,
     environment: 'staging',
     fetchImpl: fetchMock,
@@ -75,6 +75,9 @@ describe('CTK-EMAIL-01: Gmail API OAuth Provider, 8 Official Templates, Stale Lo
       expect(rendered.subject.length).toBeGreaterThan(0);
       expect(rendered.text.length).toBeGreaterThan(0);
       expect(rendered.html).toContain('碼上學｜CODE TO KNOW');
+      expect(rendered.html.toUpperCase()).not.toContain('CHUANG');
+      expect(rendered.text.toUpperCase()).not.toContain('CHUANG');
+      expect(rendered.subject.toUpperCase()).not.toContain('CHUANG');
       expect(rendered.html).not.toContain('<img src=x');
       expect(rendered.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
       expect(rendered.html).toContain(MOCK_ORIGIN);

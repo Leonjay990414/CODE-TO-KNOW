@@ -1,12 +1,29 @@
 # CTK-EMAIL-01｜唯一整合人工操作與部署驗收清單（Staging 專用）
 
 > [!CAUTION]
-> **最高安全與帳號鎖定規範：**
-> 1. **唯一指定官方通知信箱（不可更改）：** `codetoknow.notification@gmail.com`（不可改用其他個人 Gmail，亦不可另建第二個寄件帳號）。
-> 2. **唯一指定 GAS 專案建立入口（不可更換 Drive 資料夾、不可重複建立）：**
+> **最高安全與品牌／帳號鎖定規範：**
+> 1. **正式統一品牌：** 品牌名稱 **`碼上學｜CODE TO KNOW`**｜英文名稱 **`CODE TO KNOW`**｜郵件寄件顯示名稱 **`CODE TO KNOW`**（不再以 `CHUANG` 作為對外品牌）。
+> 2. **唯一指定官方通知信箱（不可更改、不可新建第二帳號）：** `codetoknow.notification@gmail.com`。
+> 3. **唯一指定 GAS 專案名稱與說明：**
+>    - 專案名稱：`CODE TO KNOW - Email Notification`
+>    - 專案／部署說明：`CODE TO KNOW 官方網站郵件通知服務`
+> 4. **唯一指定 GAS 專案建立入口（不可更換 Drive 資料夾、不可重複建立）：**
 >    `https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`
-> 3. **僅限 Staging 環境：** 嚴禁連接或修改 Production（`main`、`code-to-know-web`、Production Supabase `ypibmyfxfhsyfdwxprpi`）。
-> 4. **零密鑰外洩原則：** 嚴禁在任何聊天視窗、Git 或截圖中貼出密碼、2FA 驗證碼、`GAS_HMAC_SECRET`、`GAS_WEBHOOK_URL`、OAuth Client Secret 或 Refresh Token。
+> 5. **僅限 Staging 環境：** 嚴禁連接或修改 Production（`main`、`code-to-know-web`、Production Supabase `ypibmyfxfhsyfdwxprpi`）。
+> 6. **零密鑰外洩原則：** 嚴禁在任何聊天視窗、Git 或截圖中貼出密碼、2FA 驗證碼、`GAS_HMAC_SECRET`、`GAS_WEBHOOK_URL`、OAuth Client Secret 或 Refresh Token。
+
+---
+
+## 步驟 0｜Google 帳號、Gmail 與 OAuth 品牌名稱統一更新（移除 `CHUANG` 舊稱）
+
+> [!IMPORTANT]
+> 本步驟僅變更**顯示品牌名稱**為 `CODE TO KNOW`；**絕對不要更改電子郵件地址 `codetoknow.notification@gmail.com`、不要建立新 Gmail 帳號、不要更換 Google Drive 資料夾，也不要刪除或重建既有的 OAuth Client／憑證**（修改顯示名稱不會破壞既有 OAuth 授權或 GAS 串接）。
+
+| 檢查項目 | 操作平台與具體路徑 | 檢查與修改動作 | 目標值 | 完成後驗證方式 |
+|---|---|---|---|---|
+| **0-1. Google 帳號顯示名稱** | `https://myaccount.google.com` → 左側「**個人資訊**」→「**基本資訊**」→「**名稱**」 | 以 `codetoknow.notification@gmail.com` 登入檢查；若仍顯示 `CHUANG`，請改為 **`CODE TO KNOW`**（名字填 `CODE TO KNOW`，姓氏留空或依欄位規則填寫 `CODE` / `TO KNOW`）並儲存 | `CODE TO KNOW` | 重新整理 Google 帳戶頁，頭像旁顯示名稱已更新為 `CODE TO KNOW`（信箱仍為 `codetoknow.notification@gmail.com`） |
+| **0-2. Gmail 寄件者顯示名稱** | `https://mail.google.com` → 右上角「**設定（齒輪）**」→「**查看所有設定**」→「**帳戶和匯入**」→「**選擇寄件地址**」→ `codetoknow.notification@gmail.com` 旁的「**編輯資訊**」 | 若名稱欄位仍為 `CHUANG` 或「使用 Google 帳戶中的名稱（CHUANG）」，改選自訂名稱並填入 **`CODE TO KNOW`**，點擊「**儲存變更**」 | `CODE TO KNOW` | 該列顯示為 `CODE TO KNOW <codetoknow.notification@gmail.com>`，且步驟 10 收到的測試信寄件人顯示為 `CODE TO KNOW` |
+| **0-3. Google OAuth 同意畫面品牌名稱（選用／若有建立 GCP OAuth 專案）** | `https://console.cloud.google.com` →「**API 和服務**」→「**OAuth 同意畫面**」（或「**Google Auth Platform → 品牌設定**」） | 檢查「**應用程式名稱（App name）**」與使用者支援信箱；若應用程式名稱仍為 `CHUANG`，僅將名稱更新為 **`CODE TO KNOW`**（支援信箱保持 `codetoknow.notification@gmail.com`）並儲存；**切勿重設或刪除既有 OAuth 用戶端 ID／密鑰** | `CODE TO KNOW` | OAuth 授權畫面頂端顯示「`CODE TO KNOW` 想要存取您的 Google 帳戶」，且無出現 `CHUANG` |
 
 ---
 
@@ -16,10 +33,11 @@
 - **指定入口網址（直接開啟，勿另開其他資料夾）：**
   `https://script.google.com/u/0/home/projects/create?parent=1Y2wIwsAfYlk-5dQgAm-q5zkMmiHkWNesA6yJZa9z9do`
 - **操作要求：**
-  1. 先完成步驟 2 確認瀏覽器登入身分後，再點開上方連結。
-  2. 將新建立的專案命名為：`CTK-EMAIL-01 Staging Mail Relay`。
-  3. 若該指定 Drive 資料夾內**已存在**先前建立的 `CTK-EMAIL-01` GAS 專案，請直接開啟該專案更新原始碼，**不要建立第二份重複專案**。
-- **驗證方式：** 在 Apps Script 左上角點擊專案名稱旁的資料夾圖示，確認專案位於指定 Drive 資料夾內且僅有一份。
+  1. 先完成步驟 0 與步驟 2 確認瀏覽器登入身分後，再點開上方連結。
+  2. 將專案命名為：**`CODE TO KNOW - Email Notification`**。
+  3. 專案說明（於部署與專案資訊填入）：**`CODE TO KNOW 官方網站郵件通知服務`**。
+  4. 若該指定 Drive 資料夾內**已存在**先前建立的郵件通知 GAS 專案，請直接開啟該專案將名稱改為 `CODE TO KNOW - Email Notification` 並更新原始碼，**不要建立第二份重複專案**。
+- **驗證方式：** 在 Apps Script 左上角點擊專案名稱旁的資料夾圖示，確認專案位於指定 Drive 資料夾內、名稱為 `CODE TO KNOW - Email Notification` 且僅有一份。
 
 ---
 
@@ -69,7 +87,7 @@
 | `CTK_GAS_HMAC_SECRET` | **是** | **是（機密）** | 上方本機指令產生之 64 字元 hex | 與 Render Staging API 的 `GAS_HMAC_SECRET` **必須完全一致** |
 | `CTK_ENV` | **是** | 否 | `staging` | 鎖定環境標記，阻斷跨環境誤送 |
 | `CTK_ALLOWED_ORIGIN` | **是** | 否 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許網域（無結尾斜線） |
-| `CTK_SENDER_NAME` | **是** | 否 | `碼上學 CODE TO KNOW（測試環境）` | 收件匣顯示之寄件人名稱 |
+| `CTK_SENDER_NAME` | **是** | 否 | `CODE TO KNOW` | 收件匣顯示之統一對外寄件人名稱（嚴禁顯示 `CHUANG`） |
 | `CTK_EXPECTED_SENDER_EMAIL` | 建議明填（預設已鎖定） | 否 | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一帳號，誤用他帳號自動拒絕 |
 | `CTK_MANDATORY_RESERVE` | **是** | 否 | `15` | 當日剩餘額度 ≤ 15 時僅放行必寄驗證／重設／安全／教師審核信 |
 | `CTK_TEST_RECIPIENT_ALLOWLIST` | **Staging 強烈建議** | 建議保密 | 您的測試收件信箱（逗號分隔） | Staging 驗收防誤寄安全閥，僅允許寄給白名單收件人 |
@@ -87,7 +105,7 @@
   1. 在 Apps Script 編輯器上方函式下拉選單選擇 `getSafeRemainingQuota`（位於 `Mailer.gs`），點擊「**執行**」（或於步驟 6 部署時按「授予存取權」）。
   2. 跳出「需要授權」→ 點選「**審查權限**」。
   3. 確認選擇帳號為 **`codetoknow.notification@gmail.com`**。
-  4. 若出現「Google 尚未驗證這個應用程式」（自建私人腳本正常現象）→ 點選「**進階**」→ 點選「**前往 CTK-EMAIL-01 Staging Mail Relay（不安全）**」。
+  4. 若出現「Google 尚未驗證這個應用程式」（自建私人腳本正常現象）→ 點選「**進階**」→ 點選「**前往 CODE TO KNOW - Email Notification（不安全）**」（授權畫面應顯示 `CODE TO KNOW - Email Notification`，不可顯示 `CHUANG`）。
   5. 核對僅請求最小權限：`代表您傳送電子郵件（https://www.googleapis.com/auth/script.send_mail）` → 點擊「**允許**」。
 - **驗證方式：** 編輯器下方「執行紀錄」顯示「執行已完成」且無權限錯誤。
 
@@ -103,7 +121,7 @@
 - **操作平台：** Google Apps Script 編輯器
 - **具體頁面位置：** 右上角「**部署（Deploy）**」→「**新增部署（New deployment）**」→ 類型齒輪選「**網頁應用程式（Web app）**」
 - **欄位設定：**
-  - **說明：** `CTK-EMAIL-01 Staging Relay v1`
+  - **說明：** `CODE TO KNOW 官方網站郵件通知服務`
   - **執行身分（Execute as）：** `我（codetoknow.notification@gmail.com）`
   - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；安全性完全由 `Security.gs` 的 `v1` HMAC-SHA256 + ±300s 時間窗 + 15 分鐘防重放 + 帳號鎖定把關）
 - **後續更新提醒：** 未來修改 `.gs` 程式時，請用「**部署 → 管理部署 → 編輯 → 版本：新版本**」以沿用同一網址。
@@ -141,6 +159,7 @@
 |---|:---:|:---:|---|---|
 | `EMAIL_PROVIDER` | **是** | 否 | `gas`（未完成步驟 1–7 前維持 `disabled`） | 切換啟用 `GasEmailProvider`（停用止血請改回 `disabled`） |
 | `EMAIL_FROM` | 建議明填 | 否 | `codetoknow.notification@gmail.com` | 官方寄件信箱標頭（預設已對齊此信箱） |
+| `GMAIL_SENDER_NAME` | 選填（`gmail_oauth` 路線用） | 否 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（預設已為 `CODE TO KNOW`） |
 | `GAS_WEBHOOK_URL` | **是** | **是（機密）** | 步驟 7 複製之 GAS Web App URL | 後端呼叫 GAS Relay 之 HTTPS 端點 |
 | `GAS_HMAC_SECRET` | **是** | **是（機密）** | 步驟 4 本機產生之 64 字元 hex | 必須與 GAS `CTK_GAS_HMAC_SECRET` 完全一致 |
 | `GAS_REQUEST_TIMEOUT_MS` | 建議明填 | 否 | `12000` | 單次請求 GAS 逾時毫秒數（預設 `12000`） |
@@ -172,13 +191,13 @@
    開啟 `https://code-to-know-staging-api.onrender.com/api/health`，確認 HTTP `200` 且 `status: "healthy"`、`database.status: "connected"`。
 2. **驗證 2｜簽章健康探測（零寄信）：**
    以 Staging Admin 登入 `https://code-to-know-staging-web.onrender.com/#admin` → 切換至「**郵件通知系統 (CTK-EMAIL-01)**」分頁 → 點擊「**探測郵件閘道健康狀態**」。
-   - **預期結果：** `provider: "GAS_GMAIL"`、`gasHealth.ok === true`、`designatedSenderEmail === "codetoknow.notification@gmail.com"`、`senderAccountVerified === true`，並顯示 `remainingDailyQuota`（例如 `100`）。
+   - **預期結果：** `provider: "GAS_GMAIL"`、`gasHealth.ok === true`、`service === "CODE TO KNOW - Email Notification"`、`senderName === "CODE TO KNOW"`、`designatedSenderEmail === "codetoknow.notification@gmail.com"`、`senderAccountVerified === true`，並顯示 `remainingDailyQuota`（例如 `100`）。
 3. **驗證 3｜非白名單攔截測試：**
    於同頁「受控測試郵件發送」輸入非白名單假信箱（如 `blocked@example.com`）送出 → **預期結果：** 後端回傳 `403 TEST_RECIPIENT_NOT_ALLOWLISTED`，不寄出任何信件。
 4. **驗證 4｜白名單受控真實收件驗證：**
    於「受控測試郵件發送」輸入步驟 9 設定的本人白名單測試信箱送出 1 封測試信：
    - **預期結果：**
-     - 收件匣收到寄件人為 **`codetoknow.notification@gmail.com`**（顯示名稱 `碼上學 CODE TO KNOW（測試環境）`）的品牌排版測試信。
+     - 收件匣收到寄件人為 **`CODE TO KNOW <codetoknow.notification@gmail.com>`** 的品牌排版測試信（確認寄件人名稱、主旨、內文與頁尾皆顯示 `CODE TO KNOW`／`碼上學｜CODE TO KNOW`，完全不出現 `CHUANG`）。
      - 信內按鈕連結指向 `https://code-to-know-staging-web.onrender.com/...`（絕非 Production）。
      - 管理員面板「不可變郵件發送與錯誤紀錄」顯示 `ACCEPTED_BY_GAS`、`gasExecutionId` 與扣減後的 `remainingDailyQuota`。
    - **進階閉環驗證（可選）：** 以白名單測試信箱註冊 Staging 帳號並觸發驗證信與忘記密碼，確認各僅收到 **1 封**（無重複寄送）且點擊連結可完成驗證／重設。

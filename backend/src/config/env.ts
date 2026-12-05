@@ -77,7 +77,10 @@ const envSchema = z.object({
 
   GMAIL_SENDER_EMAIL: optionalTrimmedString,
 
-  GMAIL_SENDER_NAME: optionalTrimmedString,
+  GMAIL_SENDER_NAME: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+    z.string().min(1).max(120).default('CODE TO KNOW')
+  ),
 
   GMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
 

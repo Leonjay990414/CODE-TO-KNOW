@@ -103,7 +103,7 @@
 | **GAS 部署狀態** | **`NOT STARTED` / `NEEDS USER ACTION`** | `gas/` 5 支原始碼與 VM 測試已完成，但尚未由帳號擁有者貼入 Google Apps Script、設定 Script Properties、完成 OAuth 授權與部署 Web App。 |
 | **Render Staging 狀態** | **`PARTIAL` / `NEEDS USER ACTION`** | `develop` 分支程式就緒，但 Render Staging API 之 `EMAIL_PROVIDER=gas`、`GAS_WEBHOOK_URL`、`GAS_HMAC_SECRET`、`EMAIL_TEST_RECIPIENT_ALLOWLIST`（或選用 `gmail_oauth` 變數）尚未由帳號擁有者填入並重新部署。 |
 | **寄信測試狀態** | **`NOT STARTED` / `NEEDS USER ACTION`** | 離線 Mock / Node VM / Gmail OAuth 模擬測試 75/75 通過；尚未執行雲端真實收件匣寄收驗證（需待帳號擁有者完成手動設定與白名單測試授權）。 |
-| **手動設定清單** | **`PASS`（文件完成）** | 唯一整合 10 步驟操作規格（鎖定 `codetoknow.notification@gmail.com` 與指定 GAS 入口）已整理於 [`CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md)。 |
+| **手動設定清單** | **`PASS`（文件完成）** | 唯一整合人工操作規格（含步驟 0 移除 `CHUANG` 舊稱並統一 Google 帳號／Gmail／OAuth 顯示名稱為 `CODE TO KNOW`、鎖定 `codetoknow.notification@gmail.com`、GAS 專案名稱 `CODE TO KNOW - Email Notification` 與指定 Drive 入口）已整理於 [`CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md)。 |
 
 ---
 

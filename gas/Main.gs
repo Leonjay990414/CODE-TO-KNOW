@@ -61,8 +61,10 @@ function doPost(e) {
       return createJsonResponse({
         ok: true,
         status: 'HEALTHY',
-        service: 'CTK-EMAIL-01 GAS Relay',
+        service: CTK_GAS_PROJECT_NAME,
+        description: CTK_GAS_PROJECT_DESCRIPTION,
         environment: config.environment,
+        senderName: config.senderName,
         designatedSenderEmail: config.expectedSenderEmail,
         senderAccountVerified: senderCheck.effectiveSenderVerified,
         remainingDailyQuota: remaining,

@@ -30,7 +30,7 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     ['CTK_GAS_HMAC_SECRET', TEST_SECRET],
     ['CTK_ENV', 'staging'],
     ['CTK_ALLOWED_ORIGIN', TEST_ORIGIN],
-    ['CTK_SENDER_NAME', '碼上學 CODE TO KNOW（測試環境）'],
+    ['CTK_SENDER_NAME', 'CODE TO KNOW'],
     ['CTK_MANDATORY_RESERVE', '15'],
     ['CTK_TEST_RECIPIENT_ALLOWLIST', ''],
   ]);
@@ -378,8 +378,12 @@ describe('CTK-EMAIL-01: GAS HMAC Security, Replay Defense, Templates & Quota (VM
       gas.doPost({ postData: { contents: JSON.stringify(healthReq) } }).getContent()
     );
     expect(healthRes.ok).toBe(true);
+    expect(healthRes.service).toBe('CODE TO KNOW - Email Notification');
+    expect(healthRes.description).toBe('CODE TO KNOW 官方網站郵件通知服務');
+    expect(healthRes.senderName).toBe('CODE TO KNOW');
     expect(healthRes.designatedSenderEmail).toBe('codetoknow.notification@gmail.com');
     expect(healthRes.senderAccountVerified).toBe(true);
+    expect(JSON.stringify(healthRes).toUpperCase()).not.toContain('CHUANG');
 
     // 2. Wrong personal Gmail account is blocked with SENDER_ACCOUNT_MISMATCH
     gas.setEffectiveUserEmail('wrong.personal@gmail.com');

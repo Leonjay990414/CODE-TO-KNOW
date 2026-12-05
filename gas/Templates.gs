@@ -85,7 +85,7 @@ function buildSafeActionUrl(allowedOrigin, rawPath) {
 function wrapBrandHtmlLayout(title, bodyHtml, ctaLabel, ctaUrl, footerNote) {
   var safeTitle = escapeHtml(title);
   var safeFooter = escapeHtml(
-    footerNote || '此信件由 碼上學 CODE TO KNOW 系統自動寄出，請勿直接回覆。'
+    footerNote || '此信件由 碼上學｜CODE TO KNOW 系統自動寄出，請勿直接回覆。'
   );
   var ctaBlock = ctaUrl
     ? '<div style="margin:24px 0;">' +

@@ -146,7 +146,7 @@ export class GmailOAuthEmailProvider implements EmailProvider {
     this.clientSecret = config.clientSecret.trim();
     this.refreshToken = config.refreshToken.trim();
     this.senderEmail = config.senderEmail.trim().toLowerCase();
-    this.senderName = (config.senderName || '碼上學 CODE TO KNOW（測試環境）').trim();
+    this.senderName = (config.senderName || 'CODE TO KNOW').trim();
     this.appBaseUrl = config.appBaseUrl.trim().replace(/\/+$/, '');
     this.environment = config.environment || 'staging';
     this.timeoutMs = config.timeoutMs ?? 12_000;
