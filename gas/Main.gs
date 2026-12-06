@@ -44,7 +44,7 @@ function doPost(e) {
         ok: false,
         status: validation.status || 'REJECTED_SIGNATURE',
         errorCode: validation.errorCode || 'INVALID_REQUEST',
-        retryable: false,
+        retryable: Boolean(validation.retryable),
         remainingDailyQuota: null,
         message: validation.message || 'Request validation failed.',
       });
@@ -57,7 +57,6 @@ function doPost(e) {
     // 1. Signed Health Check
     if (payload.action === 'health') {
       var remaining = getSafeRemainingQuota();
-      var senderCheck = validateEffectiveSenderAccount(config);
       return createJsonResponse({
         ok: true,
         status: 'HEALTHY',
@@ -66,7 +65,7 @@ function doPost(e) {
         environment: config.environment,
         senderName: config.senderName,
         designatedSenderEmail: config.expectedSenderEmail,
-        senderAccountVerified: senderCheck.effectiveSenderVerified,
+        senderAccountVerified: Boolean(validation.senderAccountVerified),
         remainingDailyQuota: remaining,
         mandatoryReserve: config.mandatoryReserve,
         checkedAt: new Date().toISOString(),

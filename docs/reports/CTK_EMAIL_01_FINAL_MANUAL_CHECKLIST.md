@@ -63,7 +63,7 @@
 
 | 編輯器檔案名稱 | 本專案對應原始碼檔案 | 操作動作 |
 |---|---|---|
-| `appsscript.json` | `gas/appsscript.json` | 全選覆蓋（設定 V8、`Asia/Taipei`、最小 OAuth Scope `script.send_mail`） |
+| `appsscript.json` | `gas/appsscript.json` | 全選覆蓋（設定 V8、`Asia/Taipei`、最小 OAuth Scope `script.send_mail` 與 `userinfo.email`） |
 | `Main.gs` | `gas/Main.gs` | 將預設 `Code.gs` 重新命名為 `Main.gs` 後全選貼入 |
 | `Security.gs` | `gas/Security.gs` | 點擊「檔案」旁 `＋ → 指令碼`，命名 `Security`（系統自動加 `.gs`）後貼入 |
 | `Templates.gs` | `gas/Templates.gs` | 點擊 `＋ → 指令碼`，命名 `Templates` 後貼入 |
@@ -106,7 +106,7 @@
   2. 跳出「需要授權」→ 點選「**審查權限**」。
   3. 確認選擇帳號為 **`codetoknow.notification@gmail.com`**。
   4. 若出現「Google 尚未驗證這個應用程式」（自建私人腳本正常現象）→ 點選「**進階**」→ 點選「**前往 CODE TO KNOW - Email Notification（不安全）**」（授權畫面應顯示 `CODE TO KNOW - Email Notification`，不可顯示 `CHUANG`）。
-  5. 核對僅請求最小權限：`代表您傳送電子郵件（https://www.googleapis.com/auth/script.send_mail）` → 點擊「**允許**」。
+  5. 核對僅請求最小權限：`代表您傳送電子郵件（https://www.googleapis.com/auth/script.send_mail）` 與 `查看您的主要 Google 帳戶電子郵件地址（https://www.googleapis.com/auth/userinfo.email，供 Fail-Closed 驗證執行身分為 codetoknow.notification@gmail.com）` → 點擊「**允許**」。
 - **驗證方式：** 編輯器下方「執行紀錄」顯示「執行已完成」且無權限錯誤。
 
 ### B. 選用路線：直接 Gmail REST API OAuth 2.0（僅當未來改用 `EMAIL_PROVIDER=gmail_oauth` 時才需操作）

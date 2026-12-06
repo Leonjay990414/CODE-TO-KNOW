@@ -6,13 +6,15 @@
  * - Deterministic Canonical JSON + SHA-256 + HMAC-SHA256 (byte-for-byte match with backend gas-signing.ts)
  * - Constant-time signature comparison
  * - ±300s clock skew check
- * - 15-minute CacheService replay defense for jobId & nonce
+ * - Fail-closed designated sender account enforcement (codetoknow.notification@gmail.com)
+ * - LockService-guarded 15-minute CacheService replay defense for jobId & nonce
  * - Strict single-recipient validation & optional CTK_TEST_RECIPIENT_ALLOWLIST enforcement
  */
 
 var CTK_SIGNING_VERSION = 'v1';
 var CTK_MAX_SKEW_MS = 300000; // ±5 minutes
 var CTK_REPLAY_TTL_SECONDS = 900; // 15 minutes
+var CTK_REPLAY_LOCK_TIMEOUT_MS = 5000; // 5 seconds LockService wait ceiling
 var CTK_MAX_BODY_BYTES = 32768; // 32 KB ceiling
 var CTK_DESIGNATED_SENDER_EMAIL = 'codetoknow.notification@gmail.com';
 var CTK_DEFAULT_SENDER_NAME = 'CODE TO KNOW';
@@ -70,23 +72,52 @@ function getEffectiveSenderEmail() {
   return '';
 }
 
+/**
+ * Fail-closed verification that the GAS Web App is executing strictly as
+ * codetoknow.notification@gmail.com.
+ * - Empty/unreadable effective email -> SENDER_ACCOUNT_UNVERIFIABLE (rejected)
+ * - Non-matching effective or configured expected email -> SENDER_ACCOUNT_MISMATCH (rejected)
+ */
 function validateEffectiveSenderAccount(config) {
   var expected = String((config && config.expectedSenderEmail) || CTK_DESIGNATED_SENDER_EMAIL)
     .trim()
     .toLowerCase();
-  var effective = getEffectiveSenderEmail();
-  if (effective && expected && effective !== expected) {
+
+  if (expected !== CTK_DESIGNATED_SENDER_EMAIL) {
     return {
       ok: false,
       status: 'FAILED',
       errorCode: 'SENDER_ACCOUNT_MISMATCH',
+      retryable: false,
+      message: 'Configured expected sender email does not match designated official account.',
+    };
+  }
+
+  var effective = getEffectiveSenderEmail();
+  if (!effective) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'SENDER_ACCOUNT_UNVERIFIABLE',
+      retryable: false,
+      message: 'Unable to verify GAS effective sender account email (fail-closed).',
+    };
+  }
+
+  if (effective !== CTK_DESIGNATED_SENDER_EMAIL) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'SENDER_ACCOUNT_MISMATCH',
+      retryable: false,
       message: 'GAS Web App must execute as the designated CODE TO KNOW notification account.',
     };
   }
+
   return {
     ok: true,
-    expectedSenderEmail: expected,
-    effectiveSenderVerified: Boolean(effective && effective === expected),
+    expectedSenderEmail: CTK_DESIGNATED_SENDER_EMAIL,
+    effectiveSenderVerified: true,
   };
 }
 
@@ -201,18 +232,77 @@ function validateRecipient(email, recipientAllowlist) {
   return { ok: true, email: trimmed };
 }
 
+/**
+ * Atomically checks and records jobId & nonce in ScriptCache under LockService.getScriptLock()
+ * to eliminate concurrent duplicate-request TOCTOU races.
+ */
 function checkAndRecordReplay(jobId, nonce) {
-  var cache = CacheService.getScriptCache();
-  var jobKey = 'ctk_replay_job:' + sha256Hex(jobId).slice(0, 32);
-  var nonceKey = 'ctk_replay_nonce:' + sha256Hex(nonce).slice(0, 32);
-
-  if (cache.get(jobKey) !== null || cache.get(nonceKey) !== null) {
-    return { ok: false, errorCode: 'REPLAY_DETECTED', message: 'Duplicate jobId or nonce detected.' };
+  if (
+    typeof LockService === 'undefined' ||
+    !LockService ||
+    typeof LockService.getScriptLock !== 'function'
+  ) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_UNAVAILABLE',
+      retryable: true,
+      message: 'LockService is unavailable for replay protection.',
+    };
   }
 
-  cache.put(jobKey, '1', CTK_REPLAY_TTL_SECONDS);
-  cache.put(nonceKey, '1', CTK_REPLAY_TTL_SECONDS);
-  return { ok: true };
+  var lock = null;
+  var lockAcquired = false;
+  try {
+    lock = LockService.getScriptLock();
+    lockAcquired = Boolean(lock.tryLock(CTK_REPLAY_LOCK_TIMEOUT_MS));
+  } catch (_lockErr) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_ERROR',
+      retryable: true,
+      message: 'Failed to acquire script lock for replay protection.',
+    };
+  }
+
+  if (!lockAcquired) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_TIMEOUT',
+      retryable: true,
+      message: 'Timed out acquiring script lock for replay protection.',
+    };
+  }
+
+  try {
+    var cache = CacheService.getScriptCache();
+    var jobKey = 'ctk_replay_job:' + sha256Hex(jobId).slice(0, 32);
+    var nonceKey = 'ctk_replay_nonce:' + sha256Hex(nonce).slice(0, 32);
+
+    if (cache.get(jobKey) !== null || cache.get(nonceKey) !== null) {
+      return {
+        ok: false,
+        status: 'FAILED',
+        errorCode: 'REPLAY_DETECTED',
+        retryable: false,
+        message: 'Duplicate jobId or nonce detected.',
+      };
+    }
+
+    cache.put(jobKey, '1', CTK_REPLAY_TTL_SECONDS);
+    cache.put(nonceKey, '1', CTK_REPLAY_TTL_SECONDS);
+    return { ok: true };
+  } finally {
+    try {
+      if (lock && typeof lock.releaseLock === 'function') {
+        lock.releaseLock();
+      }
+    } catch (_releaseErr) {
+      // Best-effort lock release
+    }
+  }
 }
 
 function verifyHmacSignature(envelope, config) {
@@ -335,36 +425,38 @@ function validateRequest(rawBody, nowMsOverride) {
     return { ok: false, status: 'FAILED', errorCode: 'INVALID_PAYLOAD', message: 'Missing payload object.' };
   }
 
-  // 1. Verify HMAC signature BEFORE touching CacheService (prevents cache flooding by unauthenticated callers)
+  // 1. Verify HMAC signature FIRST (prevents unauthenticated cache/lock exhaustion)
   var sigCheck = verifyHmacSignature(envelope, config);
   if (!sigCheck.ok) {
     return sigCheck;
   }
 
-  // 2. Verify and record replay protection
-  var replayCheck = checkAndRecordReplay(envelope.jobId, envelope.nonce);
-  if (!replayCheck.ok) {
-    return {
-      ok: false,
-      status: 'FAILED',
-      errorCode: replayCheck.errorCode,
-      message: replayCheck.message,
-    };
-  }
-
-  // 2.5 Verify GAS Web App executes under the designated official Gmail account
+  // 2. Fail-closed verification that GAS Web App executes strictly as designated official Gmail
+  //    Must execute BEFORE Replay Cache so misconfigured/unverified accounts never consume nonces.
   var senderAccountCheck = validateEffectiveSenderAccount(config);
   if (!senderAccountCheck.ok) {
     return senderAccountCheck;
   }
 
-  // 3. Validate send-specific fields
-  if (envelope.payload.action === 'send') {
+  // 3. Validate action allowlist & send-specific fields BEFORE Replay Cache so invalid requests never consume nonces
+  var action = envelope.payload.action;
+  if (action !== 'health' && action !== 'send') {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'UNSUPPORTED_ACTION',
+      retryable: false,
+      message: 'Unsupported action.',
+    };
+  }
+
+  if (action === 'send') {
     if (!isAllowedGasTemplateCode(envelope.payload.templateCode)) {
       return {
         ok: false,
         status: 'FAILED',
         errorCode: 'INVALID_TEMPLATE',
+        retryable: false,
         message: 'Template code is not in allowlist.',
       };
     }
@@ -375,6 +467,7 @@ function validateRequest(rawBody, nowMsOverride) {
         ok: false,
         status: 'FAILED',
         errorCode: recipientCheck.errorCode,
+        retryable: false,
         message: recipientCheck.message,
       };
     }
@@ -385,10 +478,28 @@ function validateRequest(rawBody, nowMsOverride) {
         ok: false,
         status: 'FAILED',
         errorCode: 'INVALID_ALLOWED_ORIGIN',
+        retryable: false,
         message: 'CTK_ALLOWED_ORIGIN must be configured as an HTTPS origin in Script Properties.',
       };
     }
   }
 
-  return { ok: true, envelope: envelope, config: config };
+  // 4. LockService-guarded Replay Protection (ONLY after HMAC, sender account, and payload validation succeed)
+  var replayCheck = checkAndRecordReplay(envelope.jobId, envelope.nonce);
+  if (!replayCheck.ok) {
+    return {
+      ok: false,
+      status: replayCheck.status || 'FAILED',
+      errorCode: replayCheck.errorCode,
+      retryable: Boolean(replayCheck.retryable),
+      message: replayCheck.message,
+    };
+  }
+
+  return {
+    ok: true,
+    envelope: envelope,
+    config: config,
+    senderAccountVerified: senderAccountCheck.effectiveSenderVerified,
+  };
 }

@@ -19,12 +19,28 @@ interface GasHarness {
   setRemainingQuota: (quota: number) => void;
   setProperty: (key: string, value: string) => void;
   setEffectiveUserEmail: (email: string) => void;
+  setEffectiveUserThrows: (shouldThrow: boolean) => void;
+  setLockMode: (mode: 'normal' | 'timeout' | 'throw' | 'unavailable') => void;
+  getMetrics: () => {
+    lockAcquireCount: number;
+    lockReleaseCount: number;
+    cacheGetCount: number;
+    cachePutCount: number;
+  };
+  resetMetrics: () => void;
 }
 
 function createGasVmHarness(initialQuota: number = 100): GasHarness {
   const sentEmails: GasHarness['sentEmails'] = [];
   let remainingQuota = initialQuota;
   let effectiveUserEmail = 'codetoknow.notification@gmail.com';
+  let effectiveUserThrows = false;
+  let lockMode: 'normal' | 'timeout' | 'throw' | 'unavailable' = 'normal';
+  let lockHeld = false;
+  let lockAcquireCount = 0;
+  let lockReleaseCount = 0;
+  let cacheGetCount = 0;
+  let cachePutCount = 0;
   const cacheMap = new Map<string, string>();
   const propsMap = new Map<string, string>([
     ['CTK_GAS_HMAC_SECRET', TEST_SECRET],
@@ -48,11 +64,41 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     },
     CacheService: {
       getScriptCache: () => ({
-        get: (k: string) => (cacheMap.has(k) ? cacheMap.get(k)! : null),
+        get: (k: string) => {
+          cacheGetCount += 1;
+          return cacheMap.has(k) ? cacheMap.get(k)! : null;
+        },
         put: (k: string, v: string) => {
+          cachePutCount += 1;
           cacheMap.set(k, v);
         },
       }),
+    },
+    LockService: {
+      getScriptLock: () => {
+        if (lockMode === 'unavailable') {
+          throw new Error('LockService disabled');
+        }
+        return {
+          tryLock: (_timeoutMs: number) => {
+            if (lockMode === 'throw') {
+              throw new Error('Simulated LockService failure');
+            }
+            if (lockMode === 'timeout' || lockHeld) {
+              return false;
+            }
+            lockHeld = true;
+            lockAcquireCount += 1;
+            return true;
+          },
+          releaseLock: () => {
+            if (lockHeld) {
+              lockHeld = false;
+              lockReleaseCount += 1;
+            }
+          },
+        };
+      },
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -81,7 +127,12 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     },
     Session: {
       getEffectiveUser: () => ({
-        getEmail: () => effectiveUserEmail,
+        getEmail: () => {
+          if (effectiveUserThrows) {
+            throw new Error('userinfo.email scope missing');
+          }
+          return effectiveUserEmail;
+        },
       }),
     },
     MailApp: {
@@ -112,6 +163,24 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     },
     setEffectiveUserEmail: (email: string) => {
       effectiveUserEmail = email;
+    },
+    setEffectiveUserThrows: (shouldThrow: boolean) => {
+      effectiveUserThrows = shouldThrow;
+    },
+    setLockMode: (mode: 'normal' | 'timeout' | 'throw' | 'unavailable') => {
+      lockMode = mode;
+    },
+    getMetrics: () => ({
+      lockAcquireCount,
+      lockReleaseCount,
+      cacheGetCount,
+      cachePutCount,
+    }),
+    resetMetrics: () => {
+      lockAcquireCount = 0;
+      lockReleaseCount = 0;
+      cacheGetCount = 0;
+      cachePutCount = 0;
     },
   };
 }
@@ -406,5 +475,200 @@ describe('CTK-EMAIL-01: GAS HMAC Security, Replay Defense, Templates & Quota (VM
     expect(mismatchRes.ok).toBe(false);
     expect(mismatchRes.errorCode).toBe('SENDER_ACCOUNT_MISMATCH');
     expect(gas.sentEmails).toHaveLength(0);
+  });
+
+  it('enforces fail-closed SENDER_ACCOUNT_UNVERIFIABLE when effective user email is empty or throws, and rejects tampered expected sender property', () => {
+    const sharedJobId = crypto.randomUUID();
+    const sharedNonce = crypto.randomBytes(16).toString('hex');
+
+    const req = signGasRequest({
+      environment: 'staging',
+      jobId: sharedJobId,
+      nonce: sharedNonce,
+      payload: {
+        action: 'send',
+        to: 'student@example.com',
+        templateCode: 'SECURITY_ALERT',
+        isMandatory: true,
+        category: 'SECURITY_ALERT',
+        variables: { displayName: '測試員', eventType: 'Fail-Closed 測試' },
+      },
+      secret: TEST_SECRET,
+    });
+
+    // 1. Empty effective user email -> SENDER_ACCOUNT_UNVERIFIABLE, nonce NOT consumed
+    gas.setEffectiveUserEmail('');
+    const rEmpty = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(req) } }).getContent());
+    expect(rEmpty.ok).toBe(false);
+    expect(rEmpty.errorCode).toBe('SENDER_ACCOUNT_UNVERIFIABLE');
+    expect(rEmpty.retryable).toBe(false);
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+    expect(gas.getMetrics().lockAcquireCount).toBe(0);
+
+    // 2. Session.getEffectiveUser().getEmail() throws -> SENDER_ACCOUNT_UNVERIFIABLE, nonce NOT consumed
+    gas.setEffectiveUserThrows(true);
+    const rThrow = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(req) } }).getContent());
+    expect(rThrow.ok).toBe(false);
+    expect(rThrow.errorCode).toBe('SENDER_ACCOUNT_UNVERIFIABLE');
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+
+    // 3. Tampered CTK_EXPECTED_SENDER_EMAIL in Script Properties -> SENDER_ACCOUNT_MISMATCH, nonce NOT consumed
+    gas.setEffectiveUserThrows(false);
+    gas.setEffectiveUserEmail('other@gmail.com');
+    gas.setProperty('CTK_EXPECTED_SENDER_EMAIL', 'other@gmail.com');
+    const rTamper = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(req) } }).getContent());
+    expect(rTamper.ok).toBe(false);
+    expect(rTamper.errorCode).toBe('SENDER_ACCOUNT_MISMATCH');
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+    expect(gas.sentEmails).toHaveLength(0);
+
+    // 4. Restore designated official account -> exact SAME jobId & nonce MUST still succeed (proving none of the failed checks consumed nonce!)
+    gas.setProperty('CTK_EXPECTED_SENDER_EMAIL', 'codetoknow.notification@gmail.com');
+    gas.setEffectiveUserEmail('codetoknow.notification@gmail.com');
+    const rValid = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(req) } }).getContent());
+    expect(rValid.ok).toBe(true);
+    expect(rValid.status).toBe('ACCEPTED_BY_GAS');
+    expect(gas.sentEmails).toHaveLength(1);
+    expect(gas.getMetrics().lockAcquireCount).toBe(1);
+    expect(gas.getMetrics().lockReleaseCount).toBe(1);
+  });
+
+  it('never consumes nonce on invalid HMAC, unsupported action, invalid template, or invalid recipient', () => {
+    const sharedJobId = crypto.randomUUID();
+    const sharedNonce = crypto.randomBytes(16).toString('hex');
+
+    // 1. Invalid HMAC signature
+    const badSig = {
+      ...signGasRequest({
+        environment: 'staging',
+        jobId: sharedJobId,
+        nonce: sharedNonce,
+        payload: { action: 'health' },
+        secret: TEST_SECRET,
+      }),
+      signature: 'a'.repeat(64),
+    };
+    const r1 = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(badSig) } }).getContent());
+    expect(r1.errorCode).toBe('INVALID_SIGNATURE');
+    expect(gas.getMetrics().lockAcquireCount).toBe(0);
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+
+    // 2. Invalid recipient with valid HMAC
+    const badRecip = signGasRequest({
+      environment: 'staging',
+      jobId: sharedJobId,
+      nonce: sharedNonce,
+      payload: {
+        action: 'send',
+        to: 'not-an-email',
+        templateCode: 'SECURITY_ALERT',
+        isMandatory: true,
+        category: 'SECURITY_ALERT',
+        variables: { displayName: '測試員' },
+      },
+      secret: TEST_SECRET,
+    });
+    const r2 = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(badRecip) } }).getContent());
+    expect(r2.errorCode).toBe('INVALID_RECIPIENT');
+    expect(gas.getMetrics().lockAcquireCount).toBe(0);
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+
+    // 3. Valid request reusing the exact same jobId & nonce now succeeds
+    const valid = signGasRequest({
+      environment: 'staging',
+      jobId: sharedJobId,
+      nonce: sharedNonce,
+      payload: { action: 'health' },
+      secret: TEST_SECRET,
+    });
+    const r3 = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(valid) } }).getContent());
+    expect(r3.ok).toBe(true);
+    expect(gas.getMetrics().lockAcquireCount).toBe(1);
+    expect(gas.getMetrics().lockReleaseCount).toBe(1);
+    expect(gas.getMetrics().cachePutCount).toBe(2);
+  });
+
+  it('guards replay protection with LockService: handles lock timeout, duplicate jobId/nonce independently, and concurrent contention', async () => {
+    const jobIdA = crypto.randomUUID();
+    const nonceA = crypto.randomBytes(16).toString('hex');
+
+    const reqA = signGasRequest({
+      environment: 'staging',
+      jobId: jobIdA,
+      nonce: nonceA,
+      payload: {
+        action: 'send',
+        to: 'student@example.com',
+        templateCode: 'SECURITY_ALERT',
+        isMandatory: true,
+        category: 'SECURITY_ALERT',
+        variables: { displayName: '併發測試', eventType: '鎖定驗證' },
+      },
+      secret: TEST_SECRET,
+    });
+
+    // 1. Lock timeout -> retryable REPLAY_LOCK_TIMEOUT, zero cache writes, zero emails
+    gas.setLockMode('timeout');
+    const rTimeout = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(reqA) } }).getContent());
+    expect(rTimeout.ok).toBe(false);
+    expect(rTimeout.status).toBe('RETRY_SCHEDULED');
+    expect(rTimeout.errorCode).toBe('REPLAY_LOCK_TIMEOUT');
+    expect(rTimeout.retryable).toBe(true);
+    expect(gas.getMetrics().cachePutCount).toBe(0);
+    expect(gas.sentEmails).toHaveLength(0);
+
+    // 2. Lock error -> retryable REPLAY_LOCK_ERROR
+    gas.setLockMode('throw');
+    const rLockErr = JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(reqA) } }).getContent());
+    expect(rLockErr.ok).toBe(false);
+    expect(rLockErr.errorCode).toBe('REPLAY_LOCK_ERROR');
+    expect(rLockErr.retryable).toBe(true);
+
+    // 3. Simulated concurrent duplicate dispatch under normal LockService:
+    //    Multiple concurrent Promises fire identical signed envelopes; strictly ONE succeeds and all others get REPLAY_DETECTED.
+    gas.setLockMode('normal');
+    gas.resetMetrics();
+    const concurrentResults = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        Promise.resolve().then(() =>
+          JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(reqA) } }).getContent())
+        )
+      )
+    );
+    const accepted = concurrentResults.filter((r) => r.ok === true);
+    const replayed = concurrentResults.filter((r) => r.ok === false && r.errorCode === 'REPLAY_DETECTED');
+    expect(accepted).toHaveLength(1);
+    expect(replayed).toHaveLength(4);
+    expect(gas.sentEmails).toHaveLength(1);
+    expect(gas.getMetrics().lockAcquireCount).toBe(5);
+    expect(gas.getMetrics().lockReleaseCount).toBe(5);
+
+    // 4. Independent replay check: reused jobId with fresh nonce -> REPLAY_DETECTED
+    const sameJobFreshNonce = signGasRequest({
+      environment: 'staging',
+      jobId: jobIdA,
+      nonce: crypto.randomBytes(16).toString('hex'),
+      payload: { action: 'health' },
+      secret: TEST_SECRET,
+    });
+    const rSameJob = JSON.parse(
+      gas.doPost({ postData: { contents: JSON.stringify(sameJobFreshNonce) } }).getContent()
+    );
+    expect(rSameJob.ok).toBe(false);
+    expect(rSameJob.errorCode).toBe('REPLAY_DETECTED');
+
+    // 5. Independent replay check: fresh jobId with reused nonce -> REPLAY_DETECTED
+    const freshJobSameNonce = signGasRequest({
+      environment: 'staging',
+      jobId: crypto.randomUUID(),
+      nonce: nonceA,
+      payload: { action: 'health' },
+      secret: TEST_SECRET,
+    });
+    const rSameNonce = JSON.parse(
+      gas.doPost({ postData: { contents: JSON.stringify(freshJobSameNonce) } }).getContent()
+    );
+    expect(rSameNonce.ok).toBe(false);
+    expect(rSameNonce.errorCode).toBe('REPLAY_DETECTED');
   });
 });

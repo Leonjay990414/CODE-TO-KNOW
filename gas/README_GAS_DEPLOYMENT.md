@@ -8,9 +8,9 @@
 
 | 檔案 | 用途 |
 |---|---|
-| `appsscript.json` | Apps Script 專案設定（V8 Runtime、`Asia/Taipei`、最小權限 `script.send_mail`） |
-| `Main.gs` | `doPost(e)` 與 `doGet(e)` 進入點；支援簽章健康檢查（`action: 'health'`）與寄信（`action: 'send'`） |
-| `Security.gs` | `v1` HMAC-SHA256 驗簽、常數時間比對、±300 秒時間窗、`CacheService` 15 分鐘防重放、單一收件人與測試白名單校驗 |
+| `appsscript.json` | Apps Script 專案設定（V8 Runtime、`Asia/Taipei`、最小權限 `script.send_mail` 與 `userinfo.email`） |
+| `Main.gs` | `doPost(e)` 與 `doGet(e)` 進入點；支援簽章健康檢查（`action: 'health'`）與寄信（`action: 'send'`），透傳 `retryable` 狀態 |
+| `Security.gs` | `v1` HMAC-SHA256 驗簽、常數時間比對、±300 秒時間窗、Fail-Closed 指定寄件帳號驗證（`codetoknow.notification@gmail.com`）、`LockService` 保護之 `CacheService` 15 分鐘防重放、單一收件人與測試白名單校驗 |
 | `Templates.gs` | 8 種白名單樣板渲染、HTML 跳脫、標頭 CRLF 清理、`CTK_ALLOWED_ORIGIN` 連結鎖定（禁止任意外部網址或原始 HTML） |
 | `Mailer.gs` | `MailApp.getRemainingDailyQuota()` 必寄配額保留防線、`MailApp.sendEmail()`、結構化回傳與可重試錯誤分類 |
 

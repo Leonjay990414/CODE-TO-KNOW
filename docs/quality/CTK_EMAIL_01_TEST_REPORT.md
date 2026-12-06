@@ -37,3 +37,31 @@
 | `npm --prefix frontend run build`（`tsc && vite build`） | **PASS** | Exit `0`（2.43s），`frontend/dist` 掃描零 `GAS_WEBHOOK_URL`/`GAS_HMAC_SECRET`/`script.google.com` |
 | 雲端實時唯讀探測（2026-12-03 20:15） | **PARTIAL** | Staging API HTTP `404`（未建立）、Staging Web HTTP `404`（未建立）、Production Web HTTP `200`（未動） |
 | Phase 5 受控真實測試信（限白名單、≤ 10 封） | **NOT STARTED** | 嚴格等待使用者建立專用 Gmail／GAS、設定白名單並核准後執行 |
+
+---
+
+## 三、2026-12-06 GAS 安全強化實測紀錄（WAVE CTK-EMAIL-01｜BATCH 03）
+
+### 1. 本次安全修正項目
+1. **寄件帳號驗證 Fail-Closed（`gas/Security.gs` + `gas/appsscript.json`）：**
+   - `validateEffectiveSenderAccount()` 在 `Session.getEffectiveUser().getEmail()` 為空或拋錯時強制拒絕並回傳 `SENDER_ACCOUNT_UNVERIFIABLE`（不再 Fail-Open）。
+   - 帳號與指定官方信箱 `codetoknow.notification@gmail.com` 不符（含 Script Property `CTK_EXPECTED_SENDER_EMAIL` 遭竄改）時強制拒絕並回傳 `SENDER_ACCOUNT_MISMATCH`。
+   - `gas/appsscript.json` 補齊最小權限 `https://www.googleapis.com/auth/userinfo.email`（搭配既有 `script.send_mail`），確保線上 Web App 執行身分可被正確驗證。
+2. **請求驗證順序重排（`gas/Security.gs`）：**
+   - `validateRequest()` 嚴格依序執行：`Envelope 結構與時間窗 → HMAC 驗簽 → Fail-Closed 寄件帳號驗證 → Action 與 Send 欄位驗證（樣板／收件人／白名單／Origin） → LockService Replay Protection`。
+   - 任何不合法請求（驗簽失敗、帳號不符／不可驗證、非法樣板、非法收件人）皆**不會觸碰鎖定或消耗 nonce**。
+3. **併發安全 Replay Protection（`gas/Security.gs` + `gas/Main.gs`）：**
+   - `checkAndRecordReplay()` 使用 `LockService.getScriptLock()` 與 `lock.tryLock(5000)` 保護 `CacheService` 檢查與寫入，並於 `finally` 保證 `releaseLock()`。
+   - 鎖定逾時／異常回傳可重試狀態 `REPLAY_LOCK_TIMEOUT` / `REPLAY_LOCK_ERROR`（`retryable: true`）；`Main.gs` 透傳 `validation.retryable`。
+
+### 2. BATCH 03 驗證實測結果（2026-12-06）
+
+| 驗證項目 | 結果 | 數量與細節 |
+|---|:---:|---|
+| Backend TypeScript Build (`tsc`) | **PASS** | Exit `0`，零型別錯誤 |
+| `ctk-email-01-gas-security.test.ts` | **PASS** | **12/12 PASS**（含 Fail-Closed 空值／拋錯、帳號不符、不合法請求零消耗 nonce、Lock 逾時／錯誤、5 併發重複請求僅放行 1 筆與獨立 `jobId`/`nonce` 重放阻斷） |
+| CTK-EMAIL-01 全套郵件測試（9 套件） | **PASS** | **9/9 套件、79/79 測試 PASS** |
+| GAS 靜態語法與 Manifest 檢查 | **PASS** | `manifest=VALID(2 scopes)`、4 支 `.gs` 零語法錯誤、10 個核心函式完整、零 `myFunction()` |
+| Secret Scan（`gas/*` + 匯入包 + 報告） | **PASS** | `SECRET_SCAN_HITS=0`（無真實 Secret、HMAC Key、OAuth Token、密碼或 Production Ref） |
+| GAS 匯入包逐位元組一致性 | **PASS** | [`docs/reports/CTK_EMAIL_01_GAS_IMPORT_PACKAGE.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_GAS_IMPORT_PACKAGE.md) 5 個檔案區塊與 `gas/*` 100% Byte-Exact |
+| 雲端 GAS 部署／OAuth／Render Staging 環境變數／真實寄信 | **NEEDS USER ACTION / UNKNOWN** | 未部署 GAS、未部署 Render、未連線 Production、未寄送真實郵件 |

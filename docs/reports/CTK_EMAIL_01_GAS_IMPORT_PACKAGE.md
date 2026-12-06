@@ -1,7 +1,7 @@
 # CTK-EMAIL-01｜Google Apps Script（GAS）正式原始碼人工匯入包
 
-- **產生日期：** `2026-12-06`
-- **來源分支與基準 Commit：** `develop`（`d4c032f`）
+- **產生日期：** `2026-12-06`（已同步 `BATCH 03` 安全強化：Fail-Closed 寄件帳號驗證、先驗簽／帳號／內容再寫入 Replay Cache、`LockService` 併發防護）
+- **來源分支：** `develop`
 - **指定官方郵件帳號（唯一允許，不可更改）：** `codetoknow.notification@gmail.com`
 - **統一對外寄件品牌名稱：** `CODE TO KNOW`（全稱 `碼上學｜CODE TO KNOW`，絕不顯示 `CHUANG`）
 - **指定 GAS 專案名稱：** `CODE TO KNOW - Email Notification`
@@ -16,17 +16,17 @@
 
 | 順序 | GAS 檔案名稱 | 本機檔案路徑 | 行數 | 位元組 | SHA-256（前 16 碼） |
 |:---:|---|---|---:|---:|---|
-| 1 | `appsscript.json` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\appsscript.json` | 13 | 261 | `2DC28A0610D8B0FC...` |
-| 2 | `Main.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Main.gs` | 102 | 3125 | `70765594E9F91DBF...` |
-| 3 | `Security.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Security.gs` | 395 | 12730 | `1FD454D8626DA8E3...` |
+| 1 | `appsscript.json` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\appsscript.json` | 14 | 315 | `5E79919E8767493B...` |
+| 2 | `Main.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Main.gs` | 101 | 3091 | `20BAA21504A42DD7...` |
+| 3 | `Security.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Security.gs` | 506 | 15876 | `3050BBCD20058CB5...` |
 | 4 | `Templates.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Templates.gs` | 313 | 13298 | `42129CEFDF03250A...` |
 | 5 | `Mailer.gs` | `C:\Users\user\Documents\CODE-TO-KNOW\gas\Mailer.gs` | 169 | 5102 | `BE6EF823775A0633...` |
 
 ### 跨檔依賴關係確認
 
-- `appsscript.json`：定義 V8 Runtime、`Asia/Taipei` 時區、最小 OAuth 權限 `https://www.googleapis.com/auth/script.send_mail` 與 Web App 部署規格。
-- `Main.gs` → 呼叫 `Security.gs`（`validateRequest`、`validateEffectiveSenderAccount`、`CTK_GAS_PROJECT_NAME`、`CTK_GAS_PROJECT_DESCRIPTION`）與 `Mailer.gs`（`getSafeRemainingQuota`、`sendNotification`、`handleRetry`）。
-- `Security.gs` → 呼叫 `Templates.gs`（`isAllowedGasTemplateCode`）與 GAS 內建 `PropertiesService`、`CacheService`、`Utilities`、`Session`。
+- `appsscript.json`：定義 V8 Runtime、`Asia/Taipei` 時區、最小 OAuth 權限 `script.send_mail` 與 `userinfo.email`（供 Fail-Closed 寄件帳號驗證）及 Web App 部署規格。
+- `Main.gs` → 呼叫 `Security.gs`（`validateRequest`、`CTK_GAS_PROJECT_NAME`、`CTK_GAS_PROJECT_DESCRIPTION`）與 `Mailer.gs`（`getSafeRemainingQuota`、`sendNotification`、`handleRetry`）。
+- `Security.gs` → 呼叫 `Templates.gs`（`isAllowedGasTemplateCode`）與 GAS 內建 `PropertiesService`、`CacheService`、`LockService`、`Utilities`、`Session`。
 - `Mailer.gs` → 呼叫 `Security.gs`（`maskEmailForLog`）、`Templates.gs`（`CTK_ALLOWED_TEMPLATES`、`buildEmailTemplate`）與 GAS 內建 `MailApp`、`Utilities`。
 - `Templates.gs` → 獨立無外部檔案依賴；鎖定 8 種官方白名單樣板與 `CTK_ALLOWED_ORIGIN` 安全相對連結。
 - **零空白樣板確認：** 5 個檔案皆無任何殘留之預設空白 `myFunction()`。
@@ -46,9 +46,9 @@
 ## 檔案 1｜`appsscript.json`（需要人工複製貼上）
 
 - **本機對應路徑：** `C:\Users\user\Documents\CODE-TO-KNOW\gas\appsscript.json`
-- **檔案規格：** `13` 行 ／ `261` bytes ／ 完整 SHA-256：`2DC28A0610D8B0FC06AF57459803F9175FDF2AB9B1304784029E15053DE15C1F`
+- **檔案規格：** `14` 行 ／ `315` bytes ／ 完整 SHA-256：`5E79919E8767493BC93404983BC880CA349C161FA31162998B77BFA7AF9D7AA0`
 - **GAS 編輯器建立方式：** 先開啟左側「專案設定（齒輪圖示）」→ 勾選「在編輯器中顯示 `appsscript.json` 資訊清單檔案」→ 回到編輯器點開 `appsscript.json` → 全選（`Ctrl+A`）刪除原本內容後貼上。
-- **提供符號：** Manifest 設定（`timeZone: Asia/Taipei`、`runtimeVersion: V8`、`oauthScopes: script.send_mail`、`webapp: USER_DEPLOYING / ANYONE_ANONYMOUS`）
+- **提供符號：** Manifest 設定（`timeZone: Asia/Taipei`、`runtimeVersion: V8`、`oauthScopes: script.send_mail + userinfo.email`、`webapp: USER_DEPLOYING / ANYONE_ANONYMOUS`）
 - **跨檔依賴：** 無（Apps Script 專案根設定檔）
 - **首尾行核對錨點：** 首行 `{` ／ 末行 ``
 
@@ -60,7 +60,8 @@
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
   "oauthScopes": [
-    "https://www.googleapis.com/auth/script.send_mail"
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/userinfo.email"
   ],
   "webapp": {
     "executeAs": "USER_DEPLOYING",
@@ -77,7 +78,7 @@
 ## 檔案 2｜`Main.gs`（需要人工複製貼上）
 
 - **本機對應路徑：** `C:\Users\user\Documents\CODE-TO-KNOW\gas\Main.gs`
-- **檔案規格：** `102` 行 ／ `3125` bytes ／ 完整 SHA-256：`70765594E9F91DBF35B954F82004AA34B1463E03084F59961323A37146312791`
+- **檔案規格：** `101` 行 ／ `3091` bytes ／ 完整 SHA-256：`20BAA21504A42DD7873B262C709E7BA768AF49738F6C401942A7F51328F8BF53`
 - **GAS 編輯器建立方式：** 點擊左側預設檔案 `Code.gs` 右側「⋮ → 重新命名」改名為 `Main`（系統自動保留 `.gs` 副檔名；**務必刪除預設空白 `function myFunction() {}`**）→ 全選刪除原內容後貼上。
 - **提供符號：** `createJsonResponse`、`doGet`、`doPost`
 - **跨檔依賴：** `Security.gs`（`validateRequest`、`validateEffectiveSenderAccount`、`CTK_GAS_PROJECT_NAME`、`CTK_GAS_PROJECT_DESCRIPTION`）、`Mailer.gs`（`getSafeRemainingQuota`、`sendNotification`、`handleRetry`）；GAS 內建 `ContentService`
@@ -132,7 +133,7 @@ function doPost(e) {
         ok: false,
         status: validation.status || 'REJECTED_SIGNATURE',
         errorCode: validation.errorCode || 'INVALID_REQUEST',
-        retryable: false,
+        retryable: Boolean(validation.retryable),
         remainingDailyQuota: null,
         message: validation.message || 'Request validation failed.',
       });
@@ -145,7 +146,6 @@ function doPost(e) {
     // 1. Signed Health Check
     if (payload.action === 'health') {
       var remaining = getSafeRemainingQuota();
-      var senderCheck = validateEffectiveSenderAccount(config);
       return createJsonResponse({
         ok: true,
         status: 'HEALTHY',
@@ -154,7 +154,7 @@ function doPost(e) {
         environment: config.environment,
         senderName: config.senderName,
         designatedSenderEmail: config.expectedSenderEmail,
-        senderAccountVerified: senderCheck.effectiveSenderVerified,
+        senderAccountVerified: Boolean(validation.senderAccountVerified),
         remainingDailyQuota: remaining,
         mandatoryReserve: config.mandatoryReserve,
         checkedAt: new Date().toISOString(),
@@ -197,10 +197,10 @@ function doPost(e) {
 ## 檔案 3｜`Security.gs`（需要人工複製貼上）
 
 - **本機對應路徑：** `C:\Users\user\Documents\CODE-TO-KNOW\gas\Security.gs`
-- **檔案規格：** `395` 行 ／ `12730` bytes ／ 完整 SHA-256：`1FD454D8626DA8E3A8B75237D20AE1CA91C40EB3F44A6B1E02A498B4F3DFCD65`
+- **檔案規格：** `506` 行 ／ `15876` bytes ／ 完整 SHA-256：`3050BBCD20058CB5617F75CE92846657645E24DD032EB0CA4BE8DA6BC3AA59CA`
 - **GAS 編輯器建立方式：** 點擊左側「檔案」右側「`＋` → 指令碼」→ 命名為 `Security`（系統自動建立 `Security.gs`）→ 全選刪除預設 `function myFunction() {}` 後貼上。
-- **提供符號：** `CTK_SIGNING_VERSION`、`CTK_MAX_SKEW_MS`、`CTK_REPLAY_TTL_SECONDS`、`CTK_MAX_BODY_BYTES`、`CTK_DESIGNATED_SENDER_EMAIL`、`CTK_DEFAULT_SENDER_NAME`、`CTK_GAS_PROJECT_NAME`、`CTK_GAS_PROJECT_DESCRIPTION`、`loadGasRuntimeConfig`、`getEffectiveSenderEmail`、`validateEffectiveSenderAccount`、`bytesToHex`、`canonicalizeJson`、`sha256Hex`、`hmacSha256Hex`、`constantTimeEqual`、`maskEmailForLog`、`validateRecipient`、`checkAndRecordReplay`、`verifyHmacSignature`、`validateRequest`
-- **跨檔依賴：** `Templates.gs`（`isAllowedGasTemplateCode`）；GAS 內建 `PropertiesService`、`CacheService`、`Utilities`、`Session`
+- **提供符號：** `CTK_SIGNING_VERSION`、`CTK_MAX_SKEW_MS`、`CTK_REPLAY_TTL_SECONDS`、`CTK_REPLAY_LOCK_TIMEOUT_MS`、`CTK_MAX_BODY_BYTES`、`CTK_DESIGNATED_SENDER_EMAIL`、`CTK_DEFAULT_SENDER_NAME`、`CTK_GAS_PROJECT_NAME`、`CTK_GAS_PROJECT_DESCRIPTION`、`loadGasRuntimeConfig`、`getEffectiveSenderEmail`、`validateEffectiveSenderAccount`（Fail-Closed）、`bytesToHex`、`canonicalizeJson`、`sha256Hex`、`hmacSha256Hex`、`constantTimeEqual`、`maskEmailForLog`、`validateRecipient`、`checkAndRecordReplay`（`LockService` 防併發）、`verifyHmacSignature`、`validateRequest`
+- **跨檔依賴：** `Templates.gs`（`isAllowedGasTemplateCode`）；GAS 內建 `PropertiesService`、`CacheService`、`LockService`、`Utilities`、`Session`
 - **首尾行核對錨點：** 首行 `/**` ／ 末行 ``
 
 > **[人工複製貼上區起點] 請完整複製以下程式碼區塊，並覆蓋 GAS 編輯器中 `Security.gs` 的全部內容：**
@@ -214,13 +214,15 @@ function doPost(e) {
  * - Deterministic Canonical JSON + SHA-256 + HMAC-SHA256 (byte-for-byte match with backend gas-signing.ts)
  * - Constant-time signature comparison
  * - ±300s clock skew check
- * - 15-minute CacheService replay defense for jobId & nonce
+ * - Fail-closed designated sender account enforcement (codetoknow.notification@gmail.com)
+ * - LockService-guarded 15-minute CacheService replay defense for jobId & nonce
  * - Strict single-recipient validation & optional CTK_TEST_RECIPIENT_ALLOWLIST enforcement
  */
 
 var CTK_SIGNING_VERSION = 'v1';
 var CTK_MAX_SKEW_MS = 300000; // ±5 minutes
 var CTK_REPLAY_TTL_SECONDS = 900; // 15 minutes
+var CTK_REPLAY_LOCK_TIMEOUT_MS = 5000; // 5 seconds LockService wait ceiling
 var CTK_MAX_BODY_BYTES = 32768; // 32 KB ceiling
 var CTK_DESIGNATED_SENDER_EMAIL = 'codetoknow.notification@gmail.com';
 var CTK_DEFAULT_SENDER_NAME = 'CODE TO KNOW';
@@ -278,23 +280,52 @@ function getEffectiveSenderEmail() {
   return '';
 }
 
+/**
+ * Fail-closed verification that the GAS Web App is executing strictly as
+ * codetoknow.notification@gmail.com.
+ * - Empty/unreadable effective email -> SENDER_ACCOUNT_UNVERIFIABLE (rejected)
+ * - Non-matching effective or configured expected email -> SENDER_ACCOUNT_MISMATCH (rejected)
+ */
 function validateEffectiveSenderAccount(config) {
   var expected = String((config && config.expectedSenderEmail) || CTK_DESIGNATED_SENDER_EMAIL)
     .trim()
     .toLowerCase();
-  var effective = getEffectiveSenderEmail();
-  if (effective && expected && effective !== expected) {
+
+  if (expected !== CTK_DESIGNATED_SENDER_EMAIL) {
     return {
       ok: false,
       status: 'FAILED',
       errorCode: 'SENDER_ACCOUNT_MISMATCH',
+      retryable: false,
+      message: 'Configured expected sender email does not match designated official account.',
+    };
+  }
+
+  var effective = getEffectiveSenderEmail();
+  if (!effective) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'SENDER_ACCOUNT_UNVERIFIABLE',
+      retryable: false,
+      message: 'Unable to verify GAS effective sender account email (fail-closed).',
+    };
+  }
+
+  if (effective !== CTK_DESIGNATED_SENDER_EMAIL) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'SENDER_ACCOUNT_MISMATCH',
+      retryable: false,
       message: 'GAS Web App must execute as the designated CODE TO KNOW notification account.',
     };
   }
+
   return {
     ok: true,
-    expectedSenderEmail: expected,
-    effectiveSenderVerified: Boolean(effective && effective === expected),
+    expectedSenderEmail: CTK_DESIGNATED_SENDER_EMAIL,
+    effectiveSenderVerified: true,
   };
 }
 
@@ -409,18 +440,77 @@ function validateRecipient(email, recipientAllowlist) {
   return { ok: true, email: trimmed };
 }
 
+/**
+ * Atomically checks and records jobId & nonce in ScriptCache under LockService.getScriptLock()
+ * to eliminate concurrent duplicate-request TOCTOU races.
+ */
 function checkAndRecordReplay(jobId, nonce) {
-  var cache = CacheService.getScriptCache();
-  var jobKey = 'ctk_replay_job:' + sha256Hex(jobId).slice(0, 32);
-  var nonceKey = 'ctk_replay_nonce:' + sha256Hex(nonce).slice(0, 32);
-
-  if (cache.get(jobKey) !== null || cache.get(nonceKey) !== null) {
-    return { ok: false, errorCode: 'REPLAY_DETECTED', message: 'Duplicate jobId or nonce detected.' };
+  if (
+    typeof LockService === 'undefined' ||
+    !LockService ||
+    typeof LockService.getScriptLock !== 'function'
+  ) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_UNAVAILABLE',
+      retryable: true,
+      message: 'LockService is unavailable for replay protection.',
+    };
   }
 
-  cache.put(jobKey, '1', CTK_REPLAY_TTL_SECONDS);
-  cache.put(nonceKey, '1', CTK_REPLAY_TTL_SECONDS);
-  return { ok: true };
+  var lock = null;
+  var lockAcquired = false;
+  try {
+    lock = LockService.getScriptLock();
+    lockAcquired = Boolean(lock.tryLock(CTK_REPLAY_LOCK_TIMEOUT_MS));
+  } catch (_lockErr) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_ERROR',
+      retryable: true,
+      message: 'Failed to acquire script lock for replay protection.',
+    };
+  }
+
+  if (!lockAcquired) {
+    return {
+      ok: false,
+      status: 'RETRY_SCHEDULED',
+      errorCode: 'REPLAY_LOCK_TIMEOUT',
+      retryable: true,
+      message: 'Timed out acquiring script lock for replay protection.',
+    };
+  }
+
+  try {
+    var cache = CacheService.getScriptCache();
+    var jobKey = 'ctk_replay_job:' + sha256Hex(jobId).slice(0, 32);
+    var nonceKey = 'ctk_replay_nonce:' + sha256Hex(nonce).slice(0, 32);
+
+    if (cache.get(jobKey) !== null || cache.get(nonceKey) !== null) {
+      return {
+        ok: false,
+        status: 'FAILED',
+        errorCode: 'REPLAY_DETECTED',
+        retryable: false,
+        message: 'Duplicate jobId or nonce detected.',
+      };
+    }
+
+    cache.put(jobKey, '1', CTK_REPLAY_TTL_SECONDS);
+    cache.put(nonceKey, '1', CTK_REPLAY_TTL_SECONDS);
+    return { ok: true };
+  } finally {
+    try {
+      if (lock && typeof lock.releaseLock === 'function') {
+        lock.releaseLock();
+      }
+    } catch (_releaseErr) {
+      // Best-effort lock release
+    }
+  }
 }
 
 function verifyHmacSignature(envelope, config) {
@@ -543,36 +633,38 @@ function validateRequest(rawBody, nowMsOverride) {
     return { ok: false, status: 'FAILED', errorCode: 'INVALID_PAYLOAD', message: 'Missing payload object.' };
   }
 
-  // 1. Verify HMAC signature BEFORE touching CacheService (prevents cache flooding by unauthenticated callers)
+  // 1. Verify HMAC signature FIRST (prevents unauthenticated cache/lock exhaustion)
   var sigCheck = verifyHmacSignature(envelope, config);
   if (!sigCheck.ok) {
     return sigCheck;
   }
 
-  // 2. Verify and record replay protection
-  var replayCheck = checkAndRecordReplay(envelope.jobId, envelope.nonce);
-  if (!replayCheck.ok) {
-    return {
-      ok: false,
-      status: 'FAILED',
-      errorCode: replayCheck.errorCode,
-      message: replayCheck.message,
-    };
-  }
-
-  // 2.5 Verify GAS Web App executes under the designated official Gmail account
+  // 2. Fail-closed verification that GAS Web App executes strictly as designated official Gmail
+  //    Must execute BEFORE Replay Cache so misconfigured/unverified accounts never consume nonces.
   var senderAccountCheck = validateEffectiveSenderAccount(config);
   if (!senderAccountCheck.ok) {
     return senderAccountCheck;
   }
 
-  // 3. Validate send-specific fields
-  if (envelope.payload.action === 'send') {
+  // 3. Validate action allowlist & send-specific fields BEFORE Replay Cache so invalid requests never consume nonces
+  var action = envelope.payload.action;
+  if (action !== 'health' && action !== 'send') {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'UNSUPPORTED_ACTION',
+      retryable: false,
+      message: 'Unsupported action.',
+    };
+  }
+
+  if (action === 'send') {
     if (!isAllowedGasTemplateCode(envelope.payload.templateCode)) {
       return {
         ok: false,
         status: 'FAILED',
         errorCode: 'INVALID_TEMPLATE',
+        retryable: false,
         message: 'Template code is not in allowlist.',
       };
     }
@@ -583,6 +675,7 @@ function validateRequest(rawBody, nowMsOverride) {
         ok: false,
         status: 'FAILED',
         errorCode: recipientCheck.errorCode,
+        retryable: false,
         message: recipientCheck.message,
       };
     }
@@ -593,12 +686,30 @@ function validateRequest(rawBody, nowMsOverride) {
         ok: false,
         status: 'FAILED',
         errorCode: 'INVALID_ALLOWED_ORIGIN',
+        retryable: false,
         message: 'CTK_ALLOWED_ORIGIN must be configured as an HTTPS origin in Script Properties.',
       };
     }
   }
 
-  return { ok: true, envelope: envelope, config: config };
+  // 4. LockService-guarded Replay Protection (ONLY after HMAC, sender account, and payload validation succeed)
+  var replayCheck = checkAndRecordReplay(envelope.jobId, envelope.nonce);
+  if (!replayCheck.ok) {
+    return {
+      ok: false,
+      status: replayCheck.status || 'FAILED',
+      errorCode: replayCheck.errorCode,
+      retryable: Boolean(replayCheck.retryable),
+      message: replayCheck.message,
+    };
+  }
+
+  return {
+    ok: true,
+    envelope: envelope,
+    config: config,
+    senderAccountVerified: senderAccountCheck.effectiveSenderVerified,
+  };
 }
 
 ```
@@ -1133,8 +1244,8 @@ function sendNotification(envelope, config) {
    - Apps Script 左側「檔案」清單必須**正好為 5 個檔案**：`appsscript.json`、`Main.gs`、`Security.gs`、`Templates.gs`、`Mailer.gs`。
    - 確認沒有殘留預設 `Code.gs`，且沒有任何檔案殘留空白 `function myFunction() {}`。
 2. **行數與首尾行核對：**
-   - 逐檔捲動至最底部，核對編輯器顯示總行數分別為：`appsscript.json`（12 行）、`Main.gs`（101 行）、`Security.gs`（394 行）、`Templates.gs`（312 行）、`Mailer.gs`（168 行），並確認最後一行均為正確的 `}` 結尾（無截斷或重複貼上）。
-3. **品牌與指定帳號常數核對（位於 `Security.gs` 第 17–20 行）：**
+   - 逐檔捲動至最底部，核對編輯器顯示總行數分別為：`appsscript.json`（14 行）、`Main.gs`（101 行）、`Security.gs`（506 行）、`Templates.gs`（313 行）、`Mailer.gs`（169 行），並確認最後一行均為正確的 `}` 結尾（無截斷或重複貼上）。
+3. **品牌與指定帳號常數核對（位於 `Security.gs` 第 18–21 行）：**
    - `CTK_DESIGNATED_SENDER_EMAIL = 'codetoknow.notification@gmail.com'`
    - `CTK_DEFAULT_SENDER_NAME = 'CODE TO KNOW'`
    - `CTK_GAS_PROJECT_NAME = 'CODE TO KNOW - Email Notification'`
@@ -1143,6 +1254,6 @@ function sendNotification(envelope, config) {
    - 按下 `Ctrl + S` 儲存時不得出現紅色語法錯誤提示。
    - 展開編輯器上方「選擇要執行的函式」下拉選單，應能清楚看見 `doGet`、`doPost`、`validateRequest`、`verifyHmacSignature`、`buildEmailTemplate`、`sendNotification`、`getSafeRemainingQuota`，且**不應出現 `myFunction`**。
 5. **非寄信最小功能驗證（同步完成 OAuth 授權）：**
-   - 在工具列選擇 `getSafeRemainingQuota` 點擊「執行」，以 `codetoknow.notification@gmail.com` 完成最小權限 `script.send_mail` OAuth 授權；執行紀錄應顯示「執行已完成」且無錯誤（此函式**不會寄出任何郵件**）。
+   - 在工具列選擇 `getSafeRemainingQuota` 點擊「執行」，以 `codetoknow.notification@gmail.com` 完成最小權限 `script.send_mail` 與 `userinfo.email` OAuth 授權；執行紀錄應顯示「執行已完成」且無錯誤（此函式**不會寄出任何郵件**）。
 6. **接續設定與部署驗證：**
    - 依 [`docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md) 完成步驟 4（Script Properties）、步驟 6–7（Web App 部署與未授權 GET 回傳 `METHOD_NOT_ALLOWED` 驗證）、步驟 8–9（Render Staging API 環境變數與白名單測試收件者），最後執行步驟 10 的簽章 `health` 探測與白名單受控測試信驗證。
