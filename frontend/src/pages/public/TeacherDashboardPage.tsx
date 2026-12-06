@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatPracticalTaskGroupLabel } from '../../data/practicalTasksData';
 import {
   School,
   Users,
@@ -27,8 +28,10 @@ import {
   Star,
   Edit3,
   ClipboardList,
+  FolderKanban,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import { TeacherResourcesAdminPanel } from '../../components/resources/TeacherResourcesAdminPanel';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
@@ -73,8 +76,8 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
   const userId = user?.id || 'demo-teacher';
 
-  // Active view tab ('roster' | 'assignments' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks')
-  const [activeTab, setActiveTab] = useState<'roster' | 'assignments' | 'benchmark' | 'curriculum' | 'announcements' | 'game-tasks'>('roster');
+  // Active view tab ('roster' | 'assignments' | 'benchmark' | 'curriculum' | 'resources' | 'announcements' | 'game-tasks')
+  const [activeTab, setActiveTab] = useState<'roster' | 'assignments' | 'benchmark' | 'curriculum' | 'resources' | 'announcements' | 'game-tasks'>('roster');
 
   // Real DB Class Assignments States (PostgreSQL 17 Sandbox)
   const [assignments, setAssignments] = useState<ClassAssignmentItem[]>([]);
@@ -933,6 +936,16 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             >
               <Gamepad2 size={14} />
               <span>遊戲化作業指派 (P14-GAM-014 展示原型)</span>
+            </button>
+            <button
+              type="button"
+              data-testid="teacher-tab-resources"
+              className={`btn btn-sm ${activeTab === 'resources' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('resources')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <FolderKanban size={14} />
+              <span>教材資源與音訊配對管理</span>
             </button>
           </div>
         </div>
@@ -1955,6 +1968,13 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
           </div>
         )}
 
+        {/* Tab 6: Teacher Resource & Audio Pairing Audit Panel */}
+        {activeTab === 'resources' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <TeacherResourcesAdminPanel />
+          </div>
+        )}
+
         {/* Tab 5: Game Task Assignment (P14-GAM-014 Local Prototype) */}
         {activeTab === 'game-tasks' && (
           <div className="container" style={{ marginTop: '24px' }}>
@@ -2681,7 +2701,10 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                           >
                             <div>
                               <span style={{ fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
-                                題組 {p.taskNumber}：{p.taskTitle} ({p.version === 'VERSION_A' || p.version === 'A' ? '官方版本 A' : '影音教學版本 B'})
+                                {p.taskTitle.startsWith('題組')
+                                  ? p.taskTitle
+                                  : `${formatPracticalTaskGroupLabel(p.taskNumber)}：${p.taskTitle}`}{' '}
+                                ({p.version === 'VERSION_A' || p.version === 'A' ? '官方版本 A' : '影音教學版本 B'})
                               </span>
                             </div>
                             <div style={{ display: 'flex', gap: '12px', fontSize: '12px' }}>

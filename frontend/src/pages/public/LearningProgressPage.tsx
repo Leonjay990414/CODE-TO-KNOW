@@ -458,7 +458,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   unit="/ 5 題組"
                   icon={CheckCircle2}
                   iconColor="var(--color-brand-gold)"
-                  subText="涵蓋官方題組一至五實作驗證"
+                  subText="涵蓋官方題組一至題組五實作驗證"
                 />
               </div>
 

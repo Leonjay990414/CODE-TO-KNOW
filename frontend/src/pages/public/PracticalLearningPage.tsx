@@ -305,7 +305,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
-              <strong>官方考綱核實保證：</strong>依據勞動部技能檢定中心 173003B12 規範，丙級術科實作試題共 5 大題組（題組一至題組五，現場抽測 1 組）。題組五已完成 25 份官方素材精確索引，並提供 Version A (官方延伸版) 與 Version B (影片實戰版) 雙版本進度隔離追蹤。
+              <strong>官方考綱核實保證：</strong>依據勞動部技能檢定中心 173003B12 規範，丙級術科實作試題共 5 大題組（題組一、題組二、題組三、題組四、題組五，現場抽測 1 組）。本平台已整合全五組老師教學講義、173003B13 官方原始試作包，並提供雙版本（原版參考與修正教學版）隔離實測。
             </span>
           </div>
         </div>
@@ -347,8 +347,8 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   </div>
                   <div style={{ fontSize: '11px', marginTop: '6px', fontWeight: 600, color: task.id === activeTaskId ? '#2E7D32' : '#B8860B' }}>
                     {task.id === 5
-                      ? '◐ 教材整理中（雙版架構就緒）'
-                      : '◐ 官方步驟與素材已就緒'}
+                      ? '● 講義・素材・雙版本解答已就緒'
+                      : '● 官方步驟・講義與素材已就緒'}
                   </div>
                 </button>
               );
@@ -369,6 +369,15 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                 <h2 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px', color: 'var(--color-brand-charcoal)' }}>
                   {currentTask.title}
                 </h2>
+                <div style={{ marginBottom: '12px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => goToStudentPractical(activeTaskId, 'resources')}
+                  >
+                    前往題組講義 PDF・互動圖解・雙版本預覽中心 →
+                  </button>
+                </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
                   <span className="badge badge-slate" style={{ fontSize: '11px' }}>

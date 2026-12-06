@@ -71,7 +71,7 @@ describe('WAVE CTK-STAGING-FINAL — Backup, Rollout, Storage, RLS, Render & See
     const rlsSql = readRepoFile('scripts/database/supabase_staging_least_privilege_rls.sql');
     expect(rlsSql).toContain('CREATE OR REPLACE FUNCTION public.apply_ctk_staging_rls_policies()');
     expect(rlsSql).toContain('<KEEP_EXISTING>');
-    expect(rlsSql).toContain("IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog') THEN");
+    expect(rlsSql).toContain("IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog', 'ResourceAccessLog') THEN");
   });
 
   it('keeps Render Staging Storage & Email env variable names aligned across env.ts, .env.example, and GAS guide with zero secrets', () => {

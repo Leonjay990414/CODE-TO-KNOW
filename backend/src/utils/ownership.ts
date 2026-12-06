@@ -102,6 +102,12 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   // 10. Teacher Verification Documents & Review History (BATCH 02 - 2 Models)
   { model: 'TeacherVerificationDocument', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'uploaderUserId / application.userId', adminOverride: 'ADMIN / PLATFORM_ADMIN signed <=120s view with audit log', apiStatus: 'IMPLEMENTED', notes: 'Private bucket metadata; Magic Bytes + SHA-256 + 30d closed-case retention purge' },
   { model: 'TeacherApplicationReviewLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'application.userId (append-only review timeline)', adminOverride: 'ADMIN / PLATFORM_ADMIN timeline read; owner sees own sanitized timeline', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable teacher verification audit trail' },
+
+  // 11. CTK-RESOURCE-01 Learning Resources & Audio Pairing Audit (4 Models)
+  { model: 'LearningResourceAsset', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (official & teacher resource catalog)', adminOverride: 'TEACHER / ADMIN manage; authenticated users stream signed/scoped binaries', apiStatus: 'IMPLEMENTED', notes: 'Catalog metadata + private bucket keys via /api/resources/catalog & /api/resources/assets/:key/content' },
+  { model: 'ResourceAudioPairing', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'reviewedById (teacher/admin reviewer)', adminOverride: 'TEACHER / ADMIN / PLATFORM_ADMIN review via PATCH /api/resources/pairings/:key', apiStatus: 'IMPLEMENTED', notes: 'Tracks CONFIRMED/PROBABLE/UNMATCHED/MANUAL_REVIEW verification state with AuditLog' },
+  { model: 'PracticalEditionChange', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (official vs teaching edition changelog)', adminOverride: 'ADMIN / PLATFORM_ADMIN write; public/auth read transparency logs', apiStatus: 'IMPLEMENTED', notes: 'Documents every difference between original reference answers and corrected teaching edition' },
+  { model: 'ResourceAccessLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'userId (append-only resource stream & download audit)', adminOverride: 'ADMIN read-only audit; server inserts on authenticated stream/download/review', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable resource access trail' },
 ] as const;
 
 const ADMIN_OVERRIDE_ROLES = expandCompatibleRoles(['ADMIN']);

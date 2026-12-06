@@ -113,6 +113,11 @@ const envSchema = z.object({
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
     z.string().min(1).max(100).default('teacher-verification-docs')
   ),
+
+  LEARNING_RESOURCES_BUCKET: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+    z.string().min(1).max(100).default('learning-resources')
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);

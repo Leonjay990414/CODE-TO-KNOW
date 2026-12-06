@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, FolderKanban, Sparkles } from 'lucide-react';
 import { Navbar } from '../../../components/Navbar';
 import { Footer } from '../../../components/Footer';
 import { useAuth } from '../../../context/AuthContext';
@@ -10,10 +10,12 @@ import {
   PracticalLessonPage,
   PracticalSandboxPage,
 } from './index';
+import { PracticalResourcesWorkspace } from '../../../components/resources/PracticalResourcesWorkspace';
+import { formatPracticalTaskGroupLabel } from '../../../data/practicalTasksData';
 
 interface StudentPracticalHubPageProps {
   initialTaskId?: number;
-  initialView?: 'home' | 'detail' | 'lesson' | 'sandbox';
+  initialView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   initialStep?: number;
   onOpenTeacherApply?: () => void;
 }
@@ -28,7 +30,7 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
   const { goToHome, goToStudentDashboard, goToPracticalLearning, navigate } = useNavigation();
 
   const [activeTaskId, setActiveTaskId] = useState<number>(initialTaskId);
-  const [subView, setSubView] = useState<'home' | 'detail' | 'lesson' | 'sandbox'>(initialView);
+  const [subView, setSubView] = useState<'home' | 'detail' | 'lesson' | 'sandbox' | 'resources'>(initialView);
   const [lessonStepNumber, setLessonStepNumber] = useState<number>(initialStep);
 
   // Sync props when hash navigation updates parameters
@@ -39,7 +41,7 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
   }, [initialTaskId, initialView, initialStep]);
 
   const updateSubView = (
-    view: 'home' | 'detail' | 'lesson' | 'sandbox',
+    view: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources',
     taskId: number = activeTaskId,
     step: number = 1
   ) => {
@@ -51,6 +53,8 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
       navigate(`#student/practical/lesson?task=${taskId}&step=${step}`);
     } else if (view === 'sandbox') {
       navigate(`#student/practical/sandbox?task=${taskId}`);
+    } else if (view === 'resources') {
+      navigate(`#student/practical/resources?task=${taskId}`);
     } else if (view === 'detail') {
       navigate(`#student/practical/detail?task=${taskId}`);
     } else {
@@ -76,7 +80,7 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
                 <>
                   <span>/</span>
                   <span style={{ color: 'var(--color-brand-deep-slate)' }}>
-                    題組 {activeTaskId} ({subView === 'detail' ? '模組解構' : subView === 'lesson' ? `第 ${lessonStepNumber} 步教學` : '多頁沙箱'})
+                    {formatPracticalTaskGroupLabel(activeTaskId)} ({subView === 'detail' ? '模組解構' : subView === 'lesson' ? `第 ${lessonStepNumber} 步教學` : '多頁沙箱'})
                   </span>
                 </>
               )}
@@ -111,6 +115,16 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
                 )}
                 <button
                   type="button"
+                  data-testid="practical-nav-resources-btn"
+                  className={`btn btn-sm ${subView === 'resources' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => updateSubView('resources', activeTaskId)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <FolderKanban size={14} />
+                  <span>原始教材・講義・173003B13 整合中心</span>
+                </button>
+                <button
+                  type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => goToPracticalLearning()}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -130,6 +144,7 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
               onSelectTaskDetail={(id) => updateSubView('detail', id)}
               onOpenSandbox={(id) => updateSubView('sandbox', id)}
               onOpenLesson={(id, step) => updateSubView('lesson', id, step || 1)}
+              onOpenResources={(id) => updateSubView('resources', id)}
             />
           )}
 
@@ -139,6 +154,7 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
               onBackToHome={() => updateSubView('home')}
               onOpenLesson={(id, step) => updateSubView('lesson', id, step || 1)}
               onOpenSandbox={(id) => updateSubView('sandbox', id)}
+              onOpenResources={(id) => updateSubView('resources', id)}
             />
           )}
 
@@ -156,6 +172,14 @@ export const StudentPracticalHubPage: React.FC<StudentPracticalHubPageProps> = (
               initialTaskId={activeTaskId}
               onBackToHome={() => updateSubView('home')}
               onBackToDetail={(id) => updateSubView('detail', id)}
+            />
+          )}
+
+          {subView === 'resources' && (
+            <PracticalResourcesWorkspace
+              initialTaskNumber={activeTaskId}
+              onOpenSandbox={(id) => updateSubView('sandbox', id)}
+              onOpenLesson={(id, step) => updateSubView('lesson', id, step || 1)}
             />
           )}
         </div>

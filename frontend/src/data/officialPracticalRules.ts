@@ -11,7 +11,7 @@
  * 核心原則：
  * - 嚴格可追溯：所有評測規則均 100% 追溯至勞動部官方試題說明與防呆點。
  * - 無編造規則：未經官方規範證實之檢查項目一律不納入或標記 NEEDS VERIFICATION。
- * - 任務隔離：題組 1~5 獨立命名空間，杜絕跨題混用。
+ * - 任務隔離：題組一、題組二、題組三、題組四、題組五獨立命名空間，杜絕跨題混用。
  * - 安全評測：相容靜態 DOMParser 引擎（DOM_QUERY, CODE_REGEX, TEXT_CONTENT, COMPUTED_STYLE），絕不執行 JavaScript。
  */
 
@@ -939,7 +939,7 @@ export function getOfficialTaskRules(
 }
 
 /**
- * 獲取所有官方題組評測規則庫映射表 (題組 1~5)
+ * 獲取所有官方題組評測規則庫映射表 (題組一至題組五)
  */
 export function getAllOfficialTaskRules(): Record<number, OfficialTaskRule[]> {
   return {

@@ -29,6 +29,7 @@ import {
   EvaluationSummaryDto,
 } from '../../../utils/staticEvaluationEngine';
 import { PracticalEvaluationModal } from '../../../components/practical';
+import { formatPracticalTaskGroupLabel } from '../../../data/practicalTasksData';
 
 interface PracticalSandboxPageProps {
   initialTaskId?: number;
@@ -799,7 +800,11 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             ? 'index.html (當前編輯)'
             : (project.files['index.html'] ? 'index.html (首頁主框架)' : '缺少 index.html')
         }
-        taskTitle={`題組${selectedTaskId}：${project.taskTitle}`}
+        taskTitle={
+          project.taskTitle.startsWith('題組')
+            ? project.taskTitle
+            : `${formatPracticalTaskGroupLabel(selectedTaskId)}：${project.taskTitle}`
+        }
         errorMessage={evalError}
       />
     </div>

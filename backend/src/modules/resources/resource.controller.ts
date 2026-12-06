@@ -1,0 +1,169 @@
+import fs from 'node:fs';
+import { Request, Response, NextFunction } from 'express';
+import { resourceService } from './resource.service.js';
+
+export class ResourceController {
+  async getCatalog(req: Request, res: Response, next: NextFunction) {
+    try {
+      const includeFiles = (req.query as { includeFiles?: boolean }).includeFiles === true;
+      const data = await resourceService.getCatalog(includeFiles);
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getPracticalCode(req: Request, res: Response, next: NextFunction) {
+    try {
+      const taskNumber = Number(req.params.taskNumber);
+      const edition = (req.query.edition === 'original' ? 'original' : 'teaching') as
+        | 'original'
+        | 'teaching';
+      const data = resourceService.getPracticalCodeBundle(taskNumber, edition);
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async streamPreview(req: Request, res: Response, next: NextFunction) {
+    try {
+      const edition = (req.params.edition === 'original' ? 'original' : 'teaching') as
+        | 'original'
+        | 'teaching';
+      const taskNumber = Number(req.params.taskNumber);
+      const rawWild = (req.params as Record<string, string | undefined>)[0];
+      const prefixPattern = /^\/preview\/(?:original|teaching)\/\d+(?:\/(.*))?$/;
+      const pathMatch = prefixPattern.exec(req.path);
+      const subPath = rawWild || (pathMatch && pathMatch[1] ? decodeURIComponent(pathMatch[1]) : '') || 'index.html';
+      const resolved = resourceService.resolvePreviewFile(edition, taskNumber, subPath);
+
+      // Strict sandbox isolation: preview HTML executes in opaque `null` origin
+      // with zero access to platform cookies, storage, DOM, or authenticated APIs.
+      res.setHeader(
+        'Content-Security-Policy',
+        'sandbox allow-scripts allow-forms allow-modals allow-popups'
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', resolved.mimeType);
+      res.setHeader('Accept-Ranges', 'bytes');
+
+      const rangeHeader = req.headers.range;
+      if (rangeHeader) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+        if (match) {
+          const total = resolved.fileSizeBytes;
+          const start = match[1] ? Number(match[1]) : 0;
+          const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+          if (start <= end && start < total) {
+            res.status(206);
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+            res.setHeader('Content-Length', String(end - start + 1));
+            return fs.createReadStream(resolved.absPath, { start, end }).pipe(res);
+          }
+        }
+      }
+
+      res.setHeader('Content-Length', String(resolved.fileSizeBytes));
+      return fs.createReadStream(resolved.absPath).pipe(res);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async streamAsset(req: Request, res: Response, next: NextFunction) {
+    try {
+      const assetKey = req.params.assetKey;
+      const forceDownload = req.query.download === '1' || req.query.download === 'true';
+      const action = forceDownload
+        ? assetKey.includes('b13')
+          ? 'DOWNLOAD_B13'
+          : 'DOWNLOAD_STARTER'
+        : assetKey.includes('audio')
+          ? 'STREAM_AUDIO'
+          : 'VIEW_PDF';
+
+      const result = await resourceService.resolveAssetForStream(
+        assetKey,
+        req.user?.id,
+        action,
+        req.ip,
+        req.get('user-agent')
+      );
+
+      if (result.signedUrl) {
+        if (req.headers.accept?.includes('application/json') && req.query.mode === 'url') {
+          return res.status(200).json({ success: true, data: { signedUrl: result.signedUrl, asset: result.asset } });
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        return res.redirect(302, result.signedUrl);
+      }
+
+      const absPath = result.localAbsPath!;
+      const total = fs.statSync(absPath).size;
+      const contentType = result.asset.mimeType;
+
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Accept-Ranges', 'bytes');
+
+      const isAttachment =
+        forceDownload ||
+        contentType === 'application/zip' ||
+        contentType === 'application/x-7z-compressed';
+      const encodedName = encodeURIComponent(result.asset.fileName);
+      res.setHeader(
+        'Content-Disposition',
+        `${isAttachment ? 'attachment' : 'inline'}; filename*=UTF-8''${encodedName}`
+      );
+
+      const rangeHeader = req.headers.range;
+      if (rangeHeader) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+        if (!match) {
+          return res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+        }
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+          return res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+        }
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        return fs.createReadStream(absPath, { start, end }).pipe(res);
+      }
+
+      res.setHeader('Content-Length', String(total));
+      return fs.createReadStream(absPath).pipe(res);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async reviewPairing(req: Request, res: Response, next: NextFunction) {
+    try {
+      const pairingKey = req.params.pairingKey;
+      const { status, reviewNote } = req.body as {
+        status: 'CONFIRMED' | 'PROBABLE' | 'UNMATCHED' | 'MANUAL_REVIEW';
+        reviewNote?: string;
+      };
+      const updated = await resourceService.reviewPairing(
+        pairingKey,
+        req.user!.id,
+        status,
+        reviewNote,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err) {
+      return next(err);
+    }
+  }
+}
+
+export const resourceController = new ResourceController();

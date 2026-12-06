@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   RotateCcw,
   Play,
+  FolderKanban,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { ALL_PRACTICAL_TEACHING_MODULES, TeachingModuleData } from '../../../data/practicalTeachingModules';
@@ -17,12 +18,14 @@ interface PracticalHomePageProps {
   onSelectTaskDetail: (taskId: number) => void;
   onOpenSandbox: (taskId: number) => void;
   onOpenLesson: (taskId: number, stepNumber?: number) => void;
+  onOpenResources?: (taskId: number) => void;
 }
 
 export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
   onSelectTaskDetail,
   onOpenSandbox,
   onOpenLesson,
+  onOpenResources,
 }) => {
   const { user } = useAuth();
   const userId = user?.id || 'guest-anonymous';
@@ -280,6 +283,31 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
                     <Code2 size={13} color="#BDA77E" />
                     <span>沙盒</span>
                   </button>
+
+                  {onOpenResources && (
+                    <button
+                      onClick={() => onOpenResources(taskId)}
+                      data-testid={`open-resources-task-${taskId}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '4px',
+                        padding: '8px 10px',
+                        backgroundColor: '#F2F7F4',
+                        color: '#2E4C3E',
+                        border: '1px solid #86EFAC',
+                        borderRadius: '6px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                      title="開啟老師原始講義 PDF、173003B13 素材包與成品程式碼"
+                    >
+                      <FolderKanban size={13} color="#5A7D6C" />
+                      <span>教材資源</span>
+                    </button>
+                  )}
 
                   {completedCount > 0 && (
                     <button

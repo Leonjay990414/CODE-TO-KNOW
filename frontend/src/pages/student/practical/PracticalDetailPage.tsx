@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Eye,
+  FolderKanban,
 } from 'lucide-react';
 import { TeachingModuleData, getTaskTeachingModule } from '../../../data/practicalTeachingModules';
 
@@ -14,6 +15,7 @@ interface PracticalDetailPageProps {
   onBackToHome: () => void;
   onOpenLesson: (taskId: number, stepNumber?: number) => void;
   onOpenSandbox: (taskId: number) => void;
+  onOpenResources?: (taskId: number) => void;
 }
 
 export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
@@ -21,6 +23,7 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
   onBackToHome,
   onOpenLesson,
   onOpenSandbox,
+  onOpenResources,
 }) => {
   const moduleData: TeachingModuleData = getTaskTeachingModule(taskId);
 
@@ -81,7 +84,28 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
           <span>返回題組清單</span>
         </button>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          {onOpenResources && (
+            <button
+              onClick={() => onOpenResources(taskId)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                backgroundColor: '#F2F7F4',
+                color: '#2E4C3E',
+                border: '1px solid #86EFAC',
+                borderRadius: '6px',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <FolderKanban size={15} />
+              <span>老師講義・素材與成品預覽</span>
+            </button>
+          )}
           <button
             onClick={() => onOpenLesson(taskId, 1)}
             style={{

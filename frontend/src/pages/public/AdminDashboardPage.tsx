@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatPracticalTaskGroupLabel } from '../../data/practicalTasksData';
 import {
   ShieldAlert,
   Users,
@@ -2300,7 +2301,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
                         ) : (
                           <div>
                             <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)' }}>
-                              題組 {task.taskNumber}：{task.title}
+                              {task.title.startsWith('題組')
+                                ? task.title
+                                : `${formatPracticalTaskGroupLabel(task.taskNumber)}：${task.title}`}
                             </div>
                             <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                               主題：{task.theme} ｜ 版面寬度：{task.canvasWidth} ｜ 素材目錄：{task.materialPath}

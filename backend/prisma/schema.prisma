@@ -56,6 +56,10 @@ model User {
   uploadedVerificationDocuments TeacherVerificationDocument[]
   teacherReviewLogs             TeacherApplicationReviewLog[]
 
+  // 教材資源庫與音訊配對稽核關聯 (CTK-RESOURCE-01 Additive Relations)
+  reviewedResourcePairings      ResourceAudioPairing[]        @relation("ResourcePairingReviewer")
+  resourceAccessLogs            ResourceAccessLog[]
+
   @@index([email])
   @@index([status])
 }
@@ -922,4 +926,122 @@ model EmailDeliveryLog {
   @@index([notificationId, attemptNumber])
   @@index([createdAt])
   @@index([status, createdAt])
+}
+
+// ==========================================
+// 7. CTK-RESOURCE-01 官方與教師教材資源模組
+// ==========================================
+
+enum LearningResourceScope {
+  PRACTICAL_HANDOUT
+  PRACTICAL_REFERENCE
+  PRACTICAL_STARTER
+  THEORY_BANK
+  OFFICIAL_EXAM_PDF
+  AUDIO_TRACK
+  OTHER_CERT
+}
+
+enum ResourcePairingStatus {
+  CONFIRMED
+  PROBABLE
+  UNMATCHED
+  MANUAL_REVIEW
+}
+
+model LearningResourceAsset {
+  id                   String                @id @default(uuid())
+  assetKey             String                @unique
+  scope                LearningResourceScope
+  taskNumber           Int?
+  subjectCode          String?
+  title                String
+  description          String?
+  originalRelPath      String
+  originalFileName     String
+  extension            String
+  mimeType             String
+  mimeMismatchDetected Boolean               @default(false)
+  mimeMismatchNote     String?
+  fileSizeBytes        Int
+  sha256               String
+  storageBucket        String?
+  storageKey           String?
+  websiteTargetPage    String?
+  versionTag           String?
+  verificationStatus   String                @default("VERIFIED")
+  isTeacherEdition     Boolean               @default(false)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  accessLogs           ResourceAccessLog[]
+
+  @@index([scope, taskNumber])
+  @@index([subjectCode])
+  @@index([verificationStatus])
+}
+
+model ResourceAudioPairing {
+  id                   String                @id @default(uuid())
+  pairingKey           String                @unique
+  domain               String                // THEORY | PRACTICAL | OTHER_CERT
+  subjectCode          String
+  subjectTitle         String
+  taskNumber           Int?
+  pdfFile              String?
+  pdfVersionTag        String?
+  audioFile            String?
+  publishedAudioRel    String?
+  audioVersionTag      String?
+  status               ResourcePairingStatus @default(MANUAL_REVIEW)
+  manualReviewRequired Boolean               @default(true)
+  evidence             String
+  audioDurationSec     Float?
+  sourceSha256         String?
+  publishedSha256      String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  reviewNote           String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  reviewedBy           User?                 @relation("ResourcePairingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([domain, status])
+  @@index([subjectCode])
+}
+
+model PracticalEditionChange {
+  id             String   @id @default(uuid())
+  changeKey      String   @unique
+  taskNumber     Int
+  filePath       String
+  changeCategory String
+  beforeSummary  String
+  afterSummary   String
+  reason         String
+  specRef        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([taskNumber])
+}
+
+// Append-Only 資源存取稽核軌跡 (僅允許 INSERT + SELECT)
+model ResourceAccessLog {
+  id         String                 @id @default(uuid())
+  userId     String?
+  assetId    String?
+  assetKey   String
+  action     String                 // VIEW_PDF | STREAM_AUDIO | DOWNLOAD_STARTER | DOWNLOAD_B13 | PREVIEW_CODE | REVIEW_PAIRING
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime               @default(now())
+
+  user       User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  asset      LearningResourceAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([assetKey, createdAt])
+  @@index([action, createdAt])
 }

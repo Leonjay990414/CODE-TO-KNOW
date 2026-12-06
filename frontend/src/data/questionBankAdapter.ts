@@ -5,12 +5,14 @@
  */
 
 import officialBankJson from './officialTheoryQuestionBank.json';
+import commonBankJson from './commonTheoryQuestionBank.json';
 import { SAMPLE_THEORY_QUESTIONS, TheoryQuestion, QuestionOption } from './theoryQuestionsData';
 
 export interface TheoryQuestionModel {
   id: string;
   officialNumber: number;
   officialSection: '01' | '02' | '03' | '04';
+  subjectCode?: string;
   sectionName: string;
   category: string;
   question: string;
@@ -18,6 +20,9 @@ export interface TheoryQuestionModel {
   correctAnswer: 'A' | 'B' | 'C' | 'D';
   explanation: string;
   officialPage: number;
+  sourceDoc?: string;
+  hasImageOptions?: boolean;
+  hasImageRef?: boolean;
   isVerified: boolean;
   hasDetailedExplanation: boolean;
   codeSnippet?: string;
@@ -71,6 +76,7 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
     id: raw.id,
     officialNumber: raw.questionNumber,
     officialSection: raw.officialSection as '01' | '02' | '03' | '04',
+    subjectCode: '17300',
     sectionName: raw.sectionName,
     category: raw.category,
     question: raw.question,
@@ -78,6 +84,7 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
     correctAnswer: ans,
     explanation: sample ? sample.explanation : defaultExplanation,
     officialPage: raw.officialPage,
+    sourceDoc: '173003A17.pdf',
     isVerified: raw.isVerified,
     hasDetailedExplanation: !!sample,
     codeSnippet: sample?.codeSnippet,
@@ -86,6 +93,65 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
     aiHints: sample?.aiHints,
   };
 });
+
+/**
+ * 共同科目與資訊相關職類共用題庫（90006~90009 + 90011，共 519 題）
+ */
+export const COMMON_THEORY_QUESTIONS: TheoryQuestionModel[] = (
+  commonBankJson.questions as Array<{
+    id: string;
+    subjectCode: string;
+    subjectName: string;
+    officialSection: string;
+    sectionName: string;
+    questionNumber: number;
+    question: string;
+    options: { A: string; B: string; C: string; D: string };
+    correctAnswer: string;
+    pdfPage: number;
+    sourceDoc: string;
+    hasImageOptions?: boolean;
+    hasImageRef?: boolean;
+    isVerified: boolean;
+  }>
+).map((raw) => {
+  const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as 'A' | 'B' | 'C' | 'D';
+  return {
+    id: raw.id,
+    officialNumber: raw.questionNumber,
+    officialSection: (['01', '02', '03', '04'].includes(raw.officialSection) ? raw.officialSection : '01') as '01' | '02' | '03' | '04',
+    subjectCode: raw.subjectCode,
+    sectionName: raw.subjectName,
+    category: `${raw.subjectCode} · ${raw.subjectName}`,
+    question: raw.question,
+    options: [
+      { key: 'A', text: raw.options.A },
+      { key: 'B', text: raw.options.B },
+      { key: 'C', text: raw.options.C },
+      { key: 'D', text: raw.options.D },
+    ],
+    correctAnswer: ans,
+    explanation: `依據勞動部技能檢定官方題本 ${raw.sourceDoc}（第 ${raw.pdfPage} 頁，題號 #${raw.questionNumber}），正確答案為 (${ans}) ${raw.options[ans]}。`,
+    officialPage: raw.pdfPage,
+    sourceDoc: raw.sourceDoc,
+    hasImageOptions: Boolean(raw.hasImageOptions),
+    hasImageRef: Boolean(raw.hasImageRef),
+    isVerified: raw.isVerified,
+    hasDetailedExplanation: false,
+    difficulty: 'medium',
+  };
+});
+
+export const COMMON_SUBJECTS_LIST = [
+  { id: 'all_common', code: 'ALL_COMMON', label: '全部共同科目與共用題庫', count: COMMON_THEORY_QUESTIONS.length, sourceDoc: '90006~90011 PDF' },
+  ...commonBankJson.subjects.map((s) => ({
+    id: s.code,
+    code: s.code,
+    label: s.title,
+    count: s.count,
+    sourceDoc: s.sourceDoc,
+  })),
+];
 
 /**
  * 官方四大工作項目清單與各科題數統計

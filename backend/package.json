@@ -15,6 +15,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "seed:theory:staging": "tsx prisma/seed-theory-questions.ts --execute --use-database-url",
     "seed:practical:staging": "tsx prisma/seed-practical-tasks.ts --execute --use-database-url",
+    "seed:resources:staging": "tsx prisma/seed-resources.ts --execute --use-database-url",
     "admin:create": "tsx scripts/create-admin.ts",
     "verify:staging": "tsx scripts/verify-staging-deployment.ts",
     "verify:staging:smoke": "tsx scripts/verify-staging-smoke.ts",

@@ -30,7 +30,7 @@ export interface RouteState {
   certId?: string;
   taskId?: number;
   taskStep?: number;
-  practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox';
+  practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   legalTab?: 'privacy' | 'terms' | 'ethics';
   hash: string;
 }
@@ -45,7 +45,7 @@ interface NavigationContextType {
   goToTheoryPractice: (certId?: string) => void;
   goToMockExam: (certId?: string) => void;
   goToPracticalLearning: (certId?: string) => void;
-  goToStudentPractical: (taskId?: number, view?: 'home' | 'detail' | 'lesson' | 'sandbox', step?: number) => void;
+  goToStudentPractical: (taskId?: number, view?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources', step?: number) => void;
   goToCodeEditor: (taskId?: number) => void;
   goToAICoach: () => void;
   goToLearningProgress: () => void;
@@ -100,7 +100,7 @@ export function parseHash(rawHash: string): RouteState {
 
   // Route: student practical interactive hub (Protected Level 2)
   if (hash.startsWith('student/practical') || hash.startsWith('student-practical')) {
-    let practicalView: 'home' | 'detail' | 'lesson' | 'sandbox' = 'home';
+    let practicalView: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources' = 'home';
     let taskId = 1;
     let taskStep: number | undefined = undefined;
 
@@ -110,6 +110,8 @@ export function parseHash(rawHash: string): RouteState {
       practicalView = 'lesson';
     } else if (hash.includes('/sandbox')) {
       practicalView = 'sandbox';
+    } else if (hash.includes('/resources')) {
+      practicalView = 'resources';
     }
 
     const matchTask = hash.match(/[?&]task=(\d+)/);
@@ -271,13 +273,15 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
 
   const goToStudentPractical = (
     taskId: number = 1,
-    view: 'home' | 'detail' | 'lesson' | 'sandbox' = 'home',
+    view: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources' = 'home',
     step?: number
   ) => {
     if (view === 'lesson' && step) {
       navigate(`#student/practical/lesson?task=${taskId}&step=${step}`);
     } else if (view === 'sandbox') {
       navigate(`#student/practical/sandbox?task=${taskId}`);
+    } else if (view === 'resources') {
+      navigate(`#student/practical/resources?task=${taskId}`);
     } else if (view === 'detail') {
       navigate(`#student/practical/detail?task=${taskId}`);
     } else {

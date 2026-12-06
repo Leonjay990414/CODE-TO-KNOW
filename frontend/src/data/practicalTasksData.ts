@@ -5,6 +5,22 @@
  * 平台提供 5 大題組完整規格解構、考場防呆檢核點，與安全雙欄沙盒預載骨架。
  */
 
+export const PRACTICAL_TASK_GROUP_LABELS: Record<number, string> = {
+  1: '題組一',
+  2: '題組二',
+  3: '題組三',
+  4: '題組四',
+  5: '題組五',
+};
+
+/**
+ * 將術科題組編號轉換為網站統一正式顯示名稱（題組一、題組二、題組三、題組四、題組五）。
+ * 僅供介面顯示使用，不影響既有 taskId 數值路由與資料庫欄位對應。
+ */
+export function formatPracticalTaskGroupLabel(taskNumber: number): string {
+  return PRACTICAL_TASK_GROUP_LABELS[taskNumber] ?? `題組${taskNumber}`;
+}
+
 export interface PracticalTaskDetail {
   id: number;
   code: string;

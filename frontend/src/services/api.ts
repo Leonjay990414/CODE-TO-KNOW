@@ -3323,3 +3323,174 @@ export const adminEmailApi = {
     });
   },
 };
+
+// =============================================================================
+// CTK-RESOURCE-01 官方與教師教材資源庫 API
+// =============================================================================
+
+export interface ResourceAudioPairingItem {
+  pairingKey: string;
+  domain: string;
+  subjectCode: string;
+  subjectTitle: string;
+  taskNumber: number | null;
+  pdfFile: string | null;
+  pdfVersionTag: string | null;
+  audioFile: string | null;
+  publishedAudioRel: string | null;
+  audioVersionTag: string | null;
+  status: 'CONFIRMED' | 'PROBABLE' | 'UNMATCHED' | 'MANUAL_REVIEW';
+  manualReviewRequired: boolean;
+  evidence: string;
+  audioMeta?: {
+    sourceSha256?: string;
+    publishedSha256?: string;
+    publishedDurationSec?: number | null;
+    sourceDurationSec?: number | null;
+    publishedBytes?: number;
+  } | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+}
+
+export interface CuratedResourceAsset {
+  assetKey: string;
+  category:
+    | 'HANDOUT_PDF'
+    | 'OFFICIAL_PDF'
+    | 'THEORY_AUDIO'
+    | 'PRACTICAL_AUDIO'
+    | 'STARTER_ZIP'
+    | 'OFFICIAL_7Z'
+    | 'OTHER_CERT';
+  title: string;
+  description: string;
+  taskNumber: number | null;
+  subjectCode: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256: string;
+  storageKey: string | null;
+  originalRelPath: string;
+  mimeMismatchDetected: boolean;
+  mimeMismatchNote?: string | null;
+  contentUrl: string;
+  downloadUrl: string;
+}
+
+export interface ResourceEditionChangeItem {
+  taskNumber: number;
+  filePath: string;
+  changeCategory: string;
+  beforeSummary: string;
+  afterSummary: string;
+  reason: string;
+  specRef?: string | null;
+}
+
+export interface ResourceCatalogResponse {
+  generatedAt: string;
+  directoryDiscovery: {
+    requestedPath: string;
+    actualPathOnDisk: string;
+    b13AliasPresent: boolean;
+    b13ExactDirPresent: boolean;
+    b13ArchiveFileCount: number;
+    b13ExtractedFileCount: number;
+    b13ArchiveVsDiskDiffCount: number;
+    threeDFolderFound: boolean;
+    threeDFolderNote: string;
+  };
+  summary: {
+    totalIndexedOriginalFiles: number;
+    countsByScope: Record<string, number>;
+    handoutPdfCount: number;
+    officialPdfCount: number;
+    audioPairingCount: number;
+    confirmedPairingCount: number;
+    manualReviewPairingCount: number;
+  };
+  taskGroups: Array<{
+    taskNumber: number;
+    taskCode: string;
+    groupLabel: string;
+    title: string;
+    displayTitle: string;
+    starterZipKey: string;
+    starterFileCount: number;
+    starterZipBytes: number;
+    starterZipSha256: string;
+  }>;
+  handouts: CuratedResourceAsset[];
+  officialPdfs: CuratedResourceAsset[];
+  audioTracks: CuratedResourceAsset[];
+  starterDownloads: CuratedResourceAsset[];
+  starterFilesByTask: Record<number, CuratedResourceAsset[]>;
+  audioPairings: ResourceAudioPairingItem[];
+  editionChanges: ResourceEditionChangeItem[];
+}
+
+export interface PracticalCodeFileItem {
+  path: string;
+  extension: string;
+  isCode: boolean;
+  isOverriddenInTeaching: boolean;
+  sizeBytes: number;
+  sha256: string;
+  content: string | null;
+  previewUrl: string;
+}
+
+export interface PracticalCodeBundleResponse {
+  taskNumber: number;
+  groupLabel: string;
+  title: string;
+  edition: 'original' | 'teaching';
+  entryPreviewUrl: string;
+  fileCount: number;
+  codeFileCount: number;
+  editionChanges: ResourceEditionChangeItem[];
+  files: PracticalCodeFileItem[];
+}
+
+export function resolveResourceUrl(apiRelativePath: string): string {
+  if (!apiRelativePath) return '';
+  if (apiRelativePath.startsWith('http://') || apiRelativePath.startsWith('https://')) {
+    return apiRelativePath;
+  }
+  const base = (API_BASE_URL || '/api').replace(/\/+$/, '');
+  if (apiRelativePath.startsWith('/api/')) {
+    return `${base}${apiRelativePath.slice(4)}`;
+  }
+  return `${base}${apiRelativePath.startsWith('/') ? '' : '/'}${apiRelativePath}`;
+}
+
+export const resourceApi = {
+  getCatalog: async () => {
+    return request<ResourceCatalogResponse>('/resources/catalog', { method: 'GET' });
+  },
+
+  getPracticalCode: async (taskNumber: number, edition: 'original' | 'teaching') => {
+    return request<PracticalCodeBundleResponse>(
+      `/resources/practicals/${taskNumber}/code?edition=${edition}`,
+      { method: 'GET' }
+    );
+  },
+
+  reviewPairing: async (
+    pairingKey: string,
+    payload: {
+      status: 'CONFIRMED' | 'PROBABLE' | 'UNMATCHED' | 'MANUAL_REVIEW';
+      reviewNote?: string;
+    }
+  ) => {
+    return request<ResourceAudioPairingItem>(
+      `/resources/pairings/${encodeURIComponent(pairingKey)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+};

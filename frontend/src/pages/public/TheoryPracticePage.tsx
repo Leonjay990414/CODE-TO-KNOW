@@ -16,6 +16,9 @@ import {
   Play,
   Edit3,
   Save,
+  FileText,
+  Volume2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
@@ -23,6 +26,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
   ALL_OFFICIAL_THEORY_QUESTIONS,
+  COMMON_THEORY_QUESTIONS,
+  COMMON_SUBJECTS_LIST,
   OFFICIAL_SECTIONS_LIST,
   TheoryQuestionModel,
 } from '../../data/questionBankAdapter';
@@ -31,7 +36,9 @@ import {
   THEORY_QUESTIONS_NOTE,
 } from '../../data/theoryQuestionsData';
 import { SourceBadge } from '../../components/SourceBadge';
-import { questionApi, wrongQuestionApi, isDemoMode } from '../../services/api';
+import { questionApi, wrongQuestionApi, resourceApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
+import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
+import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
 import {
   recordWrongAttempt,
@@ -68,9 +75,14 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   // Mode: 'chapter' (all questions/chapters) | 'wrong_notebook' (review wrong questions)
   const [viewMode, setViewMode] = useState<'chapter' | 'wrong_notebook'>('chapter');
 
-  // Filter States: section 'all' | '01' | '02' | '03' | '04'
+  // Subject Track: '17300' (605 專業學科) | 'common' (519 共同科目與共用題庫)
+  const [subjectTrack, setSubjectTrack] = useState<'17300' | 'common'>('17300');
+  // Filter States: section 'all' | '01'..'04' | 'all_common' | '90006'..'90011' | 'bookmarked'
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [currentIdx, setCurrentIdx] = useState<number>(0);
+  const [resourceCatalog, setResourceCatalog] = useState<ResourceCatalogResponse | null>(null);
+  const [showPdfDrawer, setShowPdfDrawer] = useState<boolean>(false);
+  const [showAudioDrawer, setShowAudioDrawer] = useState<boolean>(false);
   const [jumpInput, setJumpInput] = useState<string>('');
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
   const [submittedQuestions, setSubmittedQuestions] = useState<Record<string, boolean>>({});
@@ -165,20 +177,43 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       }
     }
     fetchQuestionsFromBackend();
+    resourceApi
+      .getCatalog()
+      .then((res) => {
+        if (isMounted && res.success && res.data) {
+          setResourceCatalog(res.data);
+        }
+      })
+      .catch(() => {
+        // Optional resource integration fallback
+      });
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Filter questions based on official section or bookmarks
-  const filteredQuestions: TheoryQuestionModel[] = selectedSection === 'all'
-    ? bankQuestions
-    : selectedSection === 'bookmarked'
-    ? bankQuestions.filter((q) => bookmarkedIds.has(q.id))
-    : bankQuestions.filter((q) => q.officialSection === selectedSection);
+  // Filter questions based on active subject track ('17300' vs 'common') or bookmarks
+  const activePool: TheoryQuestionModel[] =
+    subjectTrack === 'common' ? COMMON_THEORY_QUESTIONS : bankQuestions;
+  const filteredQuestions: TheoryQuestionModel[] =
+    selectedSection === 'bookmarked'
+      ? [...bankQuestions, ...COMMON_THEORY_QUESTIONS].filter((q) => bookmarkedIds.has(q.id))
+      : subjectTrack === 'common'
+      ? selectedSection === 'all_common' || selectedSection === 'all'
+        ? COMMON_THEORY_QUESTIONS
+        : COMMON_THEORY_QUESTIONS.filter((q) => q.subjectCode === selectedSection)
+      : selectedSection === 'all'
+      ? bankQuestions
+      : bankQuestions.filter((q) => q.officialSection === selectedSection);
 
   const safeIdx = Math.min(currentIdx, Math.max(0, filteredQuestions.length - 1));
-  const currentQ: TheoryQuestionModel = filteredQuestions[safeIdx] || bankQuestions[0] || ALL_OFFICIAL_THEORY_QUESTIONS[0];
+  const currentQ: TheoryQuestionModel = filteredQuestions[safeIdx] || activePool[0] || ALL_OFFICIAL_THEORY_QUESTIONS[0];
+  const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher');
+  const targetPdfFileName = currentQ?.sourceDoc || '173003A17.pdf';
+  const matchedPdfAsset =
+    resourceCatalog?.officialPdfs.find((p) => p.fileName === targetPdfFileName) || null;
+  const theoryPairings =
+    resourceCatalog?.audioPairings.filter((p) => p.domain === 'THEORY') || [];
 
   useEffect(() => {
     if (currentQ?.id) {
@@ -1046,13 +1081,46 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   </div>
                 </div>
 
-                {/* Chapter / Official Section Selector */}
+                {/* Track & Official Section Selector */}
                 <div className="card" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
+                    <button
+                      type="button"
+                      data-testid="theory-track-17300"
+                      className={`btn btn-sm ${subjectTrack === '17300' ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ flex: 1, fontSize: '12px' }}
+                      onClick={() => {
+                        setSubjectTrack('17300');
+                        setSelectedSection('all');
+                        setCurrentIdx(0);
+                        setExpandedAiStep(0);
+                      }}
+                    >
+                      17300 專業 (605)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="theory-track-common"
+                      className={`btn btn-sm ${subjectTrack === 'common' ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ flex: 1, fontSize: '12px' }}
+                      onClick={() => {
+                        setSubjectTrack('common');
+                        setSelectedSection('all_common');
+                        setCurrentIdx(0);
+                        setExpandedAiStep(0);
+                      }}
+                    >
+                      共同科目 (519)
+                    </button>
+                  </div>
+
                   <h3 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px' }}>
-                    官方工作項目分類（共 {OFFICIAL_THEORY_TOTAL_QUESTIONS} 題）
+                    {subjectTrack === 'common'
+                      ? `共同與共用題庫（共 ${COMMON_THEORY_QUESTIONS.length} 題）`
+                      : `官方工作項目分類（共 ${OFFICIAL_THEORY_TOTAL_QUESTIONS} 題）`}
                   </h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {OFFICIAL_SECTIONS_LIST.map((sec) => {
+                    {(subjectTrack === 'common' ? COMMON_SUBJECTS_LIST : OFFICIAL_SECTIONS_LIST).map((sec) => {
                       const isSelected = selectedSection === sec.id;
                       return (
                         <button
@@ -1142,6 +1210,84 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   </div>
                 ) : (
                   <div className="card" style={{ padding: '32px' }}>
+                    {/* PDF / Audio Integrated Helper Strip */}
+                    {resourceCatalog && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: '8px',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 12px',
+                          marginBottom: '16px',
+                          borderRadius: '8px',
+                          backgroundColor: '#FAF8F2',
+                          border: '1px solid #E2D9C5',
+                        }}
+                      >
+                        <span style={{ fontSize: '12px', color: '#475569' }}>
+                          對應原檔：<strong>{targetPdfFileName}</strong> · 第 <strong>{currentQ.officialPage}</strong> 頁
+                        </span>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          {matchedPdfAsset && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => setShowPdfDrawer((prev) => !prev)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              <FileText size={13} />
+                              <span>{showPdfDrawer ? '收合原 PDF' : `開啟原試題 PDF (p.${currentQ.officialPage})`}</span>
+                            </button>
+                          )}
+                          {theoryPairings.length > 0 && (
+                            <button
+                              type="button"
+                              data-testid="theory-audio-drawer-btn"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => setShowAudioDrawer((prev) => !prev)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              <Volume2 size={13} />
+                              <span>{showAudioDrawer ? '收合有聲朗讀' : '有聲題庫朗讀與版次查核'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {showPdfDrawer && matchedPdfAsset && (
+                      <div style={{ marginBottom: '20px' }}>
+                        <PdfViewerPanel
+                          asset={matchedPdfAsset}
+                          initialPage={currentQ.officialPage}
+                          isAuthenticated={isAuthenticatedUser}
+                          onClose={() => setShowPdfDrawer(false)}
+                          onRequireLogin={() => openAuth('login')}
+                        />
+                      </div>
+                    )}
+
+                    {showAudioDrawer && theoryPairings.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
+                        {theoryPairings.map((pairing) => {
+                          const audioAsset = pairing.publishedAudioRel
+                            ? resourceCatalog?.audioTracks.find((a) => a.storageKey === pairing.publishedAudioRel) || null
+                            : null;
+                          return (
+                            <AudioPairingPlayer
+                              key={pairing.pairingKey}
+                              pairing={pairing}
+                              audioAsset={audioAsset}
+                              isAuthenticated={isAuthenticatedUser}
+                              onRequireLogin={() => openAuth('login')}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Question Header Meta */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -1150,8 +1296,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         </span>
                         <SourceBadge
                           sourceType="official_verified"
-                          sourceName="勞動部 173003A17"
-                          sourceVersion="V115100817 現行版"
+                          sourceName={`勞動部 ${targetPdfFileName.replace('.pdf', '')}`}
+                          sourceVersion={subjectTrack === 'common' ? '共同科目官版 PDF' : 'V115100817 現行版'}
                           sourcePage={currentQ.officialPage}
                         />
                         <span className="badge badge-subtle" style={{ fontSize: '11px' }}>
@@ -1209,6 +1355,44 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <h2 style={{ fontSize: '18px', lineHeight: 1.7, marginBottom: '20px', color: 'var(--color-brand-charcoal)', fontWeight: 600 }}>
                     {currentQ.question}
                   </h2>
+
+                  {(currentQ.hasImageOptions || currentQ.hasImageRef) && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        padding: '10px 14px',
+                        marginBottom: '16px',
+                        borderRadius: '8px',
+                        backgroundColor: '#FFF8E1',
+                        border: '1px solid #FCD34D',
+                        fontSize: '12px',
+                        color: '#92400E',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <ImageIcon size={15} />
+                        <span>
+                          {currentQ.hasImageOptions
+                            ? '此題官方 PDF 原檔選項含圖形排版符號（pdf 文字擷取可能簡化），建議對照原 PDF 第 '
+                            : '此題題幹參考官方圖示，建議點擊開啟原 PDF 第 '}
+                          {currentQ.officialPage} 頁確認圖面細節。
+                        </span>
+                      </span>
+                      {matchedPdfAsset && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setShowPdfDrawer(true)}
+                        >
+                          開啟第 {currentQ.officialPage} 頁對照圖例
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Optional Code Snippet */}
                   {currentQ.codeSnippet && (
