@@ -925,4 +925,95 @@ describe('CTK-EMAIL-01 BATCH 01 & 02: Final Security Hardening & Cross-Stack GAS
     expect(sigReject.errorCode).toBe('INVALID_SIGNATURE');
     expect(sigReject.retryable).toBe(false);
   });
+
+  // 14. Designated EMAIL_FROM, GMAIL_SENDER_NAME, GAS_EXPECTED_SENDER_EMAIL & Staging allowlist Fail-Closed guards
+  it('enforces designated EMAIL_FROM, GMAIL_SENDER_NAME, GAS_EXPECTED_SENDER_EMAIL, and non-empty Staging allowlist fail-closed', () => {
+    // Mismatched EMAIL_FROM -> DisabledEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gas',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'noreply@codetoknow.edu',
+        GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/fake/exec',
+        GAS_HMAC_SECRET: TEST_SECRET,
+      })
+    ).toBeInstanceOf(DisabledEmailProvider);
+
+    // Mismatched GAS_EXPECTED_SENDER_EMAIL -> DisabledEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gas',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'codetoknow.notification@gmail.com',
+        GAS_EXPECTED_SENDER_EMAIL: 'wrong@example.com',
+        GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/fake/exec',
+        GAS_HMAC_SECRET: TEST_SECRET,
+      })
+    ).toBeInstanceOf(DisabledEmailProvider);
+
+    // Brand leakage / wrong GMAIL_SENDER_NAME -> DisabledEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gas',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'codetoknow.notification@gmail.com',
+        GMAIL_SENDER_NAME: 'CHUANG',
+        GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/fake/exec',
+        GAS_HMAC_SECRET: TEST_SECRET,
+      })
+    ).toBeInstanceOf(DisabledEmailProvider);
+
+    // Empty EMAIL_TEST_RECIPIENT_ALLOWLIST explicitly provided in staging -> DisabledEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gas',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'codetoknow.notification@gmail.com',
+        GMAIL_SENDER_NAME: 'CODE TO KNOW',
+        EMAIL_TEST_RECIPIENT_ALLOWLIST: '',
+        GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/fake/exec',
+        GAS_HMAC_SECRET: TEST_SECRET,
+      })
+    ).toBeInstanceOf(DisabledEmailProvider);
+
+    // Wrong GMAIL_SENDER_EMAIL under gmail_oauth -> DisabledEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gmail_oauth',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'codetoknow.notification@gmail.com',
+        GMAIL_SENDER_EMAIL: 'noreply@codetoknow.edu',
+        GMAIL_SENDER_NAME: 'CODE TO KNOW',
+        GMAIL_OAUTH_CLIENT_ID: 'cid',
+        GMAIL_OAUTH_CLIENT_SECRET: 'csec',
+        GMAIL_OAUTH_REFRESH_TOKEN: '1//ref',
+      })
+    ).toBeInstanceOf(DisabledEmailProvider);
+
+    // Properly aligned Staging GAS config resolves GasEmailProvider
+    expect(
+      resolveConfiguredEmailProvider({
+        NODE_ENV: 'production',
+        EMAIL_PROVIDER: 'gas',
+        GAS_ENVIRONMENT: 'staging',
+        EMAIL_FROM: 'codetoknow.notification@gmail.com',
+        GAS_EXPECTED_SENDER_EMAIL: 'codetoknow.notification@gmail.com',
+        GMAIL_SENDER_NAME: 'CODE TO KNOW',
+        EMAIL_TEST_RECIPIENT_ALLOWLIST: ALLOWLIST_EMAIL,
+        GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/fake/exec',
+        GAS_HMAC_SECRET: TEST_SECRET,
+      })
+    ).toBeInstanceOf(GasEmailProvider);
+
+    const envExample = fs.readFileSync(path.resolve(__dirname, '..', '.env.example'), 'utf8');
+    expect(envExample).toContain('EMAIL_FROM="codetoknow.notification@gmail.com"');
+    expect(envExample).toContain('GMAIL_SENDER_NAME="CODE TO KNOW"');
+    expect(envExample).toContain('GAS_EXPECTED_SENDER_EMAIL="codetoknow.notification@gmail.com"');
+    expect(envExample.toUpperCase()).not.toContain('CHUANG');
+  });
 });

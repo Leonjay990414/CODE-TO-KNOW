@@ -32,6 +32,7 @@ interface CheckResult {
 }
 
 const DESIGNATED_SENDER = 'codetoknow.notification@gmail.com';
+const DESIGNATED_SENDER_NAME = 'CODE TO KNOW';
 const PROD_SUPABASE_REF = 'ypibmyfxfhsyfdwxprpi';
 const BLOCKED_PROD_HOSTS = new Set([
   'code-to-know-web.onrender.com',
@@ -287,25 +288,44 @@ async function main(): Promise<void> {
     fs.existsSync(path.join(gasDir, f)) ? fs.readFileSync(path.join(gasDir, f), 'utf8') : ''
   ).join('\n');
   const emailFrom = (process.env.EMAIL_FROM || DESIGNATED_SENDER).trim().toLowerCase();
+  const senderName = (process.env.GMAIL_SENDER_NAME || DESIGNATED_SENDER_NAME).trim();
+  const gasExpectedSender = (process.env.GAS_EXPECTED_SENDER_EMAIL || '').trim().toLowerCase();
+  const gmailSenderEmail = (process.env.GMAIL_SENDER_EMAIL || '').trim().toLowerCase();
 
-  if (
-    !securitySrc.includes(`'${DESIGNATED_SENDER}'`) ||
-    emailFrom !== DESIGNATED_SENDER ||
-    /\bCHUANG\b/i.test(allGasSrc)
-  ) {
+  const senderIssues: string[] = [];
+  if (!securitySrc.includes(`'${DESIGNATED_SENDER}'`)) {
+    senderIssues.push(`gas/Security.gs 未鎖定 ${DESIGNATED_SENDER}`);
+  }
+  if (emailFrom !== DESIGNATED_SENDER) {
+    senderIssues.push(`EMAIL_FROM=${emailFrom}（須為 ${DESIGNATED_SENDER}）`);
+  }
+  if (senderName !== DESIGNATED_SENDER_NAME || /\bCHUANG\b/i.test(senderName)) {
+    senderIssues.push(`GMAIL_SENDER_NAME=${senderName}（須為 ${DESIGNATED_SENDER_NAME}）`);
+  }
+  if (gasExpectedSender && gasExpectedSender !== DESIGNATED_SENDER) {
+    senderIssues.push(`GAS_EXPECTED_SENDER_EMAIL=${gasExpectedSender}（須為 ${DESIGNATED_SENDER}）`);
+  }
+  if (gmailSenderEmail && gmailSenderEmail !== DESIGNATED_SENDER) {
+    senderIssues.push(`GMAIL_SENDER_EMAIL=${gmailSenderEmail}（須為 ${DESIGNATED_SENDER}）`);
+  }
+  if (/\bCHUANG\b/i.test(allGasSrc)) {
+    senderIssues.push('GAS 原始碼偵測到禁用字樣 CHUANG');
+  }
+
+  if (senderIssues.length > 0) {
     record({
       id: '07',
       name: '指定官方寄件帳號與品牌鎖定',
       status: 'FAIL',
-      detail: `指定帳號或品牌不一致（EMAIL_FROM=${emailFrom}，須為 ${DESIGNATED_SENDER} 且不得出現 CHUANG）。`,
-      userAction: `確認 EMAIL_FROM、CTK_EXPECTED_SENDER_EMAIL 與 Google 帳號皆對齊 ${DESIGNATED_SENDER} 及品牌 CODE TO KNOW。`,
+      detail: `指定帳號或品牌不一致：${senderIssues.join('；')}。`,
+      userAction: `確認 EMAIL_FROM、GMAIL_SENDER_NAME="${DESIGNATED_SENDER_NAME}"、CTK_EXPECTED_SENDER_EMAIL 與 Google 帳號皆對齊 ${DESIGNATED_SENDER} 及品牌 CODE TO KNOW。`,
     });
   } else {
     record({
       id: '07',
       name: '指定官方寄件帳號與品牌鎖定',
       status: 'PASS',
-      detail: `寄件帳號固定為 ${DESIGNATED_SENDER}，GAS 原始碼含 Fail-Closed 帳號驗證且零 CHUANG 殘留。`,
+      detail: `EMAIL_FROM 與 GAS 寄件帳號皆對齊 ${DESIGNATED_SENDER}，寄件顯示名稱對齊 "${DESIGNATED_SENDER_NAME}" 且零 CHUANG 殘留。`,
     });
   }
 

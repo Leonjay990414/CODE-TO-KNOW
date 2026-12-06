@@ -7,7 +7,11 @@ import type {
   Prisma,
 } from '@prisma/client';
 import { prisma as defaultPrisma } from '../config/database.js';
-import { env } from '../config/env.js';
+import {
+  env,
+  DESIGNATED_OFFICIAL_EMAIL_FROM,
+  DESIGNATED_OFFICIAL_SENDER_NAME,
+} from '../config/env.js';
 import {
   EMAIL_TEMPLATE_DEFINITIONS,
   EmailTemplateCode,
@@ -1311,6 +1315,13 @@ export class PersistentEmailService {
       provider: this.getProviderName(),
       gasEnvironment: this.getEffectiveEmailEnvironment() ?? null,
       stagingAllowlistConfigured: this.getConfiguredTestRecipientAllowlist().length > 0,
+      senderAlignment: {
+        emailFromAligned: env.EMAIL_FROM.toLowerCase() === DESIGNATED_OFFICIAL_EMAIL_FROM,
+        senderNameAligned: env.GMAIL_SENDER_NAME === DESIGNATED_OFFICIAL_SENDER_NAME,
+        gasExpectedSenderAligned:
+          !env.GAS_EXPECTED_SENDER_EMAIL ||
+          env.GAS_EXPECTED_SENDER_EMAIL.toLowerCase() === DESIGNATED_OFFICIAL_EMAIL_FROM,
+      },
       gasConfigured: Boolean(
         env.EMAIL_PROVIDER === 'gas' &&
           env.GAS_ENVIRONMENT &&

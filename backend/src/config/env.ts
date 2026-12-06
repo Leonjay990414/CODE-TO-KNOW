@@ -3,6 +3,14 @@ import { z } from 'zod';
 
 dotenv.config();
 
+export const DESIGNATED_OFFICIAL_EMAIL_FROM = 'codetoknow.notification@gmail.com';
+export const DESIGNATED_OFFICIAL_SENDER_NAME = 'CODE TO KNOW';
+
+const lowerTrimmedString = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+  z.string()
+);
+
 const trimmedString = z.preprocess(
   (v) => (typeof v === 'string' ? v.trim() : v),
   z.string()
@@ -10,6 +18,11 @@ const trimmedString = z.preprocess(
 
 const optionalTrimmedString = z.preprocess(
   (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+  z.string().optional()
+);
+
+const optionalLowerTrimmedString = z.preprocess(
+  (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
   z.string().optional()
 );
 
@@ -56,7 +69,9 @@ const envSchema = z.object({
     z.enum(['lax', 'none', 'strict']).default('lax')
   ),
 
-  EMAIL_FROM: trimmedString.pipe(z.string().email()).default('codetoknow.notification@gmail.com'),
+  EMAIL_FROM: lowerTrimmedString
+    .pipe(z.string().email())
+    .default(DESIGNATED_OFFICIAL_EMAIL_FROM),
 
   EMAIL_PROVIDER: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
@@ -80,12 +95,14 @@ const envSchema = z.object({
 
   GMAIL_OAUTH_REFRESH_TOKEN: optionalTrimmedString,
 
-  GMAIL_SENDER_EMAIL: optionalTrimmedString,
+  GMAIL_SENDER_EMAIL: optionalLowerTrimmedString,
 
   GMAIL_SENDER_NAME: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
-    z.string().min(1).max(120).default('CODE TO KNOW')
+    z.string().min(1).max(120).default(DESIGNATED_OFFICIAL_SENDER_NAME)
   ),
+
+  GAS_EXPECTED_SENDER_EMAIL: optionalLowerTrimmedString,
 
   GMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
 
@@ -194,6 +211,30 @@ if (config.NODE_ENV === 'production') {
       }
     }
 
+    if (config.EMAIL_PROVIDER === 'gas' || config.EMAIL_PROVIDER === 'gmail_oauth') {
+      if (config.EMAIL_FROM.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+        throw new Error(
+          `EMAIL_FROM must equal the official designated address (${DESIGNATED_OFFICIAL_EMAIL_FROM}).`
+        );
+      }
+      if (
+        config.GMAIL_SENDER_NAME !== DESIGNATED_OFFICIAL_SENDER_NAME ||
+        /\bCHUANG\b/i.test(config.GMAIL_SENDER_NAME)
+      ) {
+        throw new Error(
+          `GMAIL_SENDER_NAME must equal "${DESIGNATED_OFFICIAL_SENDER_NAME}".`
+        );
+      }
+      if (
+        config.GAS_EXPECTED_SENDER_EMAIL &&
+        config.GAS_EXPECTED_SENDER_EMAIL.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM
+      ) {
+        throw new Error(
+          `GAS_EXPECTED_SENDER_EMAIL must equal ${DESIGNATED_OFFICIAL_EMAIL_FROM}.`
+        );
+      }
+    }
+
     if (config.EMAIL_PROVIDER === 'gas') {
       if (!config.GAS_ENVIRONMENT) {
         throw new Error(
@@ -243,8 +284,10 @@ if (config.NODE_ENV === 'production') {
           'GMAIL_OAUTH_CLIENT_ID, GMAIL_OAUTH_CLIENT_SECRET, GMAIL_OAUTH_REFRESH_TOKEN, and GMAIL_SENDER_EMAIL are required when EMAIL_PROVIDER=gmail_oauth.'
         );
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.GMAIL_SENDER_EMAIL)) {
-        throw new Error('GMAIL_SENDER_EMAIL must be a valid email address.');
+      if (config.GMAIL_SENDER_EMAIL.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+        throw new Error(
+          `GMAIL_SENDER_EMAIL must equal the official designated address (${DESIGNATED_OFFICIAL_EMAIL_FROM}).`
+        );
       }
     }
 

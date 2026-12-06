@@ -1574,5 +1574,6 @@ function sendNotification(envelope, config) {
 
 1. 左側檔案列表**正好 5 檔**：`appsscript.json`、`Main.gs`、`Security.gs`、`Templates.gs`、`Mailer.gs`（不得殘留空白 `Code.gs`）。
 2. 按 `Ctrl + S` 後編輯器無任何語法錯誤。
-3. 前往「專案設定 → 指令碼屬性（Script Properties）」設定全部 7 項必填屬性（含 `CTK_ENV=staging` 與非空 `CTK_TEST_RECIPIENT_ALLOWLIST`），詳見 [`CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md)。
-4. 部署前請先於本機執行 `cd backend; npm run verify:email:predeploy` 完成 10 項部署前自動檢核。
+3. 前往「專案設定 → 指令碼屬性（Script Properties）」設定全部 7 項必填屬性（含 `CTK_ENV=staging`、`CTK_EXPECTED_SENDER_EMAIL=codetoknow.notification@gmail.com`、`CTK_SENDER_NAME=CODE TO KNOW` 與非空 `CTK_TEST_RECIPIENT_ALLOWLIST`），詳見 [`CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_EMAIL_01_FINAL_MANUAL_CHECKLIST.md)。
+4. 完成 Render Staging API 變數設定（含 `EMAIL_FROM=codetoknow.notification@gmail.com`、`GMAIL_SENDER_NAME=CODE TO KNOW`）後，請執行 `npm --prefix backend run verify:email:predeploy -- --probe-gas`（零真實寄信）驗證 10/10 PASS。
+5. 本匯入包 5 支程式碼與本機 `gas/` 目錄之 SHA-256 已於 `2026-12-06` 驗證 **5/5 100% 一致**；遠端 GAS Web App 實際雲端版本仍待人工覆蓋貼入並建立新部署（目前狀態：`UNKNOWN / NEEDS USER ACTION`）。

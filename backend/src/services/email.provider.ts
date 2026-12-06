@@ -94,18 +94,25 @@ export class MockEmailProvider implements EmailProvider {
   }
 }
 
-import { env } from '../config/env.js';
+import {
+  env,
+  DESIGNATED_OFFICIAL_EMAIL_FROM,
+  DESIGNATED_OFFICIAL_SENDER_NAME,
+} from '../config/env.js';
 import { GasEmailProvider } from './gas-email.provider.js';
 import { GmailOAuthEmailProvider } from './gmail-oauth.provider.js';
 
 export interface EmailProviderResolutionEnv {
   NODE_ENV?: string;
   EMAIL_PROVIDER?: string;
+  EMAIL_FROM?: string;
   GAS_ENVIRONMENT?: string;
   GAS_WEBHOOK_URL?: string;
   GAS_HMAC_SECRET?: string;
+  GAS_EXPECTED_SENDER_EMAIL?: string;
   GAS_REQUEST_TIMEOUT_MS?: number;
   STAGING_SUPABASE_PROJECT_REF?: string;
+  EMAIL_TEST_RECIPIENT_ALLOWLIST?: string;
   GMAIL_OAUTH_CLIENT_ID?: string;
   GMAIL_OAUTH_CLIENT_SECRET?: string;
   GMAIL_OAUTH_REFRESH_TOKEN?: string;
@@ -114,6 +121,57 @@ export interface EmailProviderResolutionEnv {
   EMAIL_APP_BASE_URL?: string;
   FRONTEND_URL?: string;
   GMAIL_REQUEST_TIMEOUT_MS?: number;
+}
+
+function isDesignatedSenderAligned(
+  runtimeEnv: EmailProviderResolutionEnv,
+  mode: 'gas' | 'gmail_oauth'
+): boolean {
+  if (runtimeEnv.EMAIL_FROM !== undefined) {
+    const normalizedFrom = runtimeEnv.EMAIL_FROM.trim().toLowerCase();
+    if (!normalizedFrom || normalizedFrom !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+      console.warn(
+        `[EMAIL CONFIG] EMAIL_FROM must match designated sender (${DESIGNATED_OFFICIAL_EMAIL_FROM}); falling back to DisabledEmailProvider (fail-closed).`
+      );
+      return false;
+    }
+  }
+
+  if (runtimeEnv.GMAIL_SENDER_NAME !== undefined) {
+    const normalizedName = runtimeEnv.GMAIL_SENDER_NAME.trim();
+    if (
+      !normalizedName ||
+      normalizedName !== DESIGNATED_OFFICIAL_SENDER_NAME ||
+      /\bCHUANG\b/i.test(normalizedName)
+    ) {
+      console.warn(
+        `[EMAIL CONFIG] GMAIL_SENDER_NAME must equal "${DESIGNATED_OFFICIAL_SENDER_NAME}"; falling back to DisabledEmailProvider (fail-closed).`
+      );
+      return false;
+    }
+  }
+
+  if (mode === 'gas' && runtimeEnv.GAS_EXPECTED_SENDER_EMAIL !== undefined) {
+    const normalizedGasExpected = runtimeEnv.GAS_EXPECTED_SENDER_EMAIL.trim().toLowerCase();
+    if (!normalizedGasExpected || normalizedGasExpected !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+      console.warn(
+        `[EMAIL CONFIG] GAS_EXPECTED_SENDER_EMAIL must match designated sender (${DESIGNATED_OFFICIAL_EMAIL_FROM}); falling back to DisabledEmailProvider (fail-closed).`
+      );
+      return false;
+    }
+  }
+
+  if (mode === 'gmail_oauth') {
+    const normalizedGmailSender = (runtimeEnv.GMAIL_SENDER_EMAIL || '').trim().toLowerCase();
+    if (!normalizedGmailSender || normalizedGmailSender !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+      console.warn(
+        `[EMAIL CONFIG] GMAIL_SENDER_EMAIL must match designated sender (${DESIGNATED_OFFICIAL_EMAIL_FROM}); falling back to DisabledEmailProvider (fail-closed).`
+      );
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export function resolveConfiguredEmailProvider(
@@ -133,6 +191,19 @@ export function resolveConfiguredEmailProvider(
     if (runtimeEnv.STAGING_SUPABASE_PROJECT_REF && explicitGasEnv !== 'staging') {
       console.warn(
         '[EMAIL CONFIG] Staging database context forbids non-staging GAS_ENVIRONMENT; falling back to DisabledEmailProvider (fail-closed).'
+      );
+      return new DisabledEmailProvider();
+    }
+    if (!isDesignatedSenderAligned(runtimeEnv, 'gas')) {
+      return new DisabledEmailProvider();
+    }
+    if (
+      explicitGasEnv === 'staging' &&
+      runtimeEnv.EMAIL_TEST_RECIPIENT_ALLOWLIST !== undefined &&
+      runtimeEnv.EMAIL_TEST_RECIPIENT_ALLOWLIST.trim() === ''
+    ) {
+      console.warn(
+        '[EMAIL CONFIG] Staging requires non-empty EMAIL_TEST_RECIPIENT_ALLOWLIST; falling back to DisabledEmailProvider (fail-closed).'
       );
       return new DisabledEmailProvider();
     }
@@ -160,8 +231,10 @@ export function resolveConfiguredEmailProvider(
 
   if (mode === 'gmail_oauth') {
     const explicitEnv = (runtimeEnv.GAS_ENVIRONMENT || '').trim().toLowerCase();
+    if (!explicitEnv || !isDesignatedSenderAligned(runtimeEnv, 'gmail_oauth')) {
+      return new DisabledEmailProvider();
+    }
     if (
-      explicitEnv &&
       runtimeEnv.GMAIL_OAUTH_CLIENT_ID &&
       runtimeEnv.GMAIL_OAUTH_CLIENT_SECRET &&
       runtimeEnv.GMAIL_OAUTH_REFRESH_TOKEN &&
@@ -172,7 +245,7 @@ export function resolveConfiguredEmailProvider(
         clientSecret: runtimeEnv.GMAIL_OAUTH_CLIENT_SECRET,
         refreshToken: runtimeEnv.GMAIL_OAUTH_REFRESH_TOKEN,
         senderEmail: runtimeEnv.GMAIL_SENDER_EMAIL,
-        senderName: runtimeEnv.GMAIL_SENDER_NAME || 'CODE TO KNOW',
+        senderName: runtimeEnv.GMAIL_SENDER_NAME || DESIGNATED_OFFICIAL_SENDER_NAME,
         appBaseUrl: runtimeEnv.EMAIL_APP_BASE_URL || runtimeEnv.FRONTEND_URL || '',
         environment: explicitEnv,
         timeoutMs: runtimeEnv.GMAIL_REQUEST_TIMEOUT_MS,

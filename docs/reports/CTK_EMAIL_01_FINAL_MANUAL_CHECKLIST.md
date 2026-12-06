@@ -160,8 +160,9 @@
 |---|:---:|:---:|---|---|
 | `EMAIL_PROVIDER` | **是** | 否 | `gas`（未完成步驟 1–7 前維持 `disabled`） | 切換啟用 `GasEmailProvider`（停用止血請改回 `disabled`） |
 | `GAS_ENVIRONMENT` | **是（Fail-Closed）** | 否 | `staging` | **明確環境標籤，禁止依 `NODE_ENV` 推導**；缺漏時後端直接啟動 Fail-Closed（停用寄信） |
-| `EMAIL_FROM` | 建議明填 | 否 | `codetoknow.notification@gmail.com` | 官方寄件信箱標頭（預設已對齊此信箱） |
-| `GMAIL_SENDER_NAME` | 選填（`gmail_oauth` 路線用） | 否 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（預設已為 `CODE TO KNOW`） |
+| `EMAIL_FROM` | **是（Fail-Closed）** | 否 | `codetoknow.notification@gmail.com` | 指定官方寄件信箱（`env.ts` 與 `email.provider.ts` 啟動 Fail-Closed 檢核，非指定值即自動停用寄信） |
+| `GAS_EXPECTED_SENDER_EMAIL` | 選填（對齊鎖定） | 否 | `codetoknow.notification@gmail.com` | 後端預期 GAS 寄件者檢查變數（若設定則必須等於 `codetoknow.notification@gmail.com`） |
+| `GMAIL_SENDER_NAME` | **是（Fail-Closed）** | 否 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（`env.ts` / `email.provider.ts` 嚴格阻斷非 `CODE TO KNOW` 或 `CHUANG`） |
 | `GAS_WEBHOOK_URL` | **是** | **是（機密）** | 步驟 7 複製之 GAS Web App URL | 後端呼叫 GAS Relay 之 HTTPS 端點 |
 | `GAS_HMAC_SECRET` | **是** | **是（機密）** | 步驟 4 本機產生之 64 字元 hex | 必須與 GAS `CTK_GAS_HMAC_SECRET` 完全一致 |
 | `GAS_REQUEST_TIMEOUT_MS` | 建議明填 | 否 | `12000` | 單次請求 GAS 逾時毫秒數（預設 `12000`） |
@@ -171,10 +172,10 @@
 | `EMAIL_TEST_RECIPIENT_ALLOWLIST` | **Staging 必填（Fail-Closed）** | 建議保密 | 與步驟 4 一致之測試收件信箱（逗號分隔，不可留空） | Staging 空白時後端啟動 Fail-Closed（`STAGING_ALLOWLIST_REQUIRED`）全面阻斷寄信 |
 | `EMAIL_QUEUE_SWEEP_INTERVAL_MS` | 選填 | 否 | `0`（手動觸發）或 `300000`（每 5 分鐘補掃到期佇列） | 控制背景自動補掃重試間隔（單位毫秒） |
 
-> **部署前本機自動檢查（BATCH 05）：** 在正式切換 `EMAIL_PROVIDER=gas` 前，請於專案根目錄執行 `cd backend; npm run verify:email:predeploy`（透過本機安全環境變數，切勿把密鑰貼進聊天室）完成 10 項部署前自動檢核。
+> **部署前本機自動檢查（BATCH 05）：** 在正式切換 `EMAIL_PROVIDER=gas` 前，請於專案根目錄執行 `npm --prefix backend run verify:email:predeploy`（透過本機暫時環境變數，切勿把密鑰貼進聊天室）完成 10 項部署前自動檢核。
 
-- **套用方式：** 確認填入無誤後點擊「**Save, rebuild, and deploy**」，等待 `code-to-know-staging-api` 狀態轉為 `Live`。
-- **前置確認（資料庫 Migration）：** 若 Supabase Staging（`jgtmtlrckujfkcyoheqy`）尚未執行 Migration #4（`20261203120000_add_ctk_email_01_notification_module`）與 RLS 同步，請先依 [`docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md) 執行備份＋Rollout，確認 5 張郵件資料表與 `EmailDeliveryLog` Append-Only 已就緒。
+- **套用方式：** 確認填入無誤後點擊「**Save, rebuild, and deploy**」，等待 `code-to-know-staging-api` 狀態轉為 `Live`（與最新 `origin/develop` SHA 一致）。
+- **前置確認（資料庫 Migration）：** 部署最新 `develop` 至 Staging（`jgtmtlrckujfkcyoheqy`）前，請確認 Staging DB 已執行 **`npx prisma migrate deploy`** 套用全部遷移（包含 Migration #4 郵件模組、Migration #6 `CTK-RESOURCE-01` 與 Migration #7 `CTK-ADMIN-01`），並依 [`scripts/database/supabase_staging_least_privilege_rls.sql`](file:///c:/Users/user/Documents/CODE-TO-KNOW/scripts/database/supabase_staging_least_privilege_rls.sql) 完成最小權限 RLS 與 Append-Only 同步。
 
 ---
 
