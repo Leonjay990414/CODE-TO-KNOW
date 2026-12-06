@@ -48,7 +48,7 @@ function createGasVmHarness(initialQuota: number = 100): GasHarness {
     ['CTK_ALLOWED_ORIGIN', TEST_ORIGIN],
     ['CTK_SENDER_NAME', 'CODE TO KNOW'],
     ['CTK_MANDATORY_RESERVE', '15'],
-    ['CTK_TEST_RECIPIENT_ALLOWLIST', ''],
+    ['CTK_TEST_RECIPIENT_ALLOWLIST', 'student@example.com'],
   ]);
 
   const sandbox: Record<string, unknown> = {
@@ -396,7 +396,7 @@ describe('CTK-EMAIL-01: GAS HMAC Security, Replay Defense, Templates & Quota (VM
     expect(rAllow.errorCode).toBe('RECIPIENT_NOT_IN_TEST_ALLOWLIST');
 
     // Quota reserve: 12 remaining <= 15 reserve -> optional deferred, mandatory still allowed
-    gas.setProperty('CTK_TEST_RECIPIENT_ALLOWLIST', '');
+    gas.setProperty('CTK_TEST_RECIPIENT_ALLOWLIST', 'student@example.com');
     gas.setRemainingQuota(12);
 
     const optReq = signGasRequest({

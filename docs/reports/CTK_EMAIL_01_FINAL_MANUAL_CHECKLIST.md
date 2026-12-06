@@ -85,12 +85,12 @@
 | Property Key | 必填 | 是否為機密 | 來源與設定值 | 用途說明 |
 |---|:---:|:---:|---|---|
 | `CTK_GAS_HMAC_SECRET` | **是** | **是（機密）** | 上方本機指令產生之 64 字元 hex | 與 Render Staging API 的 `GAS_HMAC_SECRET` **必須完全一致** |
-| `CTK_ENV` | **是** | 否 | `staging` | 鎖定環境標記，阻斷跨環境誤送 |
-| `CTK_ALLOWED_ORIGIN` | **是** | 否 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許網域（無結尾斜線） |
+| `CTK_ENV` | **是（Fail-Closed）** | 否 | `staging` | 鎖定環境標記；缺失、空白或非 `staging`/`production` 立即拒絕（`INVALID_CTK_ENV`） |
+| `CTK_ALLOWED_ORIGIN` | **是（Fail-Closed）** | 否 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許網域（無結尾斜線）；`CTK_ENV=staging` 時明確阻擋 Production Origin（`PRODUCTION_ORIGIN_BLOCKED_IN_STAGING`） |
 | `CTK_SENDER_NAME` | **是** | 否 | `CODE TO KNOW` | 收件匣顯示之統一對外寄件人名稱（嚴禁顯示 `CHUANG`） |
-| `CTK_EXPECTED_SENDER_EMAIL` | 建議明填（預設已鎖定） | 否 | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一帳號，誤用他帳號自動拒絕 |
+| `CTK_EXPECTED_SENDER_EMAIL` | **是（固定值）** | 否 | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一帳號，無法驗證或誤用他帳號自動 Fail-Closed 拒絕 |
 | `CTK_MANDATORY_RESERVE` | **是** | 否 | `15` | 當日剩餘額度 ≤ 15 時僅放行必寄驗證／重設／安全／教師審核信 |
-| `CTK_TEST_RECIPIENT_ALLOWLIST` | **Staging 強烈建議** | 建議保密 | 您的測試收件信箱（逗號分隔） | Staging 驗收防誤寄安全閥，僅允許寄給白名單收件人 |
+| `CTK_TEST_RECIPIENT_ALLOWLIST` | **Staging 必填（Fail-Closed）** | 建議保密 | 您的測試收件信箱（逗號分隔，不可留空） | `CTK_ENV=staging` 時**空白即全面拒寄（`STAGING_ALLOWLIST_REQUIRED`）**，僅放行白名單收件人 |
 | `CTK_GAS_HMAC_SECRET_PREVIOUS` | 選填（僅輪替金鑰時使用） | **是（機密）** | 留空 | 未來零停機輪替密鑰時暫放舊密鑰 |
 
 - **驗證方式：** 點擊「儲存指令碼屬性」後重新整理頁面，確認所有必填 Key 已保存，且 `CTK_ALLOWED_ORIGIN` 以 `https://` 開頭、無結尾斜線。
@@ -121,9 +121,10 @@
 - **操作平台：** Google Apps Script 編輯器
 - **具體頁面位置：** 右上角「**部署（Deploy）**」→「**新增部署（New deployment）**」→ 類型齒輪選「**網頁應用程式（Web app）**」
 - **欄位設定：**
-  - **說明：** `CODE TO KNOW 官方網站郵件通知服務`
-  - **執行身分（Execute as）：** `我（codetoknow.notification@gmail.com）`
-  - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；安全性完全由 `Security.gs` 的 `v1` HMAC-SHA256 + ±300s 時間窗 + 15 分鐘防重放 + 帳號鎖定把關）
+  - **說明（Description）：** `CTK-EMAIL-01｜Staging 郵件通知服務`
+  - **環境（Environment）：** `Staging`（對應 Script Property `CTK_ENV=staging`）
+  - **執行身分（Execute as）：** `我（Me，codetoknow.notification@gmail.com）`
+  - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；**絕不把 Anyone 當成安全驗證**，所有 POST 請求仍強制經過 `Security.gs` 的 `v1` HMAC-SHA256 + ±300s 時間窗 + LockService／CacheService 防重放 + 指定帳號鎖定 + Origin 與白名單檢核）
 - **後續更新提醒：** 未來修改 `.gs` 程式時，請用「**部署 → 管理部署 → 編輯 → 版本：新版本**」以沿用同一網址。
 - **驗證方式：** 部署完成視窗顯示狀態為作用中且執行身分為 `codetoknow.notification@gmail.com`。
 
@@ -158,16 +159,19 @@
 | 變數名稱（精確鍵名） | 必填 | 是否為機密 | Staging 設定值／來源 | 用途說明 |
 |---|:---:|:---:|---|---|
 | `EMAIL_PROVIDER` | **是** | 否 | `gas`（未完成步驟 1–7 前維持 `disabled`） | 切換啟用 `GasEmailProvider`（停用止血請改回 `disabled`） |
+| `GAS_ENVIRONMENT` | **是（Fail-Closed）** | 否 | `staging` | **明確環境標籤，禁止依 `NODE_ENV` 推導**；缺漏時後端直接啟動 Fail-Closed（停用寄信） |
 | `EMAIL_FROM` | 建議明填 | 否 | `codetoknow.notification@gmail.com` | 官方寄件信箱標頭（預設已對齊此信箱） |
 | `GMAIL_SENDER_NAME` | 選填（`gmail_oauth` 路線用） | 否 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（預設已為 `CODE TO KNOW`） |
 | `GAS_WEBHOOK_URL` | **是** | **是（機密）** | 步驟 7 複製之 GAS Web App URL | 後端呼叫 GAS Relay 之 HTTPS 端點 |
 | `GAS_HMAC_SECRET` | **是** | **是（機密）** | 步驟 4 本機產生之 64 字元 hex | 必須與 GAS `CTK_GAS_HMAC_SECRET` 完全一致 |
 | `GAS_REQUEST_TIMEOUT_MS` | 建議明填 | 否 | `12000` | 單次請求 GAS 逾時毫秒數（預設 `12000`） |
-| `EMAIL_APP_BASE_URL` | **是** | 否 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結所指向之 Staging 前端 Origin |
+| `EMAIL_APP_BASE_URL` | **是** | 否 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結所指向之 Staging 前端 Origin（Staging 明確阻擋 Production Origin） |
 | `EMAIL_DAILY_SOFT_LIMIT` | 建議明填 | 否 | `85` | 後端每日警戒上限（預設 `85`） |
 | `EMAIL_MANDATORY_RESERVE` | 建議明填 | 否 | `15` | 必寄安全／驗證郵件保留額度（預設 `15`） |
-| `EMAIL_TEST_RECIPIENT_ALLOWLIST` | **Staging 強烈建議** | 建議保密 | 與步驟 4 一致之測試收件信箱（逗號分隔） | 後端防誤寄安全閥，非白名單信箱直接 `SUPPRESSED` |
+| `EMAIL_TEST_RECIPIENT_ALLOWLIST` | **Staging 必填（Fail-Closed）** | 建議保密 | 與步驟 4 一致之測試收件信箱（逗號分隔，不可留空） | Staging 空白時後端啟動 Fail-Closed（`STAGING_ALLOWLIST_REQUIRED`）全面阻斷寄信 |
 | `EMAIL_QUEUE_SWEEP_INTERVAL_MS` | 選填 | 否 | `0`（手動觸發）或 `300000`（每 5 分鐘補掃到期佇列） | 控制背景自動補掃重試間隔（單位毫秒） |
+
+> **部署前本機自動檢查（BATCH 05）：** 在正式切換 `EMAIL_PROVIDER=gas` 前，請於專案根目錄執行 `cd backend; npm run verify:email:predeploy`（透過本機安全環境變數，切勿把密鑰貼進聊天室）完成 10 項部署前自動檢核。
 
 - **套用方式：** 確認填入無誤後點擊「**Save, rebuild, and deploy**」，等待 `code-to-know-staging-api` 狀態轉為 `Live`。
 - **前置確認（資料庫 Migration）：** 若 Supabase Staging（`jgtmtlrckujfkcyoheqy`）尚未執行 Migration #4（`20261203120000_add_ctk_email_01_notification_module`）與 RLS 同步，請先依 [`docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md`](file:///c:/Users/user/Documents/CODE-TO-KNOW/docs/reports/CTK_STAGING_FINAL_RUNBOOK_2026-12-04.md) 執行備份＋Rollout，確認 5 張郵件資料表與 `EmailDeliveryLog` Append-Only 已就緒。

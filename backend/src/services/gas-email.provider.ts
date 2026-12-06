@@ -9,10 +9,57 @@ import {
 } from './gas-signing.js';
 import type { EmailNotificationCategory } from '@prisma/client';
 
+export const ALLOWED_GAS_ENVIRONMENTS = ['staging', 'production', 'development', 'test'] as const;
+export type GasEnvironmentName = (typeof ALLOWED_GAS_ENVIRONMENTS)[number];
+
+const SIGNATURE_REJECTED_ERROR_CODES = new Set([
+  'EMPTY_BODY',
+  'INVALID_JSON',
+  'INVALID_ENVELOPE',
+  'INVALID_VERSION',
+  'ENVIRONMENT_MISMATCH',
+  'INVALID_TIMESTAMP',
+  'TIMESTAMP_OUT_OF_WINDOW',
+  'MISSING_REPLAY_FIELDS',
+  'INVALID_SIGNATURE',
+]);
+
+const PERMANENT_NON_RETRYABLE_ERROR_CODES = new Set([
+  ...SIGNATURE_REJECTED_ERROR_CODES,
+  'METHOD_NOT_ALLOWED',
+  'PAYLOAD_TOO_LARGE',
+  'INVALID_PAYLOAD',
+  'INVALID_CTK_ENV',
+  'GAS_SECRET_NOT_CONFIGURED',
+  'SENDER_ACCOUNT_MISMATCH',
+  'SENDER_ACCOUNT_UNVERIFIABLE',
+  'UNSUPPORTED_ACTION',
+  'INVALID_TEMPLATE',
+  'INVALID_RECIPIENT',
+  'STAGING_ALLOWLIST_REQUIRED',
+  'RECIPIENT_NOT_IN_TEST_ALLOWLIST',
+  'INVALID_ALLOWED_ORIGIN',
+  'PRODUCTION_ORIGIN_BLOCKED_IN_STAGING',
+  'INVALID_ACTION_PATH',
+  'REPLAY_DETECTED',
+]);
+
+const QUOTA_RETRYABLE_ERROR_CODES = new Set(['QUOTA_EXCEEDED', 'QUOTA_RESERVED_DEFERRED']);
+
+const TRANSIENT_RETRYABLE_ERROR_CODES = new Set([
+  'REPLAY_LOCK_UNAVAILABLE',
+  'REPLAY_LOCK_ERROR',
+  'REPLAY_LOCK_TIMEOUT',
+  'REPLAY_CACHE_UNAVAILABLE',
+  'REPLAY_CACHE_ERROR',
+  'REPLAY_CACHE_WRITE_FAILED',
+  'MAILAPP_TRANSIENT_ERROR',
+]);
+
 export interface GasProviderConfig {
   webhookUrl: string;
   hmacSecret: string;
-  environment?: string;
+  environment: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
@@ -77,12 +124,25 @@ export class GasEmailProvider implements EmailProvider {
     if (!config.hmacSecret || config.hmacSecret.length < 32) {
       throw new Error('[GAS_CONFIG_ERROR] GAS_HMAC_SECRET must be at least 32 characters.');
     }
+    const normalizedEnv = (config.environment || '').trim().toLowerCase();
+    if (
+      !normalizedEnv ||
+      !(ALLOWED_GAS_ENVIRONMENTS as readonly string[]).includes(normalizedEnv)
+    ) {
+      throw new Error(
+        `[GAS_CONFIG_ERROR] GAS_ENVIRONMENT is required and must be one of: ${ALLOWED_GAS_ENVIRONMENTS.join(', ')}.`
+      );
+    }
 
     this.webhookUrl = config.webhookUrl.trim();
     this.hmacSecret = config.hmacSecret;
-    this.environment = config.environment || 'staging';
+    this.environment = normalizedEnv;
     this.timeoutMs = config.timeoutMs ?? 12_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public getEnvironment(): string {
+    return this.environment;
   }
 
   /**
@@ -283,15 +343,25 @@ export class GasEmailProvider implements EmailProvider {
       }
 
       const errorCode = typeof data.errorCode === 'string' ? data.errorCode : 'GAS_ERROR';
-      const retryable =
-        typeof data.retryable === 'boolean'
-          ? data.retryable
-          : res.status >= 500 || errorCode === 'QUOTA_RESERVED_DEFERRED' || errorCode === 'QUOTA_EXCEEDED';
+
+      let retryable: boolean;
+      if (PERMANENT_NON_RETRYABLE_ERROR_CODES.has(errorCode)) {
+        retryable = false;
+      } else if (
+        QUOTA_RETRYABLE_ERROR_CODES.has(errorCode) ||
+        TRANSIENT_RETRYABLE_ERROR_CODES.has(errorCode)
+      ) {
+        retryable = true;
+      } else if (typeof data.retryable === 'boolean') {
+        retryable = data.retryable;
+      } else {
+        retryable = res.status >= 500 || res.status === 429;
+      }
 
       let status: GasDispatchResponse['status'] = 'FAILED';
-      if (errorCode === 'INVALID_SIGNATURE' || errorCode === 'TIMESTAMP_OUT_OF_WINDOW' || errorCode === 'ENVIRONMENT_MISMATCH') {
+      if (SIGNATURE_REJECTED_ERROR_CODES.has(errorCode)) {
         status = 'REJECTED_SIGNATURE';
-      } else if (errorCode === 'QUOTA_EXCEEDED' || errorCode === 'QUOTA_RESERVED_DEFERRED') {
+      } else if (QUOTA_RETRYABLE_ERROR_CODES.has(errorCode)) {
         status = 'QUOTA_EXCEEDED';
       } else if (retryable) {
         status = 'RETRY_SCHEDULED';

@@ -153,10 +153,16 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
     const provider = new GasEmailProvider({
       webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
       hmacSecret: TEST_SECRET,
+      environment: 'staging',
       fetchImpl: fetchMock as any,
     });
 
-    const svc = new PersistentEmailService({ prisma: store.mockPrisma, provider });
+    const svc = new PersistentEmailService({
+      prisma: store.mockPrisma,
+      provider,
+      emailEnvironment: 'staging',
+      testRecipientAllowlist: 'student@example.com',
+    });
 
     const r1 = await svc.enqueueAndDispatch({
       userId: 'user-1',
@@ -205,9 +211,15 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
     const provider = new GasEmailProvider({
       webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
       hmacSecret: TEST_SECRET,
+      environment: 'staging',
       fetchImpl: fetchMock as any,
     });
-    const svc = new PersistentEmailService({ prisma: store.mockPrisma, provider });
+    const svc = new PersistentEmailService({
+      prisma: store.mockPrisma,
+      provider,
+      emailEnvironment: 'staging',
+      testRecipientAllowlist: 'muted@example.com',
+    });
 
     await svc.updateUserPreferences('user-muted', { isGloballyMuted: true });
 
@@ -245,8 +257,11 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
       provider: new GasEmailProvider({
         webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
         hmacSecret: TEST_SECRET,
+        environment: 'staging',
         fetchImpl: fetch503 as any,
       }),
+      emailEnvironment: 'staging',
+      testRecipientAllowlist: 'student@example.com',
     });
 
     const retryRes = await svc503.enqueueAndDispatch({
@@ -272,8 +287,11 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
       provider: new GasEmailProvider({
         webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
         hmacSecret: TEST_SECRET,
+        environment: 'staging',
         fetchImpl: fetchSigErr as any,
       }),
+      emailEnvironment: 'staging',
+      testRecipientAllowlist: 'student@example.com',
     });
 
     const sigRes = await svcSig.enqueueAndDispatch({
@@ -301,8 +319,11 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
       provider: new GasEmailProvider({
         webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
         hmacSecret: TEST_SECRET,
+        environment: 'staging',
         fetchImpl: fetchMock as any,
       }),
+      emailEnvironment: 'staging',
+      testRecipientAllowlist: 'student@example.com',
       mandatoryReserve: 15,
     });
 
@@ -331,8 +352,10 @@ describe('CTK-EMAIL-01: Persistent Email Queue, Preferences, Quota Reserve & Gas
         provider: new GasEmailProvider({
           webhookUrl: 'https://script.google.com/macros/s/fake-deployment/exec',
           hmacSecret: TEST_SECRET,
+          environment: 'staging',
           fetchImpl: fetchMock as any,
         }),
+        emailEnvironment: 'staging',
       });
 
       const blockedRes = await svc.enqueueAndDispatch({

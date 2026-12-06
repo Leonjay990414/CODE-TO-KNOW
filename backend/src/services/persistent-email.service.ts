@@ -93,6 +93,17 @@ export function computeNextRetryDate(attemptNumber: number, baseMs: number = Dat
   return new Date(baseMs + RETRY_BACKOFF_MINUTES[idx] * 60 * 1000);
 }
 
+/**
+ * Generates an attempt-scoped delivery jobId for external GAS/Gmail dispatch so that:
+ * - Replaying the exact same HTTP request (same attemptJobId + nonce) is ALWAYS blocked by Replay Protection.
+ * - Legitimate backend backoff retries (attemptNumber 2, 3, ...) use a distinct attemptJobId and fresh nonce.
+ */
+export function buildAttemptJobId(baseJobId: string, attemptNumber: number): string {
+  const safeBase = String(baseJobId || '').trim().slice(0, 110);
+  const safeAttempt = Math.max(1, Math.floor(attemptNumber));
+  return `${safeBase}:a${safeAttempt}`;
+}
+
 function isMissingEmailTableError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const code = (err as { code?: string }).code;
@@ -118,6 +129,7 @@ export interface EnqueueNotificationInput {
 export interface EnqueueNotificationResult {
   notificationId: string;
   jobId?: string;
+  attemptJobId?: string;
   idempotentHit: boolean;
   status: EmailNotificationStatus;
   attemptStatus?: EmailDeliveryAttemptStatus;
@@ -140,17 +152,50 @@ export class PersistentEmailService {
   private provider: EmailProvider;
   private dailySoftLimit: number;
   private mandatoryReserve: number;
+  private emailEnvironmentOverride?: string;
+  private testRecipientAllowlistOverride?: string;
 
   constructor(deps?: {
     prisma?: typeof defaultPrisma;
     provider?: EmailProvider;
     dailySoftLimit?: number;
     mandatoryReserve?: number;
+    emailEnvironment?: string;
+    testRecipientAllowlist?: string;
   }) {
     this.prismaClient = deps?.prisma ?? defaultPrisma;
     this.provider = deps?.provider ?? defaultEmailProvider;
     this.dailySoftLimit = deps?.dailySoftLimit ?? env.EMAIL_DAILY_SOFT_LIMIT;
     this.mandatoryReserve = deps?.mandatoryReserve ?? env.EMAIL_MANDATORY_RESERVE;
+    this.emailEnvironmentOverride = deps?.emailEnvironment;
+    this.testRecipientAllowlistOverride = deps?.testRecipientAllowlist;
+  }
+
+  private getEffectiveEmailEnvironment(): string | undefined {
+    const explicit = (this.emailEnvironmentOverride ?? env.GAS_ENVIRONMENT ?? '').trim().toLowerCase();
+    if (explicit) return explicit;
+    if (this.provider instanceof GasEmailProvider) {
+      return this.provider.getEnvironment();
+    }
+    return undefined;
+  }
+
+  private isStagingEmailEnvironment(): boolean {
+    return (
+      this.getEffectiveEmailEnvironment() === 'staging' ||
+      Boolean(env.STAGING_SUPABASE_PROJECT_REF)
+    );
+  }
+
+  private getConfiguredTestRecipientAllowlist(): string[] {
+    const raw =
+      this.testRecipientAllowlistOverride !== undefined
+        ? this.testRecipientAllowlistOverride
+        : env.EMAIL_TEST_RECIPIENT_ALLOWLIST || '';
+    return raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => isValidRecipientEmail(s));
   }
 
   public setProvider(provider: EmailProvider): void {
@@ -331,11 +376,48 @@ export class PersistentEmailService {
       };
     }
 
-    // 1.5 Staging / controlled test recipient allowlist guard (defense-in-depth alongside GAS)
-    const configuredAllowlist = (env.EMAIL_TEST_RECIPIENT_ALLOWLIST || '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
+    // 1.5 Staging / controlled test recipient allowlist guard (Fail-Closed in Staging, defense-in-depth alongside GAS)
+    const configuredAllowlist = this.getConfiguredTestRecipientAllowlist();
+    const isStagingEnv = this.isStagingEmailEnvironment();
+
+    if (isStagingEnv && configuredAllowlist.length === 0) {
+      const suppressed = await this.prismaClient.emailNotification.create({
+        data: {
+          userId: input.userId || null,
+          templateId: null,
+          templateCode: input.templateCode,
+          category: templateDef.category,
+          isMandatory: templateDef.isMandatory,
+          recipientEmail,
+          recipientMasked,
+          subject,
+          payloadJson: safePayload as Prisma.InputJsonValue,
+          referenceType: input.referenceType,
+          referenceId: input.referenceId,
+          dedupeKey: input.dedupeKey,
+          status: 'SUPPRESSED',
+          suppressedReason: 'STAGING_ALLOWLIST_REQUIRED',
+        },
+      });
+
+      await this.appendDeliveryLog({
+        notificationId: suppressed.id,
+        jobId: crypto.randomUUID(),
+        provider: this.getProviderName(),
+        attemptNumber: 1,
+        status: 'SUPPRESSED',
+        errorCode: 'STAGING_ALLOWLIST_REQUIRED',
+        errorMessage: 'Staging EMAIL_TEST_RECIPIENT_ALLOWLIST is empty; delivery blocked (fail-closed).',
+      });
+
+      return {
+        notificationId: suppressed.id,
+        idempotentHit: false,
+        status: 'SUPPRESSED',
+        attemptStatus: 'SUPPRESSED',
+        suppressedReason: 'STAGING_ALLOWLIST_REQUIRED',
+      };
+    }
 
     if (configuredAllowlist.length > 0 && !configuredAllowlist.includes(recipientEmail)) {
       const suppressed = await this.prismaClient.emailNotification.create({
@@ -642,8 +724,9 @@ export class PersistentEmailService {
     }
 
     if (this.provider instanceof GasEmailProvider || this.provider instanceof GmailOAuthEmailProvider) {
+      const attemptJobId = buildAttemptJobId(queueItem.jobId, attemptNumber);
       const response = await this.provider.sendTemplate({
-        jobId: queueItem.jobId,
+        jobId: attemptJobId,
         to: notification.recipientEmail,
         templateCode: notification.templateCode as EmailTemplateCode,
         isMandatory: notification.isMandatory,
@@ -652,7 +735,7 @@ export class PersistentEmailService {
         variables,
       });
 
-      return this.finalizeGasResult(notification, queueItem, attemptNumber, response);
+      return this.finalizeGasResult(notification, queueItem, attemptNumber, attemptJobId, response);
     }
 
     // Mock / Console local providers (zero external HTTP calls)
@@ -668,10 +751,11 @@ export class PersistentEmailService {
       }
 
       if (!accepted) {
-        return this.finalizeGasResult(notification, queueItem, attemptNumber, {
+        const attemptJobId = buildAttemptJobId(queueItem.jobId, attemptNumber);
+        return this.finalizeGasResult(notification, queueItem, attemptNumber, attemptJobId, {
           ok: false,
           status: 'RETRY_SCHEDULED',
-          jobId: queueItem.jobId,
+          jobId: attemptJobId,
           latencyMs: Date.now() - start,
           errorCode: 'MOCK_PROVIDER_REJECTED',
           errorMessage: 'Mock provider returned false.',
@@ -699,10 +783,11 @@ export class PersistentEmailService {
         },
       });
 
+      const attemptJobId = buildAttemptJobId(queueItem.jobId, attemptNumber);
       await this.appendDeliveryLog({
         notificationId: notification.id,
         queueId: queueItem.id,
-        jobId: queueItem.jobId,
+        jobId: attemptJobId,
         provider: providerName,
         attemptNumber,
         status: 'MOCKED',
@@ -713,16 +798,18 @@ export class PersistentEmailService {
       return {
         notificationId: notification.id,
         jobId: queueItem.jobId,
+        attemptJobId,
         idempotentHit: false,
         status: 'SENT_TO_GAS',
         attemptStatus: 'MOCKED',
       };
     } catch (err) {
       const errMsg = err instanceof Error ? err.message.slice(0, 400) : 'Local provider send error';
-      return this.finalizeGasResult(notification, queueItem, attemptNumber, {
+      const attemptJobId = buildAttemptJobId(queueItem.jobId, attemptNumber);
+      return this.finalizeGasResult(notification, queueItem, attemptNumber, attemptJobId, {
         ok: false,
         status: 'RETRY_SCHEDULED',
-        jobId: queueItem.jobId,
+        jobId: attemptJobId,
         latencyMs: Date.now() - start,
         errorCode: 'PROVIDER_ERROR',
         errorMessage: errMsg,
@@ -742,6 +829,7 @@ export class PersistentEmailService {
       maxAttempts: number;
     },
     attemptNumber: number,
+    attemptJobId: string,
     res: GasDispatchResponse
   ): Promise<EnqueueNotificationResult> {
     const providerName = this.getProviderName();
@@ -770,7 +858,7 @@ export class PersistentEmailService {
       await this.appendDeliveryLog({
         notificationId: notification.id,
         queueId: queueItem.id,
-        jobId: queueItem.jobId,
+        jobId: attemptJobId,
         provider: providerName,
         attemptNumber,
         status: 'ACCEPTED_BY_GAS',
@@ -783,6 +871,7 @@ export class PersistentEmailService {
       return {
         notificationId: notification.id,
         jobId: queueItem.jobId,
+        attemptJobId,
         idempotentHit: false,
         status: 'SENT_TO_GAS',
         attemptStatus: 'ACCEPTED_BY_GAS',
@@ -834,7 +923,7 @@ export class PersistentEmailService {
     await this.appendDeliveryLog({
       notificationId: notification.id,
       queueId: queueItem.id,
-      jobId: queueItem.jobId,
+      jobId: attemptJobId,
       provider: providerName,
       attemptNumber,
       status: attemptStatus,
@@ -848,6 +937,7 @@ export class PersistentEmailService {
     return {
       notificationId: notification.id,
       jobId: queueItem.jobId,
+      attemptJobId,
       idempotentHit: false,
       status: nextNotificationStatus,
       attemptStatus,
@@ -1219,7 +1309,14 @@ export class PersistentEmailService {
 
     return {
       provider: this.getProviderName(),
-      gasConfigured: Boolean(env.EMAIL_PROVIDER === 'gas' && env.GAS_WEBHOOK_URL && env.GAS_HMAC_SECRET),
+      gasEnvironment: this.getEffectiveEmailEnvironment() ?? null,
+      stagingAllowlistConfigured: this.getConfiguredTestRecipientAllowlist().length > 0,
+      gasConfigured: Boolean(
+        env.EMAIL_PROVIDER === 'gas' &&
+          env.GAS_ENVIRONMENT &&
+          env.GAS_WEBHOOK_URL &&
+          env.GAS_HMAC_SECRET
+      ),
       gmailOAuthConfigured: Boolean(
         env.EMAIL_PROVIDER === 'gmail_oauth' &&
           env.GMAIL_OAUTH_CLIENT_ID &&
@@ -1375,18 +1472,28 @@ export class PersistentEmailService {
       throw new BadRequestError('測試收件人電子郵件格式不正確', 'INVALID_RECIPIENT_EMAIL');
     }
 
-    const allowlistRaw = env.EMAIL_TEST_RECIPIENT_ALLOWLIST || '';
-    const allowlist = allowlistRaw
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-
-    const allowedSet = new Set<string>([params.adminEmail.trim().toLowerCase(), ...allowlist]);
-    if (!allowedSet.has(normalizedTarget)) {
-      throw new ForbiddenError(
-        '為避免誤寄，測試信僅能寄送至管理員本人信箱或 EMAIL_TEST_RECIPIENT_ALLOWLIST 白名單信箱',
-        'TEST_RECIPIENT_NOT_ALLOWLISTED'
-      );
+    const allowlist = this.getConfiguredTestRecipientAllowlist();
+    if (this.isStagingEmailEnvironment()) {
+      if (allowlist.length === 0) {
+        throw new ForbiddenError(
+          'Staging 環境未設定 EMAIL_TEST_RECIPIENT_ALLOWLIST，系統已啟動 Fail-Closed 保護，禁止寄送測試郵件',
+          'STAGING_ALLOWLIST_REQUIRED'
+        );
+      }
+      if (!allowlist.includes(normalizedTarget)) {
+        throw new ForbiddenError(
+          'Staging 測試信僅能寄送至 EMAIL_TEST_RECIPIENT_ALLOWLIST 白名單信箱',
+          'TEST_RECIPIENT_NOT_ALLOWLISTED'
+        );
+      }
+    } else {
+      const allowedSet = new Set<string>([params.adminEmail.trim().toLowerCase(), ...allowlist]);
+      if (!allowedSet.has(normalizedTarget)) {
+        throw new ForbiddenError(
+          '為避免誤寄，測試信僅能寄送至管理員本人信箱或 EMAIL_TEST_RECIPIENT_ALLOWLIST 白名單信箱',
+          'TEST_RECIPIENT_NOT_ALLOWLISTED'
+        );
+      }
     }
 
     const result = await this.enqueueAndDispatch({

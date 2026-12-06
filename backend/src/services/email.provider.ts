@@ -98,37 +98,84 @@ import { env } from '../config/env.js';
 import { GasEmailProvider } from './gas-email.provider.js';
 import { GmailOAuthEmailProvider } from './gmail-oauth.provider.js';
 
-export function resolveConfiguredEmailProvider(): EmailProvider {
-  const mode = env.EMAIL_PROVIDER;
+export interface EmailProviderResolutionEnv {
+  NODE_ENV?: string;
+  EMAIL_PROVIDER?: string;
+  GAS_ENVIRONMENT?: string;
+  GAS_WEBHOOK_URL?: string;
+  GAS_HMAC_SECRET?: string;
+  GAS_REQUEST_TIMEOUT_MS?: number;
+  STAGING_SUPABASE_PROJECT_REF?: string;
+  GMAIL_OAUTH_CLIENT_ID?: string;
+  GMAIL_OAUTH_CLIENT_SECRET?: string;
+  GMAIL_OAUTH_REFRESH_TOKEN?: string;
+  GMAIL_SENDER_EMAIL?: string;
+  GMAIL_SENDER_NAME?: string;
+  EMAIL_APP_BASE_URL?: string;
+  FRONTEND_URL?: string;
+  GMAIL_REQUEST_TIMEOUT_MS?: number;
+}
+
+export function resolveConfiguredEmailProvider(
+  runtimeEnv: EmailProviderResolutionEnv = env
+): EmailProvider {
+  const mode = runtimeEnv.EMAIL_PROVIDER;
 
   if (mode === 'gas') {
-    if (env.GAS_WEBHOOK_URL && env.GAS_HMAC_SECRET && env.GAS_HMAC_SECRET.length >= 32) {
-      return new GasEmailProvider({
-        webhookUrl: env.GAS_WEBHOOK_URL,
-        hmacSecret: env.GAS_HMAC_SECRET,
-        environment: env.STAGING_SUPABASE_PROJECT_REF ? 'staging' : env.NODE_ENV,
-        timeoutMs: env.GAS_REQUEST_TIMEOUT_MS,
-      });
+    const explicitGasEnv = (runtimeEnv.GAS_ENVIRONMENT || '').trim().toLowerCase();
+    // Fail-Closed: NEVER derive GAS email environment from NODE_ENV or Staging DB ref.
+    if (!explicitGasEnv) {
+      console.warn(
+        '[EMAIL CONFIG] EMAIL_PROVIDER=gas requires explicit GAS_ENVIRONMENT; falling back to DisabledEmailProvider (fail-closed).'
+      );
+      return new DisabledEmailProvider();
+    }
+    if (runtimeEnv.STAGING_SUPABASE_PROJECT_REF && explicitGasEnv !== 'staging') {
+      console.warn(
+        '[EMAIL CONFIG] Staging database context forbids non-staging GAS_ENVIRONMENT; falling back to DisabledEmailProvider (fail-closed).'
+      );
+      return new DisabledEmailProvider();
+    }
+    if (
+      runtimeEnv.GAS_WEBHOOK_URL &&
+      runtimeEnv.GAS_HMAC_SECRET &&
+      runtimeEnv.GAS_HMAC_SECRET.length >= 32
+    ) {
+      try {
+        return new GasEmailProvider({
+          webhookUrl: runtimeEnv.GAS_WEBHOOK_URL,
+          hmacSecret: runtimeEnv.GAS_HMAC_SECRET,
+          environment: explicitGasEnv,
+          timeoutMs: runtimeEnv.GAS_REQUEST_TIMEOUT_MS,
+        });
+      } catch {
+        console.warn(
+          '[EMAIL CONFIG] Invalid GasEmailProvider configuration; falling back to DisabledEmailProvider (fail-closed).'
+        );
+        return new DisabledEmailProvider();
+      }
     }
     return new DisabledEmailProvider();
   }
 
   if (mode === 'gmail_oauth') {
+    const explicitEnv = (runtimeEnv.GAS_ENVIRONMENT || '').trim().toLowerCase();
     if (
-      env.GMAIL_OAUTH_CLIENT_ID &&
-      env.GMAIL_OAUTH_CLIENT_SECRET &&
-      env.GMAIL_OAUTH_REFRESH_TOKEN &&
-      env.GMAIL_SENDER_EMAIL
+      explicitEnv &&
+      runtimeEnv.GMAIL_OAUTH_CLIENT_ID &&
+      runtimeEnv.GMAIL_OAUTH_CLIENT_SECRET &&
+      runtimeEnv.GMAIL_OAUTH_REFRESH_TOKEN &&
+      runtimeEnv.GMAIL_SENDER_EMAIL
     ) {
       return new GmailOAuthEmailProvider({
-        clientId: env.GMAIL_OAUTH_CLIENT_ID,
-        clientSecret: env.GMAIL_OAUTH_CLIENT_SECRET,
-        refreshToken: env.GMAIL_OAUTH_REFRESH_TOKEN,
-        senderEmail: env.GMAIL_SENDER_EMAIL,
-        senderName: env.GMAIL_SENDER_NAME,
-        appBaseUrl: env.EMAIL_APP_BASE_URL || env.FRONTEND_URL,
-        environment: env.STAGING_SUPABASE_PROJECT_REF ? 'staging' : env.NODE_ENV,
-        timeoutMs: env.GMAIL_REQUEST_TIMEOUT_MS,
+        clientId: runtimeEnv.GMAIL_OAUTH_CLIENT_ID,
+        clientSecret: runtimeEnv.GMAIL_OAUTH_CLIENT_SECRET,
+        refreshToken: runtimeEnv.GMAIL_OAUTH_REFRESH_TOKEN,
+        senderEmail: runtimeEnv.GMAIL_SENDER_EMAIL,
+        senderName: runtimeEnv.GMAIL_SENDER_NAME || 'CODE TO KNOW',
+        appBaseUrl: runtimeEnv.EMAIL_APP_BASE_URL || runtimeEnv.FRONTEND_URL || '',
+        environment: explicitEnv,
+        timeoutMs: runtimeEnv.GMAIL_REQUEST_TIMEOUT_MS,
       });
     }
     return new DisabledEmailProvider();
@@ -146,7 +193,7 @@ export function resolveConfiguredEmailProvider(): EmailProvider {
     return new DisabledEmailProvider();
   }
 
-  return env.NODE_ENV === 'production'
+  return runtimeEnv.NODE_ENV === 'production'
     ? new DisabledEmailProvider()
     : new ConsoleEmailProvider();
 }

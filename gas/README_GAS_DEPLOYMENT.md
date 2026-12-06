@@ -43,19 +43,19 @@
 | Property Key | 必填 | 設定值 | 說明 |
 |---|:---:|---|---|
 | `CTK_GAS_HMAC_SECRET` | 是 | 剛產生的 64 字元 hex | 須與 Render Staging API 的 `GAS_HMAC_SECRET` 完全一致 |
-| `CTK_ENV` | 是 | `staging` | 鎖定環境標記 |
-| `CTK_ALLOWED_ORIGIN` | 是 | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許之網域（若 Render 前端網址帶隨機後綴請同步更新） |
+| `CTK_ENV` | 是（Fail-Closed） | `staging` | 缺失或無效直接拒寄（`INVALID_CTK_ENV`） |
+| `CTK_ALLOWED_ORIGIN` | 是（Fail-Closed） | `https://code-to-know-staging-web.onrender.com` | 驗證／重設連結唯一允許網域；Staging 明確阻擋 Production Origin |
 | `CTK_SENDER_NAME` | 是 | `CODE TO KNOW` | 統一對外寄件人顯示名稱（不得顯示 `CHUANG`） |
-| `CTK_EXPECTED_SENDER_EMAIL` | 選填（預設鎖定） | `codetoknow.notification@gmail.com` | 驗證 GAS 執行身分為指定唯一寄件帳號，誤用他帳號自動阻斷 |
+| `CTK_EXPECTED_SENDER_EMAIL` | 是（固定值） | `codetoknow.notification@gmail.com` | Fail-Closed 驗證 GAS 執行身分為指定唯一寄件帳號 |
 | `CTK_MANDATORY_RESERVE` | 是 | `15` | 剩餘額度 `<= 15` 時僅放行必寄交易／安全郵件 |
-| `CTK_TEST_RECIPIENT_ALLOWLIST` | **強烈建議** | `your-test@example.com`（逗號分隔） | Staging 驗收防誤寄安全閥，僅允許寄給您指定的測試信箱 |
+| `CTK_TEST_RECIPIENT_ALLOWLIST` | **Staging 必填（Fail-Closed）** | `your-test@example.com`（逗號分隔） | Staging 留空將全面阻斷寄信（`STAGING_ALLOWLIST_REQUIRED`） |
 
 ### 步驟 4：部署為 Web App 並完成 OAuth 授權
 1. 點選右上角「**部署（Deploy）→ 新增部署（New deployment）**」。
 2. 類型選擇「**網頁應用程式（Web app）**」：
-   - 說明：`CODE TO KNOW 官方網站郵件通知服務`
+   - 說明：`CTK-EMAIL-01｜Staging 郵件通知服務`
    - **執行身分（Execute as）：** `我（Me，codetoknow.notification@gmail.com）`
-   - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；安全性由 `Security.gs` 的 HMAC-SHA256 簽章 + 防重放完全把關）
+   - **誰可以存取（Who has access）：** `所有人（Anyone）`（後端伺服器對伺服器呼叫必需；**絕不把 Anyone 當成安全驗證**，所有請求均強制經由 `Security.gs` 的 HMAC-SHA256 簽章 + 防重放 + 白名單把關）
 3. 點選「**部署**」→「**授予存取權**」→ 完成 Google OAuth 同意畫面授權（`script.send_mail`）。
 4. 複製部署產生的「**網頁應用程式網址**（`https://script.google.com/macros/s/.../exec`）」，直接填入 Render Staging API 的 `GAS_WEBHOOK_URL` Secret 欄位。
 

@@ -63,6 +63,11 @@ const envSchema = z.object({
     z.enum(['disabled', 'console', 'mock', 'gas', 'gmail_oauth']).optional()
   ),
 
+  GAS_ENVIRONMENT: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
+    z.enum(['staging', 'production', 'development', 'test']).optional()
+  ),
+
   GAS_WEBHOOK_URL: optionalTrimmedString,
 
   GAS_HMAC_SECRET: optionalTrimmedString,
@@ -185,6 +190,16 @@ if (config.NODE_ENV === 'production') {
     }
 
     if (config.EMAIL_PROVIDER === 'gas') {
+      if (!config.GAS_ENVIRONMENT) {
+        throw new Error(
+          'GAS_ENVIRONMENT is required when EMAIL_PROVIDER=gas (never inferred from NODE_ENV).'
+        );
+      }
+      if (config.STAGING_SUPABASE_PROJECT_REF && config.GAS_ENVIRONMENT !== 'staging') {
+        throw new Error(
+          'Staging environment must set GAS_ENVIRONMENT=staging when EMAIL_PROVIDER=gas (AUTH-03).'
+        );
+      }
       if (!config.GAS_WEBHOOK_URL) {
         throw new Error('GAS_WEBHOOK_URL is required when EMAIL_PROVIDER=gas.');
       }
@@ -198,6 +213,17 @@ if (config.NODE_ENV === 'production') {
         config.GAS_HMAC_SECRET.includes('dev-insecure')
       ) {
         throw new Error('GAS_HMAC_SECRET must be a secure secret of at least 32 characters when EMAIL_PROVIDER=gas.');
+      }
+      if (config.GAS_ENVIRONMENT === 'staging') {
+        const allowlistEntries = (config.EMAIL_TEST_RECIPIENT_ALLOWLIST || '')
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item));
+        if (allowlistEntries.length === 0) {
+          throw new Error(
+            'EMAIL_TEST_RECIPIENT_ALLOWLIST must contain at least one valid email when GAS_ENVIRONMENT=staging (fail-closed).'
+          );
+        }
       }
     }
 
@@ -217,18 +243,37 @@ if (config.NODE_ENV === 'production') {
       }
     }
 
+    const isStagingContext = Boolean(
+      config.STAGING_SUPABASE_PROJECT_REF || config.GAS_ENVIRONMENT === 'staging'
+    );
+    const blockedProdHosts = new Set([
+      'code-to-know-web.onrender.com',
+      'code-to-know-api.onrender.com',
+      'codetoknow.tw',
+      'www.codetoknow.tw',
+    ]);
+
     if (config.EMAIL_APP_BASE_URL) {
       const appBaseUrl = new URL(config.EMAIL_APP_BASE_URL);
       if (appBaseUrl.protocol !== 'https:') {
         throw new Error('EMAIL_APP_BASE_URL must use HTTPS in production.');
       }
-      if (
-        config.STAGING_SUPABASE_PROJECT_REF &&
-        appBaseUrl.hostname.toLowerCase() === 'code-to-know-web.onrender.com'
-      ) {
+      if (isStagingContext && blockedProdHosts.has(appBaseUrl.hostname.toLowerCase())) {
         throw new Error(
-          'Staging EMAIL_APP_BASE_URL cannot point to the Production Web origin (AUTH-03).'
+          'Staging EMAIL_APP_BASE_URL cannot point to a Production origin (AUTH-03).'
         );
+      }
+    }
+
+    if (isStagingContext) {
+      for (const [label, candidate] of [
+        ['FRONTEND_URL', config.FRONTEND_URL],
+        ['CORS_ORIGIN', config.CORS_ORIGIN],
+      ] as const) {
+        const parsedOrigin = new URL(candidate);
+        if (blockedProdHosts.has(parsedOrigin.hostname.toLowerCase())) {
+          throw new Error(`Staging ${label} cannot point to a Production origin (AUTH-03).`);
+        }
       }
     }
 

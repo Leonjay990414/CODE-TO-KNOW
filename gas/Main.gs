@@ -57,6 +57,7 @@ function doPost(e) {
     // 1. Signed Health Check
     if (payload.action === 'health') {
       var remaining = getSafeRemainingQuota();
+      var originCheck = validateAllowedOrigin(config.allowedOrigin, config.environment);
       return createJsonResponse({
         ok: true,
         status: 'HEALTHY',
@@ -66,6 +67,8 @@ function doPost(e) {
         senderName: config.senderName,
         designatedSenderEmail: config.expectedSenderEmail,
         senderAccountVerified: Boolean(validation.senderAccountVerified),
+        allowedOriginValid: Boolean(originCheck.ok),
+        stagingAllowlistConfigured: config.recipientAllowlist.length > 0,
         remainingDailyQuota: remaining,
         mandatoryReserve: config.mandatoryReserve,
         checkedAt: new Date().toISOString(),

@@ -1,5 +1,4 @@
 import { prisma } from '../../config/database.js';
-import { emailService } from '../../services/email.service.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
@@ -104,7 +103,8 @@ export class AuthService {
       userAgent,
     });
 
-    // Send verification email via persistent CTK-EMAIL-01 pipeline (single dispatch; falls back to legacy EmailService only if email tables are unavailable)
+    // Send verification email strictly via persistent CTK-EMAIL-01 pipeline.
+    // Security invariant: NEVER fall back to legacy EmailService (prevents bypassing Staging allowlist, quota & audit controls).
     const persistentVerifyRes = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
@@ -121,7 +121,9 @@ export class AuthService {
       dedupeKey: `verify:${user.id}:${hashedVerificationToken.slice(0, 16)}`,
     });
     if (!persistentVerifyRes) {
-      await emailService.sendVerificationEmail(user.email, rawVerificationToken, user.displayName);
+      console.warn(
+        '[AUTH] Persistent verification email dispatch unavailable; legacy EmailService fallback is disabled (fail-closed).'
+      );
     }
 
     return {
@@ -427,6 +429,7 @@ export class AuthService {
       );
     });
 
+    // Send resend verification email strictly via persistent CTK-EMAIL-01 pipeline (no legacy fallback bypass).
     const dispatchResult = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
@@ -443,7 +446,9 @@ export class AuthService {
       dedupeKey: `verify_resend:${user.id}:${hashedToken.slice(0, 16)}`,
     });
     if (!dispatchResult) {
-      await emailService.sendVerificationEmail(user.email, rawToken, user.displayName);
+      console.warn(
+        '[AUTH] Persistent resend verification dispatch unavailable; legacy EmailService fallback is disabled (fail-closed).'
+      );
     }
 
     return {
@@ -495,7 +500,8 @@ export class AuthService {
       userAgent,
     });
 
-    // Send reset email via persistent CTK-EMAIL-01 pipeline (single dispatch; falls back to legacy EmailService only if email tables are unavailable)
+    // Send reset email strictly via persistent CTK-EMAIL-01 pipeline.
+    // Security invariant: NEVER fall back to legacy EmailService (prevents bypassing Staging allowlist, quota & audit controls).
     const persistentResetRes = await persistentEmailService.notifySafely({
       userId: user.id,
       recipientEmail: user.email,
@@ -512,7 +518,9 @@ export class AuthService {
       dedupeKey: `pwreset:${user.id}:${hashedToken.slice(0, 16)}`,
     });
     if (!persistentResetRes) {
-      await emailService.sendPasswordResetEmail(user.email, rawToken, user.displayName);
+      console.warn(
+        '[AUTH] Persistent password reset email dispatch unavailable; legacy EmailService fallback is disabled (fail-closed).'
+      );
     }
 
     return {

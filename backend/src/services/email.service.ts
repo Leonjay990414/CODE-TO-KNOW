@@ -12,6 +12,8 @@
  */
 
 import { EmailProvider, emailProvider, DisabledEmailProvider, ConsoleEmailProvider, MockEmailProvider } from './email.provider.js';
+import { GasEmailProvider } from './gas-email.provider.js';
+import { GmailOAuthEmailProvider } from './gmail-oauth.provider.js';
 import {
   renderVerificationEmail,
   renderPasswordResetEmail,
@@ -105,6 +107,18 @@ export class EmailService {
   }
 
   /**
+   * Defense-in-depth: Legacy EmailService MUST NEVER invoke external production/staging
+   * mail providers directly (which would bypass PersistentEmailService's allowlist,
+   * quota reserve, idempotency, and audit log controls).
+   */
+  private isBlockedLegacyExternalProvider(): boolean {
+    return (
+      this.provider instanceof GasEmailProvider ||
+      this.provider instanceof GmailOAuthEmailProvider
+    );
+  }
+
+  /**
    * 驗證電子信箱格式基本有效性
    */
   public isValidEmail(email: string): boolean {
@@ -165,8 +179,8 @@ export class EmailService {
       };
     }
 
-    // 3. 檢查 Provider 是否停用 (DisabledEmailProvider)
-    if (this.provider instanceof DisabledEmailProvider) {
+    // 3. 檢查 Provider 是否停用或受限 (DisabledEmailProvider / 禁止舊版直連外部 Provider)
+    if (this.provider instanceof DisabledEmailProvider || this.isBlockedLegacyExternalProvider()) {
       return {
         success: false,
         status: 'DISABLED',
@@ -174,7 +188,9 @@ export class EmailService {
         category,
         attempts: 0,
         timestamp: Date.now(),
-        error: 'Email delivery is disabled in production without configured provider.',
+        error: this.isBlockedLegacyExternalProvider()
+          ? 'LEGACY_EMAIL_SERVICE_BLOCKED: External email providers must dispatch via PersistentEmailService.'
+          : 'Email delivery is disabled in production without configured provider.',
       };
     }
 
@@ -342,7 +358,7 @@ export class EmailService {
       };
     }
 
-    if (this.provider instanceof DisabledEmailProvider) {
+    if (this.provider instanceof DisabledEmailProvider || this.isBlockedLegacyExternalProvider()) {
       return {
         success: false,
         status: 'DISABLED',
@@ -350,7 +366,9 @@ export class EmailService {
         category,
         attempts: 0,
         timestamp: Date.now(),
-        error: 'Email delivery is disabled in production without configured provider.',
+        error: this.isBlockedLegacyExternalProvider()
+          ? 'LEGACY_EMAIL_SERVICE_BLOCKED: External email providers must dispatch via PersistentEmailService.'
+          : 'Email delivery is disabled in production without configured provider.',
       };
     }
 
@@ -513,7 +531,7 @@ export class EmailService {
       };
     }
 
-    if (this.provider instanceof DisabledEmailProvider) {
+    if (this.provider instanceof DisabledEmailProvider || this.isBlockedLegacyExternalProvider()) {
       return {
         success: false,
         status: 'DISABLED',
@@ -521,7 +539,9 @@ export class EmailService {
         category,
         attempts: 0,
         timestamp: Date.now(),
-        error: 'Email delivery is disabled in production without configured provider.',
+        error: this.isBlockedLegacyExternalProvider()
+          ? 'LEGACY_EMAIL_SERVICE_BLOCKED: External email providers must dispatch via PersistentEmailService.'
+          : 'Email delivery is disabled in production without configured provider.',
       };
     }
 
@@ -621,7 +641,7 @@ export class EmailService {
       };
     }
 
-    if (this.provider instanceof DisabledEmailProvider) {
+    if (this.provider instanceof DisabledEmailProvider || this.isBlockedLegacyExternalProvider()) {
       return {
         success: false,
         status: 'DISABLED',
@@ -629,7 +649,9 @@ export class EmailService {
         category,
         attempts: 0,
         timestamp: Date.now(),
-        error: 'Email service is disabled.',
+        error: this.isBlockedLegacyExternalProvider()
+          ? 'LEGACY_EMAIL_SERVICE_BLOCKED: External email providers must dispatch via PersistentEmailService.'
+          : 'Email service is disabled.',
       };
     }
 

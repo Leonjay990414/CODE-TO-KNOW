@@ -65,21 +65,86 @@ function sanitizeHeader(value) {
 
 /**
  * Joins CTK_ALLOWED_ORIGIN with a strictly relative path (starts with '/' and not '//').
- * Rejects javascript:, data:, http://, https://external.evil, etc.
+ * Rejects javascript:, data:, http://, https://external.evil, backslashes, and control chars.
  */
 function buildSafeActionUrl(allowedOrigin, rawPath) {
   var origin = String(allowedOrigin || '').trim().replace(/\/+$/, '');
-  if (origin.indexOf('https://') !== 0) {
+  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)) {
     return null;
   }
-  if (!rawPath || typeof rawPath !== 'string') {
+  if (rawPath === undefined || rawPath === null || rawPath === '') {
     return origin + '/';
   }
+  if (typeof rawPath !== 'string') {
+    return null;
+  }
   var trimmed = rawPath.trim();
-  if (trimmed.charAt(0) !== '/' || trimmed.indexOf('//') === 0 || /[\r\n\s]/.test(trimmed)) {
+  if (
+    trimmed.length === 0 ||
+    trimmed.charAt(0) !== '/' ||
+    trimmed.indexOf('//') === 0 ||
+    trimmed.indexOf('\\') !== -1 ||
+    /[\r\n\s\x00-\x1f\x7f]/.test(trimmed)
+  ) {
     return null;
   }
   return origin + trimmed;
+}
+
+/**
+ * Pre-validates template actionPath BEFORE Replay Cache writes so malicious or missing
+ * actionPath requests fail closed without consuming jobId/nonce replay slots.
+ */
+function validateTemplateActionPath(templateCode, variables, allowedOrigin) {
+  if (!isAllowedGasTemplateCode(templateCode)) {
+    return {
+      ok: false,
+      status: 'FAILED',
+      errorCode: 'INVALID_TEMPLATE',
+      retryable: false,
+      message: 'Template code is not in allowlist.',
+    };
+  }
+
+  var vars = variables && typeof variables === 'object' ? variables : {};
+  var requiresActionPath = templateCode === 'VERIFY_EMAIL' || templateCode === 'PASSWORD_RESET';
+  var hasActionPath = vars.actionPath !== undefined && vars.actionPath !== null && vars.actionPath !== '';
+
+  if (requiresActionPath) {
+    if (!hasActionPath || typeof vars.actionPath !== 'string') {
+      return {
+        ok: false,
+        status: 'FAILED',
+        errorCode: 'INVALID_ACTION_PATH',
+        retryable: false,
+        message: 'Template requires a valid relative actionPath.',
+      };
+    }
+    if (!buildSafeActionUrl(allowedOrigin, vars.actionPath)) {
+      return {
+        ok: false,
+        status: 'FAILED',
+        errorCode: 'INVALID_ACTION_PATH',
+        retryable: false,
+        message: 'Template actionPath failed origin-lock safety validation.',
+      };
+    }
+    return { ok: true };
+  }
+
+  if (hasActionPath) {
+    if (typeof vars.actionPath !== 'string' || !buildSafeActionUrl(allowedOrigin, vars.actionPath)) {
+      return {
+        ok: false,
+        status: 'FAILED',
+        errorCode: 'INVALID_ACTION_PATH',
+        retryable: false,
+        message: 'Optional template actionPath failed origin-lock safety validation.',
+      };
+    }
+  }
+
+  return { ok: true };
 }
 
 function wrapBrandHtmlLayout(title, bodyHtml, ctaLabel, ctaUrl, footerNote) {
