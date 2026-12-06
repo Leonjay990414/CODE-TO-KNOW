@@ -953,6 +953,11 @@ export class AdminService {
               role: { select: { name: true } },
             },
           },
+          sessions: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { createdAt: true },
+          },
           _count: {
             select: {
               examAttempts: true,
@@ -966,18 +971,19 @@ export class AdminService {
     ]);
 
     return {
-      users: users.map((u) => ({
+      users: users.map((u: any) => ({
         id: u.id,
         email: u.email,
         displayName: u.displayName,
         avatarUrl: u.avatarUrl,
         status: u.status,
         createdAt: u.createdAt.toISOString(),
-        roles: u.roles.map((r) => r.role.name),
+        lastLoginAt: u.sessions?.[0]?.createdAt ? u.sessions[0].createdAt.toISOString() : null,
+        roles: u.roles.map((r: any) => r.role.name),
         activityCounts: {
-          exams: u._count.examAttempts,
-          practicals: u._count.practicalProgresses,
-          enrolledClasses: u._count.classEnrollments,
+          exams: u._count?.examAttempts ?? 0,
+          practicals: u._count?.practicalProgresses ?? 0,
+          enrolledClasses: u._count?.classEnrollments ?? 0,
         },
       })),
       pagination: {
@@ -1051,6 +1057,13 @@ export class AdminService {
     userAgent?: string,
     actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
+    if (adminId === targetUserId && input.action === 'grant') {
+      throw new BadRequestError(
+        '安全防護：管理員禁止對自己進行權限提升或授與新角色',
+        'SELF_PRIVILEGE_ESCALATION_FORBIDDEN'
+      );
+    }
+
     const isAdminTierRole = input.role === 'ADMIN' || input.role === 'PLATFORM_ADMIN';
 
     if (adminId === targetUserId && isAdminTierRole && input.action === 'revoke') {
@@ -1059,10 +1072,30 @@ export class AdminService {
 
     const targetUser = await prisma.user.findUnique({
       where: { id: targetUserId },
+      include: { roles: { select: { role: { select: { name: true } } } } },
     });
 
     if (!targetUser) {
       throw new NotFoundError('找不到指定的使用者帳號');
+    }
+
+    // Strict Separation of Duties: SYSTEM_OPERATOR cannot co-exist with ADMIN / PLATFORM_ADMIN
+    const currentRoleNames = ((targetUser as any).roles || []).map((r: any) => r.role.name);
+    if (input.action === 'grant') {
+      const hasAdmin =
+        currentRoleNames.includes('ADMIN') || currentRoleNames.includes('PLATFORM_ADMIN');
+      if (input.role === 'SYSTEM_OPERATOR' && hasAdmin) {
+        throw new BadRequestError(
+          '職責分離限制 (SoD)：已具備管理員身分的帳號不得同時授予 SYSTEM_OPERATOR',
+          'SOD_ROLE_CONFLICT'
+        );
+      }
+      if (isAdminTierRole && currentRoleNames.includes('SYSTEM_OPERATOR')) {
+        throw new BadRequestError(
+          '職責分離限制 (SoD)：系統維運員帳號不得同時授予 ADMIN 或 PLATFORM_ADMIN',
+          'SOD_ROLE_CONFLICT'
+        );
+      }
     }
 
     // Last Active Admin protection (ADMIN / PLATFORM_ADMIN)
@@ -1105,6 +1138,7 @@ export class AdminService {
     const roleDescriptions: Record<string, string> = {
       PLATFORM_ADMIN: '平台總管理員',
       ADMIN: '平台管理員',
+      SYSTEM_OPERATOR: '系統維運操作員',
       TEACHER: '教師',
       STUDENT: '一般學員',
     };

@@ -20,14 +20,22 @@ import {
   Lock,
   Search,
   School,
-  Gamepad2,
   Eye,
   RotateCcw,
   Trash2,
   ShieldCheck,
-  Mail,
 } from 'lucide-react';
 import { AdminEmailManagementPanel } from '../../components/admin/AdminEmailManagementPanel';
+import { AdminLayout, ADMIN_NAV_ITEMS } from '../../components/admin/AdminLayout';
+import { AdminOverviewPanel } from '../../components/admin/AdminOverviewPanel';
+import { AdminUsersAndStudentsPanel } from '../../components/admin/AdminUsersAndStudentsPanel';
+import { AdminClassesAndLearningPanel } from '../../components/admin/AdminClassesAndLearningPanel';
+import {
+  AdminAiGovernancePanel,
+  AdminSystemAndDatabasePanel,
+  AdminSecurityMonitorPanel,
+  AdminRolesAndSettingsPanel,
+} from '../../components/admin/AdminTelemetrySecurityGovernancePanels';
 import {
   AdminGameSetting,
   getAllGameSettings,
@@ -35,11 +43,9 @@ import {
   resetAllGameSettings,
 } from '../../utils/adminGameConfigManager';
 import { GameTypeKey } from '../../utils/teacherGameTaskManager';
-import { Navbar } from '../../components/Navbar';
-import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { useNavigation } from '../../context/NavigationContext';
+import { useNavigation, AdminSectionKey } from '../../context/NavigationContext';
 import {
   adminApi,
   announcementsApi,
@@ -48,7 +54,6 @@ import {
   AuditLogEntry,
   PaginationMeta,
   SystemHealthData,
-  PlatformOverviewResponse,
   AdminUserItem,
   AdminQuestionItem,
   AdminQuestionSubjectOption,
@@ -56,17 +61,55 @@ import {
 } from '../../services/api';
 
 interface AdminDashboardPageProps {
+  initialSection?: AdminSectionKey;
   onOpenTeacherApply?: () => void;
 }
 
-export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
-  const { goToHome } = useNavigation();
+export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
+  initialSection = 'overview',
+}) => {
+  const { user, logout } = useAuth();
+  const { goToHome, goToAdminDashboard } = useNavigation();
+  const userRoles = user?.roles || [];
+  const isOpsOnly =
+    userRoles.includes('SYSTEM_OPERATOR') &&
+    !userRoles.includes('ADMIN') &&
+    !userRoles.includes('PLATFORM_ADMIN');
 
-  // Active Admin Subsystem Tab
+  const [section, setSection] = useState<AdminSectionKey>(
+    isOpsOnly && initialSection === 'overview' ? 'system' : initialSection
+  );
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSection(isOpsOnly && initialSection === 'overview' ? 'system' : initialSection);
+  }, [initialSection, isOpsOnly]);
+
+  const mapSectionToLegacyTab = (
+    sec: AdminSectionKey
+  ): 'applications' | 'governance' | 'announcements' | 'email' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs' => {
+    if (sec === 'teachers') return 'applications';
+    if (sec === 'questions' || sec === 'standards') return 'standards';
+    if (sec === 'audit-logs') return 'audit';
+    if (sec === 'email') return 'email';
+    if (sec === 'announcements') return 'announcements';
+    if (sec === 'game-configs') return 'game-configs';
+    return 'applications';
+  };
+
+  // Active Admin Subsystem Tab (kept compatible with existing subpanel states)
   const [activeTab, setActiveTab] = useState<
     'applications' | 'governance' | 'announcements' | 'email' | 'classrooms' | 'audit' | 'health' | 'standards' | 'policies' | 'game-configs'
-  >('applications');
+  >(() => mapSectionToLegacyTab(section));
+
+  const handleSelectSection = (nextSec: AdminSectionKey) => {
+    setSection(nextSec);
+    setActiveTab(mapSectionToLegacyTab(nextSec));
+    goToAdminDashboard(nextSec);
+    if (nextSec === 'announcements') {
+      void fetchAnnouncements();
+    }
+  };
 
   // Platform Announcements State (Real PostgreSQL API)
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -187,8 +230,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Platform Overview State (INT-004)
-  const [overviewData, setOverviewData] = useState<PlatformOverviewResponse | null>(null);
-  const [loadingOverview, setLoadingOverview] = useState<boolean>(false);
+  const [, setOverviewData] = useState<unknown>(null);
+  const [, setLoadingOverview] = useState<boolean>(false);
 
   // Platform User Governance State (INT-004)
   const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
@@ -813,243 +856,115 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
     return log.action.includes(auditActionFilter);
   });
 
+  const activeNavMeta = ADMIN_NAV_ITEMS.find((it) => it.key === section);
+  const hasSectionPermission = !activeNavMeta
+    ? false
+    : activeNavMeta.allowedRoles.some((r) => userRoles.includes(r));
+
+  useEffect(() => {
+    setActiveTab(mapSectionToLegacyTab(section));
+  }, [section]);
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
-      <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
-
-      <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
-        {/* Header Breadcrumbs */}
-        <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
-            <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
-              <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
-              <span>/</span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>平台管理員與系統營運後台 (Admin Console)</span>
-            </nav>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <div
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    borderRadius: '50%',
-                    backgroundColor: '#1E293B',
-                    color: '#F8FAFC',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '22px',
-                    fontWeight: 700,
-                  }}
-                  aria-hidden="true"
-                >
-                  <ShieldAlert size={28} />
-                </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                    <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>
-                      平台管理員主控台 (Platform Admin Console)
-                    </h1>
-                    <span className="badge badge-gold">最高管理員角色 (ADMIN)</span>
-                    <span className="badge badge-neutral">安全審核隔離區</span>
-                  </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-                    負責教師人工審核、防篡改系統操作日誌查詢與即時營運健康度檢測（P16 平台管理員與系統營運）
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    fetchHealth();
-                    fetchAuditLogs(auditPagination.page);
-                    fetchApplications(appStatusFilter, appPagination.page);
-                    fetchOverview();
-                  }}
-                  disabled={loadingApps || loadingAudit || loadingHealth || loadingOverview}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                  aria-label="重新整理管理面板資料"
-                >
-                  <RefreshCw size={14} className={loadingApps || loadingAudit || loadingHealth || loadingOverview ? 'animate-spin' : ''} />
-                  <span>整理全站數據</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Global Feedback Banner */}
-        {feedbackMessage && (
-          <div className="container" style={{ marginTop: '16px' }}>
-            <div
-              style={{
-                backgroundColor: 'rgba(21, 128, 61, 0.1)',
-                border: '1px solid #86EFAC',
-                color: '#166534',
-                padding: '12px 16px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              role="alert"
-            >
-              <CheckCircle2 size={16} />
-              <span>{feedbackMessage}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Top Overview Stats Row (Batch 1 Architecture) */}
-        <div className="container" style={{ marginTop: '20px' }}>
-          <div className="stats-row">
-            <StatCard
-              label="待審核教師申請"
-              value={loadingApps ? '...' : String(pendingCount)}
-              unit="件"
-              icon={Clock}
-              iconColor="var(--color-brand-gold)"
-              subText="待人工資格審核 (真實 API)"
-            />
-            <StatCard
-              label="系統安全日誌"
-              value={loadingAudit ? '...' : String(auditPagination.total)}
-              unit="筆"
-              icon={FileText}
-              iconColor="var(--color-brand-deep-slate)"
-              subText="不可竄改稽核事件 (真實 API)"
-            />
-            <StatCard
-              label="資料庫連線探針"
-              value={
-                loadingHealth
-                  ? '檢測中...'
-                  : healthData?.database.status === 'connected'
-                  ? '連線正常'
-                  : '中斷或離線'
-              }
-              icon={Database}
-              iconColor={healthData?.database.status === 'connected' ? '#2E7D32' : '#C62828'}
-              subText={
-                healthData?.database.latencyMs != null
-                  ? `即時延遲 ${healthData.database.latencyMs}ms (SELECT 1)`
-                  : '公開健康檢查探針'
-              }
-            />
-            <StatCard
-              label="全平台會員與班級"
-              value={overviewData ? `${overviewData.users.total} 人 / ${overviewData.classrooms.total} 班` : '統計中...'}
-              icon={Server}
-              iconColor="var(--color-brand-deep-slate)"
-              subText={overviewData ? `題庫 ${overviewData.content.officialQuestionsCount} 題 · 模考 ${overviewData.content.examAttemptsTaken} 次` : '全站帳號與班級大數據 (PostgreSQL 17)'}
-            />
-          </div>
+    <AdminLayout
+      activeSection={section}
+      userRoles={userRoles}
+      userDisplayName={user?.displayName || '管理員'}
+      lastUpdatedAt={lastUpdatedAt || new Date().toISOString()}
+      onSelectSection={handleSelectSection}
+      onExitToFront={() => goToHome()}
+      onLogout={logout}
+    >
+      {/* Global Feedback Banner */}
+      {feedbackMessage && (
+        <div
+          style={{
+            backgroundColor: 'rgba(21, 128, 61, 0.1)',
+            border: '1px solid #86EFAC',
+            color: '#166534',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '16px',
+          }}
+          role="alert"
+        >
+          <CheckCircle2 size={16} />
+          <span>{feedbackMessage}</span>
         </div>
+      )}
 
-        {/* Tab Navigation */}
-        <div className="container" style={{ marginTop: '24px' }}>
-          <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'applications' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('applications')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Users size={14} />
-              <span>教師資格人工審核 (P16-ADM-001)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'governance' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('governance')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <ShieldAlert size={14} />
-              <span>全平台帳號治理 (P16-ADM-007)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'announcements' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => {
-                setActiveTab('announcements');
-                fetchAnnouncements();
-              }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FileText size={14} />
-              <span>平台公告管理 (真實 API)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'email' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('email')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Mail size={14} />
-              <span>郵件通知系統 (CTK-EMAIL-01)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'classrooms' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('classrooms')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <School size={14} />
-              <span>全平台班級治理 (P16-ADM-008)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'audit' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('audit')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FileText size={14} />
-              <span>系統操作安全日誌 (P16-ADM-005)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'health' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('health')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Activity size={14} />
-              <span>系統健康度探針 (P16-ADM-006)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'standards' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('standards')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <CheckCircle2 size={14} />
-              <span>題庫管理與上架規範 (真實 API)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'policies' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('policies')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Lock size={14} />
-              <span>維運事件通報 (P16-ADM-004)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'game-configs' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('game-configs')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Gamepad2 size={14} />
-              <span>遊戲化參數設定 (P14-GAM-015 本機原型)</span>
-            </button>
-          </div>
+      {!hasSectionPermission ? (
+        <div
+          className="card"
+          data-testid="admin-section-forbidden"
+          style={{
+            padding: '32px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #FECACA',
+            textAlign: 'center',
+          }}
+        >
+          <ShieldAlert size={36} color="#DC2626" style={{ margin: '0 auto 10px' }} />
+          <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '6px' }}>
+            權限不足：目前角色無法存取此管理區段
+          </h2>
+          <p style={{ fontSize: '13px', color: '#64748B', marginBottom: '16px' }}>
+            依最小權限與職責分離 (SoD) 原則，系統維運員 (SYSTEM_OPERATOR) 僅可存取系統健康、資料庫與資安監控模組。
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => handleSelectSection('system')}
+          >
+            前往授權監控中心
+          </button>
         </div>
+      ) : (
+        <>
+          {section === 'overview' && (
+            <AdminOverviewPanel
+              onNavigateSection={handleSelectSection}
+              onTimestampChange={setLastUpdatedAt}
+            />
+          )}
+
+          {(section === 'users' || section === 'students') && (
+            <AdminUsersAndStudentsPanel
+              mode={section}
+              currentUserId={user?.id || ''}
+              currentUserRoles={userRoles}
+            />
+          )}
+
+          {(section === 'classes' || section === 'learning') && (
+            <AdminClassesAndLearningPanel mode={section} />
+          )}
+
+          {section === 'ai' && <AdminAiGovernancePanel />}
+
+          {(section === 'system' || section === 'database') && (
+            <AdminSystemAndDatabasePanel focusDb={section === 'database'} />
+          )}
+
+          {section === 'security' && <AdminSecurityMonitorPanel />}
+
+          {(section === 'roles' || section === 'settings') && (
+            <AdminRolesAndSettingsPanel mode={section} userRoles={userRoles} />
+          )}
+
+          {(section === 'teachers' ||
+            section === 'questions' ||
+            section === 'standards' ||
+            section === 'email' ||
+            section === 'audit-logs' ||
+            section === 'announcements' ||
+            section === 'game-configs') && (
+            <div>
 
         {/* Tab 1: Teacher Applications Review */}
         {activeTab === 'applications' && (
@@ -3118,9 +3033,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onOpenTe
             </div>
           </div>
         )}
-      </main>
-
-      <Footer />
-    </div>
+            </div>
+          )}
+        </>
+      )}
+    </AdminLayout>
   );
 };

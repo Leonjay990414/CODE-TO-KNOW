@@ -25,12 +25,33 @@ export type AppPage =
   | 'quiz-rush'
   | 'web-builder';
 
+export type AdminSectionKey =
+  | 'overview'
+  | 'users'
+  | 'teachers'
+  | 'students'
+  | 'classes'
+  | 'questions'
+  | 'learning'
+  | 'ai'
+  | 'email'
+  | 'system'
+  | 'database'
+  | 'security'
+  | 'audit-logs'
+  | 'settings'
+  | 'roles'
+  | 'announcements'
+  | 'game-configs'
+  | 'standards';
+
 export interface RouteState {
   page: AppPage;
   certId?: string;
   taskId?: number;
   taskStep?: number;
   practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
+  adminSection?: AdminSectionKey;
   legalTab?: 'privacy' | 'terms' | 'ethics';
   hash: string;
 }
@@ -51,7 +72,7 @@ interface NavigationContextType {
   goToLearningProgress: () => void;
   goToStudentDashboard: () => void;
   goToTeacherDashboard: () => void;
-  goToAdminDashboard: () => void;
+  goToAdminDashboard: (section?: AdminSectionKey) => void;
   goToSystemOps: () => void;
   goToImportSystem: () => void;
   goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics') => void;
@@ -168,9 +189,33 @@ export function parseHash(rawHash: string): RouteState {
     return { page: 'teacher-dashboard', hash: rawHash };
   }
 
-  // Route: admin center
-  if (hash === 'admin' || hash === 'admin-dashboard') {
-    return { page: 'admin-dashboard', hash: rawHash };
+  // Route: admin center & independent admin subroutes (#admin, #admin/users, #admin/teachers, ...)
+  if (hash === 'admin' || hash === 'admin-dashboard' || hash.startsWith('admin/')) {
+    const slug = hash.startsWith('admin/') ? hash.slice(6).split('?')[0] : 'overview';
+    const validSections: AdminSectionKey[] = [
+      'overview',
+      'users',
+      'teachers',
+      'students',
+      'classes',
+      'questions',
+      'learning',
+      'ai',
+      'email',
+      'system',
+      'database',
+      'security',
+      'audit-logs',
+      'settings',
+      'roles',
+      'announcements',
+      'game-configs',
+      'standards',
+    ];
+    const adminSection: AdminSectionKey = validSections.includes(slug as AdminSectionKey)
+      ? (slug as AdminSectionKey)
+      : 'overview';
+    return { page: 'admin-dashboard', adminSection, hash: rawHash };
   }
 
   // Route: system operations & telemetry (L5 Ops Console)
@@ -221,7 +266,15 @@ export function parseHash(rawHash: string): RouteState {
 }
 
 export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
+  const [route, setRoute] = useState<RouteState>(() => {
+    if (window.location.hash) {
+      return parseHash(window.location.hash);
+    }
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+      return parseHash(`#${window.location.pathname.replace(/^\/+/, '')}`);
+    }
+    return parseHash('');
+  });
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -309,8 +362,12 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     navigate('#teacher');
   };
 
-  const goToAdminDashboard = () => {
-    navigate('#admin');
+  const goToAdminDashboard = (section?: AdminSectionKey) => {
+    if (!section || section === 'overview') {
+      navigate('#admin');
+    } else {
+      navigate(`#admin/${section}`);
+    }
   };
 
   const goToSystemOps = () => {

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ForbiddenError, UnauthorizedError } from '../utils/errors.js';
+import { recordSecurityEventSafely } from '../utils/security-events.js';
 
 /**
  * 角色映射過渡相容擴展 (RBAC Transitional Compatibility)：
@@ -29,6 +30,14 @@ export function requireRoles(allowedRoles: string[]) {
     const hasRole = effectiveUserRoles.some((role) => allowedRoles.includes(role));
 
     if (!hasRole) {
+      void recordSecurityEventSafely({
+        eventType: 'RBAC_FORBIDDEN',
+        severity: 'WARNING',
+        userId: req.user.id,
+        email: req.user.email,
+        req,
+        details: { allowedRoles, actorRoles: req.user.roles },
+      });
       return next(
         new ForbiddenError(
           `權限不足：需要具有 [${allowedRoles.join(', ')}] 權限才能存取此功能`,

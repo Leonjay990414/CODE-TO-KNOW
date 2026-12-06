@@ -1010,7 +1010,11 @@ export const adminApi = {
     });
   },
 
-  listAuditLogs: async (page = 1, limit = 50) => {
+  listAuditLogs: async (
+    page = 1,
+    limit = 50,
+    filters?: { action?: string; search?: string; from?: string; to?: string }
+  ) => {
     if (isDemoMode) {
       return {
         success: true,
@@ -1030,6 +1034,10 @@ export const adminApi = {
       page: String(page),
       limit: String(limit),
     });
+    if (filters?.action) queryParams.set('action', filters.action);
+    if (filters?.search) queryParams.set('search', filters.search);
+    if (filters?.from) queryParams.set('from', filters.from);
+    if (filters?.to) queryParams.set('to', filters.to);
 
     return request<{
       logs: AuditLogEntry[];
@@ -1129,7 +1137,7 @@ export const adminApi = {
 
   updateUserRole: async (
     userId: string,
-    role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN',
+    role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN' | 'SYSTEM_OPERATOR',
     action: 'grant' | 'revoke',
     reason?: string
   ) => {
@@ -1255,7 +1263,370 @@ export const adminApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  // CTK-ADMIN-01 Centralized Governance & Telemetry Endpoints
+  getDashboardMetrics: async (range: 7 | 30 = 7) => {
+    return request<AdminDashboardMetricsResponse>(`/admin/dashboard?range=${range}`, {
+      method: 'GET',
+    });
+  },
+
+  getUserDetail: async (userId: string) => {
+    return request<AdminUserDetailResponse>(`/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'GET',
+    });
+  },
+
+  listStudents: async (params?: { search?: string; page?: number; limit?: number }) => {
+    const qp = new URLSearchParams();
+    if (params?.search) qp.set('search', params.search);
+    if (params?.page) qp.set('page', String(params.page));
+    if (params?.limit) qp.set('limit', String(params.limit));
+    const qs = qp.toString();
+    return request<{ students: AdminStudentItem[]; pagination: PaginationMeta }>(
+      `/admin/students${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  listClassrooms: async (params?: { search?: string; status?: string; page?: number; limit?: number }) => {
+    const qp = new URLSearchParams();
+    if (params?.search) qp.set('search', params.search);
+    if (params?.status) qp.set('status', params.status);
+    if (params?.page) qp.set('page', String(params.page));
+    if (params?.limit) qp.set('limit', String(params.limit));
+    const qs = qp.toString();
+    return request<{ classrooms: AdminClassroomItem[]; pagination: PaginationMeta }>(
+      `/admin/classes${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  getClassroomDetail: async (classId: string) => {
+    return request<AdminClassroomDetailResponse>(`/admin/classes/${encodeURIComponent(classId)}`, {
+      method: 'GET',
+    });
+  },
+
+  getLearningAnalytics: async () => {
+    return request<AdminLearningAnalyticsResponse>('/admin/learning-analytics', {
+      method: 'GET',
+    });
+  },
+
+  getAiServiceGovernance: async () => {
+    return request<AdminAiGovernanceResponse>('/admin/ai-status', {
+      method: 'GET',
+    });
+  },
+
+  getSystemHealthTelemetry: async () => {
+    return request<AdminSystemHealthTelemetryResponse>('/admin/system/health', {
+      method: 'GET',
+    });
+  },
+
+  listSystemAlerts: async (params?: { status?: string; category?: string; page?: number; limit?: number }) => {
+    const qp = new URLSearchParams();
+    if (params?.status) qp.set('status', params.status);
+    if (params?.category) qp.set('category', params.category);
+    if (params?.page) qp.set('page', String(params.page));
+    if (params?.limit) qp.set('limit', String(params.limit));
+    const qs = qp.toString();
+    return request<{ alerts: AdminSystemAlertItem[]; pagination: PaginationMeta }>(
+      `/admin/system/alerts${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  updateSystemAlert: async (
+    alertId: string,
+    payload: { status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'; resolutionNote?: string }
+  ) => {
+    return request<{ alert: AdminSystemAlertItem }>(`/admin/system/alerts/${encodeURIComponent(alertId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listSecurityEvents: async (params?: {
+    eventType?: string;
+    severity?: string;
+    search?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const qp = new URLSearchParams();
+    if (params?.eventType) qp.set('eventType', params.eventType);
+    if (params?.severity) qp.set('severity', params.severity);
+    if (params?.search) qp.set('search', params.search);
+    if (params?.from) qp.set('from', params.from);
+    if (params?.to) qp.set('to', params.to);
+    if (params?.page) qp.set('page', String(params.page));
+    if (params?.limit) qp.set('limit', String(params.limit));
+    const qs = qp.toString();
+    return request<{ events: AdminSecurityEventItem[]; pagination: PaginationMeta }>(
+      `/admin/security-events${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  listRolesMatrix: async () => {
+    return request<{ roles: AdminRoleMatrixItem[] }>('/admin/roles', { method: 'GET' });
+  },
+
+  getSystemSettings: async () => {
+    return request<{ settings: AdminSystemSettingItem[] }>('/admin/settings', { method: 'GET' });
+  },
+
+  updateSystemSetting: async (key: string, valueJson: unknown, description?: string) => {
+    return request<{ setting: AdminSystemSettingItem }>(`/admin/settings/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ valueJson, ...(description !== undefined ? { description } : {}) }),
+    });
+  },
 };
+
+export interface AdminDashboardMetricsResponse {
+  generatedAt: string;
+  rangeDays: 7 | 30;
+  summary: {
+    studentsTotal: number;
+    teachersTotal: number;
+    adminsTotal: number;
+    systemOperatorsTotal: number;
+    pendingTeacherApplications: number;
+    approvedTeacherApplications: number;
+    rejectedTeacherApplications: number;
+    newUsersToday: number;
+    dailyLoginsToday: number;
+    learningActivitiesToday: number;
+    theoryPracticeEventsCount: number;
+    mockExamsCompletedCount: number;
+    practicalPracticesCount: number;
+    apiHealthStatus: 'healthy' | 'degraded';
+    databaseStatus: 'connected' | 'disconnected';
+    databaseLatencyMs: number | null;
+    gasServiceState: 'CONFIGURED_UNPROBED' | 'DEGRADED' | 'NOT_CONFIGURED';
+    pendingSystemAlertsCount: number;
+  };
+  trends: {
+    hasUserGrowthData: boolean;
+    hasLearningTrendData: boolean;
+    hasTeacherTrendData: boolean;
+    hasErrorTrendData: boolean;
+    userGrowth: Array<{ date: string; count: number }>;
+    learningActivity: Array<{ date: string; exams: number; practicals: number }>;
+    teacherApplications: Array<{ date: string; submitted: number; approved: number; rejected: number }>;
+    systemErrors: Array<{ date: string; count: number }>;
+  };
+}
+
+export interface AdminUserDetailResponse {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  emailVerifiedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt?: string | null;
+  roles: string[];
+  teacherProfile?: { schoolName: string; department: string; title?: string | null; isVerified: boolean } | null;
+  teacherApplications: Array<{ id: string; schoolName: string; subject: string; status: string; createdAt: string }>;
+  createdClasses: Array<{ id: string; name: string; status: string; joinCode: string; _count: { enrollments: number } }>;
+  classEnrollments: Array<{ class: { id: string; name: string; status: string; creator: { displayName: string } } }>;
+  sessions: Array<{ id: string; createdAt: string; expiresAt: string; revokedAt?: string | null; ipAddress?: string | null }>;
+  examAttempts: Array<{ id: string; score?: number | null; submittedAt?: string | null; startedAt: string }>;
+  practicalProgresses: Array<{ id: string; taskId: string; status: string; practiceCount: number; completedAt?: string | null }>;
+  _count: { wrongQuestions: number; questionBookmarks: number; studyTimeLogs: number; aiChatSessions: number };
+  recentAuditLogs: Array<{ id: string; action: string; details?: string | null; ipAddress?: string | null; createdAt: string }>;
+}
+
+export interface AdminStudentItem {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  enrolledClassCount: number;
+  wrongQuestionsCount: number;
+  completedExamsCount: number;
+  averageExamScore: number | null;
+  practicalStartedCount: number;
+  practicalCompletedCount: number;
+}
+
+export interface AdminClassroomItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  joinCode: string;
+  status: string;
+  createdAt: string;
+  teacher: { id: string; displayName: string; email: string };
+  certification: { code: string; name: string };
+  studentCount: number;
+  assignmentCount: number;
+}
+
+export interface AdminClassroomDetailResponse {
+  id: string;
+  name: string;
+  description?: string | null;
+  joinCode: string;
+  status: string;
+  teacher: { id: string; displayName: string; email: string };
+  certification: { code: string; name: string };
+  assignments: Array<{ id: string; title: string; type: string; deadline: string; passingScore: number }>;
+  students: Array<{
+    id: string;
+    displayName: string;
+    email: string;
+    status: string;
+    joinedAt: string;
+    examsCompleted: number;
+    averageScore: number | null;
+    practicalCompletedCount: number;
+    wrongQuestionsCount: number;
+  }>;
+  hotspots: Array<{
+    questionId: string;
+    wrongCount: number;
+    question: { id: string; officialNumber?: number | null; questionText: string; subject: { code: string; title: string } } | null;
+  }>;
+}
+
+export interface AdminLearningAnalyticsResponse {
+  generatedAt: string;
+  theory: {
+    subjects: Array<{ code: string; title: string; questionCount: number; practicedEvents: number; averageAccuracy: number | null }>;
+    topWrongHotspots: Array<{
+      questionId: string;
+      wrongCount: number;
+      question: { id: string; officialNumber?: number | null; questionText: string; subject: { code: string; title: string } } | null;
+    }>;
+  };
+  mockExam: {
+    totalAttemptsStarted: number;
+    totalCompleted: number;
+    completionRatePct: number | null;
+    averageScore: number | null;
+    scoreBands: { under60: number; s60to69: number; s70to79: number; s80to89: number; s90to100: number };
+  };
+  practical: {
+    totalStudySeconds: number;
+    studySessionCount: number;
+    groups: Array<{ taskNumber: number; groupLabel: string; startedCount: number; completedCount: number; averageCompletionPct: number | null }>;
+    bottleneckSteps: Array<{
+      stepId: string;
+      incompleteUsersCount: number;
+      step: { id: string; stepNumber: number; title: string; task: { taskNumber: number; title: string } } | null;
+    }>;
+  };
+}
+
+export interface AdminAiGovernanceResponse {
+  generatedAt: string;
+  providerMode: 'OFFLINE_RULES' | 'DISABLED';
+  externalProviderConnected: false;
+  usage: {
+    aiCoachSessions: number;
+    aiCoachMessages: number;
+    weaknessDiagnosesCount: number;
+    tokenUsage: null;
+    estimatedCostUsd: null;
+    averageLatencyMs: null;
+  };
+  transparencyNotice: string;
+}
+
+export interface AdminSystemHealthTelemetryResponse {
+  checkedAt: string;
+  api: {
+    status: 'healthy' | 'degraded';
+    environment: string;
+    uptimeSeconds: number;
+    highSeveritySecurityEvents24h: number;
+  };
+  database: {
+    status: 'connected' | 'disconnected';
+    latencyMs: number | null;
+    totalTablesCount: number;
+    requiredTablesStatus: Array<{ tableName: string; exists: boolean }>;
+    migrationsApplied: Array<{ migration_name: string; finished_at: string | null }>;
+  };
+  render: {
+    source: string;
+    serviceName: string | null;
+    deployedGitSha: string | null;
+    frontendUrl: string;
+    note: string;
+  };
+  storage: {
+    configured: boolean;
+    status: 'AVAILABLE' | 'DEGRADED' | 'NOT_CONFIGURED' | 'BLOCKED_PROD';
+    buckets: Array<{ name: string; exists: boolean | null; public: boolean | null }>;
+    note: string;
+  };
+  gas: {
+    configured: boolean;
+    environment: string | null;
+    status: 'HEALTHY' | 'UNCONFIGURED' | 'ERROR';
+    detail: string;
+  };
+}
+
+export interface AdminSystemAlertItem {
+  id: string;
+  category: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  title: string;
+  message: string;
+  source: string;
+  createdAt: string;
+  acknowledgedAt?: string | null;
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
+  acknowledgedBy?: { displayName: string; email: string } | null;
+  resolvedBy?: { displayName: string; email: string } | null;
+}
+
+export interface AdminSecurityEventItem {
+  id: string;
+  eventType: string;
+  severity: string;
+  userId?: string | null;
+  actorEmailMasked?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  requestPath?: string | null;
+  requestMethod?: string | null;
+  requestId?: string | null;
+  detailsJson?: unknown;
+  createdAt: string;
+}
+
+export interface AdminRoleMatrixItem {
+  role: string;
+  label: string;
+  memberCount: number;
+  permissions: string[];
+  restrictions: string[];
+}
+
+export interface AdminSystemSettingItem {
+  key: string;
+  category: string;
+  valueJson: unknown;
+  description?: string | null;
+  isPublic: boolean;
+  updatedAt?: string | null;
+}
 
 export interface AdminPracticalStepItem {
   id: string;

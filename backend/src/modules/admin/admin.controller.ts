@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { adminService } from './admin.service.js';
+import { adminGovernanceService } from './admin-governance.service.js';
 import { teacherService } from '../teachers/teacher.service.js';
 
 function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
@@ -174,8 +175,18 @@ export class AdminController {
     try {
       const page = parseValidatedPositiveInt(req.query.page, 1);
       const limit = parseValidatedPositiveInt(req.query.limit, 50);
+      const hasFilters = Boolean(req.query.action || req.query.search || req.query.from || req.query.to);
 
-      const result = await adminService.listAuditLogs(page, limit);
+      const result = hasFilters
+        ? await adminGovernanceService.listFilteredAuditLogs({
+            action: typeof req.query.action === 'string' ? req.query.action : undefined,
+            search: typeof req.query.search === 'string' ? req.query.search : undefined,
+            from: typeof req.query.from === 'string' ? req.query.from : undefined,
+            to: typeof req.query.to === 'string' ? req.query.to : undefined,
+            page,
+            limit,
+          })
+        : await adminService.listAuditLogs(page, limit);
 
       return res.status(200).json({
         success: true,
@@ -365,6 +376,173 @@ export class AdminController {
         data: { step },
         message: '術科操作步驟已更新並寫入稽核日誌',
       });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  // CTK-ADMIN-01 Governance, Monitoring, Analytics & Security Controllers
+  async getDashboardMetrics(req: Request, res: Response, next: NextFunction) {
+    try {
+      const rangeDays = (Number(req.query.range) === 30 ? 30 : 7) as 7 | 30;
+      const data = await adminGovernanceService.getDashboardMetrics(rangeDays);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getUserDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getUserDetail(req.params.id as string);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listStudents(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.listStudents({
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        page: parseValidatedPositiveInt(req.query.page, 1),
+        limit: parseValidatedPositiveInt(req.query.limit, 20),
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listClassrooms(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.listClassrooms({
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        page: parseValidatedPositiveInt(req.query.page, 1),
+        limit: parseValidatedPositiveInt(req.query.limit, 20),
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getClassroomDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getClassroomDetail(req.params.id as string);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getLearningAnalytics(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getLearningAnalytics();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getAiServiceGovernance(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getAiServiceGovernance();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getSystemHealth(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getSystemHealthAndTelemetry();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listSystemAlerts(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.listSystemAlerts({
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        category: typeof req.query.category === 'string' ? req.query.category : undefined,
+        page: parseValidatedPositiveInt(req.query.page, 1),
+        limit: parseValidatedPositiveInt(req.query.limit, 20),
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateSystemAlertStatus(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { status, resolutionNote } = req.body as {
+        status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+        resolutionNote?: string;
+      };
+      const alert = await adminGovernanceService.updateSystemAlertStatus(
+        req.params.id as string,
+        req.user!.id,
+        status,
+        resolutionNote,
+        req
+      );
+      return res.status(200).json({ success: true, data: { alert } });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listSecurityEvents(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.listSecurityEvents({
+        eventType: typeof req.query.eventType === 'string' ? req.query.eventType : undefined,
+        severity: typeof req.query.severity === 'string' ? req.query.severity : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        from: typeof req.query.from === 'string' ? req.query.from : undefined,
+        to: typeof req.query.to === 'string' ? req.query.to : undefined,
+        page: parseValidatedPositiveInt(req.query.page, 1),
+        limit: parseValidatedPositiveInt(req.query.limit, 25),
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listRolesMatrix(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.listRolesMatrix();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getSystemSettings(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getSystemSettings();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateSystemSetting(req: Request, res: Response, next: NextFunction) {
+    try {
+      const setting = await adminGovernanceService.updateSystemSetting(
+        req.user!.id,
+        req.user!.roles,
+        req.params.key as string,
+        req.body.valueJson,
+        req.body.description,
+        req
+      );
+      return res.status(200).json({ success: true, data: { setting } });
     } catch (error) {
       return next(error);
     }

@@ -536,19 +536,22 @@ export const AppContent: React.FC = () => {
       case 'admin-dashboard':
         return (
           <ProtectedRoute
-            requiredRoles={['ADMIN']}
-            pageTitle="平台管理員與系統營運後台 (Admin Console)"
+            requiredRoles={['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR']}
+            pageTitle="CODE TO KNOW 獨立中央管理後台 (Admin Console)"
             onOpenTeacherApply={handleOpenTeacherApply}
           >
             <Suspense fallback={<PageLoadingFallback />}>
-              <AdminDashboardPage onOpenTeacherApply={handleOpenTeacherApply} />
+              <AdminDashboardPage
+                initialSection={route.adminSection || 'overview'}
+                onOpenTeacherApply={handleOpenTeacherApply}
+              />
             </Suspense>
           </ProtectedRoute>
         );
       case 'system-ops':
         return (
           <ProtectedRoute
-            requiredRoles={['ADMIN']}
+            requiredRoles={['SYSTEM_OPERATOR', 'ADMIN', 'PLATFORM_ADMIN']}
             pageTitle="系統營運與維運後台 (System Ops Console)"
             onOpenTeacherApply={handleOpenTeacherApply}
           >

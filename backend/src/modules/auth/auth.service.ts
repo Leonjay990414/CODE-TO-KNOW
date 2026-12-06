@@ -1,6 +1,7 @@
 import { prisma } from '../../config/database.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { logAuditEvent } from '../../utils/audit.js';
+import { recordSecurityEventSafely } from '../../utils/security-events.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { generateSecureToken, hashToken } from '../../utils/tokens.js';
 import {
@@ -157,10 +158,27 @@ export class AuthService {
 
     // Safe error message to avoid email enumeration
     if (!user) {
+      void recordSecurityEventSafely({
+        eventType: 'LOGIN_FAILED',
+        severity: 'WARNING',
+        email: normalizedEmail,
+        ipAddress,
+        userAgent,
+        details: { reason: 'Unknown account' },
+      });
       throw new UnauthorizedError('帳號或密碼錯誤');
     }
 
     if (user.deletedAt !== null || user.status === 'SUSPENDED' || user.status === 'DISABLED') {
+      void recordSecurityEventSafely({
+        eventType: 'LOGIN_FAILED',
+        severity: 'HIGH',
+        userId: user.id,
+        email: user.email,
+        ipAddress,
+        userAgent,
+        details: { reason: 'Account suspended or disabled', status: user.status },
+      });
       throw new UnauthorizedError('此帳號已停用或凍結，請聯繫管理員');
     }
 
@@ -172,6 +190,15 @@ export class AuthService {
         details: { reason: 'Invalid password' },
         ipAddress,
         userAgent,
+      });
+      void recordSecurityEventSafely({
+        eventType: 'LOGIN_FAILED',
+        severity: 'WARNING',
+        userId: user.id,
+        email: user.email,
+        ipAddress,
+        userAgent,
+        details: { reason: 'Invalid password' },
       });
       throw new UnauthorizedError('帳號或密碼錯誤');
     }
@@ -191,13 +218,22 @@ export class AuthService {
       },
     });
 
-    // Record audit log
+    // Record audit log & security telemetry
     await logAuditEvent({
       userId: user.id,
       action: 'USER_LOGIN',
       details: { sessionId: session.id },
       ipAddress,
       userAgent,
+    });
+    void recordSecurityEventSafely({
+      eventType: 'LOGIN_SUCCESS',
+      severity: 'INFO',
+      userId: user.id,
+      email: user.email,
+      ipAddress,
+      userAgent,
+      details: { sessionId: session.id },
     });
 
     return {

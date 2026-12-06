@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { generalRateLimiter } from './middleware/rate-limiter.js';
 import { csrfProtection } from './middleware/csrf.js';
+import { resolveRequestId } from './utils/security-events.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { teacherRoutes } from './modules/teachers/teacher.routes.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
@@ -55,7 +56,13 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser(env.SESSION_SECRET));
 
-  // Global rate limiter
+  // Global rate limiter + Request ID attribution
+  app.use((req, res, next) => {
+    const rid = resolveRequestId(req);
+    (req as any).requestId = rid;
+    res.setHeader('x-request-id', rid);
+    next();
+  });
   app.use(generalRateLimiter);
 
   // Public health check with minimal information disclosure

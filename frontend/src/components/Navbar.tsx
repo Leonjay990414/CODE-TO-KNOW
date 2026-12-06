@@ -317,19 +317,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                   </button>
                 )}
 
-                {user.roles.includes('ADMIN') && (
+                {(user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('SYSTEM_OPERATOR')) && (
                   <button
                     type="button"
+                    data-testid="navbar-admin-entry"
                     className="btn btn-outline btn-sm"
-                    onClick={() => navigate('#admin')}
+                    onClick={() => navigate(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin')}
                     style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 10px', height: '30px', borderColor: 'var(--color-brand-gold)' }}
                   >
                     <ShieldAlert size={13} />
-                    <span>管理後台</span>
+                    <span>{user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '維運監控' : '管理後台'}</span>
                   </button>
                 )}
 
-                {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && (
+                {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') && !user.roles.includes('SYSTEM_OPERATOR') && (
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
@@ -539,19 +540,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                     </button>
                   )}
 
-                  {user.roles.includes('ADMIN') && (
+                  {(user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('SYSTEM_OPERATOR')) && (
                     <button
                       type="button"
                       className="btn btn-outline"
-                      onClick={() => { setMobileMenuOpen(false); navigate('#admin'); }}
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        navigate(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin');
+                      }}
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px', borderColor: 'var(--color-brand-gold)' }}
                     >
                       <ShieldAlert size={15} />
-                      <span>進入平台管理後台</span>
+                      <span>進入獨立管理中心</span>
                     </button>
                   )}
 
-                  {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && (
+                  {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') && !user.roles.includes('SYSTEM_OPERATOR') && (
                     <button
                       type="button"
                       className="btn btn-outline btn-mobile-full"

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { generateSecureToken, safeCompare } from '../utils/tokens.js';
 import { ForbiddenError } from '../utils/errors.js';
 import { env } from '../config/env.js';
+import { recordSecurityEventSafely } from '../utils/security-events.js';
 
 export const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
 export const CSRF_HEADER_NAME = 'x-csrf-token';
@@ -48,6 +49,14 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
   const headerToken = (req.headers[CSRF_HEADER_NAME] || req.headers['x-csrf-token']) as string | undefined;
 
   if (!cookieToken || !headerToken || !safeCompare(cookieToken, headerToken)) {
+    void recordSecurityEventSafely({
+      eventType: 'CSRF_FAILED',
+      severity: 'WARNING',
+      userId: req.user?.id || null,
+      email: req.user?.email || null,
+      req,
+      details: { hasCookie: Boolean(cookieToken), hasHeader: Boolean(headerToken) },
+    });
     return next(new ForbiddenError('無效或缺少 CSRF 防護憑證，請重新整理頁面後再試', 'CSRF_VALIDATION_FAILED'));
   }
 

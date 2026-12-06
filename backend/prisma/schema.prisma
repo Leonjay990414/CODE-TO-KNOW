@@ -60,6 +60,12 @@ model User {
   reviewedResourcePairings      ResourceAudioPairing[]        @relation("ResourcePairingReviewer")
   resourceAccessLogs            ResourceAccessLog[]
 
+  // 管理治理與資安監控關聯 (CTK-ADMIN-01 Additive Relations)
+  acknowledgedSystemAlerts      SystemAlert[]                 @relation("SystemAlertAcknowledger")
+  resolvedSystemAlerts          SystemAlert[]                 @relation("SystemAlertResolver")
+  securityEvents                SecurityEvent[]
+  updatedSystemSettings         SystemSetting[]
+
   @@index([email])
   @@index([status])
 }
@@ -1044,4 +1050,84 @@ model ResourceAccessLog {
   @@index([userId, createdAt])
   @@index([assetKey, createdAt])
   @@index([action, createdAt])
+}
+
+// ==========================================
+// 8. CTK-ADMIN-01 管理總覽、資安事件、系統警示與平台設定
+// ==========================================
+
+enum SystemAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum SystemAlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model SystemAlert {
+  id               String              @id @default(uuid())
+  alertKey         String?             @unique
+  category         String              // API | DATABASE | GAS | STORAGE | SECURITY | QUEUE
+  severity         SystemAlertSeverity @default(WARNING)
+  status           SystemAlertStatus   @default(OPEN)
+  title            String
+  message          String
+  source           String
+  detailsJson      Json?
+  acknowledgedById String?
+  acknowledgedAt   DateTime?
+  resolvedById     String?
+  resolvedAt       DateTime?
+  resolutionNote   String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  acknowledgedBy   User?               @relation("SystemAlertAcknowledger", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+  resolvedBy       User?               @relation("SystemAlertResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([category, status])
+  @@index([severity, createdAt])
+}
+
+// Append-Only 資安事件稽核軌跡 (僅允許 INSERT + SELECT，禁止儲存明文密碼/Token/Cookie/Secret)
+model SecurityEvent {
+  id               String   @id @default(uuid())
+  eventType        String   // LOGIN_SUCCESS | LOGIN_FAILED | LOGOUT | CSRF_FAILED | RBAC_FORBIDDEN | RATE_LIMITED | SESSION_ANOMALY | SENSITIVE_ADMIN_ACTION
+  severity         String   @default("INFO") // INFO | WARNING | HIGH | CRITICAL
+  userId           String?
+  actorEmailMasked String?
+  ipAddress        String?
+  userAgent        String?
+  requestPath      String?
+  requestMethod    String?
+  requestId        String?
+  detailsJson      Json?
+  createdAt        DateTime @default(now())
+
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@index([userId, createdAt])
+  @@index([severity, createdAt])
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  category    String   // AI | SECURITY | EMAIL | MAINTENANCE | GENERAL
+  valueJson   Json
+  description String?
+  isPublic    Boolean  @default(false)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
 }

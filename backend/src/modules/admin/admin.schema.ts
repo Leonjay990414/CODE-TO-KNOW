@@ -64,6 +64,10 @@ export const applicationDocumentParamSchema = z.object({
 });
 
 export const listAuditLogsQuerySchema = z.object({
+  action: z.string().trim().max(80).optional(),
+  search: z.string().trim().max(100).optional(),
+  from: z.string().trim().max(40).optional(),
+  to: z.string().trim().max(40).optional(),
   page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
   limit: createPositiveIntQuerySchema(50, MAX_ADMIN_PAGE_LIMIT, 'limit'),
 });
@@ -78,7 +82,7 @@ export const userIdParamSchema = z.object({
 
 export const listUsersQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN']).optional(),
+  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR']).optional(),
   status: z.enum(['ACTIVE', 'PENDING_VERIFICATION', 'SUSPENDED', 'DISABLED']).optional(),
   page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
   limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
@@ -91,8 +95,8 @@ export const updateUserStatusSchema = z.object({
 });
 
 export const updateUserRoleSchema = z.object({
-  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN'], {
-    errorMap: () => ({ message: '角色名稱無效（僅支援 STUDENT、TEACHER、ADMIN、PLATFORM_ADMIN）' }),
+  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], {
+    errorMap: () => ({ message: '角色名稱無效（僅支援 STUDENT、TEACHER、ADMIN、PLATFORM_ADMIN、SYSTEM_OPERATOR）' }),
   }),
   action: z.enum(['grant', 'revoke'], {
     errorMap: () => ({ message: '操作必須為 grant 或 revoke' }),
@@ -188,6 +192,65 @@ export const updateAdminPracticalStepSchema = z.object({
   title: z.string().trim().min(2, '步驟標題至少 2 個字元').max(200).optional(),
   description: z.string().trim().min(2, '步驟說明不得為空').max(5000).optional(),
   pitfallWarning: z.string().trim().max(2000).nullable().optional(),
+});
+
+export const dashboardQuerySchema = z.object({
+  range: z
+    .string()
+    .optional()
+    .transform((v) => (v === '30' || v === '30d' ? 30 : 7)),
+});
+
+export const listStudentsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
+  limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
+});
+
+export const listClassroomsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
+  page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
+  limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
+});
+
+export const classIdParamSchema = z.object({
+  id: z.string().uuid('班級識別碼格式不正確'),
+});
+
+export const listSystemAlertsQuerySchema = z.object({
+  status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']).optional(),
+  category: z.string().trim().max(40).optional(),
+  page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
+  limit: createPositiveIntQuerySchema(20, MAX_ADMIN_PAGE_LIMIT, 'limit'),
+});
+
+export const alertIdParamSchema = z.object({
+  id: z.string().uuid('警示識別碼格式不正確'),
+});
+
+export const updateSystemAlertSchema = z.object({
+  status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']),
+  resolutionNote: z.string().trim().max(500).optional(),
+});
+
+export const listSecurityEventsQuerySchema = z.object({
+  eventType: z.string().trim().max(60).optional(),
+  severity: z.enum(['INFO', 'WARNING', 'HIGH', 'CRITICAL']).optional(),
+  search: z.string().trim().max(100).optional(),
+  from: z.string().trim().max(40).optional(),
+  to: z.string().trim().max(40).optional(),
+  page: createPositiveIntQuerySchema(1, MAX_PAGE, 'page'),
+  limit: createPositiveIntQuerySchema(25, MAX_ADMIN_PAGE_LIMIT, 'limit'),
+});
+
+export const settingKeyParamSchema = z.object({
+  key: z.string().regex(/^[a-z0-9_]{2,60}$/, '設定鍵值格式不正確'),
+});
+
+export const updateSystemSettingSchema = z.object({
+  valueJson: z.unknown(),
+  description: z.string().trim().max(300).optional(),
 });
 
 export type ReviewApplicationInput = z.infer<typeof reviewApplicationSchema>;

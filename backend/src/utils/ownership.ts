@@ -108,6 +108,11 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'ResourceAudioPairing', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'reviewedById (teacher/admin reviewer)', adminOverride: 'TEACHER / ADMIN / PLATFORM_ADMIN review via PATCH /api/resources/pairings/:key', apiStatus: 'IMPLEMENTED', notes: 'Tracks CONFIRMED/PROBABLE/UNMATCHED/MANUAL_REVIEW verification state with AuditLog' },
   { model: 'PracticalEditionChange', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (official vs teaching edition changelog)', adminOverride: 'ADMIN / PLATFORM_ADMIN write; public/auth read transparency logs', apiStatus: 'IMPLEMENTED', notes: 'Documents every difference between original reference answers and corrected teaching edition' },
   { model: 'ResourceAccessLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'userId (append-only resource stream & download audit)', adminOverride: 'ADMIN read-only audit; server inserts on authenticated stream/download/review', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); immutable resource access trail' },
+
+  // 12. CTK-ADMIN-01 Governance, Security Telemetry & System Settings (3 Models)
+  { model: 'SystemAlert', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'acknowledgedById / resolvedById (ops & admin triage)', adminOverride: 'ADMIN / PLATFORM_ADMIN / SYSTEM_OPERATOR acknowledge & resolve with AuditLog', apiStatus: 'IMPLEMENTED', notes: 'Tracks OPEN/ACKNOWLEDGED/RESOLVED API, DB, GAS, Storage & Queue alerts' },
+  { model: 'SecurityEvent', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'userId (append-only security telemetry)', adminOverride: 'ADMIN / PLATFORM_ADMIN / SYSTEM_OPERATOR read-only security monitor', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); records redacted login, CSRF, RBAC & rate-limit events' },
+  { model: 'SystemSetting', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById (platform settings)', adminOverride: 'PLATFORM_ADMIN write; ADMIN read-only sanitized settings (zero secrets)', apiStatus: 'IMPLEMENTED', notes: 'Stores non-secret governance settings (AI mode toggle, retention days, maintenance notice)' },
 ] as const;
 
 const ADMIN_OVERRIDE_ROLES = expandCompatibleRoles(['ADMIN']);
