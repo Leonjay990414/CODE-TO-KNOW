@@ -16,29 +16,30 @@
 | `PLATFORM_ADMIN` | 平台總管理員 | 擁有完整管理後台 15+ 模組權限，含跨帳號角色授權與平台安全參數調整 | 禁止自我提權、禁止撤銷最後一位管理員、不可刪改 Append-Only 日誌 |
 | `SYSTEM_OPERATOR` | 系統維運操作員 | 專責系統健康、PostgreSQL / Storage / GAS 探測、`SystemAlert` 確認排除、`SecurityEvent` 監控與 AI 服務狀態檢查 | **職責分離 (SoD)**：嚴禁存取教師審核資料與證件、學生／班級名單、稽核日誌全表、系統設定與角色變更 |
 
-> **註記**：為確保既有帳號平順過渡並相容既有測試契約，`authorize.ts`（`expandCompatibleRoles`）與 `ProtectedRoute.tsx`（`expandCompatibleFrontendRoles`）將 `ADMIN` 與 `PLATFORM_ADMIN` 視為相容管理階層，但**永遠不會**把 `SYSTEM_OPERATOR` 自動擴展為 `ADMIN`／`PLATFORM_ADMIN`，反之亦然。
+> **註記**：`authorize.ts`（`expandCompatibleRoles`）與 `ProtectedRoute.tsx`（`expandCompatibleFrontendRoles`）採**嚴格單向最小權限繼承**：`PLATFORM_ADMIN` 向下繼承 `ADMIN` 權限，但一般 `ADMIN` **不會**向上取得 `PLATFORM_ADMIN` 專屬權限（角色授權、角色矩陣、平台設定寫入）。且 `SYSTEM_OPERATOR` 與管理職階層永遠嚴格職責分離（SoD）。
 
 ---
 
 ## 2. 端點級權限矩陣（Endpoint-Level RBAC Matrix）
 
-| 後端 API 路由 | HTTP | 未登入 | STUDENT | TEACHER | SYSTEM_OPERATOR | ADMIN / PLATFORM_ADMIN |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `/api/admin/dashboard` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/users`, `/api/admin/users/:id` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/users/:id/status` | `PATCH` | `401` | `403` | `403` | `403` | `200`（不可停權自己） |
-| `/api/admin/users/:id/role` | `PATCH` | `401` | `403` | `403` | `403` | `200`（禁止自我提權與 SoD 衝突） |
-| `/api/admin/teacher-applications*` & `/documents/*/view-url` | `GET/POST` | `401` | `403` | `403` | `403` (SoD) | `200`（`404` 無資源時） |
-| `/api/admin/students`, `/api/admin/classes*`, `/api/admin/learning-analytics` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/questions*`, `/api/admin/practicals*` | `GET/POST/PATCH` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/emails*`, `/api/admin/announcements*`, `/api/admin/game-configs*`, `/api/admin/standards*` | `GET/POST/PATCH` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/audit-logs` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/roles`, `/api/admin/settings*` | `GET/PATCH` | `401` | `403` | `403` | `403` (SoD) | `200` |
-| `/api/admin/ai-status` | `GET` | `401` | `403` | `403` | **`200`** | `200` |
-| `/api/admin/system/health` | `GET` | `401` | `403` | `403` | **`200`** | `200` |
-| `/api/admin/system/alerts`, `/api/admin/system/alerts/:id` | `GET/PATCH` | `401` | `403` | `403` | **`200`** | `200` |
-| `/api/admin/security-events` | `GET` | `401` | `403` | `403` | **`200`** | `200` |
-| `/api/system/overview` (既有維運專用) | `GET` | `401` | `403` | `403` | **`200`** | `403` (SoD) |
+| 後端 API 路由 | HTTP | 未登入 | STUDENT | TEACHER | SYSTEM_OPERATOR | ADMIN | PLATFORM_ADMIN |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `/api/admin/dashboard` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/users`, `/api/admin/users/:id` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/users/:id/status` | `PATCH` | `401` | `403` | `403` | `403` | `200`（不可停權自己） | `200` |
+| `/api/admin/users/:id/role` | `PATCH` | `401` | `403` | `403` | `403` | `403` | `200`（禁止自我提權與 SoD 衝突） |
+| `/api/admin/teacher-applications*` & `/documents/*/view-url` | `GET/POST` | `401` | `403` | `403` | `403` (SoD) | `200`（`404` 無資源時） | `200` |
+| `/api/admin/students`, `/api/admin/classes*`, `/api/admin/learning-analytics` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/questions*`, `/api/admin/practicals*` | `GET/POST/PATCH` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/emails*`, `/api/admin/announcements*`, `/api/admin/game-configs*`, `/api/admin/standards*` | `GET/POST/PATCH` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/audit-logs` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/settings` | `GET` | `401` | `403` | `403` | `403` (SoD) | `200` | `200` |
+| `/api/admin/roles`, `/api/admin/settings/:key` | `GET/PATCH` | `401` | `403` | `403` | `403` (SoD) | `403` | `200` |
+| `/api/admin/ai-status` | `GET` | `401` | `403` | `403` | **`200`** | `200` | `200` |
+| `/api/admin/system/health` | `GET` | `401` | `403` | `403` | **`200`** | `200` | `200` |
+| `/api/admin/system/alerts`, `/api/admin/system/alerts/:id` | `GET/PATCH` | `401` | `403` | `403` | **`200`** | `200` | `200` |
+| `/api/admin/security-events` | `GET` | `401` | `403` | `403` | **`200`** | `200` | `200` |
+| `/api/admin/system/probe-gas`, `/api/admin/security-retention/purge` | `POST` | `401` | `403` | `403` | **`200`** | `200` | `200` |
 
 ---
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Play,
   RotateCcw,
@@ -30,6 +30,8 @@ import {
 } from '../../../utils/staticEvaluationEngine';
 import { PracticalEvaluationModal } from '../../../components/practical';
 import { formatPracticalTaskGroupLabel } from '../../../data/practicalTasksData';
+import { useAuth } from '../../../context/AuthContext';
+import { practicalApi, isDemoMode } from '../../../services/api';
 
 interface PracticalSandboxPageProps {
   initialTaskId?: number;
@@ -42,6 +44,9 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   onBackToHome,
   onBackToDetail,
 }) => {
+  const { user } = useAuth();
+  const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(initialTaskId);
   const [project, setProject] = useState<VirtualProject>(() => getStudentProject(selectedTaskId));
 
@@ -128,14 +133,50 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     }
   };
 
-  // Reset or switch task
+  // Reset or switch task & hydrate saved code from PostgreSQL when authenticated
   useEffect(() => {
     const loaded = getStudentProject(selectedTaskId);
     setProject(loaded);
     setActiveFilePath(loaded.defaultEntryPath);
     setPreviewPath(loaded.defaultEntryPath);
     setRefreshKey((k) => k + 1);
-  }, [selectedTaskId]);
+
+    if (!isAuthenticatedUser) return;
+    let isMounted = true;
+    practicalApi
+      .getSavedCode(selectedTaskId, 'VERSION_A')
+      .then((res) => {
+        if (!isMounted || !res?.success || !res.data) return;
+        const { savedHtmlCode, savedCssCode, savedJsCode } = res.data;
+        if (!savedHtmlCode && !savedCssCode && !savedJsCode) return;
+
+        setProject((prev) => {
+          const nextFiles = { ...prev.files };
+          if (savedHtmlCode && nextFiles['index.html']) {
+            nextFiles['index.html'] = { ...nextFiles['index.html'], content: savedHtmlCode };
+          }
+          const cssKey = Object.keys(nextFiles).find((k) => k.endsWith('.css'));
+          if (savedCssCode && cssKey) {
+            nextFiles[cssKey] = { ...nextFiles[cssKey], content: savedCssCode };
+          }
+          const jsKey = Object.keys(nextFiles).find((k) => k.endsWith('.js'));
+          if (savedJsCode && jsKey) {
+            nextFiles[jsKey] = { ...nextFiles[jsKey], content: savedJsCode };
+          }
+          const hydrated = { ...prev, files: nextFiles };
+          saveStudentProject(hydrated);
+          return hydrated;
+        });
+        setRefreshKey((k) => k + 1);
+      })
+      .catch(() => {
+        // Fallback silently to localStorage project
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedTaskId, isAuthenticatedUser]);
 
   // Handle postMessage navigation from within sandboxed iframe
   useEffect(() => {
@@ -185,6 +226,24 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     const updatedProject = { ...project, files: updatedFiles };
     setProject(updatedProject);
     saveStudentProject(updatedProject);
+
+    if (isAuthenticatedUser) {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(() => {
+        const cssKey = Object.keys(updatedFiles).find((k) => k.endsWith('.css'));
+        const jsKey = Object.keys(updatedFiles).find((k) => k.endsWith('.js'));
+        practicalApi
+          .saveProgress(selectedTaskId, {
+            version: 'VERSION_A',
+            savedHtmlCode: updatedFiles['index.html']?.content,
+            savedCssCode: cssKey ? updatedFiles[cssKey]?.content : undefined,
+            savedJsCode: jsKey ? updatedFiles[jsKey]?.content : undefined,
+          })
+          .catch(() => {
+            // Non-fatal offline/fallback guard
+          });
+      }, 800);
+    }
   };
 
   // Run / refresh preview

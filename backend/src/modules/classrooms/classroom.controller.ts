@@ -212,6 +212,20 @@ export class ClassroomController {
       return next(error);
     }
   }
+
+  async getClassroomHotspots(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = requireActor(req);
+      const classId = req.params.id as string;
+      const result = await classroomService.getClassroomHotspots(actor.id, actor.roles, classId);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const classroomController = new ClassroomController();

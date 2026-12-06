@@ -733,30 +733,55 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
-  const handleUpdateGameConfig = (
+  const handleUpdateGameConfig = async (
     key: GameTypeKey,
     updates: Partial<Omit<AdminGameSetting, 'gameType' | 'gameName' | 'updatedAt'>>
   ) => {
     try {
       const userRole = user?.roles?.[0] || (user as any)?.role || 'ADMIN';
       const updated = updateGameSetting(key, updates, userRole);
-      setGameSettings((prev) => ({ ...prev, [key]: updated }));
-      setGameSettingFeedback(`✓ 已更新【${updated.gameName}】參數設定（本地即時生效）`);
-      setTimeout(() => setGameSettingFeedback(null), 3000);
+      const nextAll = { ...gameSettings, [key]: updated };
+      setGameSettings(nextAll);
+
+      if (userRoles.includes('PLATFORM_ADMIN')) {
+        const res = await adminApi.updateSystemSetting(
+          'game_configs',
+          nextAll,
+          '平台五款教育遊戲全域規則設定'
+        );
+        if (res.success) {
+          setGameSettingFeedback(`✓ 已更新並同步至 PostgreSQL：【${updated.gameName}】`);
+        } else {
+          setGameSettingFeedback(`⚠️ 本機已更新，雲端同步提示：${res.error?.message || '權限不足或連線失敗'}`);
+        }
+      } else {
+        setGameSettingFeedback(`ℹ️ 本機預覽已更新【${updated.gameName}】（全域資料庫寫入僅限 PLATFORM_ADMIN）`);
+      }
+      setTimeout(() => setGameSettingFeedback(null), 3500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '更新失敗';
       alert(msg);
     }
   };
 
-  const handleResetAllGameConfigs = () => {
+  const handleResetAllGameConfigs = async () => {
     if (confirm('確定要將全站 5 款遊戲之管理參數重設為官方預設值嗎？')) {
       try {
         const userRole = user?.roles?.[0] || (user as any)?.role || 'ADMIN';
         resetAllGameSettings(userRole);
-        setGameSettings(getAllGameSettings());
-        setGameSettingFeedback('✓ 已成功將全站遊戲規則參數重設為官方預設值！');
-        setTimeout(() => setGameSettingFeedback(null), 3000);
+        const resetMap = getAllGameSettings();
+        setGameSettings(resetMap);
+        if (userRoles.includes('PLATFORM_ADMIN')) {
+          await adminApi.updateSystemSetting(
+            'game_configs',
+            resetMap,
+            '平台五款教育遊戲全域規則設定（已重設預設）'
+          );
+          setGameSettingFeedback('✓ 已重設為官方預設值並同步寫入 PostgreSQL！');
+        } else {
+          setGameSettingFeedback('ℹ️ 本機已重設為預設值（全域寫入僅限 PLATFORM_ADMIN）');
+        }
+        setTimeout(() => setGameSettingFeedback(null), 3500);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : '重設失敗';
         alert(msg);
@@ -2253,7 +2278,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                     <div>• 官方試題代號：173003A17（全量 605 題）</div>
-                    <div>• 單選 525 題 + 複選 80 題，工作項目 01~04 完整收錄</div>
+                    <div>• 單選 605 題官方學科題庫（工作項目 01~04 完整收錄）＋ 共同科目 519 題</div>
                     <div>• 審核狀態：<span style={{ color: '#15803D', fontWeight: 700 }}>✓ 官方核實完成 (100%)</span></div>
                   </div>
                 </div>

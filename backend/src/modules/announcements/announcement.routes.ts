@@ -13,6 +13,11 @@ import {
 
 const router = Router();
 
+// Public sanitized game configuration read (from PostgreSQL SystemSetting)
+router.get('/game-configs', (req, res, next) =>
+  announcementController.getPublicGameConfigs(req, res, next)
+);
+
 // Public / authenticated listing (non-admins strictly receive PUBLISHED announcements only)
 router.get(
   '/',

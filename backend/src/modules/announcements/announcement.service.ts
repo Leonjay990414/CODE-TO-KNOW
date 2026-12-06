@@ -231,6 +231,33 @@ export class AnnouncementService {
 
     return { id };
   }
+
+  async getPublicGameConfigs() {
+    try {
+      const setting = await (prisma as any).systemSetting.findUnique({
+        where: { key: 'game_configs' },
+        select: {
+          key: true,
+          valueJson: true,
+          updatedAt: true,
+        },
+      });
+      return {
+        key: 'game_configs',
+        configs: setting?.valueJson || null,
+        updatedAt: setting?.updatedAt ? new Date(setting.updatedAt).toISOString() : null,
+      };
+    } catch (err: any) {
+      if (err?.code === 'P2021') {
+        return {
+          key: 'game_configs',
+          configs: null,
+          updatedAt: null,
+        };
+      }
+      throw err;
+    }
+  }
 }
 
 export const announcementService = new AnnouncementService();

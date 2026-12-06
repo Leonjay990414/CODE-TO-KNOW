@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   Send,
@@ -8,11 +8,15 @@ import {
   ShieldCheck,
   Tag,
   Lightbulb,
+  Code2,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { aiApi, isDemoMode } from '../../services/api';
+import { sanitizeAndCheckPrompt } from '../../utils/aiSafetyFilter';
+import { lintExamCode, CodeLintAnalysisResult } from '../../utils/codeLintRuleEngine';
 import {
   classifyTechnology,
   generateFallbackResponse,
@@ -81,8 +85,9 @@ const COACH_SCENARIOS: CoachScenario[] = [
 ];
 
 export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) => {
-  const { openAuth } = useAuth();
+  const { user, openAuth } = useAuth();
   const { goToHome, goToCertifications, goToTheoryPractice } = useNavigation();
+  const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode);
 
   const [selectedScenario, setSelectedScenario] = useState<CoachScenario>(COACH_SCENARIOS[0]);
   const [currentQueryText, setCurrentQueryText] = useState<string>(COACH_SCENARIOS[0].studentQuery);
@@ -91,8 +96,31 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
   );
   const [currentStage, setCurrentStage] = useState<ScaffoldingStage>(1);
   const [customQuery, setCustomQuery] = useState<string>('');
+  const [codeSnippet, setCodeSnippet] = useState<string>('');
+  const [showCodeCheck, setShowCodeCheck] = useState<boolean>(false);
+  const [lintResult, setLintResult] = useState<CodeLintAnalysisResult | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [safetyNotice, setSafetyNotice] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isAuthenticatedUser) {
+      setActiveSessionId(null);
+      return;
+    }
+    let mounted = true;
+    aiApi
+      .listSessions()
+      .then((res) => {
+        if (!mounted || !res?.success || !res.data?.sessions?.length) return;
+        setActiveSessionId(res.data.sessions[0].id);
+      })
+      .catch(() => { });
+    return () => {
+      mounted = false;
+    };
+  }, [isAuthenticatedUser]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: 'user', text: COACH_SCENARIOS[0].studentQuery },
@@ -170,23 +198,74 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
     }
   };
 
-  const handleSendCustomQuery = (e: React.FormEvent) => {
+  const handleSendCustomQuery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customQuery.trim() || isGenerating) return;
 
-    const userText = customQuery.trim();
+    const safetyCheck = sanitizeAndCheckPrompt(customQuery);
+    setSafetyNotice(safetyCheck.pedagogicalDisclaimerZh);
+
+    const userText = safetyCheck.sanitizedPrompt;
+    const snippetToCheck = codeSnippet.trim();
+    if (snippetToCheck) {
+      setLintResult(lintExamCode(snippetToCheck));
+    }
+
     setCustomQuery('');
     setIsCustomMode(true);
     setCurrentQueryText(userText);
     const cat = classifyTechnology(userText);
     setCurrentCategory(cat);
-    setCurrentStage(1);
+    const targetStage: ScaffoldingStage = safetyCheck.enforceSocraticMode ? 1 : 1;
+    setCurrentStage(targetStage);
 
     setMessages((prev) => [...prev, { role: 'user', text: userText }]);
     setIsGenerating(true);
 
+    if (isAuthenticatedUser) {
+      try {
+        let sessionId = activeSessionId;
+        if (!sessionId) {
+          const created = await aiApi.createSession({
+            contextType: snippetToCheck ? 'CODE_DEBUG' : 'PRACTICAL_STEP',
+            title: userText.slice(0, 48),
+          });
+          if (created.success && created.data?.session) {
+            sessionId = created.data.session.id;
+            setActiveSessionId(sessionId);
+          }
+        }
+        if (sessionId) {
+          const sent = await aiApi.sendMessage(sessionId, {
+            prompt: userText,
+            codeSnippet: snippetToCheck || undefined,
+            stage: targetStage,
+          });
+          if (sent.success && sent.data?.assistantMessage) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: 'ai',
+                text: sent.data!.assistantMessage.content,
+                stage: targetStage,
+                source: 'OFFLINE',
+                categoryName: `${cat.nameZh} · PostgreSQL 同步`,
+                guidingQuestion: safetyCheck.enforceSocraticMode
+                  ? '請依上述規則線索先行修正一小段再測試結果。'
+                  : undefined,
+              },
+            ]);
+            setIsGenerating(false);
+            return;
+          }
+        }
+      } catch {
+        // Fallback smoothly to local offline rules if server unavailable
+      }
+    }
+
     setTimeout(() => {
-      const fallback = generateFallbackResponse(userText, 1, {
+      const fallback = generateFallbackResponse(userText, targetStage, {
         isDemoScenario: false,
         hasActiveLlmKey: false,
       });
@@ -196,7 +275,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
         {
           role: 'ai',
           text: fallback.contentZh,
-          stage: 1,
+          stage: targetStage,
           source: fallback.source,
           categoryName: fallback.categoryName,
           guidingQuestion: fallback.guidingQuestionZh,
@@ -550,6 +629,77 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                   <span>AI 會協助你釐清觀念、分析問題與探索解法；理解與判斷仍由你自己完成。</span>
                 </div>
               </div>
+
+              {/* Safety filter & optional HTML/CSS static linter */}
+              {safetyNotice && (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    marginBottom: '10px',
+                    borderRadius: '6px',
+                    backgroundColor: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    fontSize: '12px',
+                    color: '#92400E',
+                  }}
+                >
+                  {safetyNotice}
+                </div>
+              )}
+
+              <div style={{ marginBottom: '10px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setShowCodeCheck((v) => !v)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}
+                >
+                  <Code2 size={14} />
+                  <span>{showCodeCheck ? '收合程式碼規則預檢欄位' : '附加 HTML/CSS 片段進行規則預檢（OFFLINE_RULES）'}</span>
+                </button>
+              </div>
+
+              {showCodeCheck && (
+                <div style={{ marginBottom: '12px' }}>
+                  <textarea
+                    rows={4}
+                    value={codeSnippet}
+                    onChange={(e) => {
+                      setCodeSnippet(e.target.value);
+                      setLintResult(lintExamCode(e.target.value));
+                    }}
+                    placeholder="貼上想檢查的 HTML / CSS 片段（本機離線語法規則檢查，不取代自行除錯）..."
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border-default)',
+                      fontFamily: 'monospace',
+                      fontSize: '12px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  {lintResult && lintResult.ruleViolations.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: '6px',
+                        padding: '8px 12px',
+                        backgroundColor: '#FEF2F2',
+                        border: '1px solid #FECACA',
+                        borderRadius: '6px',
+                        fontSize: '12px',
+                        color: '#991B1B',
+                      }}
+                    >
+                      {lintResult.ruleViolations.map((v) => (
+                        <div key={v.ruleId}>
+                          • [{v.ruleId}] {v.ruleTitleZh}：{v.recommendedFixZh}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Input Form for custom question */}
               <form onSubmit={handleSendCustomQuery} style={{ display: 'flex', gap: '10px' }}>

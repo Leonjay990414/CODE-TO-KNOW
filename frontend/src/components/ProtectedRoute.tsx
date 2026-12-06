@@ -27,8 +27,6 @@ export function expandCompatibleFrontendRoles(requiredRoles: string[] = []): str
     expanded.add(role);
     if (role === 'ADMIN') {
       expanded.add('PLATFORM_ADMIN');
-    } else if (role === 'PLATFORM_ADMIN') {
-      expanded.add('ADMIN');
     }
   }
   return Array.from(expanded);

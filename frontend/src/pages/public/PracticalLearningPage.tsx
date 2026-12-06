@@ -39,6 +39,7 @@ import {
   PracticalLessonPage,
   PracticalSandboxPage,
 } from '../student/practical';
+import { PracticalResourcesWorkspace } from '../../components/resources/PracticalResourcesWorkspace';
 
 interface PracticalLearningPageProps {
   onOpenTeacherApply?: () => void;
@@ -63,7 +64,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
 
   // View mode: 'interactive' (new 13-module system) or 'spec' (classic specification audit view)
   const [viewMode, setViewMode] = useState<'interactive' | 'spec'>('interactive');
-  const [subView, setSubView] = useState<'home' | 'detail' | 'lesson' | 'sandbox'>('home');
+  const [subView, setSubView] = useState<'home' | 'detail' | 'lesson' | 'sandbox' | 'resources'>('home');
   const [lessonStepNumber, setLessonStepNumber] = useState<number>(1);
 
   // Task 5 progress state
@@ -259,6 +260,10 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   setLessonStepNumber(step || 1);
                   setSubView('lesson');
                 }}
+                onOpenResources={(id) => {
+                  setActiveTaskId(id);
+                  setSubView('resources');
+                }}
               />
             )}
             {subView === 'detail' && (
@@ -274,7 +279,36 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   setActiveTaskId(id);
                   setSubView('sandbox');
                 }}
+                onOpenResources={(id) => {
+                  setActiveTaskId(id);
+                  setSubView('resources');
+                }}
               />
+            )}
+            {subView === 'resources' && (
+              <div>
+                <div style={{ marginBottom: '12px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setSubView('home')}
+                  >
+                    ← 返回題組總覽
+                  </button>
+                </div>
+                <PracticalResourcesWorkspace
+                  initialTaskNumber={activeTaskId}
+                  onOpenSandbox={(id) => {
+                    setActiveTaskId(id);
+                    setSubView('sandbox');
+                  }}
+                  onOpenLesson={(id, step) => {
+                    setActiveTaskId(id);
+                    setLessonStepNumber(step || 1);
+                    setSubView('lesson');
+                  }}
+                />
+              </div>
             )}
             {subView === 'lesson' && (
               <PracticalLessonPage

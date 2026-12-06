@@ -23,7 +23,7 @@ export type WrongQuestionIdParam = z.infer<typeof WrongQuestionIdParamSchema>;
 
 export const RecordWrongQuestionInputSchema = z
   .object({
-    questionId: z.string().uuid('題目 ID 必須為有效的 UUID'),
+    questionId: z.string().trim().min(1, '題目識別碼不可為空').max(120, '題目識別碼過長'),
     selectedAnswer: z.string().trim().max(10).optional(),
     source: z.enum(['THEORY_PRACTICE', 'MOCK_EXAM', 'MANUAL']).default('THEORY_PRACTICE'),
   })

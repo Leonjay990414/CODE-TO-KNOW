@@ -1965,6 +1965,26 @@ export const classroomApi = {
     });
   },
 
+  getClassroomHotspots: async (classId: string) => {
+    return request<{
+      classroomId: string;
+      classroomName: string;
+      totalStudents: number;
+      hotspots: Array<{
+        questionId: string;
+        officialNumber: number | null;
+        sectionCode: string;
+        sectionTitle: string;
+        questionText: string;
+        totalWrongCount: number;
+        affectedStudentsCount: number;
+        unresolvedCount: number;
+      }>;
+    }>(`/classrooms/${classId}/hotspots`, {
+      method: 'GET',
+    });
+  },
+
   getStudentClassroomProgress: async (classId: string, studentId: string) => {
     return request<StudentClassroomProgressResponse>(`/classrooms/${classId}/students/${studentId}/progress`, {
       method: 'GET',
@@ -3011,6 +3031,46 @@ export const studentApi = {
       method: 'GET',
     });
   },
+
+  getBookmarks: async (): Promise<
+    ApiResponse<{
+      bookmarks: Array<{
+        id: string;
+        questionId: string;
+        note: string;
+        createdAt: string;
+        officialNumber: number | null;
+        sectionCode: string | null;
+        sectionTitle: string | null;
+        questionText: string | null;
+      }>;
+    }>
+  > => {
+    return request('/student/bookmarks', { method: 'GET' });
+  },
+
+  upsertBookmark: async (
+    questionId: string,
+    note?: string | null
+  ): Promise<
+    ApiResponse<{
+      bookmarked: boolean;
+      bookmark: { id: string; questionId: string; note: string; createdAt: string };
+    }>
+  > => {
+    return request(`/student/bookmarks/${encodeURIComponent(questionId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(note !== undefined ? { note } : {}),
+    });
+  },
+
+  removeBookmark: async (
+    questionId: string
+  ): Promise<ApiResponse<{ bookmarked: boolean; questionId: string }>> => {
+    return request(`/student/bookmarks/${encodeURIComponent(questionId)}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 /**
@@ -3254,6 +3314,14 @@ export const announcementsApi = {
       `/announcements${qs ? `?${qs}` : ''}`,
       { method: 'GET' }
     );
+  },
+
+  getGameConfigs: async () => {
+    return request<{
+      key: string;
+      configs: Record<string, unknown> | null;
+      updatedAt: string | null;
+    }>('/announcements/game-configs', { method: 'GET' });
   },
 
   create: async (payload: {
@@ -3863,5 +3931,73 @@ export const resourceApi = {
         body: JSON.stringify(payload),
       }
     );
+  },
+};
+
+export interface AiServiceStatusResponse {
+  mode: 'OFFLINE_RULES' | string;
+  provider: string;
+  llmConnected: boolean;
+  supportsPersistence: boolean;
+  disclaimerZh: string;
+}
+
+export interface AiChatSessionSummary {
+  id: string;
+  contextType: 'THEORY_QUESTION' | 'PRACTICAL_STEP' | 'CODE_DEBUG' | string;
+  contextId?: string | null;
+  title: string;
+  messageCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiChatMessageItem {
+  id: string;
+  role: 'USER' | 'ASSISTANT' | 'SYSTEM' | string;
+  content: string;
+  scaffoldingStage?: number | null;
+  createdAt: string;
+}
+
+export const aiApi = {
+  getStatus: async () => {
+    return request<AiServiceStatusResponse>('/ai/status', { method: 'GET' });
+  },
+
+  listSessions: async () => {
+    return request<{ sessions: AiChatSessionSummary[] }>('/ai/sessions', { method: 'GET' });
+  },
+
+  createSession: async (payload: {
+    contextType?: 'THEORY_QUESTION' | 'PRACTICAL_STEP' | 'CODE_DEBUG';
+    contextId?: string | null;
+    title?: string;
+  }) => {
+    return request<{ session: AiChatSessionSummary }>('/ai/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getSessionDetail: async (sessionId: string) => {
+    return request<{
+      session: AiChatSessionSummary & { messages: AiChatMessageItem[] };
+    }>(`/ai/sessions/${encodeURIComponent(sessionId)}`, { method: 'GET' });
+  },
+
+  sendMessage: async (
+    sessionId: string,
+    payload: { prompt: string; codeSnippet?: string; stage?: 1 | 2 | 3 | 4 }
+  ) => {
+    return request<{
+      mode: string;
+      hasCheatingIntent: boolean;
+      userMessage: AiChatMessageItem;
+      assistantMessage: AiChatMessageItem;
+    }>(`/ai/sessions/${encodeURIComponent(sessionId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };

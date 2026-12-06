@@ -3,6 +3,7 @@ import { OwnershipActor } from '../../utils/ownership.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { UpdateStudentProfileInput, RecordStudyTimeInput } from './student.schema.js';
+import { findQuestionByIdOrKey } from '../../utils/question-id.js';
 
 export class StudentService {
   /**
@@ -811,6 +812,97 @@ export class StudentService {
     );
 
     return assignmentsWithSubmissions;
+  }
+
+  /**
+   * Lists the authenticated student's bookmarked questions & personal study notes.
+   */
+  async listBookmarks(actor: OwnershipActor) {
+    const rows = await prisma.questionBookmark.findMany({
+      where: { userId: actor.id },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        question: {
+          select: {
+            id: true,
+            officialNumber: true,
+            questionText: true,
+            subject: {
+              select: {
+                code: true,
+                title: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      questionId: row.questionId,
+      note: row.note || '',
+      createdAt: row.createdAt.toISOString(),
+      officialNumber: row.question?.officialNumber ?? null,
+      sectionCode: row.question?.subject?.code || null,
+      sectionTitle: row.question?.subject?.title || null,
+      questionText: row.question?.questionText || null,
+    }));
+  }
+
+  /**
+   * Upserts a bookmark and optional personal note on an existing question.
+   */
+  async upsertBookmark(actor: OwnershipActor, rawQuestionId: string, note?: string | null) {
+    const question = await findQuestionByIdOrKey(rawQuestionId);
+    if (!question) {
+      throw new NotFoundError('找不到指定的考題，無法加入書籤');
+    }
+
+    const normalizedNote = typeof note === 'string' && note.trim() !== '' ? note.trim() : null;
+    const saved = await prisma.questionBookmark.upsert({
+      where: {
+        userId_questionId: {
+          userId: actor.id,
+          questionId: question.id,
+        },
+      },
+      update: {
+        ...(note !== undefined ? { note: normalizedNote } : {}),
+      },
+      create: {
+        userId: actor.id,
+        questionId: question.id,
+        note: normalizedNote,
+      },
+    });
+
+    return {
+      bookmarked: true,
+      bookmark: {
+        id: saved.id,
+        questionId: saved.questionId,
+        note: saved.note || '',
+        createdAt: saved.createdAt.toISOString(),
+      },
+    };
+  }
+
+  /**
+   * Removes a bookmark for the authenticated user cleanly (idempotent).
+   */
+  async removeBookmark(actor: OwnershipActor, rawQuestionId: string) {
+    const question = await findQuestionByIdOrKey(rawQuestionId);
+    const targetIds = question ? [question.id, rawQuestionId.trim()] : [rawQuestionId.trim()];
+
+    await prisma.questionBookmark.deleteMany({
+      where: {
+        userId: actor.id,
+        questionId: { in: targetIds },
+      },
+    });
+
+    return { bookmarked: false, questionId: question?.id || rawQuestionId.trim() };
   }
 }
 

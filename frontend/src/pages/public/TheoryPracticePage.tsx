@@ -36,7 +36,7 @@ import {
   THEORY_QUESTIONS_NOTE,
 } from '../../data/theoryQuestionsData';
 import { SourceBadge } from '../../components/SourceBadge';
-import { questionApi, wrongQuestionApi, resourceApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
+import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
@@ -141,6 +141,29 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       type: 'theory',
       path: '#theory',
     });
+
+    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
+      let mounted = true;
+      studentApi
+        .getBookmarks()
+        .then((res) => {
+          if (!mounted || !res?.success || !res.data) return;
+          const merged = new Set<string>(getQuestionBookmarks(userId));
+          res.data.bookmarks.forEach((b) => {
+            merged.add(b.questionId);
+            if (b.note) {
+              saveQuestionNote(userId, b.questionId, b.note);
+            }
+          });
+          setBookmarkedIds(merged);
+        })
+        .catch(() => {
+          // Fallback silently to localStorage bookmarks
+        });
+      return () => {
+        mounted = false;
+      };
+    }
   }, [userId]);
 
   // Question bank state: defaults to static verified questions, syncs with backend API when online
@@ -282,16 +305,33 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       next.delete(id);
     }
     setBookmarkedIds(next);
+
+    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
+      if (isAdded) {
+        void studentApi.upsertBookmark(id, getQuestionNote(userId, id) || null).catch(() => {});
+      } else {
+        void studentApi.removeBookmark(id).catch(() => {});
+      }
+    }
   };
 
   const handleSaveNote = () => {
     saveQuestionNote(userId, currentQ.id, noteText);
+    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
+      void studentApi
+        .upsertBookmark(currentQ.id, noteText)
+        .then(() => setBookmarkedIds((prev) => new Set(prev).add(currentQ.id)))
+        .catch(() => {});
+    }
     setNoteSavedMessage('筆記已儲存');
     setTimeout(() => setNoteSavedMessage(''), 2500);
   };
 
   const handleDeleteNote = () => {
     deleteQuestionNote(userId, currentQ.id);
+    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode && bookmarkedIds.has(currentQ.id)) {
+      void studentApi.upsertBookmark(currentQ.id, '').catch(() => {});
+    }
     setNoteText('');
     setNoteSavedMessage('筆記已刪除');
     setTimeout(() => setNoteSavedMessage(''), 2500);

@@ -1186,8 +1186,8 @@ export class AdminGovernanceService {
       throw new BadRequestError('資安規範：禁止將 Secret、Token 或密碼寫入平台設定表');
     }
 
-    const isAdminTier = actorRoles.includes('PLATFORM_ADMIN') || actorRoles.includes('ADMIN');
-    if (!isAdminTier) {
+    const isPlatformAdmin = actorRoles.includes('PLATFORM_ADMIN');
+    if (!isPlatformAdmin) {
       throw new ForbiddenError('權限不足：僅平台總管理員可修改系統設定', 'INSUFFICIENT_PERMISSIONS');
     }
 
@@ -1196,6 +1196,7 @@ export class AdminGovernanceService {
       'security_retention_days',
       'teacher_doc_retention_days',
       'maintenance_notice',
+      'game_configs',
     ]);
     if (!allowedKeys.has(key)) {
       throw new BadRequestError(`不支援的設定鍵值：${key}`);
@@ -1206,6 +1207,7 @@ export class AdminGovernanceService {
       security_retention_days: 'SECURITY',
       teacher_doc_retention_days: 'SECURITY',
       maintenance_notice: 'MAINTENANCE',
+      game_configs: 'LEARNING',
     };
 
     const existing = await (prisma as any).systemSetting.findUnique({ where: { key } });

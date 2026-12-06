@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import { studentController } from './student.controller.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { validateBody, validateQuery } from '../../middleware/validate.js';
-import { updateStudentProfileSchema, recordStudyTimeSchema } from './student.schema.js';
+import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
+import {
+  updateStudentProfileSchema,
+  recordStudyTimeSchema,
+  bookmarkQuestionParamSchema,
+  upsertQuestionBookmarkSchema,
+} from './student.schema.js';
 import { examHistoryQuerySchema, examGrowthAnalyticsQuerySchema } from './examHistory.schema.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
@@ -67,5 +72,22 @@ router.get(
 
 // 11. Get assignments dispatched to student's enrolled classrooms
 router.get('/my-assignments', (req, res, next) => studentController.getMyAssignments(req, res, next));
+
+// 12. Student question bookmarks & study notes (QuestionBookmark PostgreSQL sync)
+router.get('/bookmarks', (req, res, next) => studentController.listBookmarks(req, res, next));
+
+router.put(
+  '/bookmarks/:questionId',
+  rejectForgedOwnerFields(['id', 'userId', 'user'], { resourceName: '題庫書籤' }),
+  validateParams(bookmarkQuestionParamSchema),
+  validateBody(upsertQuestionBookmarkSchema),
+  (req, res, next) => studentController.upsertBookmark(req, res, next)
+);
+
+router.delete(
+  '/bookmarks/:questionId',
+  validateParams(bookmarkQuestionParamSchema),
+  (req, res, next) => studentController.removeBookmark(req, res, next)
+);
 
 export const studentRoutes = router;

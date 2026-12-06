@@ -125,6 +125,18 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
   // Classroom Analytics States (INT-004)
   const [classroomAnalytics, setClassroomAnalytics] = useState<ClassroomAnalyticsResponse | null>(null);
+  const [classroomHotspots, setClassroomHotspots] = useState<
+    Array<{
+      questionId: string;
+      officialNumber: number | null;
+      sectionCode: string;
+      sectionTitle: string;
+      questionText: string;
+      totalWrongCount: number;
+      affectedStudentsCount: number;
+      unresolvedCount: number;
+    }>
+  >([]);
   const [loadingAnalytics, setLoadingAnalytics] = useState<boolean>(false);
 
   // Student Progress Modal States (INT-004)
@@ -180,7 +192,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         const raw = window.localStorage.getItem(ANNOUNCEMENTS_KEY);
         if (raw) return JSON.parse(raw);
       }
-    } catch {}
+    } catch { }
     return [
       {
         id: 'ann-1',
@@ -380,10 +392,22 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         })
         .catch(() => setClassroomAnalytics(null))
         .finally(() => setLoadingAnalytics(false));
+
+      classroomApi
+        .getClassroomHotspots(selectedClassId)
+        .then((res) => {
+          if (res.success && res.data?.hotspots) {
+            setClassroomHotspots(res.data.hotspots);
+          } else {
+            setClassroomHotspots([]);
+          }
+        })
+        .catch(() => setClassroomHotspots([]));
     } else {
       setMembers([]);
       setAssignments([]);
       setClassroomAnalytics(null);
+      setClassroomHotspots([]);
     }
   }, [selectedClassId]);
 
@@ -474,7 +498,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(code);
       }
-    } catch {}
+    } catch { }
     setCopiedJoinCode(code);
     setTimeout(() => setCopiedJoinCode(null), 2500);
   };
@@ -497,7 +521,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(ANNOUNCEMENTS_KEY, JSON.stringify(updated));
       }
-    } catch {}
+    } catch { }
     setNewAnnTitle('');
     setNewAnnContent('');
     setFeedbackMessage('✓ 教學備忘已儲存為本機草稿（尚未連線雲端公告廣播服務）');
@@ -1126,6 +1150,44 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                               <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-gold-text)' }}>
                                 {classroomAnalytics.practicalStats.studentsWithPracticalRecords} 人
                               </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {classroomHotspots.length > 0 && (
+                          <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px dashed var(--border-subtle)' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '8px' }}>
+                              本班高頻錯題熱點（真實錯題資料庫彙整 Top {Math.min(5, classroomHotspots.length)}）
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              {classroomHotspots.slice(0, 5).map((hs) => (
+                                <div
+                                  key={hs.questionId}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: '10px',
+                                    padding: '8px 12px',
+                                    borderRadius: '6px',
+                                    backgroundColor: '#FFFBEB',
+                                    border: '1px solid #FDE68A',
+                                    fontSize: '12px',
+                                  }}
+                                >
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <span style={{ fontWeight: 700, color: '#92400E', marginRight: '8px' }}>
+                                      [{hs.sectionCode}] #{hs.officialNumber ?? '-'}
+                                    </span>
+                                    <span style={{ color: '#334155' }}>
+                                      {hs.questionText.length > 70 ? `${hs.questionText.slice(0, 70)}...` : hs.questionText}
+                                    </span>
+                                  </div>
+                                  <div style={{ whiteSpace: 'nowrap', fontWeight: 700, color: '#B45309' }}>
+                                    錯 {hs.totalWrongCount} 次（{hs.affectedStudentsCount} 人）
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}

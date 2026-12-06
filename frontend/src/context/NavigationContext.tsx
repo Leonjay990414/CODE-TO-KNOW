@@ -52,7 +52,7 @@ export interface RouteState {
   taskStep?: number;
   practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   adminSection?: AdminSectionKey;
-  legalTab?: 'privacy' | 'terms' | 'ethics';
+  legalTab?: 'privacy' | 'terms' | 'ethics' | 'faq';
   hash: string;
 }
 
@@ -75,7 +75,7 @@ interface NavigationContextType {
   goToAdminDashboard: (section?: AdminSectionKey) => void;
   goToSystemOps: () => void;
   goToImportSystem: () => void;
-  goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics') => void;
+  goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics' | 'faq') => void;
   goToGameCenter: () => void;
   goToCodePuzzle: () => void;
   goToCSSDesigner: () => void;
@@ -93,7 +93,10 @@ export function parseHash(rawHash: string): RouteState {
     return { page: 'home', hash: rawHash };
   }
 
-  // Route: Legal notices (#privacy, #terms, #legal, #ethics)
+  // Route: Legal notices & FAQ (#privacy, #terms, #legal, #ethics, #faq)
+  if (hash === 'faq' || hash === 'legal/faq' || hash === 'help') {
+    return { page: 'legal', legalTab: 'faq', hash: rawHash };
+  }
   if (hash === 'privacy' || hash === 'legal/privacy') {
     return { page: 'legal', legalTab: 'privacy', hash: rawHash };
   }
@@ -218,9 +221,9 @@ export function parseHash(rawHash: string): RouteState {
     return { page: 'admin-dashboard', adminSection, hash: rawHash };
   }
 
-  // Route: system operations & telemetry (L5 Ops Console)
+  // Route: system operations & telemetry (unified into Admin Console -> system section)
   if (hash === 'ops' || hash === 'system-ops' || hash === 'system-operations') {
-    return { page: 'system-ops', hash: rawHash };
+    return { page: 'admin-dashboard', adminSection: 'system', hash: rawHash };
   }
 
   // Route: certifications/:id
@@ -378,11 +381,13 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     navigate('#sources');
   };
 
-  const goToLegalNotice = (tab: 'privacy' | 'terms' | 'ethics' = 'privacy') => {
+  const goToLegalNotice = (tab: 'privacy' | 'terms' | 'ethics' | 'faq' = 'privacy') => {
     if (tab === 'terms') {
       navigate('#terms');
     } else if (tab === 'ethics') {
       navigate('#legal');
+    } else if (tab === 'faq') {
+      navigate('#faq');
     } else {
       navigate('#privacy');
     }

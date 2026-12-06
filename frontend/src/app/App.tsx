@@ -70,10 +70,6 @@ const StudentPracticalHubPage = lazyWithRetry(
   () => import('../pages/student/practical/StudentPracticalHubPage').then((m) => ({ default: m.StudentPracticalHubPage })),
   'StudentPracticalHubPage'
 );
-const SystemOpsDashboardPage = lazyWithRetry(
-  () => import('../pages/system-ops/SystemOpsDashboardPage').then((m) => ({ default: m.SystemOpsDashboardPage })),
-  'SystemOpsDashboardPage'
-);
 const LegalNoticePage = lazyWithRetry(
   () => import('../pages/public/LegalNoticePage').then((m) => ({ default: m.LegalNoticePage })),
   'LegalNoticePage'
@@ -556,7 +552,10 @@ export const AppContent: React.FC = () => {
             onOpenTeacherApply={handleOpenTeacherApply}
           >
             <Suspense fallback={<PageLoadingFallback />}>
-              <SystemOpsDashboardPage onOpenTeacherApply={handleOpenTeacherApply} />
+              <AdminDashboardPage
+                initialSection="system"
+                onOpenTeacherApply={handleOpenTeacherApply}
+              />
             </Suspense>
           </ProtectedRoute>
         );

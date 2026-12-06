@@ -75,6 +75,14 @@ router.get(
   (req, res, next) => classroomController.getClassroomAnalytics(req, res, next)
 );
 
+// 7b. Teacher query classroom wrong-question hotspots (Scoped by ownership)
+router.get(
+  '/:id/hotspots',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  (req, res, next) => classroomController.getClassroomHotspots(req, res, next)
+);
+
 // 8. Teacher query specific student classroom progress (Strict class boundary enforcement)
 router.get(
   '/:id/students/:studentId/progress',

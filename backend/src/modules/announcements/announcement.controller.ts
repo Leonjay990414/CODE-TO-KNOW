@@ -74,6 +74,18 @@ export class AnnouncementController {
       return next(error);
     }
   }
+
+  async getPublicGameConfigs(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const setting = await announcementService.getPublicGameConfigs();
+      return res.status(200).json({
+        success: true,
+        data: setting,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const announcementController = new AnnouncementController();

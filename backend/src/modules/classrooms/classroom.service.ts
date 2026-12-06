@@ -873,6 +873,121 @@ export class ClassroomService {
 
     return { success: true, message: '作業已成功撤銷' };
   }
+
+  /**
+   * Aggregates wrong-question hotspots for enrolled students within a teacher's classroom.
+   * Strictly enforces classroom ownership (IDOR defense: teacher must own classId or hold ADMIN).
+   */
+  async getClassroomHotspots(actorId: string, actorRoles: string[], classId: string) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+      select: { id: true, name: true, creatorId: true },
+    });
+
+    if (!targetClass) {
+      throw new NotFoundError('找不到指定的班級');
+    }
+
+    const isAdmin = hasAdminOverrideRole(actorRoles);
+    if (!isAdmin && targetClass.creatorId !== actorId) {
+      throw new ForbiddenError('權限不足：您無權檢視非自己授課班級的錯題分析');
+    }
+
+    const enrollments = await prisma.classEnrollment.findMany({
+      where: { classId },
+      select: { studentId: true },
+    });
+
+    const studentIds = enrollments.map((e) => e.studentId);
+    if (studentIds.length === 0) {
+      return {
+        classroomId: targetClass.id,
+        classroomName: targetClass.name,
+        totalStudents: 0,
+        hotspots: [],
+      };
+    }
+
+    const records = await prisma.wrongQuestionRecord.findMany({
+      where: { userId: { in: studentIds } },
+      select: {
+        userId: true,
+        questionId: true,
+        wrongCount: true,
+        isResolved: true,
+        question: {
+          select: {
+            id: true,
+            officialNumber: true,
+            questionText: true,
+            correctAnswer: true,
+            subject: {
+              select: {
+                code: true,
+                title: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const grouped = new Map<
+      string,
+      {
+        questionId: string;
+        officialNumber: number | null;
+        sectionCode: string;
+        sectionTitle: string;
+        questionText: string;
+        totalWrongCount: number;
+        unresolvedCount: number;
+        studentSet: Set<string>;
+      }
+    >();
+
+    for (const rec of records) {
+      const existing = grouped.get(rec.questionId);
+      const secCode = rec.question?.subject?.code?.split('-')?.[1] || '01';
+      if (existing) {
+        existing.totalWrongCount += rec.wrongCount;
+        if (!rec.isResolved) existing.unresolvedCount += 1;
+        existing.studentSet.add(rec.userId);
+      } else {
+        grouped.set(rec.questionId, {
+          questionId: rec.questionId,
+          officialNumber: rec.question?.officialNumber ?? null,
+          sectionCode: secCode,
+          sectionTitle: rec.question?.subject?.title || '學科題庫',
+          questionText: rec.question?.questionText || '',
+          totalWrongCount: rec.wrongCount,
+          unresolvedCount: rec.isResolved ? 0 : 1,
+          studentSet: new Set([rec.userId]),
+        });
+      }
+    }
+
+    const hotspots = Array.from(grouped.values())
+      .map((item) => ({
+        questionId: item.questionId,
+        officialNumber: item.officialNumber,
+        sectionCode: item.sectionCode,
+        sectionTitle: item.sectionTitle,
+        questionText: item.questionText,
+        totalWrongCount: item.totalWrongCount,
+        affectedStudentsCount: item.studentSet.size,
+        unresolvedCount: item.unresolvedCount,
+      }))
+      .sort((a, b) => b.totalWrongCount - a.totalWrongCount || b.affectedStudentsCount - a.affectedStudentsCount)
+      .slice(0, 15);
+
+    return {
+      classroomId: targetClass.id,
+      classroomName: targetClass.name,
+      totalStudents: studentIds.length,
+      hotspots,
+    };
+  }
 }
 
 export const classroomService = new ClassroomService();

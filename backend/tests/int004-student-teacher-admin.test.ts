@@ -6,6 +6,7 @@ import { hashToken } from '../src/utils/tokens.js';
 import { SESSION_COOKIE_NAME } from '../src/middleware/authenticate.js';
 
 const USER_IDS = {
+  PLATFORM_ADMIN: '00000000-0000-4000-8000-000000000001',
   ADMIN: '11111111-1111-4111-8111-111111111111',
   TEACHER_1: '44444444-4444-4444-8444-444444444444',
   TEACHER_2: '66666666-6666-4666-8666-666666666666',
@@ -14,6 +15,7 @@ const USER_IDS = {
 };
 
 const TOKENS = {
+  PLATFORM_ADMIN: 'platform-admin-session-token',
   ADMIN: 'admin-session-token',
   TEACHER_1: 'teacher-1-session-token',
   TEACHER_2: 'teacher-2-session-token',
@@ -27,10 +29,17 @@ function authCookie(token: string, csrf = 'csrf-int004-token') {
 
 function makeSessionUser(tokenHash: string) {
   const users: Record<string, { id: string; email: string; displayName: string; roles: string[]; status: string }> = {
+    [hashToken(TOKENS.PLATFORM_ADMIN)]: {
+      id: USER_IDS.PLATFORM_ADMIN,
+      email: 'platform.admin@codetoknow.edu',
+      displayName: 'Platform Admin',
+      roles: ['PLATFORM_ADMIN'],
+      status: 'ACTIVE',
+    },
     [hashToken(TOKENS.ADMIN)]: {
       id: USER_IDS.ADMIN,
       email: 'admin@codetoknow.edu',
-      displayName: 'Platform Admin',
+      displayName: 'General Admin',
       roles: ['ADMIN'],
       status: 'ACTIVE',
     },
@@ -425,19 +434,30 @@ describe('CTK-CORE-01-INT-004: Student, Teacher & Admin Vertical Slice Suite', (
       );
     });
 
-    it('prevents admin from revoking their own ADMIN role', async () => {
+    it('forbids general ADMIN from calling PLATFORM_ADMIN role management route (strict one-way RBAC)', async () => {
       const res = await request(app)
-        .patch(`/api/admin/users/${USER_IDS.ADMIN}/role`)
+        .patch(`/api/admin/users/${USER_IDS.STUDENT_1}/role`)
         .set('Cookie', authCookie(TOKENS.ADMIN))
         .set('x-csrf-token', 'csrf-int004-token')
-        .send({ role: 'ADMIN', action: 'revoke' });
+        .send({ role: 'TEACHER', action: 'grant' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('INSUFFICIENT_PERMISSIONS');
+    });
+
+    it('prevents platform admin from revoking their own PLATFORM_ADMIN role', async () => {
+      const res = await request(app)
+        .patch(`/api/admin/users/${USER_IDS.PLATFORM_ADMIN}/role`)
+        .set('Cookie', authCookie(TOKENS.PLATFORM_ADMIN))
+        .set('x-csrf-token', 'csrf-int004-token')
+        .send({ role: 'PLATFORM_ADMIN', action: 'revoke' });
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('BAD_REQUEST');
       expect(res.body.error.message).toContain('管理員無法撤銷自己的管理員權限');
     });
 
-    it('allows admin to grant TEACHER role to a student with audit logging', async () => {
+    it('allows platform admin to grant TEACHER role to a student with audit logging', async () => {
       (prisma.user.findUnique as any).mockResolvedValue({
         id: USER_IDS.STUDENT_1,
         email: 'student1@codetoknow.edu',
@@ -455,7 +475,7 @@ describe('CTK-CORE-01-INT-004: Student, Teacher & Admin Vertical Slice Suite', (
 
       const res = await request(app)
         .patch(`/api/admin/users/${USER_IDS.STUDENT_1}/role`)
-        .set('Cookie', authCookie(TOKENS.ADMIN))
+        .set('Cookie', authCookie(TOKENS.PLATFORM_ADMIN))
         .set('x-csrf-token', 'csrf-int004-token')
         .send({ role: 'TEACHER', action: 'grant' });
 

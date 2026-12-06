@@ -42,3 +42,16 @@ export const recordStudyTimeSchema = z
 
 export type RecordStudyTimeInput = z.infer<typeof recordStudyTimeSchema>;
 
+export const bookmarkQuestionParamSchema = z.object({
+  questionId: z.string().trim().min(1, '題目識別碼不可為空').max(120, '題目識別碼過長'),
+});
+
+export const upsertQuestionBookmarkSchema = z
+  .object({
+    note: z.string().trim().max(1000, '筆記長度不得超過 1000 字元').nullable().optional(),
+  })
+  .strict();
+
+export type UpsertQuestionBookmarkInput = z.infer<typeof upsertQuestionBookmarkSchema>;
+
+

@@ -202,6 +202,56 @@ export class StudentController {
       next(err);
     }
   }
+
+  async listBookmarks(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+      const bookmarks = await studentService.listBookmarks(actor);
+      return res.status(200).json({
+        success: true,
+        data: { bookmarks },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async upsertBookmark(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+      const result = await studentService.upsertBookmark(actor, req.params.questionId, req.body?.note);
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message: '已儲存題庫書籤與個人筆記',
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async removeBookmark(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor: OwnershipActor = {
+        id: req.user!.id,
+        roles: (req.user as any).roles || [],
+      };
+      const result = await studentService.removeBookmark(actor, req.params.questionId);
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message: '已移除題庫書籤',
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const studentController = new StudentController();

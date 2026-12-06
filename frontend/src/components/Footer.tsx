@@ -148,6 +148,24 @@ export const Footer: React.FC = () => {
               AI 使用倫理聲明
             </a>
             <a
+              href="#faq"
+              onClick={(e) => {
+                e.preventDefault();
+                goToLegalNotice('faq');
+              }}
+              className="footer-legal-link"
+              style={{
+                color: 'var(--color-brand-sand)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+                padding: '2px 4px',
+                borderRadius: '4px',
+                transition: 'color 0.15s ease, background-color 0.15s ease',
+              }}
+            >
+              常見問題 FAQ
+            </a>
+            <a
               href="#feedback"
               onClick={(e) => {
                 e.preventDefault();

@@ -67,7 +67,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'CertificationEnrollment', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
   { model: 'UnitProgress', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
   { model: 'WrongQuestionRecord', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Wrong question notebook with mastery state machine (/api/wrong-questions)' },
-  { model: 'QuestionBookmark', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'QuestionBookmark', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Student question bookmarks & personal study notes (/api/student/bookmarks)' },
   { model: 'StudyTimeLog', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
 
   // 5. Teacher & Class Management (4 Models)
@@ -88,8 +88,8 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'ExamAnswerSnapshot', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'attempt.userId (via ExamAttempt)', adminOverride: 'Optional ADMIN / class teacher read-only review', apiStatus: 'IMPLEMENTED', notes: 'Immutable snapshot created upon exam submission' },
 
   // 8. AI Coach & Scaffolding (3 Models)
-  { model: 'AIChatSession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
-  { model: 'AIChatMessage', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'session.userId (via AIChatSession)', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No direct userId; owned via sessionId -> AIChatSession.userId' },
+  { model: 'AIChatSession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'IMPLEMENTED', notes: 'Student AI Socratic guidance sessions (/api/ai/sessions) in OFFLINE_RULES mode' },
+  { model: 'AIChatMessage', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'session.userId (via AIChatSession)', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'IMPLEMENTED', notes: 'Owned via sessionId -> AIChatSession.userId (/api/ai/sessions/:id/messages)' },
   { model: 'StudentWeaknessAnalysis', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / class teacher authorized analytics', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
 
   // 9. Platform Email Notifications & Delivery Audit (CTK-EMAIL-01 - 5 Models)
@@ -115,14 +115,12 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'SystemSetting', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById (platform settings)', adminOverride: 'PLATFORM_ADMIN write; ADMIN read-only sanitized settings (zero secrets)', apiStatus: 'IMPLEMENTED', notes: 'Stores non-secret governance settings (AI mode toggle, retention days, maintenance notice)' },
 ] as const;
 
-const ADMIN_OVERRIDE_ROLES = expandCompatibleRoles(['ADMIN']);
-
 /**
  * Checks whether the actor has an administrative override role (ADMIN or PLATFORM_ADMIN).
  * SYSTEM_OPERATOR is intentionally excluded from educational/student data overrides.
  */
 export function hasAdminOverrideRole(roles: readonly string[] = []): boolean {
-  return roles.some((role) => ADMIN_OVERRIDE_ROLES.includes(role));
+  return expandCompatibleRoles([...roles]).includes('ADMIN');
 }
 
 /**

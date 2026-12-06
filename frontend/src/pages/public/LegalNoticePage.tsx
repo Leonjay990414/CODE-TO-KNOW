@@ -11,7 +11,7 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useNavigation } from '../../context/NavigationContext';
 
-export type LegalTab = 'privacy' | 'terms' | 'ethics';
+export type LegalTab = 'privacy' | 'terms' | 'ethics' | 'faq';
 
 interface LegalNoticePageProps {
   initialTab?: LegalTab;
@@ -39,6 +39,8 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
       window.location.hash = '#privacy';
     } else if (tab === 'terms') {
       window.location.hash = '#terms';
+    } else if (tab === 'faq') {
+      window.location.hash = '#faq';
     } else {
       window.location.hash = '#legal';
     }
@@ -194,6 +196,31 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               <Sparkles size={18} color={activeTab === 'ethics' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
               AI 使用倫理聲明 (AI Ethics)
             </button>
+
+            <button
+              role="tab"
+              aria-selected={activeTab === 'faq'}
+              onClick={() => handleTabChange('faq')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '12px 20px',
+                fontSize: '15px',
+                fontWeight: 600,
+                border: 'none',
+                borderRadius: '8px 8px 0 0',
+                cursor: 'pointer',
+                backgroundColor: activeTab === 'faq' ? '#FFFFFF' : 'transparent',
+                color: activeTab === 'faq' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
+                borderBottom: activeTab === 'faq' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <HelpCircle size={18} color={activeTab === 'faq' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              常見問題 (FAQ)
+            </button>
           </div>
 
           {/* Tab Content Body */}
@@ -212,6 +239,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
             {activeTab === 'privacy' && <PrivacyPolicyContent />}
             {activeTab === 'terms' && <TermsOfServiceContent />}
             {activeTab === 'ethics' && <AIEthicsContent />}
+            {activeTab === 'faq' && <PlatformFaqContent />}
           </div>
 
         </div>
@@ -422,6 +450,65 @@ const AIEthicsContent: React.FC = () => {
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
         詳細完整規範請參閱 <code>docs/legal/AI_ETHICS_DISCLOSURE.md</code>。
+      </div>
+    </div>
+  );
+};
+
+/* --- TAB 4: PLATFORM FAQ --- */
+const FAQ_ITEMS: Array<{ q: string; a: string }> = [
+  {
+    q: 'Q1. CODE TO KNOW 目前支援哪些檢定題庫與術科教材？',
+    a: '目前完整收錄勞動部勞動力發展署 17300 網頁設計丙級學科官方題庫（代號 173003A17，工作項目 01~04 全量 605 題單選題）、共同科目 90006~90011（共 519 題），以及術科 173003B12 題組一至題組五（104301~104305）原題說明、標準教學範例、題庫圖檔／語音解析等官方學習資產。',
+  },
+  {
+    q: 'Q2. 未登入訪客與註冊學員的功能差別為何？',
+    a: '訪客可直接體驗公開首頁、證照路線、學科題庫預覽、基礎規格指南與常見問題；登入學員可額外享有題庫書籤筆記同步、錯題自動追蹤與複習、80 題計時模擬考紀錄、術科五題組雙版本步驟進度保存，以及班級課程加入功能。',
+  },
+  {
+    q: 'Q3. 如何成為認證教師（TEACHER）並管理班級？',
+    a: '請於網站右上角或專屬入口提交「認證教師申請」，上傳在職／資格證明文件（系統會強制校驗檔案標頭與雜湊值並存放於私有加密儲存槽）。待管理員於後台審核通過後，即可建立班級邀請碼、指派學習作業並追蹤班級常見錯題熱點。',
+  },
+  {
+    q: 'Q4. AI 助教目前是連接雲端大模型，還是規則引導引擎？',
+    a: '基於教學嚴謹性與透明揭露原則，平台目前預設採用 OFFLINE_RULES 四階段蘇格拉底規則引導引擎，結合本機 HTML/CSS/語法檢查器與使用者提問之實際題庫／錯題脈絡提供不直接劇透答案的提示，不虛假宣稱已接通無限額外商業 LLM API。',
+  },
+  {
+    q: 'Q5. 忘記密碼、收不到系統信件或遇到系統錯誤怎麼辦？',
+    a: '若於註冊驗證或重設密碼時未收到通知信，請先檢查垃圾信箱，或透過頁尾「問題回報」回饋情況；系統管理員可於後台檢視郵件佇列與系統健康狀態以即時排除異常。',
+  },
+];
+
+const PlatformFaqContent: React.FC = () => {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div>
+        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#1E293B', marginBottom: '8px' }}>
+          平台常見問題與使用指引（FAQ）
+        </h2>
+        <p style={{ color: '#64748B', fontSize: '14px', margin: 0 }}>
+          以下整理學生、教師與首次訪客最常詢問的題庫範圍、帳號同步、教師審核與 AI 引導機制說明。
+        </p>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {FAQ_ITEMS.map((item) => (
+          <div
+            key={item.q}
+            style={{
+              padding: '18px 20px',
+              borderRadius: '12px',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+            }}
+          >
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0F172A', margin: '0 0 8px 0' }}>
+              {item.q}
+            </h3>
+            <p style={{ fontSize: '14px', color: '#475569', margin: 0, lineHeight: 1.7 }}>
+              {item.a}
+            </p>
+          </div>
+        ))}
       </div>
     </div>
   );

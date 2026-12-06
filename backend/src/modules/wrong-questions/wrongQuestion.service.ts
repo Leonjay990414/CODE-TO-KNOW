@@ -1,6 +1,7 @@
 import { prisma } from '../../config/database.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { assertResourceOwnership, OwnershipActor } from '../../utils/ownership.js';
+import { findQuestionByIdOrKey } from '../../utils/question-id.js';
 import { GetWrongQuestionsQuery, RecordWrongQuestionInput } from './wrongQuestion.schema.js';
 
 export const MASTERY_CONSECUTIVE_THRESHOLD = 2;
@@ -228,13 +229,7 @@ export class WrongQuestionService {
    * If new, creates record with initial count 1 and status UNRESOLVED.
    */
   async recordWrongQuestion(actor: OwnershipActor, input: RecordWrongQuestionInput) {
-    const question = await prisma.question.findUnique({
-      where: { id: input.questionId },
-      include: {
-        subject: true,
-        options: { orderBy: { displayOrder: 'asc' } },
-      },
-    });
+    const question = await findQuestionByIdOrKey(input.questionId);
 
     if (!question) {
       throw new NotFoundError('找不到指定的考題');

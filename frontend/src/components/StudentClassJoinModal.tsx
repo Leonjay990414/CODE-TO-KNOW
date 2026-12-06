@@ -268,8 +268,8 @@ export const StudentClassJoinModal: React.FC<StudentClassJoinModalProps> = ({
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '6px 0 0 0' }}>
               💡 提示：邀請碼不分大小寫，系統已自動剔除易混淆字元（0, O, 1, I, L）。
             </p>
-            <p style={{ fontSize: '11px', color: '#92400E', margin: '6px 0 0 0', backgroundColor: '#FEF3C7', padding: '6px 10px', borderRadius: '4px', lineHeight: 1.5 }}>
-              ⚠️ 模式說明：目前為展示體驗模式，班級加入記錄暫存於本機瀏覽器（Local Mock），待正式雲端資料庫與 API 授權啟用後將進行伺服器連線。
+            <p style={{ fontSize: '11px', color: '#334155', margin: '6px 0 0 0', backgroundColor: '#F1F5F9', padding: '6px 10px', borderRadius: '4px', lineHeight: 1.5 }}>
+              ℹ️ 模式說明：登入學員送出後會直接寫入伺服器班級名冊；若為離線示範模式（VITE_DEMO_MODE=true）則僅暫存於本機展示快取。
             </p>
 
             {errorMsg && (

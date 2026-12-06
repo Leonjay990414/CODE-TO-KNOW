@@ -4,15 +4,15 @@ import { Request, Response } from 'express';
 import { AppError } from '../src/utils/errors.js';
 
 describe('RBAC & Role Security', () => {
-  describe('expandCompatibleRoles transitional compatibility helper', () => {
-    it('maps ADMIN to include PLATFORM_ADMIN', () => {
+  describe('expandCompatibleRoles strict one-way inheritance helper', () => {
+    it('does NOT escalate general ADMIN into PLATFORM_ADMIN', () => {
       const roles = expandCompatibleRoles(['ADMIN']);
       expect(roles).toContain('ADMIN');
-      expect(roles).toContain('PLATFORM_ADMIN');
+      expect(roles).not.toContain('PLATFORM_ADMIN');
       expect(roles).not.toContain('SYSTEM_OPERATOR');
     });
 
-    it('maps PLATFORM_ADMIN to include ADMIN', () => {
+    it('maps PLATFORM_ADMIN downward to include ADMIN', () => {
       const roles = expandCompatibleRoles(['PLATFORM_ADMIN']);
       expect(roles).toContain('PLATFORM_ADMIN');
       expect(roles).toContain('ADMIN');
@@ -62,10 +62,10 @@ describe('RBAC & Role Security', () => {
       expect(passedError).toBeUndefined();
     });
 
-    it('allows access when user has legacy ADMIN on an endpoint requiring PLATFORM_ADMIN', () => {
+    it('forbids general ADMIN from accessing PLATFORM_ADMIN-exclusive endpoints', () => {
       const middleware = requireRoles(['PLATFORM_ADMIN']);
       const req = {
-        user: { id: 'u1-legacy', email: 'legacy_admin@codetoknow.edu', displayName: 'Legacy Admin', roles: ['ADMIN'] },
+        user: { id: 'u1-general', email: 'general_admin@codetoknow.edu', displayName: 'General Admin', roles: ['ADMIN'] },
       } as unknown as Request;
       const res = {} as Response;
       let nextCalled = false;
@@ -77,7 +77,9 @@ describe('RBAC & Role Security', () => {
       });
 
       expect(nextCalled).toBe(true);
-      expect(passedError).toBeUndefined();
+      expect(passedError).toBeInstanceOf(AppError);
+      expect((passedError as AppError).statusCode).toBe(403);
+      expect((passedError as AppError).code).toBe('INSUFFICIENT_PERMISSIONS');
     });
 
     it('strictly forbids ADMIN from accessing SYSTEM_OPERATOR endpoints', () => {
