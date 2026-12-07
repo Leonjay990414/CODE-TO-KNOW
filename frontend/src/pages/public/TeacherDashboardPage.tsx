@@ -766,10 +766,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      onClick={() => {
-                        setFutureNoticeTitle('班級模擬測驗派卷功能');
-                        setFutureNoticeDesc('後端測驗指派 API（P15-TCH-006）目前待正式資料庫連線授權。現階段您可以透過班級公告，引導學員於「學生中心」直接進行全真 80 題計時模考驗收。');
-                      }}
+                      onClick={() => setActiveTab('assignments')}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                     >
                       <FileCheck2 size={15} />

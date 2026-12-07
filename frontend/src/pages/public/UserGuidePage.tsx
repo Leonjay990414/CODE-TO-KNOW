@@ -138,20 +138,15 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                   <HelpCircle size={13} color="#7C663D" />
                   <span>USER GUIDE // 使用指南</span>
                 </span>
-                <span className="badge badge-neutral">碼上學 CODE TO KNOW 官方學習導覽</span>
+                <span className="badge badge-neutral">碼上學｜CODE TO KNOW 官方學習導覽</span>
               </div>
 
-              <h1
-                style={{
-                  fontSize: 'clamp(1.75rem, 3.4vw, 2.6rem)',
-                  fontWeight: 800,
-                  color: 'var(--color-brand-charcoal)',
-                  lineHeight: 1.25,
-                  letterSpacing: '-0.02em',
-                  marginBottom: '14px',
-                }}
-              >
-                使用指南｜如何開始在 CODE TO KNOW 有效學習
+              <h1 className="guide-hero-h1">
+                <span className="guide-hero-lead">使用指南</span>
+                <span className="guide-hero-sub">
+                  如何開始在 <span className="guide-nowrap">CODE TO KNOW</span>{' '}
+                  <span className="guide-nowrap">有效學習</span>
+                </span>
               </h1>
 
               <p
@@ -381,7 +376,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                       <ul className="guide-ul">
                         <li>錯題本、模擬考成績、個人書籤與 PDF 筆記／畫筆標註永久存回資料庫。</li>
                         <li>解鎖術科五大題組獨立進度、步驟儲存副本與自我檢核勾選清單。</li>
-                        <li>AI 教學教練對話歷程 (`AIChatSession`) 會完整保存於帳號中。</li>
+                        <li>AI 教學教練對話歷程（<code>AIChatSession</code>）會完整保存於帳號中。</li>
                         <li>若為經審核通過之「認證教師」，同時開放教師班級管理控制台。</li>
                       </ul>
                     </div>
@@ -915,9 +910,10 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                         <span>角色與後台權限邊界</span>
                       </h3>
                       <ul className="guide-ul">
-                        <li><strong>學生 (`STUDENT`)</strong>：僅可存取個人學習歷程、公開教材與個人所屬班級任務，禁止查看他班資料。</li>
-                        <li><strong>認證教師 (`TEACHER`)</strong>：僅可管理自己授課班級的教學數據，無法更改全站帳號權限或系統維運設定。</li>
-                        <li><strong>平台治理與維運 (`ADMIN` / `PLATFORM_ADMIN` / `SYSTEM_OPERATOR`)</strong>：於獨立授權路由運作，不會混入一般學生／教師導覽列中；並依據角色職責限制各自可編輯的題庫、公告、設定或維運紀錄範圍。</li>
+                        <li><strong>學生（<code>STUDENT</code>）</strong>：僅可存取個人學習歷程、公開教材與個人所屬班級任務，禁止查看他班資料。</li>
+                        <li><strong>認證教師（<code>TEACHER</code>）</strong>：僅可管理自己授課班級的教學數據與個人教學檔案，無法更改全站帳號權限或系統維運設定。</li>
+                        <li><strong>平台治理與維運（<code>ADMIN</code> / <code>PLATFORM_ADMIN</code> / <code>SYSTEM_OPERATOR</code>）</strong>：於獨立授權路由運作，不會混入一般學生／教師導覽列中；並依據角色職責限制各自可編輯的題庫、公告、設定或維運紀錄範圍。</li>
+                        <li><strong>對外聯絡與系統寄信區分</strong>：網站公開諮詢請寄至 <a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: 'var(--color-brand-deep-slate)' }}>contact@codetoknow.edu</a>；註冊驗證與密碼重設等系統自動通知信則固定由系統專用通知信箱 <code>codetoknow.notification@gmail.com</code> 寄發。</li>
                       </ul>
                     </div>
                   </div>
@@ -944,6 +940,25 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
       <Footer />
 
       <style>{`
+        .guide-hero-h1 {
+          font-size: clamp(1.75rem, 3.4vw, 2.55rem);
+          font-weight: 700;
+          color: var(--color-brand-charcoal);
+          line-height: 1.3;
+          letter-spacing: -0.02em;
+          margin: 0 0 14px 0;
+        }
+        .guide-hero-lead {
+          display: block;
+          margin-bottom: 4px;
+        }
+        .guide-hero-sub {
+          display: block;
+        }
+        .guide-nowrap {
+          display: inline-block;
+          white-space: nowrap;
+        }
         .guide-layout-grid {
           display: grid;
           grid-template-columns: 260px minmax(0, 1fr);

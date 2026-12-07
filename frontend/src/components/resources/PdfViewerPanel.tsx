@@ -323,6 +323,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       <canvas
         ref={canvasRef}
         data-testid={`pdf-canvas-page-${pageNum}`}
+        aria-label={`PDF 講義第 ${pageNum} 頁渲染畫面`}
         style={{
           display: 'block',
           backgroundColor: '#FFFFFF',
@@ -331,6 +332,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       />
       <canvas
         ref={overlayRef}
+        aria-label={`PDF 講義第 ${pageNum} 頁標註圖層`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

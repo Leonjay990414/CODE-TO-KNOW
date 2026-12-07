@@ -485,7 +485,7 @@ export const WebDesignCDemoPage: React.FC<WebDesignCDemoPageProps> = ({ onOpenTe
                 <div className="card" style={{ padding: '32px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', fontFamily: 'var(--font-mono)' }}>
-                      學科示範題 QUESTION #024（官方題庫共約 611 題 · 示範題組）
+                      學科示範題 QUESTION #024（官方專業學科題庫 605 題 · 示範題組）
                     </span>
                     <span className="badge badge-gold">難度：中等 · Demo</span>
                   </div>

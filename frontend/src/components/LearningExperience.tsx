@@ -8,33 +8,33 @@ export const LearningExperience: React.FC = () => {
     {
       id: 'theory',
       icon: BookOpen,
-      title: '學科知識與理論建構',
-      subtitle: '深厚基石',
-      desc: '將龐雜的電腦科學與學術知識，拆解為架構分明、配圖精緻的文字教材。採用嚴謹的 Typography 排版，讓理論沉浸閱讀不再枯燥。',
+      title: '學科題庫與數位教材中心',
+      subtitle: '系統整合',
+      desc: '收錄 17300 專業學科 605 題與共同科目 519 題，搭配原試題連續滾輪 PDF、有聲題庫 MP3 與畫筆筆記同步，讓條文與理論觀念都能有跡可循。',
       mockupType: 'theory',
     },
     {
       id: 'practice',
       icon: CheckSquare,
-      title: '階梯題庫與實作演練',
-      subtitle: '動手實踐',
-      desc: '涵蓋觀念選擇、代碼填空、演算法實作與完整模擬考試。即時執行反饋與邊界測試，將知識徹底鍛鍊為解決真實問題的肌肉記憶。',
+      title: '五大術科題組與沙盒演練',
+      subtitle: '動手實作',
+      desc: '完整涵蓋 104301～104305 題組教學、安全隔離程式碼沙盒即時預覽、35 項靜態結構初檢與 80 題計時模擬考，將規範記熟並化為手感。',
       mockupType: 'practice',
     },
     {
       id: 'ai-tutor',
       icon: Sparkles,
-      title: 'AI 啟發式分階段引導',
-      subtitle: '思維鷹架',
-      desc: '遇到卡點時，AI 不直接宣讀答案，而是分階提供提示：觀念聚焦、思路拓寬、關鍵語法提點，一步步引導你親自找到解方。',
+      title: 'AI 四階段引導教練',
+      subtitle: '分階提示',
+      desc: '遇到卡點時依序透過觀念釐清、問題定位、邏輯提示與結構方向拆解疑問，引導你自己找出錯因，不代替寫完整考題代碼。',
       mockupType: 'ai-tutor',
     },
     {
       id: 'analytics',
       icon: BarChart3,
-      title: '個人化學習歷程與弱點診斷',
-      subtitle: '數據洞察',
-      desc: '動態追蹤理解穩定度、作答時長與知識節點掌握率。視覺化六角能力雷達圖，為你量身打造效率最高的複習路徑。',
+      title: '個人學習歷程與弱點追蹤',
+      subtitle: '記錄掌握度',
+      desc: '即時記錄作答準確率、錯題複習次數、術科檢核勾選進度與遊戲練習紀錄，登入後跨裝置保留所有學習狀態。',
       mockupType: 'analytics',
     },
   ];
@@ -46,13 +46,13 @@ export const LearningExperience: React.FC = () => {
         {/* Section Header */}
         <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto var(--space-12) auto' }}>
           <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: 'var(--space-2)' }}>
-            LEARNING ECOSYSTEM // 學習體驗架構
+            LEARNING ECOSYSTEM // 平台核心模組
           </span>
           <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
-            四維一體的完整沉浸式學習閉環
+            學習開新頁，程式玩出新境界
           </h2>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
-            從理論閱讀、刻意練習，到智能輔助與數據反饋，打造有深度、有節奏的學習旅程。
+            從數位教材閱讀、題庫演練、術科沙盒查核到個人進度追蹤，陪你循序準備網頁設計丙級檢定。
           </p>
         </div>
 

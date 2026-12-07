@@ -37,10 +37,10 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
             DUAL AUDIENCE ECOSYSTEM // 師生雙端生態
           </span>
           <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
-            為自主學習者賦能，為前線教育者提效
+            兼顧學員自學節奏，也支援教師班級管理
           </h2>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
-            「碼上學」不只是自學工具，更是學校課堂、線上培訓與教育機構的完整教學輔助作業系統。
+            學生可依個人步調練習題庫與術科，認證教師則能透過班級邀請碼、錯題熱點統計與作業指派管理班級進度。
           </p>
 
           {/* Role Toggle Tabs */}
@@ -221,31 +221,31 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
           >
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-10)', alignItems: 'stretch' }} className="dual-grid">
               <div>
-                <span className="badge badge-gold" style={{ marginBottom: 'var(--space-2)' }}>數據賦能 × 高效教學</span>
+                <span className="badge badge-gold" style={{ marginBottom: 'var(--space-2)' }}>班級數據追蹤 × 協作教學</span>
                 <h3 className="text-h3" style={{ marginBottom: 'var(--space-4)' }}>
-                  掌握全班學習盲點的教育科技指揮中心
+                  即時檢視全班學習狀況的教師控制台
                 </h3>
                 <p className="text-body" style={{ lineHeight: 1.8, marginBottom: 'var(--space-6)' }}>
-                  讓教學決策從憑感覺轉變為有據可循。教師儀表板即時彙整學生卡點時長、題目答錯分佈與常見邏輯誤區，助你精準施教，解放批改重複勞動。
+                  認證教師建立教學班級後，可直接透過真實資料庫彙整學員模擬考及格率、各題組完成度與班級高頻錯題統計，省下繁瑣人工統整時間。
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: 'var(--space-8)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: 'var(--text-primary)' }}>
                     <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--status-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--status-success)', flexShrink: 0 }}>
                       <Check size={14} />
                     </span>
-                    <span><strong>班級學力即時診斷</strong>：熱區圖標示題目普遍卡點與高頻錯誤率</span>
+                    <span><strong>班級錯題熱點追蹤</strong>：統計同班學員常見錯誤題號與及格預警名單</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: 'var(--text-primary)' }}>
                     <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--status-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--status-success)', flexShrink: 0 }}>
                       <Check size={14} />
                     </span>
-                    <span><strong>智慧題庫組卷引擎</strong>：自訂標籤、難度係數與自動評分標準</span>
+                    <span><strong>班級作業與模擬考指派</strong>：對所屬班級發布模擬測驗與術科任務並查核繳交</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: 'var(--text-primary)' }}>
                     <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--status-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--status-success)', flexShrink: 0 }}>
                       <Check size={14} />
                     </span>
-                    <span><strong>分層作業派送</strong>：根據學生能力層次智慧匹配不同挑戰任務</span>
+                    <span><strong>角色權限嚴格隔離</strong>：僅開放查看自己授課班級之學員紀錄</span>
                   </div>
                 </div>
                 <button

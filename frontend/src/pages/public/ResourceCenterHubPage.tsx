@@ -136,7 +136,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   網頁設計丙級（17300）完整數位教材與檢核中心
                 </h1>
                 <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.75, maxWidth: '780px' }}>
-                  將勞動部官方題庫、共用科目（90011）、共同科目（90006–90009）、線上 PDF 畫筆／螢光筆／文字標註、音檔配對與術科「題組一～題組五」分步驟互動教學、真實 `.zip` 素材包下載及獨立檢核清單整合於同一學習體系。
+                  將勞動部官方題庫、共用科目（90011）、共同科目（90006–90009）、線上 PDF 畫筆／螢光筆／文字標註、音檔配對與術科「題組一～題組五」分步驟互動教學、真實 .zip 素材包下載及獨立檢核清單整合於同一學習體系。
                 </p>
               </div>
 
@@ -368,7 +368,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   <h3 style={{ fontSize: '16px', fontWeight: 700 }}>題組素材 ZIP 與單檔下載</h3>
                 </div>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                  五個題組皆提供官方原始資料夾結構完整打包的 `.zip` 素材包（含圖檔、文字檔與範例媒體），亦可逐檔下載核對 SHA-256。
+                  五個題組皆提供官方原始資料夾結構完整打包的 .zip 素材包（含圖檔、文字檔與範例媒體），亦可逐檔下載核對 SHA-256。
                 </p>
               </div>
               <div className="ctk-card-actions" style={{ fontSize: '12px', color: '#526B7B', fontWeight: 600 }}>

@@ -539,7 +539,6 @@
   background-color: #FFFFFF;
   color: var(--text-primary);
   font-size: 14px;
-  outline: none;
   transition: border-color var(--duration-fast) var(--ease-out),
               box-shadow var(--duration-fast) var(--ease-out);
 }
@@ -547,6 +546,11 @@
 .search-input-wrap input:focus {
   border-color: var(--color-brand-deep-slate);
   box-shadow: 0 0 0 3px rgba(82, 107, 123, 0.12);
+}
+
+.search-input-wrap input:focus-visible {
+  outline: 2px solid var(--color-brand-deep-slate);
+  outline-offset: 2px;
 }
 
 .search-input-wrap svg {
@@ -933,6 +937,11 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
   border-color: var(--focus-ring-color, var(--color-brand-deep-slate)) !important;
   box-shadow: var(--focus-ring-shadow, 0 0 0 3px rgba(82, 107, 123, 0.2)) !important;
+}
+
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--color-brand-deep-slate));
+  outline-offset: 1px;
 }
 
 /* Toast message transition */

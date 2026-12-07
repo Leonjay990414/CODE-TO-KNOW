@@ -391,7 +391,7 @@ const TermsOfServiceContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
+        網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
       </div>
     </div>
   );
@@ -475,7 +475,7 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Q5. 忘記密碼、收不到系統信件或遇到系統錯誤怎麼辦？',
-    a: '若於註冊驗證或重設密碼時未收到通知信，請先檢查垃圾信箱，或透過頁尾「問題回報」回饋情況；系統管理員可於後台檢視郵件佇列與系統健康狀態以即時排除異常。',
+    a: '若於註冊驗證或重設密碼時未收到由系統專用信箱 codetoknow.notification@gmail.com 寄出的通知信，請先檢查垃圾信件匣；有任何帳戶或平台問題，可透過頁尾「問題回報」或寄信至網站公開聯絡信箱 contact@codetoknow.edu 與我們聯繫。',
   },
 ];
 

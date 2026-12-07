@@ -7,8 +7,8 @@ export interface RouteSeoConfig {
 
 export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
   'home': {
-    title: '首頁｜碼上學 CODE TO KNOW — AI 智慧學習與教育科技平台',
-    description: '結合理論建構、題庫實戰、AI 4 階分階段引導與個人化學習歷程，打造最前瞻的教育科技學習平台。',
+    title: '首頁｜碼上學｜CODE TO KNOW — 學習開新頁，程式玩出新境界',
+    description: '碼上學｜CODE TO KNOW 專注於網頁設計丙級（17300）學科題庫、五大術科沙盒實作、四階思考引導與個人化學習歷程。',
   },
   'certifications': {
     title: '證照智慧學習中心｜碼上學 CODE TO KNOW',
@@ -59,8 +59,8 @@ export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
     description: '透過程式拼圖、CSS 設計師、除錯獵人、快問快答與切版大師，寓教於樂熟練前端技術。',
   },
   'user-guide': {
-    title: '使用指南｜如何開始學習 — 碼上學 CODE TO KNOW',
-    description: '完整介紹 CODE TO KNOW 平台功能：教材中心、17300 學科題庫與深度解析、術科五大題組與沙盒檢查、AI 教練、遊戲中心與學習歷程操作說明。',
+    title: '使用指南 如何開始在 CODE TO KNOW 有效學習｜碼上學',
+    description: '完整說明碼上學｜CODE TO KNOW 平台入口：教材中心、17300 學科題庫與解析、五大術科實作、程式查核、AI 教練、遊戲中心與學習進度追蹤。',
   },
 };
 

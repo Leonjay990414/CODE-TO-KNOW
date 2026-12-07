@@ -44,11 +44,11 @@ export const FinalCTA: React.FC = () => {
             </div>
 
             <h2 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.75rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.3, marginBottom: 'var(--space-4)', letterSpacing: '-0.02em' }}>
-              開啟通往真知的學習旅程
+              學習開新頁，程式玩出新境界
             </h2>
 
             <p style={{ fontSize: 'var(--font-size-md)', color: 'var(--color-brand-sand)', lineHeight: 1.8, marginBottom: 'var(--space-8)' }}>
-              從第一道基礎觀念題目，到前沿演算法的實踐突破。讓「碼上學」與你一同建立嚴謹的工程思維與持續探索的勇氣。
+              從網頁設計丙級（17300）學科觀念打底，到五大術科題組沙盒與全真模擬考實戰。自主學習 × 知識創造的未來，現在即可開始練習。
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>

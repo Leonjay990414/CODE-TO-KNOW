@@ -10,23 +10,23 @@ export const Hero: React.FC = () => {
     {
       step: 1,
       title: '觀念聚焦',
-      tag: '概念引導',
-      content: '檢驗括弧閉合問題，本質上是處理「最近開啟的括弧必須最先被閉合」。哪種資料結構具備「後進先出（LIFO）」的特性？',
-      spark: '💡 提示：回想堆疊（Stack）的操作原理。',
+      tag: '結構拆解',
+      content: '網頁設計丙級五大題組要求版面置中對齊且不得產生水平捲軸，應先確定外層容器（例如 width: 1024px）與 margin: 0 auto 的搭配原則。',
+      spark: '💡 提示：先核對題本規定的頁面總寬高與邊界設定。',
     },
     {
       step: 2,
-      title: '解題策略',
-      tag: '思路拆解',
-      content: '遍歷字串時，當遇到左括弧 `(`、`[`、`{`，將其存入堆疊；當遇到對應右括弧時，從堆疊頂部彈出檢查是否配對。',
-      spark: '🔍 思考：若字串遍歷完畢但堆疊仍非空，代表什麼狀況？',
+      title: '路徑檢查',
+      tag: '常見卡點',
+      content: '子頁選單點擊後無法在右側 iframe 顯示時，請比對超連結的 target 名稱是否與 iframe name 屬性完全一致，以及相對路徑是否指向正確資料夾。',
+      spark: '🔍 思考：大小寫差異或反斜線 \\ 在瀏覽器會發生什麼事？',
     },
     {
       step: 3,
-      title: '核心骨架',
-      tag: '代碼結構',
-      content: '建立一個字典記錄映射關係：`mapping = {")": "(", "}": "{", "]": "["}`。若遇到右括弧且頂部不相符，立即判定無效。',
-      spark: '⚡ 關鍵：以 O(N) 時間複雜度與 O(N) 空間複雜度達成最優解。',
+      title: '考場自評',
+      tag: '規範驗證',
+      content: '完成版面後，透過平台「程式查核」檢查 35 項結構規則並對照題組檢核清單逐項打勾，確認字型、色彩與影像尺寸完全符合評分規範。',
+      spark: '⚡ 重點：學科理論、五大題組實作與自檢流程互相搭配。',
     },
   ];
 
@@ -68,9 +68,9 @@ export const Hero: React.FC = () => {
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
               <span className="badge badge-gold">
                 <Sparkles size={12} color="#7C663D" />
-                <span>AI 智慧學習與教育科技平台</span>
+                <span>碼上學｜CODE TO KNOW · 學習開新頁，程式玩出新境界</span>
               </span>
-              <span className="badge badge-neutral">碼上學，學無止境。｜Learn Beyond Limits</span>
+              <span className="badge badge-neutral">碼上學，學無止境。｜Learn Beyond Limits.</span>
             </div>
 
             <h1 className="text-h1" style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', marginBottom: 'var(--space-4)', letterSpacing: '-0.03em' }}>
@@ -86,7 +86,7 @@ export const Hero: React.FC = () => {
             </h1>
 
             <p className="text-body" style={{ fontSize: 'var(--font-size-md)', lineHeight: 1.8, marginBottom: 'var(--space-8)', maxWidth: '540px' }}>
-              碼上學（CODE TO KNOW）結合理論建構、題庫實戰、AI 分階段鷹架引導與個人化學習歷程分析。我們不給予廉價的現成解答，而是引領你親手推導出知識的本質。
+              碼上學（CODE TO KNOW）聚焦網頁設計丙級（17300）學習實戰，整合 1,124 道學科題庫解析、五大術科沙盒步驟演練、四階思考引導與個人學習歷程，實現「自主學習 × 知識創造的未來」。
             </p>
 
             {/* Action Buttons */}
@@ -166,11 +166,11 @@ export const Hero: React.FC = () => {
                   <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#D9E2EA', display: 'inline-block' }} />
                   <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#8FA9B8', display: 'inline-block' }} />
                   <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-brand-deep-slate)', marginLeft: '6px', fontFamily: 'var(--font-mono)' }}>
-                    DEMO // 括弧有效性演算法
+                    DEMO // 17300 網頁設計丙級版面引導
                   </span>
                 </div>
                 <span className="badge badge-gold" style={{ fontSize: '11px' }}>
-                  互動展示原型
+                  四階引導示意
                 </span>
               </div>
 
@@ -178,10 +178,10 @@ export const Hero: React.FC = () => {
               <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '14px', borderRadius: 'var(--radius-sm)', marginBottom: '16px' }}>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Terminal size={14} color="var(--color-brand-deep-slate)" />
-                  題目：驗證輸入字串中的括弧是否合法閉合
+                  題組範例：104301 校園社團介紹網首頁版面置中與子頁連結
                 </div>
                 <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--color-brand-deep-slate)' }}>
-                  輸入範例：s = &quot;&#123;[()]&#125;&quot; ➔ 預期輸出：True
+                  目標規範：1024px × 768px 置中 ＋ target=&quot;iframe&quot;
                 </div>
               </div>
 

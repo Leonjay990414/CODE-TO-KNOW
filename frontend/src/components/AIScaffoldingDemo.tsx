@@ -7,35 +7,35 @@ export const AIScaffoldingDemo: React.FC = () => {
   const guidanceLevels = [
     {
       level: 1,
-      name: '階段一：觀念釐清',
-      shortDesc: '檢驗先備知識與底層定理',
-      prompt: '我不知道該如何下手處理「陣列中尋找兩數之和等於目標值」？',
-      aiReply: '別急著寫雙重迴圈！先思考：如果我們已經檢查過數字 A，當前正在看數字 B，我們希望過去已經記錄過哪個數值？這與雜湊表（Hash Map）的 O(1) 查找特性有何關聯？',
-      benefit: '幫助學生確認底層資料結構，而非直接貼答案。',
+      name: '階段一：觀念聚焦',
+      shortDesc: '先對齊題組規格條件',
+      prompt: '做網頁設計丙級題組一「校園社團網」時，整個畫面一直靠左沒有置中該看哪裡？',
+      aiReply: '先檢查外層主容器寬度！題本規定整體版面寬度固定為 1024px 並於視窗置中，可先確認是否對主容器或表格設定 `width: 1024px` 搭配左右 `margin: 0 auto`。',
+      benefit: '先聚焦考場版面與 CSS 寬高條件，不直接貼出完整檔案代碼。',
     },
     {
       level: 2,
-      name: '階段二：思考破題',
-      shortDesc: '梳理演算邏輯與流程設計',
-      prompt: '了解雜湊表原理了，那我遍歷陣列時具體該怎麼記錄？',
-      aiReply: '你可以維護一個字典 `seen = {}`。遍歷每個元素 `num` 時：先計算出它的互補值 `complement = target - num`。如果 `complement` 已經在 `seen` 裡，你就找到了答案！否則，將當前數字存入字典。',
-      benefit: '引導學生自己寫出狀態轉移與條件判斷。',
+      name: '階段二：問題定位',
+      shortDesc: '排查路徑或屬性拼寫',
+      prompt: '設定了寬度與置中，但點選左邊「吉他社」超連結後右側區塊還是空白？',
+      aiReply: '請同時核對兩個屬性：第一，iframe 的 name 屬性是否與 a target="..." 完全相同；第二，href 指向的子頁面檔名大小寫與路徑位置是否和資料夾一致。',
+      benefit: '引導學習者自己逐項核對屬性名稱與檔案路徑。',
     },
     {
       level: 3,
-      name: '階段三：邊界提點',
-      shortDesc: '挖掘邊界條件與潛在陷阱',
-      prompt: '如果陣列裡有重複的數字，或者 target 是同一個數字的兩倍呢？',
-      aiReply: '這正是最關鍵的邊界條件！注意：同一個元素不能使用兩次。所以「先查後存」的順序非常精妙——在當前索引還沒存進去之前查字典，天然避開了元素與自身配對的錯誤。',
-      benefit: '培養自我審查代碼與測試極端案例的直覺。',
+      name: '階段三：邏輯提示',
+      shortDesc: '指出邊界條件與常扣分陷阱',
+      prompt: '子頁可以切換了，還有哪些細節是評分容易失分的地方？',
+      aiReply: '請注意圖片尺寸屬性與背景規範：題組規定首頁圖片須集中於 images 資料夾、LOGO 寬高與 marquee 跑馬燈字數／顏色皆須符合規定，不可只憑外觀大致相同就略過。',
+      benefit: '提醒注意網頁設計丙級評分規格邊界，培養自檢習慣。',
     },
     {
       level: 4,
-      name: '階段四：完整解構',
-      shortDesc: '對比多種解法與時空複雜度',
-      prompt: '這個解法就是最優解了嗎？還有沒有其他思考角度？',
-      aiReply: '當前雜湊法時間為 O(N)、空間為 O(N)，已是未排序陣列的極限。但若題目規定「陣列已排序且額外空間 O(1)」，則應轉向雙指針法（Two Pointers）。學會根據限制條件切換策略，才是真正的掌握。',
-      benefit: '拓展高階工程視野，理解架構取捨。',
+      name: '階段四：結構覆核',
+      shortDesc: '搭配程式查核與自我檢核表',
+      prompt: '我調整完結構與樣式後，怎麼確認是否還有遺漏？',
+      aiReply: '可以回到平台「程式沙盒」執行 35 項 HTML 靜態規則檢查，並打開對應題組的自我檢核清單對照標準參考答案逐一覆核每一項視覺呈現。',
+      benefit: '完成實作後回到檢查清單確認結果，形成可重現的驗收流程。',
     },
   ];
 
@@ -68,10 +68,10 @@ export const AIScaffoldingDemo: React.FC = () => {
             </span>
           </div>
           <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
-            AI 智慧引導：不是給出答案，而是點亮思路
+            AI 引導練習：分階段提示，不代替作答
           </h2>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
-            傳統 AI 常在第一個回合就直接給出完整程式碼，剝奪了學習者的思考樂趣。「碼上學」獨創四階啟發系統，根據你的卡點程度給予最恰到好處的助推。
+            與其直接提供完整答案，碼上學的四階引導會依照你的問題拆解觀念與排查方向，由你自己完成修改與驗證。
           </p>
         </div>
 
@@ -188,7 +188,7 @@ export const AIScaffoldingDemo: React.FC = () => {
               教育設計目標：{guidanceLevels[selectedLevel - 1].benefit}
             </span>
             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              展示說明：此為預設引導流程展示，正式功能開發中
+              目前運行模式：OFFLINE_RULES 規則引導引擎（無串接外部商業 LLM API）
             </span>
           </div>
 

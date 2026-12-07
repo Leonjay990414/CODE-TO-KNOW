@@ -18,10 +18,10 @@ export const Footer: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
               <div style={{ width: '32px', height: '32px', flexShrink: 0 }}>
                 <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="碼上學 Logo">
-                  <path fill="#D9E2EA" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z"/>
-                  <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z"/>
-                  <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z"/>
-                  <path fill="#BDA77E" d="M 200 38 C 200 48 194 54 184 56 C 194 58 200 64 200 74 C 200 64 206 58 216 56 C 206 54 200 48 200 38 Z"/>
+                  <path fill="#D9E2EA" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z" />
+                  <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z" />
+                  <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z" />
+                  <path fill="#BDA77E" d="M 200 38 C 200 48 194 54 184 56 C 194 58 200 64 200 74 C 200 64 206 58 216 56 C 206 54 200 48 200 38 Z" />
                 </svg>
               </div>
               <div>
@@ -31,7 +31,7 @@ export const Footer: React.FC = () => {
             </div>
 
             <p style={{ fontSize: '13px', color: 'var(--color-brand-slate)', lineHeight: 1.8, marginBottom: '16px', maxWidth: '320px' }}>
-              碼上學 AI 智慧學習與教育科技平台。致力於將工程思維與前瞻教育科技結合，引領學習者在科技時代掌握獨立思考與理解的核心能力。
+              碼上學｜CODE TO KNOW 專注於網頁設計丙級（17300）學科題庫、五大術科實作沙盒與自主學習追蹤，實踐「自主學習 × 知識創造的未來」。
             </p>
             <div style={{ fontSize: '12px', color: 'var(--color-brand-gold)', fontStyle: 'italic' }}>
               碼上學，學無止境。｜Learn Beyond Limits.
@@ -45,7 +45,7 @@ export const Footer: React.FC = () => {
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
               <li><a href="#hero" className="footer-link">首頁總覽</a></li>
-              <li><a href="#user-guide" className="footer-link">使用指南｜如何開始學習</a></li>
+              <li><a href="#user-guide" className="footer-link">使用指南（如何開始學習）</a></li>
               <li><a href="#story" className="footer-link">品牌教育理念</a></li>
               <li><a href="#experience" className="footer-link">學習體驗系統</a></li>
               <li><a href="#ai-learning" className="footer-link">AI 分階段引導</a></li>
