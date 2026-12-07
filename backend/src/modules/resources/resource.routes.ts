@@ -39,6 +39,15 @@ resourceRoutes.get(
   (req, res, next) => resourceController.getPracticalCode(req, res, next)
 );
 
+// Public read-only educational answer/teaching reference code bundle (no student/user/admin data)
+resourceRoutes.get(
+  '/practicals/:taskNumber/public-code',
+  optionalAuthenticate,
+  validateParams(TaskNumberParamSchema),
+  validateQuery(EditionQuerySchema),
+  (req, res, next) => resourceController.getPracticalCode(req, res, next)
+);
+
 // Authenticated resource content streaming / range audio / PDF / ZIP / 173003B13 download
 resourceRoutes.get(
   '/assets/:assetKey/content',

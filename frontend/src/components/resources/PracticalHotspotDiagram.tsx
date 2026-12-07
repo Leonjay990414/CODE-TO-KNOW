@@ -1,17 +1,28 @@
-import React, { useState } from 'react';
-import { Layout, Info, AlertCircle, Link2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Layout, Info, AlertCircle, Link2, ArrowRight, FileCode2 } from 'lucide-react';
 import { TASK_DIAGRAM_CONFIGS, DiagramHotspot } from '../../data/practicalHotspotsData';
+import { getPracticalAnswerSpec } from '../../data/practicalAnswerCatalog';
 
 interface PracticalHotspotDiagramProps {
   taskNumber: number;
+  onJumpToStep?: (stepNumber: number) => void;
 }
 
-export const PracticalHotspotDiagram: React.FC<PracticalHotspotDiagramProps> = ({ taskNumber }) => {
+export const PracticalHotspotDiagram: React.FC<PracticalHotspotDiagramProps> = ({
+  taskNumber,
+  onJumpToStep,
+}) => {
   const config = TASK_DIAGRAM_CONFIGS[taskNumber] || TASK_DIAGRAM_CONFIGS[1];
+  const answerSpec = getPracticalAnswerSpec(taskNumber);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string>(config.hotspots[0]?.id || '');
+
+  useEffect(() => {
+    setSelectedHotspotId(config.hotspots[0]?.id || '');
+  }, [taskNumber, config]);
 
   const activeSpot: DiagramHotspot =
     config.hotspots.find((h) => h.id === selectedHotspotId) || config.hotspots[0];
+  const enrichment = activeSpot ? answerSpec.zoneEnrichments[activeSpot.id] : undefined;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -207,6 +218,81 @@ export const PracticalHotspotDiagram: React.FC<PracticalHotspotDiagramProps> = (
                 {activeSpot.examPitfall}
               </div>
             </div>
+
+            {enrichment && (
+              <div
+                style={{
+                  borderTop: '1px solid #E2E8F0',
+                  paddingTop: '10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  fontSize: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 700, color: '#26343D', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <FileCode2 size={13} color="#3D6B58" /> 相關檔案與素材：
+                  </span>
+                  {enrichment.relatedFiles.map((f) => (
+                    <span
+                      key={f}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        backgroundColor: '#EEF2F6',
+                        fontFamily: 'monospace',
+                        color: '#26343D',
+                      }}
+                    >
+                      {f}
+                    </span>
+                  ))}
+                  {enrichment.relatedAssets.map((a) => (
+                    <span
+                      key={a}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        backgroundColor: '#F5F2EA',
+                        border: '1px solid #D9D2C4',
+                        fontFamily: 'monospace',
+                        color: '#526B7B',
+                      }}
+                    >
+                      {a}
+                    </span>
+                  ))}
+                </div>
+
+                {enrichment.syntaxSnippet && (
+                  <pre
+                    style={{
+                      margin: 0,
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      backgroundColor: '#0F172A',
+                      color: '#A7F3D0',
+                      fontSize: '11px',
+                      overflowX: 'auto',
+                    }}
+                  >
+                    <code>{enrichment.syntaxSnippet}</code>
+                  </pre>
+                )}
+
+                {onJumpToStep && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onJumpToStep(enrichment.stepNumber)}
+                  >
+                    <span>對照 Step {enrichment.stepNumber}：{enrichment.stepTitleHint}</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

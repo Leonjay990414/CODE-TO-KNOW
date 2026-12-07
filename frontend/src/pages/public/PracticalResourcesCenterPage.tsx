@@ -7,10 +7,14 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  Code2,
   Download,
+  Eye,
   FileText,
   FolderArchive,
   Headphones,
+  Layers,
+  LayoutGrid,
   StickyNote,
   X,
   ZoomIn,
@@ -34,6 +38,10 @@ import {
 } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { PracticalAnswerPreviewPanel } from '../../components/resources/PracticalAnswerPreviewPanel';
+import { PracticalHotspotDiagram } from '../../components/resources/PracticalHotspotDiagram';
+import { PracticalAssetComparisonPanel } from '../../components/resources/PracticalAssetComparisonPanel';
+import { PracticalCodeExplorerPanel } from '../../components/resources/PracticalCodeExplorerPanel';
 import {
   listGuestAnnotations,
   listGuestChecklistItems,
@@ -46,6 +54,7 @@ interface PracticalResourcesCenterPageProps {
 }
 
 type RightPanelTab = 'materials' | 'pdfs' | 'audio';
+type WorkspaceMode = 'lesson' | 'preview' | 'diagram' | 'assets' | 'code';
 
 export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPageProps> = ({
   taskNumber,
@@ -57,6 +66,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
 
   const [catalog, setCatalog] = useState<ResourceCatalogResponse | null>(null);
   const [checkedCountByTask, setCheckedCountByTask] = useState<Record<number, number>>({});
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('lesson');
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
   const [showDetails, setShowDetails] = useState<boolean>(true);
   const [showErrors, setShowErrors] = useState<boolean>(false);
@@ -75,6 +85,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
     setActiveStepIdx(0);
     setActivePdfAsset(null);
     setRightTab('materials');
+    setWorkspaceMode('lesson');
   }, [selectedTask]);
 
   useEffect(() => {
@@ -413,6 +424,103 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
             />
           </div>
 
+          {/* Integrated Answer & Teaching Mode Navigation Tabs */}
+          <nav
+            aria-label={`${groupMeta.groupLabel} 數位教材整合模式切換`}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px',
+              padding: '12px 14px',
+              borderRadius: '14px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid var(--border-default)',
+              marginBottom: '18px',
+            }}
+          >
+            <button
+              type="button"
+              data-testid="practical-mode-lesson"
+              className={`btn btn-sm ${workspaceMode === 'lesson' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setWorkspaceMode('lesson')}
+            >
+              <FileText size={14} />
+              <span style={{ marginLeft: '5px' }}>分步驟互動教學</span>
+            </button>
+            <button
+              type="button"
+              data-testid="practical-mode-preview"
+              className={`btn btn-sm ${workspaceMode === 'preview' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setWorkspaceMode('preview')}
+            >
+              <Eye size={14} />
+              <span style={{ marginLeft: '5px' }}>標準答案即時預覽（唯讀）</span>
+            </button>
+            <button
+              type="button"
+              data-testid="practical-mode-diagram"
+              className={`btn btn-sm ${workspaceMode === 'diagram' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setWorkspaceMode('diagram')}
+            >
+              <LayoutGrid size={14} />
+              <span style={{ marginLeft: '5px' }}>互動版面區塊圖解</span>
+            </button>
+            <button
+              type="button"
+              data-testid="practical-mode-assets"
+              className={`btn btn-sm ${workspaceMode === 'assets' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setWorkspaceMode('assets')}
+            >
+              <Layers size={14} />
+              <span style={{ marginLeft: '5px' }}>影像合成與素材對照</span>
+            </button>
+            <button
+              type="button"
+              data-testid="practical-mode-code"
+              className={`btn btn-sm ${workspaceMode === 'code' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setWorkspaceMode('code')}
+            >
+              <Code2 size={14} />
+              <span style={{ marginLeft: '5px' }}>完整程式碼與地雷解析</span>
+            </button>
+          </nav>
+
+          {workspaceMode === 'preview' && (
+            <section style={{ marginBottom: '22px' }}>
+              <PracticalAnswerPreviewPanel taskNumber={selectedTask} />
+            </section>
+          )}
+
+          {workspaceMode === 'diagram' && (
+            <section className="card" style={{ padding: '22px', marginBottom: '22px' }}>
+              <PracticalHotspotDiagram
+                taskNumber={selectedTask}
+                onJumpToStep={(stepNum) => {
+                  const targetIdx = Math.max(0, Math.min(steps.length - 1, stepNum - 1));
+                  setActiveStepIdx(targetIdx);
+                  setWorkspaceMode('lesson');
+                }}
+              />
+            </section>
+          )}
+
+          {workspaceMode === 'assets' && (
+            <section style={{ marginBottom: '22px' }}>
+              <PracticalAssetComparisonPanel taskNumber={selectedTask} />
+            </section>
+          )}
+
+          {workspaceMode === 'code' && (
+            <section style={{ marginBottom: '22px' }}>
+              <PracticalCodeExplorerPanel
+                taskNumber={selectedTask}
+                onJumpToZoneDiagram={() => setWorkspaceMode('diagram')}
+              />
+            </section>
+          )}
+
+          {workspaceMode === 'lesson' && (
+            <>
           {/* Step Focus Header + Progress Bar */}
           <section
             style={{
@@ -859,6 +967,8 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
               </div>
             </aside>
           </div>
+            </>
+          )}
 
           {/* Inline Expanded PDF Annotation Drawer */}
           {activePdfAsset && (
@@ -917,19 +1027,29 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
               </button>
             </div>
 
-            <div style={{ display: 'grid', gap: '10px', backgroundColor: '#F5F2EA', padding: '16px', borderRadius: '14px', border: '1px solid #D9D2C4' }}>
+            <PracticalHotspotDiagram
+              taskNumber={selectedTask}
+              onJumpToStep={(stepNum) => {
+                const targetIdx = Math.max(0, Math.min(steps.length - 1, stepNum - 1));
+                setActiveStepIdx(targetIdx);
+                setWorkspaceMode('lesson');
+                setZoomBlueprintOpen(false);
+              }}
+            />
+
+            <div style={{ display: 'grid', gap: '8px', backgroundColor: '#F5F2EA', padding: '14px', borderRadius: '12px', border: '1px solid #D9D2C4', marginTop: '14px' }}>
               {blueprint.zones.map((z) => (
                 <div
                   key={z.label}
                   style={{
-                    padding: '12px 14px',
+                    padding: '10px 12px',
                     borderRadius: '10px',
                     backgroundColor: z.area === 'main' ? '#FFFFFF' : '#EEF2F6',
                     border: '1px dashed #526B7B',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                    <strong style={{ fontSize: '14px', color: '#26343D' }}>{z.label}</strong>
+                    <strong style={{ fontSize: '13px', color: '#26343D' }}>{z.label}</strong>
                     <span style={{ fontSize: '12px', fontFamily: 'monospace', fontWeight: 700, color: '#3D6B58' }}>
                       {z.dimensions}
                     </span>

@@ -23,9 +23,10 @@ export class ResourceController {
   async getPracticalCode(req: Request, res: Response, next: NextFunction) {
     try {
       const taskNumber = Number(req.params.taskNumber);
-      const edition = (req.query.edition === 'original' ? 'original' : 'teaching') as
-        | 'original'
-        | 'teaching';
+      const rawEdition = String(req.query.edition || 'teaching');
+      const edition = (
+        rawEdition === 'original' || rawEdition === 'answer' ? rawEdition : 'teaching'
+      ) as 'answer' | 'original' | 'teaching';
       const data = resourceService.getPracticalCodeBundle(taskNumber, edition);
       return res.status(200).json({ success: true, data });
     } catch (err) {
@@ -35,22 +36,28 @@ export class ResourceController {
 
   async streamPreview(req: Request, res: Response, next: NextFunction) {
     try {
-      const edition = (req.params.edition === 'original' ? 'original' : 'teaching') as
-        | 'original'
-        | 'teaching';
+      const rawEdition = req.params.edition;
+      const edition = (
+        rawEdition === 'original' || rawEdition === 'answer' ? rawEdition : 'teaching'
+      ) as 'answer' | 'original' | 'teaching';
       const taskNumber = Number(req.params.taskNumber);
       const rawWild = (req.params as Record<string, string | undefined>)[0];
-      const prefixPattern = /^\/preview\/(?:original|teaching)\/\d+(?:\/(.*))?$/;
+      const prefixPattern = /^\/preview\/(?:answer|original|teaching)\/\d+(?:\/(.*))?$/;
       const pathMatch = prefixPattern.exec(req.path);
       const subPath = rawWild || (pathMatch && pathMatch[1] ? decodeURIComponent(pathMatch[1]) : '') || 'index.html';
       const resolved = resourceService.resolvePreviewFile(edition, taskNumber, subPath);
 
       // Strict sandbox isolation: preview HTML executes in opaque `null` origin
       // with zero access to platform cookies, storage, DOM, or authenticated APIs.
+      // Meanwhile, allow cross-origin resource loading & framing ONLY for these public read-only
+      // preview assets so opaque `null`-origin preview documents can load their own CSS/images/sub-iframes.
       res.setHeader(
         'Content-Security-Policy',
         'sandbox allow-scripts allow-forms allow-modals allow-popups'
       );
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');

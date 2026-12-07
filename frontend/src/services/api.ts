@@ -4114,7 +4114,7 @@ export interface PracticalCodeBundleResponse {
   taskNumber: number;
   groupLabel: string;
   title: string;
-  edition: 'original' | 'teaching';
+  edition: 'answer' | 'original' | 'teaching';
   entryPreviewUrl: string;
   fileCount: number;
   codeFileCount: number;
@@ -4139,9 +4139,16 @@ export const resourceApi = {
     return request<ResourceCatalogResponse>('/resources/catalog', { method: 'GET' });
   },
 
-  getPracticalCode: async (taskNumber: number, edition: 'original' | 'teaching') => {
+  getPracticalCode: async (taskNumber: number, edition: 'answer' | 'original' | 'teaching') => {
     return request<PracticalCodeBundleResponse>(
       `/resources/practicals/${taskNumber}/code?edition=${edition}`,
+      { method: 'GET' }
+    );
+  },
+
+  getPublicPracticalCode: async (taskNumber: number, edition: 'answer' | 'original' | 'teaching') => {
+    return request<PracticalCodeBundleResponse>(
+      `/resources/practicals/${taskNumber}/public-code?edition=${edition}`,
       { method: 'GET' }
     );
   },

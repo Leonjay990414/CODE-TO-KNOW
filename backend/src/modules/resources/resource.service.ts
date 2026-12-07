@@ -497,8 +497,9 @@ export class ResourceService {
     };
   }
 
-  getPracticalCodeBundle(taskNumber: number, edition: 'original' | 'teaching') {
+  getPracticalCodeBundle(taskNumber: number, edition: 'answer' | 'original' | 'teaching') {
     const manifest = loadManifest();
+    const resolvedEdition: 'original' | 'teaching' = edition === 'teaching' ? 'teaching' : 'original';
     const origDir = path.join(PRACTICAL_REF_ROOT, 'original', `set${taskNumber}`);
     const teachDir = path.join(PRACTICAL_REF_ROOT, 'teaching', `set${taskNumber}`);
     if (!fs.existsSync(origDir)) {
@@ -506,7 +507,7 @@ export class ResourceService {
     }
 
     const origRelFiles = collectFilesRecursive(origDir, origDir);
-    const teachRelFiles = edition === 'teaching' ? collectFilesRecursive(teachDir, teachDir) : [];
+    const teachRelFiles = resolvedEdition === 'teaching' ? collectFilesRecursive(teachDir, teachDir) : [];
     const mergedRelSet = Array.from(new Set([...origRelFiles, ...teachRelFiles])).sort();
 
     const textExts = new Set(['.html', '.htm', '.css', '.js', '.txt']);
@@ -522,7 +523,7 @@ export class ResourceService {
     }> = [];
 
     for (const rel of mergedRelSet) {
-      const teachCandidate = edition === 'teaching' ? path.join(teachDir, rel) : null;
+      const teachCandidate = resolvedEdition === 'teaching' ? path.join(teachDir, rel) : null;
       const useTeach = Boolean(teachCandidate && fs.existsSync(teachCandidate));
       const absPath = useTeach ? teachCandidate! : path.join(origDir, rel);
       const ext = path.extname(rel).toLowerCase();
@@ -559,7 +560,7 @@ export class ResourceService {
     };
   }
 
-  resolvePreviewFile(edition: 'original' | 'teaching', taskNumber: number, rawSubPath: string) {
+  resolvePreviewFile(edition: 'answer' | 'original' | 'teaching', taskNumber: number, rawSubPath: string) {
     const normalized = path.posix
       .normalize((rawSubPath || 'index.html').replace(/\\/g, '/'))
       .replace(/^\/+/, '');

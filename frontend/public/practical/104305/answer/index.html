@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>書曼的旅遊相簿</title>
+  <style>
+    body {
+      background: #333333;
+    }
+
+    #main {
+      width: 1024px;
+      height: 768px;
+      margin: auto;
+      background: #FFFFCC;
+    }
+
+    #left {
+      width: 150px;
+      height: 768px;
+      float: left;
+    }
+
+    #left table {
+      text-align: center;
+      margin: auto;
+    }
+
+    .info {
+      font-size: 12px;
+      font-weight: bolder;
+      font-family: "新細明體";
+      color: red;
+    }
+
+    #right {
+      width: calc(1024px - 150px);
+      height: 768px;
+      float: right;
+    }
+
+    marquee {
+      width: calc(1024px - 150px);
+      height: 50px;
+      font-size: 24px;
+      font-weight: bolder;
+      font-family: "標楷體";
+      color: #f00;
+      text-align: center;
+      /* 垂直置中 */
+      line-height: 50px;
+      /* 消除 marquee 底部的空白 */
+      vertical-align: middle;
+    }
+
+    #content {
+      width: calc(1024px - 150px - 72px);
+      height: calc(768px - 50px - 72px);
+      padding: 36px;
+    }
+
+    iframe {
+      width: calc(1024px - 150px - 72px);
+      height: calc(768px - 50px - 72px);
+    }
+
+    /* 沒寫出來時，可以使用 filter，但可能也許有風險被抓到 */
+    /* #left .img:hover {
+      filter: hue-rotate(120deg);
+    } */
+  </style>
+</head>
+
+<body>
+  <audio src="./music/0501.mp3" autoplay></audio>
+  <div id="main">
+    <div id="left">
+      <!-- table>tr*12>td -->
+      <table>
+        <tr>
+          <td><img src="./images/0508.gif" alt="書曼的旅遊相簿" title="書曼的旅遊相簿"></td>
+        </tr>
+        <tr>
+          <td><img src="./images/0507.jpg" alt="書曼" title="書曼"></td>
+        </tr>
+        <tr>
+          <!-- &nbsp; 或 br 或加上 class 設定高度 -->
+          <td><br></td>
+        </tr>
+        <tr>
+          <td><img class="img" src="./images/0501b.gif" alt="金門逍遙遊" title="金門逍遙遊"></td>
+        </tr>
+        <tr>
+          <td><img class="img" src="./images/0502b.gif" alt="卡蹓到馬祖" title="卡蹓到馬祖"></td>
+        </tr>
+        <tr>
+          <td><img class="img" src="./images/0503b.gif" alt="踏浪澎湖行" title="踏浪澎湖行"></td>
+        </tr>
+        <tr>
+          <td><img class="img" src="./images/0504b.gif" alt="綠島唱夜曲" title="綠島唱夜曲"></td>
+        </tr>
+        <tr>
+          <!-- 有連結要到 iframe，album5.html 要自己建立在 album5 資料夾中 -->
+          <td><a href="./album5/album5.html" target="iframe"><img class="img" src="./images/0505b.gif" alt="蘭嶼賞魚去" title="蘭嶼賞魚去"></a></td>
+        </tr>
+        <tr>
+          <td><br></td>
+        </tr>
+        <tr>
+          <td class="info">
+            日期：2027/01/01 <br>
+            維護：XXX
+          </td>
+        </tr>
+        <tr>
+          <td><br></td>
+        </tr>
+        <tr>
+          <td><a href="./index.html"><img class="img" src="./images/0506b.gif" alt="回首頁" title="回首頁"></a></td>
+        </tr>
+      </table>
+    </div>
+    <div id="right">
+      <marquee>歡迎來到書曼的旅遊相簿，本網站有我的旅遊影像紀錄介紹耶！</marquee>
+      <div id="content">
+        <iframe src="./main.html" frameborder="0" name="iframe"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- 這題沒有附 jQuery，要去第二題拿過來用 -->
+  <script src="./jquery-2.1.4.min.js"></script>
+  <script>
+    // 抓取所有 class 為 img 的元素，並對每個元素設計 hover 事件
+    // $('.img').each(function (index, img) {
+    //   // hover(滑鼠移進去函式, 滑鼠移出來函式)
+    //   $(img).hover(function () {
+    //     $(img).attr('src', `./images/050${index + 1}r.gif`)
+    //   }, function () {
+    //     $(img).attr('src', `./images/050${index + 1}b.gif`)
+    //   })
+    // })
+
+    // 原生
+    document.querySelectorAll('.img').forEach((img, index) => {
+      img.addEventListener('mouseenter', () => {
+        img.src = `./images/050${index + 1}r.gif`
+      })
+
+      img.addEventListener('mouseleave', () => {
+        img.src = `./images/050${index + 1}b.gif`
+      })
+    })
+  </script>
+</body>
+
+</html>

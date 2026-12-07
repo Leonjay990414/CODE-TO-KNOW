@@ -5,11 +5,11 @@ export const TaskNumberParamSchema = z.object({
 });
 
 export const EditionQuerySchema = z.object({
-  edition: z.enum(['original', 'teaching']).default('teaching'),
+  edition: z.enum(['answer', 'original', 'teaching']).default('teaching'),
 });
 
 export const PreviewParamsSchema = z.object({
-  edition: z.enum(['original', 'teaching']),
+  edition: z.enum(['answer', 'original', 'teaching']),
   taskNumber: z.coerce.number().int().min(1).max(5),
 });
 

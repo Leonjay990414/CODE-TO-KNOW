@@ -24,6 +24,7 @@ import {
   saveGuestChecklistItem,
 } from '../../utils/resourceLearningIdb';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { PracticalTimerWidget } from '../../components/resources/PracticalTimerWidget';
 
 interface PracticalChecklistPageProps {
   taskNumber: number;
@@ -304,6 +305,10 @@ export const PracticalChecklistPage: React.FC<PracticalChecklistPageProps> = ({
                 <div style={{ fontSize: '22px', fontWeight: 800, color: '#26343D', marginTop: '2px' }}>
                   {completedCount} / {checklistDefs.length} 項（{completionPct}%）
                 </div>
+                <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px' }}>
+                  尚未完成：{checklistDefs.length - completedCount} 項 · 含個人備註：
+                  {checklistDefs.filter((d) => Boolean(itemStates[d.itemKey]?.note?.trim())).length} 項
+                </div>
               </div>
               <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
                 <div style={{ fontSize: '12px', color: '#526B7B', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -319,6 +324,20 @@ export const PracticalChecklistPage: React.FC<PracticalChecklistPageProps> = ({
                   {syncStatus}
                 </div>
               </div>
+            </div>
+
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: '10px',
+                backgroundColor: '#FFFDF6',
+                border: '1px solid #F3E3B8',
+                fontSize: '12px',
+                color: '#78350F',
+                marginBottom: '12px',
+              }}
+            >
+              考前檢核總結說明：此清單為自主實作盤點輔助，即使全數勾選完成仍<strong>不保證考場零扣分</strong>；請務必搭配「標準答案即時預覽」逐一人工驗證瀏覽器畫面、相對路徑與功能互動。
             </div>
 
             {/* Filter Strip */}
@@ -352,6 +371,9 @@ export const PracticalChecklistPage: React.FC<PracticalChecklistPageProps> = ({
               </button>
             </div>
           </section>
+
+          {/* Practice & Exam Simulation Timer */}
+          <PracticalTimerWidget groupLabel={groupMeta.groupLabel} taskCode={groupMeta.taskCode} />
 
           {/* Checklist Items List */}
           <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
