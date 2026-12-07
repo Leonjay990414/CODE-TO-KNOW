@@ -58,6 +58,10 @@ export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
     title: '程式互動遊戲學習中心｜碼上學 CODE TO KNOW',
     description: '透過程式拼圖、CSS 設計師、除錯獵人、快問快答與切版大師，寓教於樂熟練前端技術。',
   },
+  'user-guide': {
+    title: '使用指南｜如何開始學習 — 碼上學 CODE TO KNOW',
+    description: '完整介紹 CODE TO KNOW 平台功能：教材中心、17300 學科題庫與深度解析、術科五大題組與沙盒檢查、AI 教練、遊戲中心與學習歷程操作說明。',
+  },
 };
 
 export const useRouteSeo = (currentRoute: string) => {

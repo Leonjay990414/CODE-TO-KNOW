@@ -28,7 +28,8 @@ export type AppPage =
   | 'bug-hunter'
   | 'quiz-rush'
   | 'web-builder'
-  | 'html-viewer';
+  | 'html-viewer'
+  | 'user-guide';
 
 export type AdminSectionKey =
   | 'overview'
@@ -89,6 +90,7 @@ interface NavigationContextType {
   goToBugHunter: () => void;
   goToQuizRush: () => void;
   goToWebBuilder: () => void;
+  goToUserGuide: () => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -117,6 +119,11 @@ export function parseHash(rawHash: string): RouteState {
   // Route: certifications/web-design-c/demo
   if (hash === 'certifications/web-design-c/demo' || hash === 'web-design-demo') {
     return { page: 'web-design-demo', certId: 'web-design-c', hash: rawHash };
+  }
+
+  // Route: User Guide (#user-guide, #guide, #how-to-start)
+  if (hash === 'user-guide' || hash === 'guide' || hash === 'how-to-start') {
+    return { page: 'user-guide', hash: rawHash };
   }
 
   // Route: Integrated Digital Resource Center (#resources, #resources/theory, #resources/practical, #resources/practical/:n, #resources/practical/:n/checklist)
@@ -460,6 +467,10 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     navigate('#games/web-builder');
   };
 
+  const goToUserGuide = () => {
+    navigate('#user-guide');
+  };
+
   return (
     <NavigationContext.Provider
       value={{
@@ -488,6 +499,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
         goToBugHunter,
         goToQuizRush,
         goToWebBuilder,
+        goToUserGuide,
       }}
     >
       {children}

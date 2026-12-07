@@ -45,6 +45,7 @@ export const Footer: React.FC = () => {
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
               <li><a href="#hero" className="footer-link">首頁總覽</a></li>
+              <li><a href="#user-guide" className="footer-link">使用指南｜如何開始學習</a></li>
               <li><a href="#story" className="footer-link">品牌教育理念</a></li>
               <li><a href="#experience" className="footer-link">學習體驗系統</a></li>
               <li><a href="#ai-learning" className="footer-link">AI 分階段引導</a></li>

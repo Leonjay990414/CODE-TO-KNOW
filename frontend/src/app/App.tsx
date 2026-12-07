@@ -86,6 +86,10 @@ const PracticalChecklistPage = lazyWithRetry(
   () => import('../pages/public/PracticalChecklistPage').then((m) => ({ default: m.PracticalChecklistPage })),
   'PracticalChecklistPage'
 );
+const UserGuidePage = lazyWithRetry(
+  () => import('../pages/public/UserGuidePage').then((m) => ({ default: m.UserGuidePage })),
+  'UserGuidePage'
+);
 const LegalNoticePage = lazyWithRetry(
   () => import('../pages/public/LegalNoticePage').then((m) => ({ default: m.LegalNoticePage })),
   'LegalNoticePage'
@@ -673,6 +677,12 @@ export const AppContent: React.FC = () => {
               taskNumber={route.taskId || 1}
               onOpenTeacherApply={handleOpenTeacherApply}
             />
+          </Suspense>
+        );
+      case 'user-guide':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <UserGuidePage onOpenTeacherApply={handleOpenTeacherApply} />
           </Suspense>
         );
       case 'home':

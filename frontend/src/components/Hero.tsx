@@ -4,7 +4,7 @@ import { useNavigation } from '../context/NavigationContext';
 
 export const Hero: React.FC = () => {
   const [activeHintStep, setActiveHintStep] = useState<number>(1);
-  const { goToCertifications } = useNavigation();
+  const { goToCertifications, goToUserGuide, navigate } = useNavigation();
 
   const scaffoldingSteps = [
     {
@@ -92,14 +92,14 @@ export const Hero: React.FC = () => {
             {/* Action Buttons */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', marginBottom: 'var(--space-10)' }}>
               <a
-                href="#experience"
+                href="#user-guide"
                 className="btn btn-primary btn-lg btn-mobile-full btn-nowrap"
                 onClick={(e) => {
                   e.preventDefault();
-                  document.querySelector('#experience')?.scrollIntoView({ behavior: 'smooth' });
+                  goToUserGuide();
                 }}
               >
-                <span>開始探索平台</span>
+                <span>開始使用</span>
                 <ArrowRight size={16} className="icon-interactive" />
               </a>
 
@@ -117,15 +117,15 @@ export const Hero: React.FC = () => {
               </a>
 
               <a
-                href="#story"
+                href="#experience"
                 className="btn btn-ghost btn-lg btn-mobile-full btn-nowrap"
                 onClick={(e) => {
                   e.preventDefault();
-                  document.querySelector('#story')?.scrollIntoView({ behavior: 'smooth' });
+                  document.querySelector('#experience')?.scrollIntoView({ behavior: 'smooth' });
                 }}
               >
                 <BookOpen size={16} />
-                <span>認識碼上學</span>
+                <span>了解平台功能</span>
               </a>
             </div>
 
@@ -242,13 +242,95 @@ export const Hero: React.FC = () => {
           </div>
 
         </div>
+
+        {/* Beginner Learning Flow & User Guide Entry Strip */}
+        <div
+          className="card hero-guide-strip"
+          style={{
+            marginTop: 'var(--space-12)',
+            padding: '20px 24px',
+            borderRadius: 'var(--radius-lg)',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid rgba(189, 167, 126, 0.35)',
+            boxShadow: 'var(--shadow-sm)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+            <div>
+              <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--color-brand-deep-slate)' }}>
+                QUICK START FLOW // 新手學習路徑
+              </div>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginTop: '2px' }}>
+                不知道從哪開始？跟著 4 步進入網頁設計與程式實作軌道
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={goToUserGuide}
+              style={{ borderColor: 'var(--color-brand-gold)', color: 'var(--color-brand-charcoal)' }}
+            >
+              <span>開啟完整使用指南</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+
+          <div className="hero-guide-steps">
+            {[
+              { step: '01', title: '數位教材中心', desc: '看原試題 PDF、聽 MP3 並做畫筆筆記', hash: '#resources' },
+              { step: '02', title: '學科題庫練習', desc: '逐章練 17300 題庫與 6 段式深度解析', hash: '#theory' },
+              { step: '03', title: '術科 5 大題組', desc: '在安全沙盒實作 104301～104305 與查核', hash: '#practical' },
+              { step: '04', title: 'AI 教練＋模考', desc: '4 階引導解惑、遊戲熟練與全真模考檢驗', hash: '#mock-exam' },
+            ].map((item) => (
+              <button
+                key={item.step}
+                type="button"
+                onClick={() => navigate(item.hash)}
+                style={{
+                  textAlign: 'left',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--surface-sunken)',
+                  border: '1px solid var(--border-subtle)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-brand-gold-text)' }}>
+                  STEP {item.step}
+                </span>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                  {item.title}
+                </span>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {item.desc}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <style>{`
+        .hero-guide-steps {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px;
+        }
         @media (max-width: 1023px) {
           .hero-grid {
             grid-template-columns: 1fr !important;
             gap: var(--space-10) !important;
+          }
+          .hero-guide-steps {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 639px) {
+          .hero-guide-steps {
+            grid-template-columns: minmax(0, 1fr);
           }
         }
       `}</style>
