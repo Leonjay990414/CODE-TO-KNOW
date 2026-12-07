@@ -487,7 +487,10 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
 
           {workspaceMode === 'preview' && (
             <section style={{ marginBottom: '22px' }}>
-              <PracticalAnswerPreviewPanel taskNumber={selectedTask} />
+              <PracticalAnswerPreviewPanel
+                taskNumber={selectedTask}
+                onBackToMaterials={() => setWorkspaceMode('lesson')}
+              />
             </section>
           )}
 

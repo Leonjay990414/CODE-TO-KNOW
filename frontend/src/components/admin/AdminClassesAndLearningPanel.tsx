@@ -403,7 +403,13 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
     );
   }
 
-  if (!analytics) return null;
+  if (!analytics) {
+    return (
+      <div className="card" style={{ padding: '24px', backgroundColor: '#FFFFFF', color: '#64748B', fontSize: '13px' }}>
+        尚無足夠的班級或學習歷程聚合紀錄可供分析，待學員開始進行模擬測驗與題庫練習後將即時顯示。
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>

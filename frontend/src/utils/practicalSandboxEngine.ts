@@ -9,13 +9,31 @@
  * 5. 安全 Iframe Sandbox 防護 (阻絕惡意腳本外洩，封閉於沙盒情境)
  */
 
+import {
+  findEntryHtmlPath,
+  isCssFilePath,
+  isHtmlFilePath,
+  isImageFilePath,
+  isJsFilePath,
+  resolveRelativePosixRef,
+} from './htmlPreviewUtils';
+
 export interface VirtualFile {
   name: string;
-  path: string; // e.g. "index.html", "main.html", "css/style.css"
+  path: string; // e.g. "index.html", "index.htm", "main.html", "css/style.css"
   type: 'html' | 'css' | 'javascript' | 'text' | 'image';
   content: string;
+  encoding?: 'utf8' | 'base64';
   isEntry?: boolean;
   readOnly?: boolean;
+}
+
+export function guessVirtualFileType(filePath: string): VirtualFile['type'] {
+  if (isHtmlFilePath(filePath)) return 'html';
+  if (isCssFilePath(filePath)) return 'css';
+  if (isJsFilePath(filePath)) return 'javascript';
+  if (isImageFilePath(filePath)) return 'image';
+  return 'text';
 }
 
 export interface VirtualProject {
@@ -1025,7 +1043,7 @@ export function getStudentProject(taskId: number): VirtualProject {
       return template;
     }
 
-    // 將已存內容與模板鍵位合併，保護不會缺少新檔案
+    // Preserve custom user-added files (.htm / .html / css / js / images) alongside template files
     const mergedFiles = { ...template.files };
     Object.keys(parsed.files).forEach((filePath) => {
       if (mergedFiles[filePath]) {
@@ -1038,10 +1056,15 @@ export function getStudentProject(taskId: number): VirtualProject {
       }
     });
 
+    const entryPath = findEntryHtmlPath(
+      Object.keys(mergedFiles),
+      typeof parsed.defaultEntryPath === 'string' ? parsed.defaultEntryPath : template.defaultEntryPath
+    );
+
     return {
       taskId,
       taskTitle: template.taskTitle,
-      defaultEntryPath: template.defaultEntryPath,
+      defaultEntryPath: entryPath,
       files: mergedFiles,
     };
   } catch (err) {
@@ -1070,48 +1093,221 @@ export function resetStudentProjectToStandard(taskId: number): VirtualProject {
 }
 
 // ============================================================================
-// 多頁 HTML 沙盒渲染器 (編譯包含相對路徑導覽與安全防護的 Iframe HTML)
+// 多頁 HTML 沙盒渲染器 (完整支援 .html/.htm、多層相對路徑 CSS/JS/圖片與內嵌 iframe)
 // ============================================================================
 
-export function compileMultiPagePreview(project: VirtualProject, currentActivePath: string): string {
-  const activeFile = project.files[currentActivePath] || project.files[project.defaultEntryPath] || Object.values(project.files)[0];
-  if (!activeFile) return '<p>無可預覽檔案</p>';
+function findVirtualFileIgnoreCase(
+  files: Record<string, VirtualFile>,
+  targetPath: string
+): VirtualFile | undefined {
+  if (!targetPath) return undefined;
+  const exact = files[targetPath];
+  if (exact) return exact;
+  const lowerTarget = targetPath.toLowerCase();
+  const matchedKey = Object.keys(files).find((k) => k.toLowerCase() === lowerTarget);
+  return matchedKey ? files[matchedKey] : undefined;
+}
+
+function getImageMimeForDataUri(filePath: string): string {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.ico')) return 'image/x-icon';
+  return 'application/octet-stream';
+}
+
+function toDataUriIfMediaFile(file: VirtualFile): string | null {
+  if (file.content.startsWith('data:')) return file.content;
+  if (file.type === 'image' || isImageFilePath(file.path)) {
+    const mime = getImageMimeForDataUri(file.path);
+    if (file.encoding === 'base64') {
+      return `data:${mime};base64,${file.content}`;
+    }
+    if (mime === 'image/svg+xml') {
+      return `data:image/svg+xml;utf8,${encodeURIComponent(file.content)}`;
+    }
+    return `data:${mime};base64,${file.content}`;
+  }
+  return null;
+}
+
+function rewriteCssRelativeUrls(
+  cssText: string,
+  cssFilePath: string,
+  files: Record<string, VirtualFile>
+): string {
+  return cssText.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (fullMatch, quote, rawUrl) => {
+    const ref = resolveRelativePosixRef(cssFilePath, rawUrl);
+    if (ref.isExternal || !ref.path) return fullMatch;
+    const targetFile = findVirtualFileIgnoreCase(files, ref.path);
+    if (!targetFile) return fullMatch;
+    const dataUri = toDataUriIfMediaFile(targetFile);
+    return dataUri ? `url(${quote || '"'}${dataUri}${quote || '"'})` : fullMatch;
+  });
+}
+
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function compileMultiPagePreview(
+  project: VirtualProject,
+  currentActivePath: string,
+  depth: number = 0
+): string {
+  const allPaths = Object.keys(project.files);
+  const direct = findVirtualFileIgnoreCase(project.files, currentActivePath);
+  const fallbackEntryPath = findEntryHtmlPath(allPaths, project.defaultEntryPath);
+  const activeFile =
+    direct && isHtmlFilePath(direct.path)
+      ? direct
+      : findVirtualFileIgnoreCase(project.files, fallbackEntryPath) ||
+        Object.values(project.files).find((f) => isHtmlFilePath(f.path));
+
+  if (!activeFile) {
+    return '<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px;color:#475569;">找不到可預覽的 HTML 檔案（需為 .html 或 .htm）</body></html>';
+  }
 
   let htmlContent = activeFile.content;
 
-  // 1. 若該 HTML 內引用了專案內的 CSS (如 <link rel="stylesheet" href="./css/style.css">)，將其直接內聯注入
-  Object.keys(project.files).forEach((filePath) => {
-    if (filePath.endsWith('.css')) {
-      const cssContent = project.files[filePath].content;
-      // 替換 <link rel="stylesheet" href="...style.css">
-      const linkRegex = new RegExp(`<link[^>]*href=["'](?:\\./)?${filePath.replace('/', '\\/')}["'][^>]*>`, 'gi');
-      if (linkRegex.test(htmlContent)) {
-        htmlContent = htmlContent.replace(linkRegex, `<style>/* Inlined from ${filePath} */\\n${cssContent}</style>`);
-      }
-    }
-  });
+  // 1. Inline relative <link rel="stylesheet" href="..."> and rewrite url(...) relative images inside CSS
+  htmlContent = htmlContent.replace(
+    /<link\b([^>]*?)\bhref=(["'])([^"']+)\2([^>]*)>/gi,
+    (fullTag, before, _q, hrefVal, after) => {
+      const attrs = `${before} ${after}`;
+      const isStylesheet = /\brel\s*=\s*["']?stylesheet["']?/i.test(attrs) || /\.css(?:[?#].*)?$/i.test(hrefVal);
+      if (!isStylesheet) return fullTag;
 
-  // 2. 注入多頁導航攔截腳本 (Client-side Link Interceptor)
+      const resolved = resolveRelativePosixRef(activeFile.path, hrefVal);
+      if (resolved.isExternal || !resolved.path) return fullTag;
+
+      const cssFile = findVirtualFileIgnoreCase(project.files, resolved.path);
+      if (!cssFile) return fullTag;
+      const rewrittenCss = rewriteCssRelativeUrls(cssFile.content, cssFile.path, project.files);
+      return `<style>/* Inlined from ${cssFile.path} */\n${rewrittenCss}\n</style>`;
+    }
+  );
+
+  // Rewrite inline <style> url(...) references against active HTML path
+  htmlContent = htmlContent.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
+    (_m, openTag, body, closeTag) => `${openTag}${rewriteCssRelativeUrls(body, activeFile.path, project.files)}${closeTag}`
+  );
+
+  // 2. Inline relative <script src="..."> external JS files
+  htmlContent = htmlContent.replace(
+    /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>\s*<\/script>/gi,
+    (fullTag, before, _q, srcVal, after) => {
+      const resolved = resolveRelativePosixRef(activeFile.path, srcVal);
+      if (resolved.isExternal || !resolved.path) return fullTag;
+      const jsFile = findVirtualFileIgnoreCase(project.files, resolved.path);
+      if (!jsFile) return fullTag;
+      const cleanedAttrs = `${before} ${after}`.trim();
+      const safeAttr = cleanedAttrs ? ` ${cleanedAttrs}` : '';
+      return `<script${safeAttr}>/* Inlined from ${jsFile.path} */\n${jsFile.content}\n</script>`;
+    }
+  );
+
+  // 3. Rewrite relative media attributes (<img src>, <source src>, <audio src>, <video poster>, background="")
+  htmlContent = htmlContent.replace(
+    /\b(src|poster|background)\s*=\s*(["'])([^"']+)\2/gi,
+    (fullAttr, attrName, quote, refVal) => {
+      const resolved = resolveRelativePosixRef(activeFile.path, refVal);
+      if (resolved.isExternal || !resolved.path) return fullAttr;
+      const targetFile = findVirtualFileIgnoreCase(project.files, resolved.path);
+      if (!targetFile) return fullAttr;
+      const dataUri = toDataUriIfMediaFile(targetFile);
+      if (!dataUri) return fullAttr;
+      return `${attrName}=${quote}${dataUri}${quote}`;
+    }
+  );
+
+  // 4. Recursively compile nested <iframe src="..."> (both .html and .htm) to self-contained srcdoc
+  if (depth < 2) {
+    htmlContent = htmlContent.replace(
+      /<iframe\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>([\s\S]*?)<\/iframe>/gi,
+      (fullTag, before, _q, srcVal, after, innerBody) => {
+        const resolved = resolveRelativePosixRef(activeFile.path, srcVal);
+        if (resolved.isExternal || !resolved.path) return fullTag;
+        const childHtmlFile = findVirtualFileIgnoreCase(project.files, resolved.path);
+        if (!childHtmlFile || !isHtmlFilePath(childHtmlFile.path)) return fullTag;
+        const childCompiled = compileMultiPagePreview(project, childHtmlFile.path, depth + 1);
+        const safeAttrs = `${before} ${after}`.replace(/\s+/g, ' ').trim();
+        return `<iframe ${safeAttrs} data-virtual-src="${escapeHtmlAttr(childHtmlFile.path)}" srcdoc="${escapeHtmlAttr(childCompiled)}">${innerBody}</iframe>`;
+      }
+    );
+  }
+
+  // 5. Build a lookup table of compiled virtual HTML pages ONLY at root depth so inner target="frameName" works natively
+  const precompiledSubpagesScript =
+    depth === 0
+      ? (() => {
+          const map: Record<string, string> = {};
+          allPaths.forEach((p) => {
+            if (isHtmlFilePath(p) && p.toLowerCase() !== activeFile.path.toLowerCase()) {
+              map[p.toLowerCase()] = compileMultiPagePreview(project, p, 2);
+            }
+          });
+          // Serialize safely escaping </script
+          const serialized = JSON.stringify(map).replace(/<\/script/gi, '<\\/script');
+          return `window.__C2K_VIRTUAL_PAGES__ = ${serialized};`;
+        })()
+      : '';
+
+  // 6. Client-side relative navigation & inner-iframe targeting script
   const navigationInterceptorScript = `
 <script>
 (function() {
-  // 攔截所有 a 標籤的點擊，支援多頁切換與 iframe target 派發
+  var BASE_FILE = ${JSON.stringify(activeFile.path)};
+  ${precompiledSubpagesScript}
+  function resolveRelPath(baseFile, rawRef) {
+    var noHash = String(rawRef || '').split('#')[0].split('?')[0].replace(/\\\\/g, '/').trim();
+    if (!noHash) return baseFile;
+    if (/^(?:https?:|mailto:|tel:|data:|blob:|javascript:)/i.test(noHash)) return '';
+    var isRoot = noHash.charAt(0) === '/';
+    var baseParts = isRoot ? [] : (baseFile.indexOf('/') >= 0 ? baseFile.split('/').slice(0, -1) : []);
+    var stack = baseParts.slice();
+    var parts = noHash.split('/');
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i];
+      if (!seg || seg === '.') continue;
+      if (seg === '..') {
+        if (stack.length > 0) stack.pop();
+      } else {
+        stack.push(seg);
+      }
+    }
+    return stack.join('/');
+  }
   document.addEventListener('click', function(e) {
-    var a = e.target.closest('a');
-    if (!a) return;
-    var href = a.getAttribute('href');
-    var target = a.getAttribute('target') || '_self';
-
-    // 忽略純錨點 #pageTop 或空連結
-    if (!href || href.startsWith('javascript:') || href === '#') return;
-    if (href.startsWith('#')) return; // 頁內錨點原生運作
-
-    // 處理相對路徑跳轉
+    var link = e.target && e.target.closest ? e.target.closest('a, area') : null;
+    if (!link) return;
+    var href = link.getAttribute('href');
+    var target = link.getAttribute('target') || '_self';
+    if (!href || href.indexOf('javascript:') === 0 || href === '#' || href.charAt(0) === '#') return;
+    if (/^(?:https?:|mailto:|tel:)/i.test(href)) return;
     e.preventDefault();
-    var cleanHref = href.replace(/^\\.\\//, '').replace(/^\\//, '');
+    var resolved = resolveRelPath(BASE_FILE, href);
+    if (!resolved) return;
+    if (target && target !== '_self' && target !== '_top' && target !== '_parent' && target !== '_blank') {
+      var frameEl = document.querySelector('iframe[name="' + target.replace(/"/g, '') + '"]');
+      var pages = window.__C2K_VIRTUAL_PAGES__ || {};
+      if (frameEl && pages[resolved.toLowerCase()]) {
+        frameEl.setAttribute('srcdoc', pages[resolved.toLowerCase()]);
+        return;
+      }
+    }
     window.parent.postMessage({
       type: 'C2K_SANDBOX_NAVIGATION',
-      href: cleanHref,
+      href: resolved,
       target: target
     }, '*');
   }, true);
@@ -1119,7 +1315,6 @@ export function compileMultiPagePreview(project: VirtualProject, currentActivePa
 </script>
 `;
 
-  // 3. 注入安全 CSP 與攔截腳本
   if (htmlContent.includes('</head>')) {
     htmlContent = htmlContent.replace('</head>', `${navigationInterceptorScript}</head>`);
   } else if (htmlContent.includes('<body>')) {

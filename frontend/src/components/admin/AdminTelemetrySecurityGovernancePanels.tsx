@@ -26,16 +26,35 @@ import {
 export const AdminAiGovernancePanel: React.FC = () => {
   const [data, setData] = useState<AdminAiGovernanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+
+  const loadAiTelemetry = async () => {
+    setLoading(true);
+    setErrMsg(null);
+    const r = await adminApi.getAiServiceGovernance();
+    if (r.success && r.data) {
+      setData(r.data);
+    } else {
+      setErrMsg(r.error?.message || '無法取得 AI 服務治理遙測狀態');
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    adminApi.getAiServiceGovernance().then((r) => {
-      if (r.success && r.data) setData(r.data);
-      setLoading(false);
-    });
+    void loadAiTelemetry();
   }, []);
 
   if (loading) return <div className="card" style={{ padding: '32px', backgroundColor: '#FFFFFF' }}>載入 AI 服務真實遙測...</div>;
-  if (!data) return null;
+  if (errMsg || !data) {
+    return (
+      <div className="card" style={{ padding: '24px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <span>{errMsg || '目前無法讀取 AI 服務遙測資料'}</span>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAiTelemetry()}>
+          <RefreshCw size={14} /> 重新載入
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -251,8 +270,8 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
           <div style={{ maxHeight: '180px', overflowY: 'auto', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#F8FAFC', padding: '8px', borderRadius: '6px' }}>
             {health.database.migrationsApplied.length === 0
               ? '（查無 Migration 紀錄或資料庫未連線）'
-              : health.database.migrationsApplied.map((m) => (
-                  <div key={m.migration_name}>{m.migration_name} — {m.finished_at || 'pending'}</div>
+              : health.database.migrationsApplied.map((m, idx) => (
+                  <div key={`${m.migration_name}-${idx}`}>{m.migration_name} — {m.finished_at || 'pending'}</div>
                 ))}
           </div>
         </div>

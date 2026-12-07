@@ -116,3 +116,18 @@ export const UpdateAdminResourceBodySchema = z.object({
   storageKey: z.string().trim().max(300).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
 });
+
+export const SandboxPreviewFileItemSchema = z.object({
+  path: z.string().trim().min(1).max(240),
+  content: z.string().max(2_500_000),
+  encoding: z.enum(['utf8', 'base64']).default('utf8'),
+});
+
+export const SandboxPreviewBodySchema = z.object({
+  entryFile: z.string().trim().min(1).max(240).optional(),
+  files: z.array(SandboxPreviewFileItemSchema).min(1).max(150),
+});
+
+export const SandboxPreviewIdParamSchema = z.object({
+  previewId: z.string().regex(/^[a-f0-9]{24,64}$/, '無效的沙盒預覽識別碼'),
+});

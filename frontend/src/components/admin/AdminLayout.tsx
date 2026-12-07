@@ -308,7 +308,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         {/* Active Module Content */}
-        <main style={{ flex: 1, padding: '22px 24px', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
+        <main
+          className="admin-main-content"
+          style={{ flex: 1, minWidth: 0, width: '100%', boxSizing: 'border-box', overflowX: 'hidden', padding: '22px 24px', maxWidth: '1440px', margin: '0 auto' }}
+        >
           {children}
         </main>
       </div>
@@ -318,6 +321,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         @media (max-width: 960px) {
           .admin-desktop-sidebar { display: none !important; }
           .admin-mobile-menu-btn { display: inline-flex !important; }
+          .admin-main-content { padding: 14px 12px !important; }
         }
       `}</style>
     </div>

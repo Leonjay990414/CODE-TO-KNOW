@@ -76,6 +76,7 @@ export interface User {
   avatarUrl?: string | null;
   status?: string;
   emailVerifiedAt?: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -4830,6 +4831,21 @@ export const resourceApi = {
       `/resources/practicals/${taskNumber}/public-code?edition=${edition}`,
       { method: 'GET' }
     );
+  },
+
+  createSandboxPreview: async (payload: {
+    entryFile?: string;
+    files: Array<{ path: string; content: string; encoding?: 'utf8' | 'base64' }>;
+  }) => {
+    return request<{
+      previewId: string;
+      entryPath: string;
+      entryUrl: string;
+      expiresInSeconds: number;
+    }>('/resources/sandbox-preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   reviewPairing: async (

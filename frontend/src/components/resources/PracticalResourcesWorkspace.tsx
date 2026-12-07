@@ -4,11 +4,9 @@ import {
   FileText,
   Download,
   Code2,
-  Eye,
   ExternalLink,
   Copy,
   Check,
-  ShieldAlert,
   Archive,
   Layers,
   GitCompare,
@@ -27,6 +25,7 @@ import { PRACTICAL_GROUP_METAS, formatBytes, getAssetsForTask } from '../../data
 import { PdfViewerPanel } from './PdfViewerPanel';
 import { AudioPairingPlayer } from './AudioPairingPlayer';
 import { PracticalHotspotDiagram } from './PracticalHotspotDiagram';
+import { PracticalAnswerPreviewPanel } from './PracticalAnswerPreviewPanel';
 
 interface PracticalResourcesWorkspaceProps {
   initialTaskNumber?: number;
@@ -666,34 +665,12 @@ export const PracticalResourcesWorkspace: React.FC<PracticalResourcesWorkspacePr
             </div>
           )}
 
-          {/* Live Sandboxed Preview Iframe (NEVER includes allow-same-origin) */}
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '10px 14px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700 }}>
-                <Eye size={15} color="#5A7D6C" />
-                <span>即時隔離成品預覽 ({edition === 'teaching' ? '修正教學版' : '原版參考解答'}) — 1024×768 響應式縮放框</span>
-              </div>
-              <span style={{ fontSize: '11px', color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <ShieldAlert size={13} color="#D97706" />
-                <span>已啟用 CSP + iframe sandbox 隔離（禁止存取主站 Cookie/Token）</span>
-              </span>
-            </div>
-            <div style={{ backgroundColor: '#E2E8F0', padding: '12px', overflowX: 'auto' }}>
-              <iframe
-                key={`${edition}-${selectedTask}`}
-                title={`${groupMeta.groupLabel} 隔離成品預覽`}
-                src={previewFrameUrl}
-                sandbox="allow-scripts allow-forms allow-modals allow-popups"
-                style={{
-                  width: '100%',
-                  minWidth: '320px',
-                  height: '620px',
-                  border: '1px solid #CBD5E1',
-                  borderRadius: '6px',
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-            </div>
+          {/* Live Sandboxed Preview with Viewport Controls, Fullscreen Zoom, and New Tab */}
+          <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
+            <PracticalAnswerPreviewPanel
+              taskNumber={selectedTask}
+              initialEdition={edition === 'original' ? 'answer' : 'teaching'}
+            />
           </div>
         </div>
       )}

@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { IsolatedHtmlPreviewPane, PreviewViewportMode } from '../../components/common/IsolatedHtmlPreviewPane';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { OFFICIAL_PRACTICAL_TASKS, PracticalTaskDetail } from '../../data/practicalTasksData';
-import { practicalApi } from '../../services/api';
+import { practicalApi, resourceApi, resolveResourceUrl, isDemoMode } from '../../services/api';
 import { PracticalSandboxPage } from '../student/practical';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
 
@@ -37,8 +38,10 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
   const [selectedVersion, setSelectedVersion] = useState<'VERSION_A' | 'VERSION_B'>('VERSION_A');
   const [editorMode, setEditorMode] = useState<'multipage' | 'single'>('multipage');
   const [activeTab, setActiveTab] = useState<'html' | 'css' | 'js'>('html');
-  const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewMode, setViewMode] = useState<PreviewViewportMode>('desktop');
   const [mobilePane, setMobilePane] = useState<'code' | 'preview'>('code');
+  const [openingFullPage, setOpeningFullPage] = useState<boolean>(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const currentTask: PracticalTaskDetail =
     OFFICIAL_PRACTICAL_TASKS.find((t) => t.id === selectedTaskId) || OFFICIAL_PRACTICAL_TASKS[0];
@@ -105,7 +108,40 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
   };
 
   const handleRun = () => {
+    setPreviewError(null);
     setPreviewKey((k) => k + 1);
+  };
+
+  const handleOpenSingleFullPage = async () => {
+    setPreviewError(null);
+    if (isDemoMode) {
+      setPreviewError('純靜態展示模式無後端隔離伺服器，無法透過獨立來源開啟新分頁。');
+      return;
+    }
+    setOpeningFullPage(true);
+    try {
+      const res = await resourceApi.createSandboxPreview({
+        entryFile: 'index.html',
+        files: [
+          { path: 'index.html', content: combinedSrcDoc, encoding: 'utf8' },
+          { path: 'css/style.css', content: cssCode, encoding: 'utf8' },
+          { path: 'js/app.js', content: jsCode, encoding: 'utf8' },
+        ],
+      });
+      if (!res.success || !res.data?.entryUrl) {
+        setPreviewError(res.error?.message || '建立獨立完整頁面失敗');
+        return;
+      }
+      const targetUrl = resolveResourceUrl(res.data.entryUrl);
+      const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        setPreviewError(`瀏覽器封鎖了新分頁，請手動開啟：${targetUrl}`);
+      }
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : '開啟獨立預覽分頁失敗');
+    } finally {
+      setOpeningFullPage(false);
+    }
   };
 
   const handleSaveToDb = async () => {
@@ -651,48 +687,24 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
               )}
             </div>
 
-            {/* Right Column: Isolated Preview Canvas */}
-            <div className="editor-pane-preview" style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#EFECE3', height: '100%', minHeight: '380px' }}>
-              <div style={{ backgroundColor: '#FAF9F5', borderBottom: '1px solid var(--border-subtle)', padding: '8px 16px', fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>即時預覽畫布（安全沙盒隔離）</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  {viewMode === 'desktop' ? '標準 1024px 模式' : '自適應視窗模式'}
-                </span>
-              </div>
-
-              <div
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'flex-start',
-                  padding: '16px',
-                  overflow: 'auto',
-                }}
-              >
-                {/* 
-                  Security Note:
-                  sandbox="allow-scripts" ensures scripts inside can execute without accessing parent DOM,
-                  localStorage, or cookies (allow-same-origin is deliberately NOT set).
-                */}
-                <iframe
-                  key={previewKey}
-                  sandbox="allow-scripts"
-                  srcDoc={combinedSrcDoc}
-                  title="網頁設計丙級術科安全預覽"
-                  style={{
-                    width: viewMode === 'desktop' ? '1024px' : '100%',
-                    height: '100%',
-                    minHeight: '520px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #D9E2EA',
-                    borderRadius: '4px',
-                    boxShadow: 'var(--shadow-sm)',
-                    transform: viewMode === 'desktop' ? 'scale(0.85)' : 'none',
-                    transformOrigin: 'top center',
-                  }}
-                />
-              </div>
+            {/* Right Column: Unified Isolated Preview Pane */}
+            <div className="editor-pane-preview" style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', padding: '12px', gap: '10px', minWidth: 0 }}>
+              <IsolatedHtmlPreviewPane
+                title="網頁設計丙級術科單頁安全預覽"
+                srcDoc={combinedSrcDoc}
+                frameKey={previewKey}
+                viewportMode={viewMode}
+                onViewportChange={setViewMode}
+                onReload={handleRun}
+                onOpenFullPage={handleOpenSingleFullPage}
+                openingFullPage={openingFullPage}
+                openFullPageTestId="single-sandbox-open-full-page"
+                iframeTestId="single-sandbox-preview-iframe"
+                errorMessage={previewError}
+                minHeight="clamp(580px, 70vh, 860px)"
+                modalTitle={`${currentTask.title} — 單頁演練放大全覽`}
+                modalSubtitle="已套用 null-origin CSP 隔離（禁止讀取主站 Cookie、Token 或父層 DOM）"
+              />
             </div>
           </div>
         </div>

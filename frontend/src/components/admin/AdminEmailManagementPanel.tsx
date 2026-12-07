@@ -234,7 +234,7 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
   };
 
   return (
-    <div style={{ display: 'grid', gap: '20px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', minWidth: 0 }}>
       {/* Security & Feedback Banner */}
       <div
         className="card"
@@ -249,7 +249,7 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 320px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 260px', minWidth: 0 }}>
           <ShieldCheck size={20} color="#526B7B" style={{ flexShrink: 0 }} />
           <div>
             <div style={{ fontWeight: 700, fontSize: '15px', color: '#26343D' }}>
@@ -308,7 +308,7 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
           gap: '14px',
         }}
       >
@@ -320,6 +320,9 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
           <div style={{ fontSize: '12px', color: '#526B7B', marginTop: '6px' }}>
             GAS：{statusData?.gasConfigured ? '已設定' : '未啟用'} ｜ Gmail OAuth：
             {statusData?.gmailOAuthConfigured ? '已設定' : '未啟用'}
+          </div>
+          <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px', fontFamily: 'monospace' }}>
+            寄件帳號：codetoknow.notification@gmail.com
           </div>
         </div>
 
@@ -367,7 +370,7 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
         </p>
         <form
           onSubmit={handleTestSend}
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', alignItems: 'end' }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px', alignItems: 'end' }}
         >
           <div>
             <label htmlFor="ctk-admin-test-email" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
@@ -420,7 +423,7 @@ export const AdminEmailManagementPanel: React.FC<AdminEmailManagementPanelProps>
           </button>
         </div>
 
-        <div style={{ display: 'grid', gap: '10px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '10px', minWidth: 0 }}>
           {templates.map((tpl) => {
             const isEditing = editingCode === tpl.code;
             return (

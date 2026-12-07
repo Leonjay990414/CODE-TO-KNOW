@@ -5,6 +5,7 @@ import {
   Code2,
   Columns,
   Copy,
+  ExternalLink,
   Eye,
   FileCode2,
   LayoutGrid,
@@ -18,6 +19,7 @@ import {
   resourceApi,
 } from '../../services/api';
 import { formatBytes } from '../../data/ctkResourceCatalog';
+import { isHtmlFilePath } from '../../utils/htmlPreviewUtils';
 
 interface PracticalCodeExplorerPanelProps {
   taskNumber: number;
@@ -180,7 +182,7 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
 
   const livePreviewUrl = resolveResourceUrl(
     `/api/resources/preview/${edition}/${taskNumber}/${
-      activeFile && activeFile.extension.toLowerCase() === '.html'
+      activeFile && isHtmlFilePath(activeFile.path)
         ? activeFile.path
         : spec.entryFile
     }`
@@ -564,11 +566,22 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
             >
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#26343D', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                 <Eye size={14} color="#3D6B58" />
-                即時隔離對照預覽 ({activeFile?.extension.toLowerCase() === '.html' ? activeFile.path : spec.entryFile})
+                即時隔離對照預覽 ({activeFile && isHtmlFilePath(activeFile.path) ? activeFile.path : spec.entryFile})
               </span>
-              <span style={{ fontSize: '11px', color: '#3D6B58', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <ShieldCheck size={13} /> CSP 隔離
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '11px', color: '#3D6B58', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <ShieldCheck size={13} /> CSP 隔離
+                </span>
+                <a
+                  href={livePreviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-outline btn-sm"
+                  style={{ textDecoration: 'none', padding: '3px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <ExternalLink size={12} /> 開啟完整頁面
+                </a>
+              </div>
             </div>
             <iframe
               key={`split-${edition}-${taskNumber}-${livePreviewUrl}`}
@@ -577,7 +590,7 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
               sandbox="allow-scripts allow-forms allow-modals allow-popups"
               style={{
                 width: '100%',
-                height: '540px',
+                height: 'clamp(560px, 68vh, 800px)',
                 border: 'none',
                 backgroundColor: '#FFFFFF',
               }}

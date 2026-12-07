@@ -182,6 +182,10 @@ export function detectActualMimeType(absFilePath: string): string {
     '.png': 'image/png',
     '.gif': 'image/gif',
     '.webp': 'image/webp',
+    '.svg': 'image/svg+xml; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.bmp': 'image/bmp',
+    '.ico': 'image/x-icon',
     '.mp3': 'audio/mpeg',
     '.wav': 'audio/wav',
     '.m4a': 'audio/mp4',
@@ -557,6 +561,196 @@ export class ResourceService {
       codeFileCount: files.filter((f) => f.isCode).length,
       editionChanges: changes,
       files,
+    };
+  }
+
+  resolvePreviewEntryFile(edition: 'answer' | 'original' | 'teaching', taskNumber: number): string {
+    for (const candidate of ['index.html', 'index.htm']) {
+      try {
+        this.resolvePreviewFile(edition, taskNumber, candidate);
+        return candidate;
+      } catch {
+        // try next candidate
+      }
+    }
+    return 'index.html';
+  }
+
+  private sandboxPreviewCache = new Map<
+    string,
+    {
+      entryPath: string;
+      expiresAt: number;
+      files: Map<string, { buffer: Buffer; mimeType: string }>;
+    }
+  >();
+
+  private getSandboxMimeType(relPath: string): string {
+    const ext = path.posix.extname(relPath).toLowerCase();
+    const map: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.htm': 'text/html; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.txt': 'text/plain; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.md': 'text/markdown; charset=utf-8',
+      '.svg': 'image/svg+xml; charset=utf-8',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+      '.bmp': 'image/bmp',
+      '.ico': 'image/x-icon',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+    };
+    return map[ext] || 'application/octet-stream';
+  }
+
+  registerSandboxPreview(
+    rawFiles: Array<{ path: string; content: string; encoding?: 'utf8' | 'base64' }>,
+    preferredEntry?: string
+  ): { previewId: string; entryPath: string; entryUrl: string; expiresInSeconds: number } {
+    const now = Date.now();
+    for (const [key, item] of this.sandboxPreviewCache.entries()) {
+      if (item.expiresAt <= now) {
+        this.sandboxPreviewCache.delete(key);
+      }
+    }
+
+    const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
+    const filesMap = new Map<string, { buffer: Buffer; mimeType: string }>();
+    const pathsList: string[] = [];
+    let totalBytes = 0;
+
+    for (const item of rawFiles) {
+      const normalized = path.posix.normalize((item.path || '').replace(/\\/g, '/')).replace(/^\/+/, '');
+      if (
+        !normalized ||
+        normalized === '.' ||
+        normalized.startsWith('..') ||
+        normalized.includes('/..') ||
+        normalized.includes('\0')
+      ) {
+        throw new BadRequestError('不合法的沙盒檔案相對路徑', 'INVALID_SANDBOX_PATH');
+      }
+
+      let buffer: Buffer;
+      const str = item.content || '';
+      if (item.encoding === 'base64') {
+        buffer = Buffer.from(str, 'base64');
+      } else if (/^data:[^;]+;base64,/i.test(str)) {
+        const comma = str.indexOf(',');
+        buffer = Buffer.from(str.slice(comma + 1), 'base64');
+      } else {
+        buffer = Buffer.from(str, 'utf8');
+      }
+
+      totalBytes += buffer.byteLength;
+      if (totalBytes > MAX_TOTAL_BYTES) {
+        throw new BadRequestError('沙盒預覽總容量不得超過 5 MB', 'SANDBOX_PREVIEW_TOO_LARGE');
+      }
+
+      filesMap.set(normalized.toLowerCase(), {
+        buffer,
+        mimeType: this.getSandboxMimeType(normalized),
+      });
+      pathsList.push(normalized);
+    }
+
+    const isHtml = (p: string) => {
+      const lower = p.toLowerCase();
+      return lower.endsWith('.html') || lower.endsWith('.htm');
+    };
+    const prefNorm = preferredEntry
+      ? path.posix.normalize(preferredEntry.replace(/\\/g, '/')).replace(/^\/+/, '')
+      : undefined;
+
+    let entryPath =
+      (prefNorm && isHtml(prefNorm) && filesMap.has(prefNorm.toLowerCase()) ? prefNorm : null) ||
+      pathsList.find((p) => p.toLowerCase() === 'index.html') ||
+      pathsList.find((p) => p.toLowerCase() === 'index.htm') ||
+      pathsList
+        .filter((p) => /(?:^|\/)index\.html?$/i.test(p))
+        .sort((a, b) => a.length - b.length)[0] ||
+      pathsList.find((p) => isHtml(p)) ||
+      pathsList[0];
+
+    if (!entryPath) {
+      throw new BadRequestError('沙盒專案中找不到可預覽的檔案', 'SANDBOX_EMPTY');
+    }
+
+    if (this.sandboxPreviewCache.size >= 80) {
+      const oldestKey = this.sandboxPreviewCache.keys().next().value;
+      if (oldestKey) this.sandboxPreviewCache.delete(oldestKey);
+    }
+
+    const previewId = crypto.randomBytes(16).toString('hex');
+    const ttlSeconds = 1800;
+    this.sandboxPreviewCache.set(previewId, {
+      entryPath,
+      expiresAt: now + ttlSeconds * 1000,
+      files: filesMap,
+    });
+
+    const encodedEntry = entryPath
+      .split('/')
+      .map((s) => encodeURIComponent(s))
+      .join('/');
+
+    return {
+      previewId,
+      entryPath,
+      entryUrl: `/api/resources/sandbox-preview/${previewId}/${encodedEntry}`,
+      expiresInSeconds: ttlSeconds,
+    };
+  }
+
+  resolveSandboxPreviewEntry(previewId: string): string {
+    const entry = this.sandboxPreviewCache.get(previewId);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      this.sandboxPreviewCache.delete(previewId);
+      throw new NotFoundError('沙盒預覽已逾期或不存在，請重新點擊「開啟完整頁面」', 'SANDBOX_PREVIEW_EXPIRED');
+    }
+    return entry.entryPath;
+  }
+
+  resolveSandboxPreviewFile(
+    previewId: string,
+    rawSubPath?: string
+  ): { buffer: Buffer; mimeType: string; relPath: string } {
+    const snapshot = this.sandboxPreviewCache.get(previewId);
+    if (!snapshot || snapshot.expiresAt <= Date.now()) {
+      this.sandboxPreviewCache.delete(previewId);
+      throw new NotFoundError('沙盒預覽已逾期或不存在，請重新點擊「開啟完整頁面」', 'SANDBOX_PREVIEW_EXPIRED');
+    }
+
+    const normalized = path.posix
+      .normalize((rawSubPath || snapshot.entryPath).replace(/\\/g, '/'))
+      .replace(/^\/+/, '');
+    if (
+      normalized.includes('..') ||
+      normalized.includes('\0')
+    ) {
+      throw new BadRequestError('不合法的預覽路徑', 'INVALID_SANDBOX_PATH');
+    }
+
+    const target = normalized === '' || normalized === '.' ? snapshot.entryPath : normalized;
+    const hit =
+      snapshot.files.get(target.toLowerCase()) ||
+      snapshot.files.get(`${target}/index.html`.toLowerCase()) ||
+      snapshot.files.get(`${target}/index.htm`.toLowerCase());
+    if (!hit) {
+      throw new NotFoundError(`沙盒預覽檔案不存在：${target}`, 'SANDBOX_PREVIEW_FILE_NOT_FOUND');
+    }
+
+    return {
+      buffer: hit.buffer,
+      mimeType: hit.mimeType,
+      relPath: target,
     };
   }
 

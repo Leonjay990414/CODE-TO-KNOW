@@ -1,33 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  ExternalLink,
-  Maximize2,
-  Monitor,
-  RefreshCw,
-  ShieldCheck,
-  Smartphone,
-  X,
-} from 'lucide-react';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { getPracticalAnswerSpec } from '../../data/practicalAnswerCatalog';
 import { resolveResourceUrl } from '../../services/api';
+import {
+  IsolatedHtmlPreviewPane,
+  PreviewViewportMode,
+} from '../common/IsolatedHtmlPreviewPane';
 
 interface PracticalAnswerPreviewPanelProps {
   taskNumber: number;
   initialEdition?: 'answer' | 'teaching';
   compact?: boolean;
+  onBackToMaterials?: () => void;
 }
 
 export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelProps> = ({
   taskNumber,
   initialEdition = 'answer',
   compact = false,
+  onBackToMaterials,
 }) => {
   const spec = getPracticalAnswerSpec(taskNumber);
   const [edition, setEdition] = useState<'answer' | 'teaching'>(initialEdition);
-  const [viewportMode, setViewportMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewportMode, setViewportMode] = useState<PreviewViewportMode>('full');
   const [reloadTick, setReloadTick] = useState<number>(0);
-  const [zoomOpen, setZoomOpen] = useState<boolean>(false);
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadErrorMsg, setLoadErrorMsg] = useState<string>('');
 
@@ -63,87 +59,9 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
     setReloadTick((t) => t + 1);
   };
 
-  const renderFrameArea = (isModal: boolean) => {
-    const targetWidth = viewportMode === 'mobile' ? '375px' : '1024px';
-    const targetHeight = isModal ? '680px' : compact ? '520px' : '640px';
-
-    if (loadStatus === 'error') {
-      return (
-        <div
-          role="alert"
-          style={{
-            padding: '28px',
-            borderRadius: '12px',
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#991B1B',
-            textAlign: 'center',
-          }}
-        >
-          <AlertTriangle size={28} style={{ margin: '0 auto 10px' }} />
-          <div style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>
-            答案靜態網站預覽載入失敗
-          </div>
-          <div style={{ fontSize: '13px', marginBottom: '14px' }}>{loadErrorMsg}</div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleReload}>
-            <RefreshCw size={14} />
-            <span style={{ marginLeft: '5px' }}>重新嘗試載入</span>
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        style={{
-          backgroundColor: '#E2E8F0',
-          borderRadius: '10px',
-          padding: viewportMode === 'mobile' ? '14px 8px' : '10px',
-          overflowX: 'auto',
-          display: 'flex',
-          justifyContent: viewportMode === 'mobile' ? 'center' : 'flex-start',
-        }}
-      >
-        <div
-          style={{
-            width: targetWidth,
-            maxWidth: viewportMode === 'mobile' ? '375px' : '1024px',
-            minWidth: viewportMode === 'mobile' ? '320px' : 'min(100%, 980px)',
-            margin: '0 auto',
-            borderRadius: viewportMode === 'mobile' ? '18px' : '6px',
-            border: viewportMode === 'mobile' ? '6px solid #1E293B' : '1px solid #94A3B8',
-            backgroundColor: '#FFFFFF',
-            overflow: 'hidden',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
-          }}
-        >
-          <iframe
-            key={`${edition}-${taskNumber}-${reloadTick}`}
-            data-testid={`practical-answer-iframe-${taskNumber}`}
-            title={`${spec.groupLabel}（${spec.taskCode}）標準答案預覽`}
-            src={iframeSrc}
-            sandbox="allow-scripts allow-forms allow-modals allow-popups"
-            onLoad={() => setLoadStatus('ready')}
-            onError={() => {
-              setLoadStatus('error');
-              setLoadErrorMsg('預覽框架觸發載入錯誤，請點擊「重新載入」。');
-            }}
-            style={{
-              width: '100%',
-              height: targetHeight,
-              border: 'none',
-              display: 'block',
-              backgroundColor: '#FFFFFF',
-            }}
-          />
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* Security & Origin Isolation Notice */}
+      {/* Security & Edition Switcher Card */}
       <div
         style={{
           padding: '12px 16px',
@@ -187,64 +105,30 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
         </div>
       </div>
 
-      {/* Controls Toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '10px',
-          padding: '10px 14px',
-          borderRadius: '12px',
-          backgroundColor: '#F8FAFC',
-          border: '1px solid #E2E8F0',
+      {/* Unified Isolated HTML Preview Component */}
+      <IsolatedHtmlPreviewPane
+        title={`${spec.groupLabel}（${spec.taskCode}）標準答案預覽`}
+        src={iframeSrc}
+        frameKey={`${edition}-${taskNumber}-${reloadTick}`}
+        viewportMode={viewportMode}
+        onViewportChange={setViewportMode}
+        onReload={handleReload}
+        fullPageUrl={previewUrl}
+        openFullPageTestId={`open-answer-new-tab-${taskNumber}`}
+        onBackToMaterials={onBackToMaterials}
+        backLabel="返回步驟教學"
+        loadStatus={loadStatus}
+        errorMessage={loadErrorMsg || null}
+        onLoadSuccess={() => setLoadStatus('ready')}
+        onLoadError={() => {
+          setLoadStatus('error');
+          setLoadErrorMsg('預覽框架觸發載入錯誤，請點擊「重新載入」。');
         }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${viewportMode === 'desktop' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setViewportMode('desktop')}
-          >
-            <Monitor size={14} />
-            <span style={{ marginLeft: '4px' }}>桌機 1024px</span>
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${viewportMode === 'mobile' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setViewportMode('mobile')}
-          >
-            <Smartphone size={14} />
-            <span style={{ marginLeft: '4px' }}>手機 375px 檢視</span>
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleReload}>
-            <RefreshCw size={14} />
-            <span style={{ marginLeft: '4px' }}>重新載入</span>
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setZoomOpen(true)}>
-            <Maximize2 size={14} />
-            <span style={{ marginLeft: '4px' }}>放大全覽</span>
-          </button>
-          <a
-            href={previewUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid={`open-answer-new-tab-${taskNumber}`}
-            className="btn btn-primary btn-sm"
-            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-          >
-            <ExternalLink size={14} />
-            <span>在新分頁中開啟</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Live Preview Iframe Container */}
-      {renderFrameArea(false)}
+        iframeTestId={`practical-answer-iframe-${taskNumber}`}
+        minHeight={compact ? 'clamp(560px, 68vh, 800px)' : 'clamp(640px, 76vh, 920px)'}
+        modalTitle={`${spec.groupLabel}（${spec.taskCode}）— ${spec.homepageTitle}`}
+        modalSubtitle={`目前顯示：${edition === 'answer' ? '官方原版答案 (唯讀)' : '教學勘誤對照版'} · 已啟用 null-origin CSP 隔離`}
+      />
 
       {/* Interactive Sub-Pages Quick Reference Strip */}
       <div
@@ -256,85 +140,39 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
         }}
       >
         <div style={{ fontSize: '12px', fontWeight: 800, color: '#26343D', marginBottom: '8px' }}>
-          可直接於上方預覽畫面互動切換的子頁面清單（共 {spec.subPages.length} 個 HTML 檔）：
+          可直接於上方預覽畫面互動或獨立開頁的子頁面清單（共 {spec.subPages.length} 個 HTML 檔）：
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {spec.subPages.map((p) => (
-            <div
-              key={p.relPath}
-              style={{
-                padding: '6px 10px',
-                borderRadius: '8px',
-                backgroundColor: '#F5F2EA',
-                border: '1px solid #D9D2C4',
-                fontSize: '12px',
-              }}
-            >
-              <code style={{ fontWeight: 700, color: '#26343D' }}>{p.relPath}</code>
-              <span style={{ color: '#475569', marginLeft: '6px' }}>— {p.role}</span>
-            </div>
-          ))}
+          {spec.subPages.map((p) => {
+            const subUrl = resolveResourceUrl(
+              `/api/resources/preview/${edition}/${taskNumber}/${p.relPath}`
+            );
+            return (
+              <a
+                key={p.relPath}
+                href={subUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  backgroundColor: '#F5F2EA',
+                  border: '1px solid #D9D2C4',
+                  fontSize: '12px',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                }}
+              >
+                <code style={{ fontWeight: 700, color: '#26343D' }}>{p.relPath}</code>
+                <span style={{ color: '#475569' }}>— {p.role}</span>
+                <ExternalLink size={11} color="#526B7B" />
+              </a>
+            );
+          })}
         </div>
       </div>
-
-      {/* Fullscreen Zoom Modal */}
-      {zoomOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${spec.groupLabel} 標準答案放大預覽`}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.78)',
-            zIndex: 1250,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '16px',
-              width: 'min(1140px, 100%)',
-              maxHeight: '94vh',
-              overflowY: 'auto',
-              padding: '20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#26343D', margin: 0 }}>
-                  {spec.groupLabel}（{spec.taskCode}）— {spec.homepageTitle}（放大檢視）
-                </h3>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                  目前顯示：{edition === 'answer' ? '官方原版答案 (唯讀)' : '教學勘誤對照版'} · 已啟用 null-origin CSP 隔離
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-outline btn-sm"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <ExternalLink size={14} /> 新分頁開啟
-                </a>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setZoomOpen(false)}>
-                  <X size={15} /> 關閉
-                </button>
-              </div>
-            </div>
-            {renderFrameArea(true)}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -136,6 +136,7 @@ export class AuthService {
         displayName: user.displayName,
         roles: user.roles.map((r) => r.role.name),
         status: user.status,
+        mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       },
       verificationToken: rawVerificationToken,
     };
@@ -246,6 +247,7 @@ export class AuthService {
         roles: user.roles.map((r) => r.role.name),
         avatarUrl: user.avatarUrl,
         emailVerifiedAt: user.emailVerifiedAt,
+        mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       },
     };
   }
@@ -301,6 +303,7 @@ export class AuthService {
       avatarUrl: user.avatarUrl,
       status: user.status,
       emailVerifiedAt: user.emailVerifiedAt,
+      mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       roles: user.roles.map((r) => r.role.name),
       profile: user.profile,
       latestTeacherApplication: user.teacherApplications[0] || null,
@@ -599,7 +602,7 @@ export class AuthService {
 
       await tx.user.update({
         where: { id: account.id },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       });
 
       // Revoke all existing sessions upon password reset
@@ -741,7 +744,7 @@ export class AuthService {
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: { passwordHash: newPasswordHash, mustChangePassword: false },
       });
 
       // Revoke all OTHER sessions of this user, preserving currentSessionId

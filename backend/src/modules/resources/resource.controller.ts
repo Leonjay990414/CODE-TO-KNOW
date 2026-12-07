@@ -326,6 +326,62 @@ export class ResourceController {
       return next(err);
     }
   }
+
+  async createSandboxPreview(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { files, entryFile } = req.body as {
+        entryFile?: string;
+        files: Array<{ path: string; content: string; encoding?: 'utf8' | 'base64' }>;
+      };
+      const data = resourceService.registerSandboxPreview(files, entryFile);
+      return res.status(201).json({ success: true, data });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async redirectSandboxPreviewEntry(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { previewId } = req.params;
+      const entryPath = resourceService.resolveSandboxPreviewEntry(previewId);
+      const encoded = entryPath
+        .split('/')
+        .map((s) => encodeURIComponent(s))
+        .join('/');
+      return res.redirect(302, `/api/resources/sandbox-preview/${encodeURIComponent(previewId)}/${encoded}`);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async streamSandboxPreviewFile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { previewId } = req.params;
+      const rawWild = (req.params as Record<string, string | undefined>)[0];
+      const prefixPattern = /^\/sandbox-preview\/[^/]+(?:\/(.*))?$/;
+      const pathMatch = prefixPattern.exec(req.path);
+      const subPath = rawWild || (pathMatch && pathMatch[1] ? decodeURIComponent(pathMatch[1]) : '');
+      const resolved = resourceService.resolveSandboxPreviewFile(previewId, subPath);
+
+      // Strict null-origin CSP isolation: executing arbitrary HTML/CSS/JS has ZERO access to
+      // site cookies, localStorage tokens, window.opener, or authenticated APIs.
+      res.setHeader(
+        'Content-Security-Policy',
+        'sandbox allow-scripts allow-forms allow-modals allow-popups'
+      );
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', resolved.mimeType);
+      res.setHeader('Content-Length', String(resolved.buffer.byteLength));
+      return res.status(200).send(resolved.buffer);
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
 
 export const resourceController = new ResourceController();

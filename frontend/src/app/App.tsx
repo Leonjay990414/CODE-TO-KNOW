@@ -4,6 +4,7 @@ import { NavigationProvider, useNavigation } from '../context/NavigationContext'
 import { HomePage } from '../pages/public/HomePage';
 import { AuthModal } from '../components/AuthModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
+import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
 import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -800,6 +801,9 @@ export const AppContent: React.FC = () => {
         onClose={() => setTeacherModalOpen(false)}
         onOpenAuth={openAuth}
       />
+
+      {/* Enforced Initial Password Rotation Modal */}
+      <MustChangePasswordModal />
     </>
   );
 };

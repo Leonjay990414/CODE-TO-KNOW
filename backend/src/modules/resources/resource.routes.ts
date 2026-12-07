@@ -18,7 +18,11 @@ import {
   UpdateAdminResourceBodySchema,
   UpsertAnnotationBodySchema,
   UpsertChecklistBodySchema,
+  SandboxPreviewBodySchema,
+  SandboxPreviewIdParamSchema,
 } from './resource.schema.js';
+import { adminExtendedService } from '../admin/admin-extended.service.js';
+import { resourceService } from './resource.service.js';
 
 export const resourceRoutes = Router();
 
@@ -72,9 +76,15 @@ resourceRoutes.get(
   '/preview/:edition/:taskNumber',
   validateParams(PreviewParamsSchema),
   (req, res) => {
+    const rawEdition = req.params.edition;
+    const resolvedEdition = (
+      rawEdition === 'original' || rawEdition === 'answer' ? rawEdition : 'teaching'
+    ) as 'answer' | 'original' | 'teaching';
+    const taskNumberNum = Number(req.params.taskNumber);
+    const entry = resourceService.resolvePreviewEntryFile(resolvedEdition, taskNumberNum);
     const edition = encodeURIComponent(req.params.edition);
     const taskNumber = encodeURIComponent(req.params.taskNumber);
-    return res.redirect(302, `/api/resources/preview/${edition}/${taskNumber}/index.html`);
+    return res.redirect(302, `/api/resources/preview/${edition}/${taskNumber}/${entry}`);
   }
 );
 
@@ -156,10 +166,24 @@ resourceRoutes.get(
 resourceRoutes.get(
   '/html/:slug',
   optionalAuthenticate,
-  (req, res) => {
-    const slug = encodeURIComponent(req.params.slug);
-    const previewQs = req.query.preview ? `?preview=${encodeURIComponent(String(req.query.preview))}` : '';
-    return res.redirect(302, `/api/resources/html/${slug}/index.html${previewQs}`);
+  async (req, res, next) => {
+    try {
+      const slug = encodeURIComponent(req.params.slug);
+      const previewMode = req.query.preview === '1' || req.query.preview === 'true';
+      const meta = await adminExtendedService.getPublicHtmlMaterialMeta(
+        req.params.slug,
+        req.user ? { id: req.user.id, roles: req.user.roles } : null,
+        previewMode
+      );
+      const entry = meta.entryFile
+        .split('/')
+        .map((s) => encodeURIComponent(s))
+        .join('/');
+      const previewQs = req.query.preview ? `?preview=${encodeURIComponent(String(req.query.preview))}` : '';
+      return res.redirect(302, `/api/resources/html/${slug}/${entry}${previewQs}`);
+    } catch (err) {
+      return next(err);
+    }
   }
 );
 
@@ -167,4 +191,23 @@ resourceRoutes.get(
   '/html/:slug/*',
   optionalAuthenticate,
   (req, res, next) => resourceController.streamPublicHtmlFile(req, res, next)
+);
+
+// Ephemeral null-origin CSP-isolated sandbox preview (supports index.html, index.htm, CSS, JS, images, nested folders)
+resourceRoutes.post(
+  '/sandbox-preview',
+  validateBody(SandboxPreviewBodySchema),
+  (req, res, next) => resourceController.createSandboxPreview(req, res, next)
+);
+
+resourceRoutes.get(
+  '/sandbox-preview/:previewId',
+  validateParams(SandboxPreviewIdParamSchema),
+  (req, res, next) => resourceController.redirectSandboxPreviewEntry(req, res, next)
+);
+
+resourceRoutes.get(
+  '/sandbox-preview/:previewId/*',
+  validateParams(SandboxPreviewIdParamSchema),
+  (req, res, next) => resourceController.streamSandboxPreviewFile(req, res, next)
 );
