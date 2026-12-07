@@ -70,6 +70,22 @@ const StudentPracticalHubPage = lazyWithRetry(
   () => import('../pages/student/practical/StudentPracticalHubPage').then((m) => ({ default: m.StudentPracticalHubPage })),
   'StudentPracticalHubPage'
 );
+const ResourceCenterHubPage = lazyWithRetry(
+  () => import('../pages/public/ResourceCenterHubPage').then((m) => ({ default: m.ResourceCenterHubPage })),
+  'ResourceCenterHubPage'
+);
+const TheoryResourcesCenterPage = lazyWithRetry(
+  () => import('../pages/public/TheoryResourcesCenterPage').then((m) => ({ default: m.TheoryResourcesCenterPage })),
+  'TheoryResourcesCenterPage'
+);
+const PracticalResourcesCenterPage = lazyWithRetry(
+  () => import('../pages/public/PracticalResourcesCenterPage').then((m) => ({ default: m.PracticalResourcesCenterPage })),
+  'PracticalResourcesCenterPage'
+);
+const PracticalChecklistPage = lazyWithRetry(
+  () => import('../pages/public/PracticalChecklistPage').then((m) => ({ default: m.PracticalChecklistPage })),
+  'PracticalChecklistPage'
+);
 const LegalNoticePage = lazyWithRetry(
   () => import('../pages/public/LegalNoticePage').then((m) => ({ default: m.LegalNoticePage })),
   'LegalNoticePage'
@@ -614,6 +630,36 @@ export const AppContent: React.FC = () => {
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <WebBuilderPage />
+          </Suspense>
+        );
+      case 'resource-hub':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <ResourceCenterHubPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
+        );
+      case 'theory-resources':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <TheoryResourcesCenterPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
+        );
+      case 'practical-resources':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <PracticalResourcesCenterPage
+              taskNumber={route.taskId}
+              onOpenTeacherApply={handleOpenTeacherApply}
+            />
+          </Suspense>
+        );
+      case 'practical-checklist':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <PracticalChecklistPage
+              taskNumber={route.taskId || 1}
+              onOpenTeacherApply={handleOpenTeacherApply}
+            />
           </Suspense>
         );
       case 'home':

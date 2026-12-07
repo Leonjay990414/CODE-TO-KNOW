@@ -386,7 +386,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* ========================================================================= */}
         {!session && (
           <div className="container" style={{ marginTop: '28px' }}>
-            <div className="card" style={{ maxWidth: '760px', margin: '0 auto', padding: '36px' }}>
+            <div className="card" style={{ maxWidth: '1080px', margin: '0 auto', padding: '36px' }}>
               <div
                 style={{
                   width: '64px',
@@ -559,7 +559,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* ========================================================================= */}
         {session && !session.isSubmitted && currentQ && (
           <div className="container" style={{ marginTop: '20px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '24px', alignItems: 'start' }} className="exam-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '24px', alignItems: 'stretch' }} className="exam-grid">
               {/* Left Column: Active Question Workspace */}
               <div className="card" style={{ padding: '28px' }}>
                 {/* Question Info Bar */}
@@ -818,7 +818,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* ========================================================================= */}
         {session && session.isSubmitted && (
           <div className="container" style={{ marginTop: '24px' }}>
-            <div className="card" style={{ padding: '36px', maxWidth: '880px', margin: '0 auto' }}>
+            <div className="card" style={{ padding: '36px', maxWidth: '1080px', margin: '0 auto' }}>
               {/* Scorecard Header */}
               <div style={{ textAlign: 'center', marginBottom: '28px' }}>
                 <div

@@ -1084,7 +1084,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
             </div>
           ) : (
             /* Chapter Practice Standard View */
-            <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '24px', alignItems: 'start' }} className="theory-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '24px', alignItems: 'stretch' }} className="theory-grid">
               {/* Left Column: Chapter Filter & Study Stats */}
               <aside>
                 {/* Progress Summary Card */}

@@ -112,7 +112,12 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   // 12. CTK-ADMIN-01 Governance, Security Telemetry & System Settings (3 Models)
   { model: 'SystemAlert', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'acknowledgedById / resolvedById (ops & admin triage)', adminOverride: 'ADMIN / PLATFORM_ADMIN / SYSTEM_OPERATOR acknowledge & resolve with AuditLog', apiStatus: 'IMPLEMENTED', notes: 'Tracks OPEN/ACKNOWLEDGED/RESOLVED API, DB, GAS, Storage & Queue alerts' },
   { model: 'SecurityEvent', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'userId (append-only security telemetry)', adminOverride: 'ADMIN / PLATFORM_ADMIN / SYSTEM_OPERATOR read-only security monitor', apiStatus: 'IMPLEMENTED', notes: 'Double Append-Only (Table ACL + RLS); records redacted login, CSRF, RBAC & rate-limit events' },
-  { model: 'SystemSetting', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById (platform settings)', adminOverride: 'PLATFORM_ADMIN write; ADMIN read-only sanitized settings (zero secrets)', apiStatus: 'IMPLEMENTED', notes: 'Stores non-secret governance settings (AI mode toggle, retention days, maintenance notice)' },
+  { model: 'SystemSetting', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById (platform settings)', adminOverride: 'PLATFORM_ADMIN write; ADMIN read-only sanitized settings (zero secrets)', apiStatus: 'IMPLEMENTED', notes: 'Stores non-secret governance settings (AI mode toggle, retention days, maintenance notice, game configs)' },
+
+  // 13. Digital Resource Center Personal Annotations, Standalone Checklists & Admin Resource Catalog (3 Models)
+  { model: 'UserResourceAnnotation', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'PDF canvas strokes, highlighters, text notes, reading page & resource bookmarks synced via /api/resources/annotations & /api/resources/merge-guest' },
+  { model: 'UserPracticalChecklist', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN / teacher support read', apiStatus: 'IMPLEMENTED', notes: 'Independent per-group (1..5) practical checklist state & personal notes synced via /api/resources/checklists' },
+  { model: 'AdminManagedResource', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById', adminOverride: 'ADMIN / PLATFORM_ADMIN manage via /api/resources/admin-items', apiStatus: 'IMPLEMENTED', notes: 'Stores admin-managed PDF/audio/ZIP resource metadata, version tags & active status with AuditLog' },
 ] as const;
 
 /**

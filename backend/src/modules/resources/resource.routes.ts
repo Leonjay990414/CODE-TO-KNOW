@@ -3,14 +3,21 @@ import { resourceController } from './resource.controller.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
 import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
+import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 import {
+  AdminResourceIdParamSchema,
   AssetKeyParamSchema,
   CatalogQuerySchema,
+  CreateAdminResourceBodySchema,
   EditionQuerySchema,
+  MergeGuestBodySchema,
   PairingKeyParamSchema,
   PreviewParamsSchema,
   ReviewPairingBodySchema,
   TaskNumberParamSchema,
+  UpdateAdminResourceBodySchema,
+  UpsertAnnotationBodySchema,
+  UpsertChecklistBodySchema,
 } from './resource.schema.js';
 
 export const resourceRoutes = Router();
@@ -66,4 +73,65 @@ resourceRoutes.get(
   '/preview/:edition/:taskNumber/*',
   validateParams(PreviewParamsSchema),
   (req, res, next) => resourceController.streamPreview(req, res, next)
+);
+
+// Authenticated personal study sync (annotations, bookmarks, reading progress, practical checklists)
+resourceRoutes.get('/state', authenticate, (req, res, next) =>
+  resourceController.getState(req, res, next)
+);
+
+resourceRoutes.put(
+  '/annotations',
+  authenticate,
+  rejectForgedOwnerFields(['userId']),
+  validateBody(UpsertAnnotationBodySchema),
+  (req, res, next) => resourceController.upsertAnnotation(req, res, next)
+);
+
+resourceRoutes.delete(
+  '/annotations/:assetKey',
+  authenticate,
+  validateParams(AssetKeyParamSchema),
+  (req, res, next) => resourceController.clearAssetAnnotations(req, res, next)
+);
+
+resourceRoutes.put(
+  '/checklists',
+  authenticate,
+  rejectForgedOwnerFields(['userId']),
+  validateBody(UpsertChecklistBodySchema),
+  (req, res, next) => resourceController.upsertChecklistItem(req, res, next)
+);
+
+resourceRoutes.post(
+  '/merge-guest',
+  authenticate,
+  rejectForgedOwnerFields(['userId']),
+  validateBody(MergeGuestBodySchema),
+  (req, res, next) => resourceController.mergeGuestState(req, res, next)
+);
+
+// Strictly ADMIN-only digital resource governance endpoints
+resourceRoutes.get(
+  '/admin-items',
+  authenticate,
+  requireRoles(['ADMIN']),
+  (req, res, next) => resourceController.listAdminResources(req, res, next)
+);
+
+resourceRoutes.post(
+  '/admin-items',
+  authenticate,
+  requireRoles(['ADMIN']),
+  validateBody(CreateAdminResourceBodySchema),
+  (req, res, next) => resourceController.createAdminResource(req, res, next)
+);
+
+resourceRoutes.patch(
+  '/admin-items/:id',
+  authenticate,
+  requireRoles(['ADMIN']),
+  validateParams(AdminResourceIdParamSchema),
+  validateBody(UpdateAdminResourceBodySchema),
+  (req, res, next) => resourceController.updateAdminResource(req, res, next)
 );

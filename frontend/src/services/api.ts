@@ -3868,6 +3868,71 @@ export interface ResourceCatalogResponse {
   starterFilesByTask: Record<number, CuratedResourceAsset[]>;
   audioPairings: ResourceAudioPairingItem[];
   editionChanges: ResourceEditionChangeItem[];
+  adminManagedResources?: AdminManagedResourceItem[];
+}
+
+export interface ResourceAnnotationStroke {
+  id: string;
+  tool: 'pen' | 'highlighter' | 'text';
+  color: string;
+  size: number;
+  points?: Array<{ x: number; y: number }>;
+  text?: string;
+  x?: number;
+  y?: number;
+  createdAt?: string;
+}
+
+export interface ResourceAnnotationRecord {
+  id: string;
+  userId: string;
+  assetKey: string;
+  pageNumber: number;
+  annotationsJson: ResourceAnnotationStroke[];
+  personalNote: string | null;
+  readingPage: number;
+  bookmarked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PracticalChecklistRecord {
+  id: string;
+  userId: string;
+  taskNumber: number;
+  itemKey: string;
+  isChecked: boolean;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminManagedResourceItem {
+  id: string;
+  resourceKey: string;
+  domain: 'THEORY' | 'PRACTICAL' | string;
+  subjectCode: string | null;
+  taskNumber: number | null;
+  title: string;
+  category:
+    | 'OFFICIAL_PDF'
+    | 'HANDOUT_PDF'
+    | 'THEORY_AUDIO'
+    | 'PRACTICAL_AUDIO'
+    | 'STARTER_ZIP'
+    | 'GUIDE_IMAGE'
+    | 'CHECKLIST_ITEM'
+    | string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  versionTag: string | null;
+  isActive: boolean;
+  storageKey: string | null;
+  notes: string | null;
+  updatedById?: string | null;
+  createdAt?: string;
+  updatedAt: string;
 }
 
 export interface PracticalCodeFileItem {
@@ -3926,6 +3991,128 @@ export const resourceApi = {
   ) => {
     return request<ResourceAudioPairingItem>(
       `/resources/pairings/${encodeURIComponent(pairingKey)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getState: async () => {
+    return request<{
+      annotations: ResourceAnnotationRecord[];
+      checklists: PracticalChecklistRecord[];
+    }>('/resources/state', { method: 'GET' });
+  },
+
+  saveAnnotation: async (payload: {
+    assetKey: string;
+    pageNumber: number;
+    annotationsJson: ResourceAnnotationStroke[];
+    personalNote?: string | null;
+    readingPage: number;
+    bookmarked: boolean;
+  }) => {
+    return request<ResourceAnnotationRecord>('/resources/annotations', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  clearAnnotation: async (assetKey: string) => {
+    return request<{ deletedCount: number; assetKey: string }>(
+      `/resources/annotations/${encodeURIComponent(assetKey)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  saveChecklistItem: async (payload: {
+    taskNumber: number;
+    itemKey: string;
+    isChecked: boolean;
+    note?: string | null;
+  }) => {
+    return request<PracticalChecklistRecord>('/resources/checklists', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  mergeGuestState: async (payload: {
+    annotations: Array<{
+      assetKey: string;
+      pageNumber: number;
+      annotationsJson: ResourceAnnotationStroke[];
+      personalNote?: string | null;
+      readingPage: number;
+      bookmarked: boolean;
+    }>;
+    checklists: Array<{
+      taskNumber: number;
+      itemKey: string;
+      isChecked: boolean;
+      note?: string | null;
+    }>;
+  }) => {
+    return request<{
+      mergedAnnotations: number;
+      skippedExistingAnnotations: number;
+      mergedChecklists: number;
+      skippedExistingChecklists: number;
+    }>('/resources/merge-guest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listAdminResources: async () => {
+    return request<AdminManagedResourceItem[]>('/resources/admin-items', {
+      method: 'GET',
+    });
+  },
+
+  createAdminResource: async (payload: {
+    resourceKey: string;
+    domain: 'THEORY' | 'PRACTICAL';
+    subjectCode?: string | null;
+    taskNumber?: number | null;
+    title: string;
+    category:
+      | 'OFFICIAL_PDF'
+      | 'HANDOUT_PDF'
+      | 'THEORY_AUDIO'
+      | 'PRACTICAL_AUDIO'
+      | 'STARTER_ZIP'
+      | 'GUIDE_IMAGE'
+      | 'CHECKLIST_ITEM';
+    fileName: string;
+    mimeType?: string;
+    fileSizeBytes?: number;
+    versionTag?: string | null;
+    isActive?: boolean;
+    storageKey?: string | null;
+    notes?: string | null;
+  }) => {
+    return request<AdminManagedResourceItem>('/resources/admin-items', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAdminResource: async (
+    id: string,
+    payload: {
+      title?: string;
+      subjectCode?: string | null;
+      taskNumber?: number | null;
+      versionTag?: string | null;
+      isActive?: boolean;
+      storageKey?: string | null;
+      notes?: string | null;
+    }
+  ) => {
+    return request<AdminManagedResourceItem>(
+      `/resources/admin-items/${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
         body: JSON.stringify(payload),

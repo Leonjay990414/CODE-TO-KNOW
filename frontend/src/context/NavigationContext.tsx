@@ -9,6 +9,10 @@ export type AppPage =
   | 'mock-exam'
   | 'practical-learning'
   | 'student-practical'
+  | 'resource-hub'
+  | 'theory-resources'
+  | 'practical-resources'
+  | 'practical-checklist'
   | 'code-editor'
   | 'ai-coach'
   | 'learning-progress'
@@ -110,6 +114,35 @@ export function parseHash(rawHash: string): RouteState {
   // Route: certifications/web-design-c/demo
   if (hash === 'certifications/web-design-c/demo' || hash === 'web-design-demo') {
     return { page: 'web-design-demo', certId: 'web-design-c', hash: rawHash };
+  }
+
+  // Route: Integrated Digital Resource Center (#resources, #resources/theory, #resources/practical, #resources/practical/:n, #resources/practical/:n/checklist)
+  if (hash === 'resources' || hash === 'resource-center') {
+    return { page: 'resource-hub', certId: 'web-design-c', hash: rawHash };
+  }
+  if (hash === 'resources/theory' || hash === 'theory-resources') {
+    return { page: 'theory-resources', certId: 'web-design-c', hash: rawHash };
+  }
+  if (hash === 'resources/practical' || hash === 'practical-resources') {
+    return { page: 'practical-resources', certId: 'web-design-c', hash: rawHash };
+  }
+  const checklistMatch = hash.match(/^resources\/practical\/([1-5])\/checklist$/);
+  if (checklistMatch) {
+    return {
+      page: 'practical-checklist',
+      certId: 'web-design-c',
+      taskId: parseInt(checklistMatch[1], 10),
+      hash: rawHash,
+    };
+  }
+  const practicalResMatch = hash.match(/^resources\/practical\/([1-5])$/);
+  if (practicalResMatch) {
+    return {
+      page: 'practical-resources',
+      certId: 'web-design-c',
+      taskId: parseInt(practicalResMatch[1], 10),
+      hash: rawHash,
+    };
   }
 
   // Route: theory practice

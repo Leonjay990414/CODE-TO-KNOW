@@ -1004,7 +1004,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 actionIcon={PlusCircle}
               />
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', alignItems: 'start' }} className="teacher-grid">
+              <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
                 {/* Left Column: Classrooms List */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -1424,7 +1424,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '24px', alignItems: 'start' }} className="teacher-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
               {/* Left Column: Create Assignment Form */}
               <div className="card" style={{ padding: '24px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1653,7 +1653,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'start' }} className="teacher-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
               <div className="card" style={{ padding: '28px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <AlertCircle size={18} color="#C62828" />
@@ -1954,7 +1954,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         {/* Tab 4: Announcements & Teaching Notes */}
         {activeTab === 'announcements' && (
           <div className="container" style={{ marginTop: '24px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px', alignItems: 'start' }} className="teacher-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
               {/* Left: Published Announcements */}
               <div className="card" style={{ padding: '24px' }}>
                 <div style={{ backgroundColor: 'rgba(234, 179, 8, 0.1)', border: '1px solid #FACC15', borderRadius: '6px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#854D0E', lineHeight: 1.5 }}>

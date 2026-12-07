@@ -408,6 +408,49 @@ export class ResourceService {
       // Offline/local fallback to verified manifest when DB isn't running or table not created
     }
 
+    let adminManagedResources: Array<{
+      id: string;
+      resourceKey: string;
+      domain: string;
+      subjectCode: string | null;
+      taskNumber: number | null;
+      title: string;
+      category: string;
+      fileName: string;
+      mimeType: string;
+      fileSizeBytes: number;
+      versionTag: string | null;
+      isActive: boolean;
+      storageKey: string | null;
+      notes: string | null;
+      updatedAt: string;
+    }> = [];
+    try {
+      const dbManaged = await prisma.adminManagedResource.findMany({
+        where: { isActive: true },
+        orderBy: [{ updatedAt: 'desc' }],
+      });
+      adminManagedResources = dbManaged.map((item) => ({
+        id: item.id,
+        resourceKey: item.resourceKey,
+        domain: item.domain,
+        subjectCode: item.subjectCode,
+        taskNumber: item.taskNumber,
+        title: item.title,
+        category: item.category,
+        fileName: item.fileName,
+        mimeType: item.mimeType,
+        fileSizeBytes: item.fileSizeBytes,
+        versionTag: item.versionTag,
+        isActive: item.isActive,
+        storageKey: item.storageKey,
+        notes: item.notes,
+        updatedAt: item.updatedAt.toISOString(),
+      }));
+    } catch {
+      // Offline/local fallback when DB is unavailable
+    }
+
     const countsByScope = manifest.files.reduce<Record<string, number>>((acc, f) => {
       acc[f.sourceScope] = (acc[f.sourceScope] || 0) + 1;
       return acc;
@@ -441,6 +484,7 @@ export class ResourceService {
       },
       audioPairings: pairings,
       editionChanges: manifest.editionChanges,
+      adminManagedResources,
       ...(includeFiles
         ? {
             files: manifest.files.map((f) => ({

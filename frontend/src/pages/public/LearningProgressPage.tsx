@@ -600,7 +600,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
               </section>
 
               {/* Chapter Mastery Breakdown & Review Recommendations */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'start' }} className="progress-dual-grid">
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'stretch' }} className="progress-dual-grid">
                 {/* Left: Chapter Mastery Progress Bars */}
                 <div className="card" style={{ padding: '28px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>

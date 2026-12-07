@@ -26,6 +26,22 @@ export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
     title: '術科五大題組版型導引｜碼上學 CODE TO KNOW',
     description: '收錄 17300 網頁設計丙級 104301~104305 五大題組，提供官方素材解析與分步實作教學。',
   },
+  'resource-hub': {
+    title: '數位教材中心（學科 × 術科）｜碼上學 CODE TO KNOW',
+    description: '整合專業學科 173003、共用科目 90011、共同科目 90006–90009、PDF 線上標註與術科題組一～五教學與檢核清單。',
+  },
+  'theory-resources': {
+    title: '學科數位教材中心｜碼上學 CODE TO KNOW',
+    description: '提供 173003、90011、90006–90009 題庫練習、PDF 畫筆／螢光筆／筆記標註與有聲教材整合學習。',
+  },
+  'practical-resources': {
+    title: '術科數位教材中心（題組一～題組五）｜碼上學 CODE TO KNOW',
+    description: '聚焦單一步驟教學、版型示意圖縮放、完整 ZIP 素材包下載與實作導引。',
+  },
+  'practical-checklist': {
+    title: '術科題組獨立檢核清單｜碼上學 CODE TO KNOW',
+    description: '依題組一～題組五分別追蹤考場必評點勾選完成度、個人備註與跨裝置同步狀態。',
+  },
   'code-editor': {
     title: '網頁實務程式碼沙盒編輯器｜碼上學 CODE TO KNOW',
     description: '免安裝環境即可直接於瀏覽器進行 HTML5 與 CSS3 安全沙盒即時預覽與 RWD 響應測試。',

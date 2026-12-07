@@ -214,7 +214,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
 
         {/* Main Dashboard Grid */}
         <div className="container" style={{ marginTop: '24px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'start' }} className="student-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'stretch' }} className="student-grid">
             {/* Left Column: Current Target Cert & Actions */}
             <div>
               {/* Primary Target Certificate Card */}

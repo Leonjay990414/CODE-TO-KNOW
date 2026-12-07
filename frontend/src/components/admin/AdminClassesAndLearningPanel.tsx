@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { School, Eye, X, Flame, Award, Code2, BookOpen } from 'lucide-react';
+import { AdminDigitalResourcesGovernanceCard } from './AdminDigitalResourcesGovernanceCard';
 import {
   adminApi,
   AdminClassroomItem,
@@ -226,6 +227,9 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
           ))
         )}
       </div>
+
+      {/* Digital Resources & Pairing Governance */}
+      <AdminDigitalResourcesGovernanceCard />
     </div>
   );
 };

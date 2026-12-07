@@ -411,7 +411,7 @@ export const CodePuzzlePage: React.FC<CodePuzzlePageProps> = ({ onOpenTeacherApp
               display: 'grid',
               gridTemplateColumns: validationResult.tested && validationResult.isCorrect ? '1fr 1fr' : '1fr',
               gap: '24px',
-              alignItems: 'start',
+              alignItems: 'stretch',
             }}
           >
             {/* Left Column: Puzzle Blocks Workspace */}

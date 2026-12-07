@@ -148,7 +148,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
             return (
               <div
                 key={taskId}
-                className="task-card"
+                className="task-card ctk-card-stretch"
                 style={{
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #D9E2EA',
@@ -161,7 +161,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
                   transition: 'transform 0.2s, box-shadow 0.2s',
                 }}
               >
-                <div>
+                <div className="ctk-card-body">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <span
                       style={{
@@ -217,7 +217,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid #F1F5F9', paddingTop: '14px', flexWrap: 'wrap' }}>
+                <div className="ctk-card-actions" style={{ display: 'flex', gap: '8px', borderTop: '1px solid #F1F5F9', paddingTop: '14px', flexWrap: 'wrap' }}>
                   <button
                     onClick={() => onOpenLesson(taskId, 1)}
                     style={{

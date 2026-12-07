@@ -51,7 +51,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
       <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingTop: 'calc(var(--navbar-height, 72px) + 24px)', paddingBottom: '64px' }}>
-        <div className="container" style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 20px' }}>
+        <div className="container">
           
           {/* Back & Breadcrumb */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', fontSize: '14px', color: 'var(--color-text-muted, #526B7B)' }}>

@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import { Request, Response, NextFunction } from 'express';
 import { resourceService } from './resource.service.js';
+import {
+  CreateAdminResourceInput,
+  resourceSyncService,
+  UpdateAdminResourceInput,
+  UpsertAnnotationInput,
+  UpsertChecklistInput,
+} from './resource-sync.service.js';
 
 export class ResourceController {
   async getCatalog(req: Request, res: Response, next: NextFunction) {
@@ -156,6 +163,98 @@ export class ResourceController {
         req.user!.id,
         status,
         reviewNote,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getState(req: Request, res: Response, next: NextFunction) {
+    try {
+      const state = await resourceSyncService.getUserResourceState(req.user!.id);
+      return res.status(200).json({ success: true, data: state });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async upsertAnnotation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = req.body as UpsertAnnotationInput;
+      const saved = await resourceSyncService.upsertAnnotation(req.user!.id, body);
+      return res.status(200).json({ success: true, data: saved });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async clearAssetAnnotations(req: Request, res: Response, next: NextFunction) {
+    try {
+      const assetKey = decodeURIComponent(req.params.assetKey);
+      const result = await resourceSyncService.clearAssetAnnotations(req.user!.id, assetKey);
+      return res.status(200).json({ success: true, data: result });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async upsertChecklistItem(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = req.body as UpsertChecklistInput;
+      const saved = await resourceSyncService.upsertChecklistItem(req.user!.id, body);
+      return res.status(200).json({ success: true, data: saved });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async mergeGuestState(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = req.body as {
+        annotations: UpsertAnnotationInput[];
+        checklists: UpsertChecklistInput[];
+      };
+      const summary = await resourceSyncService.mergeGuestState(req.user!.id, body);
+      return res.status(200).json({ success: true, data: summary });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async listAdminResources(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const rows = await resourceSyncService.listAdminResources();
+      return res.status(200).json({ success: true, data: rows });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async createAdminResource(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = req.body as CreateAdminResourceInput;
+      const created = await resourceSyncService.createAdminResource(
+        req.user!.id,
+        body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async updateAdminResource(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = req.body as UpdateAdminResourceInput;
+      const updated = await resourceSyncService.updateAdminResource(
+        req.user!.id,
+        req.params.id,
+        body,
         req.ip,
         req.get('user-agent')
       );

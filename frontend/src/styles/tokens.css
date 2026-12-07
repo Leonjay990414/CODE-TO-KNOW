@@ -137,8 +137,8 @@
      ========================================================================== */
   --container-max-sm: 640px;
   --container-max-md: 960px;
-  --container-max-lg: 1200px;
-  --container-max-xl: 1440px;
+  --container-max-lg: 1260px;
+  --container-max-xl: 1280px;
   --gutter-desktop: var(--space-8);
   --gutter-mobile: var(--space-4);
 

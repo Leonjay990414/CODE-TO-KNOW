@@ -1,36 +1,143 @@
 /* ==========================================================================
-   Container & Layout
+   Container, Breakpoints & Equal-Height Layout System (Mobile First)
    ========================================================================== */
 .container {
   width: 100%;
-  max-width: var(--container-max-lg);
+  max-width: 100%;
   margin-left: auto;
   margin-right: auto;
-  padding-left: var(--gutter-desktop);
-  padding-right: var(--gutter-desktop);
+  padding-left: var(--gutter-mobile);
+  padding-right: var(--gutter-mobile);
 }
 
 .section-padding {
-  padding-top: var(--space-24);
-  padding-bottom: var(--space-24);
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-16);
 }
 
-@media (min-width: 640px) and (max-width: 1023px) {
+@media (min-width: 600px) and (max-width: 767px) {
+  .container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
   .container {
     padding-left: 24px;
     padding-right: 24px;
   }
+  .section-padding {
+    padding-top: var(--space-20);
+    padding-bottom: var(--space-20);
+  }
 }
 
-@media (max-width: 639px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
   .container {
-    padding-left: var(--gutter-mobile);
-    padding-right: var(--gutter-mobile);
+    max-width: 100%;
+    padding-left: 28px;
+    padding-right: 28px;
   }
   .section-padding {
-    padding-top: var(--space-16);
-    padding-bottom: var(--space-16);
+    padding-top: var(--space-24);
+    padding-bottom: var(--space-24);
   }
+}
+
+@media (min-width: 1280px) and (max-width: 1440px) {
+  .container {
+    max-width: 1240px;
+    padding-left: var(--gutter-desktop);
+    padding-right: var(--gutter-desktop);
+  }
+  .section-padding {
+    padding-top: var(--space-24);
+    padding-bottom: var(--space-24);
+  }
+}
+
+@media (min-width: 1441px) {
+  .container {
+    max-width: 1280px;
+    padding-left: var(--gutter-desktop);
+    padding-right: var(--gutter-desktop);
+  }
+  .section-padding {
+    padding-top: var(--space-24);
+    padding-bottom: var(--space-24);
+  }
+}
+
+/* Global Dual-Column & Card Equal-Height Architecture */
+.ctk-dual-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: stretch;
+}
+
+.coach-grid,
+.exam-grid,
+.theory-grid,
+.student-grid,
+.teacher-grid,
+.progress-dual-grid,
+.cert-detail-grid,
+.practical-detail-grid,
+.dual-grid,
+.experience-grid,
+.ctk-dual-grid,
+.ctk-card-grid {
+  align-items: stretch !important;
+}
+
+.ctk-dual-col-stack,
+.coach-grid > aside,
+.exam-grid > aside,
+.theory-grid > aside,
+.student-grid > aside,
+.teacher-grid > aside,
+.student-grid > div:first-child,
+.teacher-grid > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ctk-dual-col-stack > .card:last-child,
+.coach-grid > aside > .card:last-child,
+.exam-grid > aside > .card:last-child,
+.theory-grid > aside > .card:last-child,
+.student-grid > aside > .card:last-child,
+.teacher-grid > aside > .card:last-child,
+.student-grid > div:first-child > .card:last-child,
+.teacher-grid > div:first-child > .card:last-child,
+.coach-grid > .card,
+.exam-grid > .card,
+.theory-grid > .card,
+.student-grid > .card,
+.teacher-grid > .card,
+.progress-dual-grid > .card,
+.cert-detail-grid > .card,
+.ctk-card-grid > .card,
+.ctk-card-stretch {
+  flex: 1 1 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ctk-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.ctk-card-actions {
+  margin-top: auto;
+  padding-top: var(--space-3);
 }
 
 /* ==========================================================================
@@ -621,7 +728,11 @@
   .exam-grid,
   .theory-grid,
   .practical-detail-grid,
-  .coach-grid {
+  .coach-grid,
+  .progress-dual-grid,
+  .cert-detail-grid,
+  .student-grid,
+  .ctk-dual-grid {
     grid-template-columns: 1fr !important;
   }
 }

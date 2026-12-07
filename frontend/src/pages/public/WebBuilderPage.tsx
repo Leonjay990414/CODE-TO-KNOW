@@ -807,7 +807,7 @@ export const WebBuilderPage: React.FC = () => {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
             gap: '20px',
-            alignItems: 'start',
+            alignItems: 'stretch',
           }}
         >
           {/* Left Column: Blocks Sequence Canvas */}

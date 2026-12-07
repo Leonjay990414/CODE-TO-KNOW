@@ -58,6 +58,9 @@ export const Footer: React.FC = () => {
               學習與教學服務
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+              <li><a href="#resources" className="footer-link">數位教材中心（學科／術科整合）</a></li>
+              <li><a href="#resources/theory" className="footer-link">學科資源中心（173003／90011／90006–90009）</a></li>
+              <li><a href="#resources/practical" className="footer-link">術科資源中心與獨立檢核清單</a></li>
               <li><a href="#theory" className="footer-link">學科題庫與即時測驗</a></li>
               <li><a href="#mock-exam" className="footer-link">官方全真模擬考</a></li>
               <li><a href="#practical" className="footer-link">網頁設計術科實作 (五大題組)</a></li>

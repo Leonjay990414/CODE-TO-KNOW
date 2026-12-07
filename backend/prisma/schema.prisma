@@ -66,6 +66,11 @@ model User {
   securityEvents                SecurityEvent[]
   updatedSystemSettings         SystemSetting[]
 
+  // 數位教材中心個人標註、獨立檢核清單與管理員教材管理 (Additive Relations)
+  resourceAnnotations           UserResourceAnnotation[]
+  practicalChecklists           UserPracticalChecklist[]
+  managedResources              AdminManagedResource[]
+
   @@index([email])
   @@index([status])
 }
@@ -1131,3 +1136,68 @@ model SystemSetting {
 
   @@index([category])
 }
+
+// ==========================================
+// 9. 學科與術科整合式數位教材中心 (個人標註、獨立檢核與教材治理)
+// ==========================================
+
+model UserResourceAnnotation {
+  id              String   @id @default(uuid())
+  userId          String
+  assetKey        String
+  pageNumber      Int      @default(1)
+  annotationsJson Json     @default("[]")
+  personalNote    String?  @db.Text
+  readingPage     Int      @default(1)
+  bookmarked      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, assetKey, pageNumber])
+  @@index([userId, assetKey])
+  @@index([userId, bookmarked])
+}
+
+model UserPracticalChecklist {
+  id         String   @id @default(uuid())
+  userId     String
+  taskNumber Int
+  itemKey    String
+  isChecked  Boolean  @default(false)
+  note       String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskNumber, itemKey])
+  @@index([userId, taskNumber])
+}
+
+model AdminManagedResource {
+  id            String   @id @default(uuid())
+  resourceKey   String   @unique
+  domain        String   // THEORY | PRACTICAL
+  subjectCode   String?
+  taskNumber    Int?
+  title         String
+  category      String   // OFFICIAL_PDF | HANDOUT_PDF | THEORY_AUDIO | PRACTICAL_AUDIO | STARTER_ZIP | GUIDE_IMAGE | CHECKLIST_ITEM
+  fileName      String
+  mimeType      String   @default("application/pdf")
+  fileSizeBytes Int      @default(0)
+  versionTag    String?
+  isActive      Boolean  @default(true)
+  storageKey    String?
+  notes         String?  @db.Text
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([domain, isActive])
+  @@index([taskNumber])
+}
+

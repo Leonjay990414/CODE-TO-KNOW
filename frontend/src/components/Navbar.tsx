@@ -83,6 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
 
   const navLinks = [
     { label: '首頁', href: '#hero' },
+    { label: '教材中心', href: '#resources' },
     { label: '證照中心', href: '#certifications' },
     { label: '學科題庫', href: '#theory' },
     { label: '術科實作', href: '#practical' },
@@ -99,6 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
 
     if (
       href.startsWith('#certifications') ||
+      href.startsWith('#resources') ||
       href === '#theory' ||
       href === '#practical' ||
       href === '#mock-exam' ||
@@ -132,6 +134,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   };
 
   const isLinkActive = (itemHref: string) => {
+    if (itemHref === '#resources') {
+      return (
+        route.page === 'resource-hub' ||
+        route.page === 'theory-resources' ||
+        route.page === 'practical-resources' ||
+        route.page === 'practical-checklist'
+      );
+    }
     if (itemHref === '#certifications') {
       return route.page === 'certifications' || route.page === 'certification-detail' || route.page === 'web-design-demo';
     }
