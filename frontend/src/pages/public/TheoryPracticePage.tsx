@@ -41,6 +41,12 @@ import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationA
 import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
+import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import {
+  deleteGuestAnnotationPage,
+  listGuestAnnotations,
+  saveGuestAnnotation,
+} from '../../utils/resourceLearningIdb';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
 import {
   recordWrongAttempt,
@@ -63,6 +69,11 @@ import {
 
 interface TheoryPracticePageProps {
   onOpenTeacherApply?: () => void;
+}
+
+function getTheoryQuestionAssetKey(q: Pick<TheoryQuestionModel, 'subjectCode' | 'officialSection' | 'officialNumber'>): string {
+  const scope = q.subjectCode ? `common:${q.subjectCode}` : `17300:${q.officialSection}`;
+  return `theory-q::${scope}::${q.officialNumber}`;
 }
 
 export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTeacherApply }) => {
@@ -89,10 +100,13 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
   const [submittedQuestions, setSubmittedQuestions] = useState<Record<string, boolean>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => getQuestionBookmarks(userId));
+  const [notesByAssetKey, setNotesByAssetKey] = useState<Record<string, string>>({});
+  const [bookmarksByAssetKey, setBookmarksByAssetKey] = useState<Record<string, boolean>>({});
   const [noteText, setNoteText] = useState<string>('');
   const [isNoteEditorOpen, setIsNoteEditorOpen] = useState<boolean>(false);
   const [noteSavedMessage, setNoteSavedMessage] = useState<string>('');
   const [expandedAiStep, setExpandedAiStep] = useState<number>(0); // 0 = closed, 1..4 = active
+  const [annotationReloadTick, setAnnotationReloadTick] = useState<number>(0);
 
   // Wrong questions filter & sorting state
   const [wrongFilterStatus, setWrongFilterStatus] = useState<'all' | 'unresolved' | 'unmastered' | 'reviewing' | 'mastered'>('unresolved');
@@ -135,8 +149,13 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
     refreshWrongData();
   }, [userId, wrongFilterStatus, wrongFilterSection, wrongSortBy, wrongSortOrder]);
 
+  // Question bank state: defaults to static verified questions, syncs with backend API when online
+  const [bankQuestions, setBankQuestions] = useState<TheoryQuestionModel[]>(ALL_OFFICIAL_THEORY_QUESTIONS);
+  const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
+
+  const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode);
+
   useEffect(() => {
-    setBookmarkedIds(getQuestionBookmarks(userId));
     recordRecentView(userId, {
       id: 'theory-practice-cert-web-design-c',
       title: '17300 網頁設計丙級 · 學科理論題庫',
@@ -144,33 +163,76 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       path: '#theory',
     });
 
-    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
-      let mounted = true;
-      studentApi
-        .getBookmarks()
-        .then((res) => {
-          if (!mounted || !res?.success || !res.data) return;
-          const merged = new Set<string>(getQuestionBookmarks(userId));
-          res.data.bookmarks.forEach((b) => {
-            merged.add(b.questionId);
-            if (b.note) {
-              saveQuestionNote(userId, b.questionId, b.note);
-            }
-          });
-          setBookmarkedIds(merged);
-        })
-        .catch(() => {
-          // Fallback silently to localStorage bookmarks
-        });
-      return () => {
-        mounted = false;
-      };
-    }
-  }, [userId]);
+    let mounted = true;
+    async function hydrateTheoryAnnotations() {
+      const nextNotes: Record<string, string> = {};
+      const nextBookmarks: Record<string, boolean> = {};
+      const nextLegacyIds = new Set<string>(!isAuthenticatedUser ? getQuestionBookmarks(userId) : []);
 
-  // Question bank state: defaults to static verified questions, syncs with backend API when online
-  const [bankQuestions, setBankQuestions] = useState<TheoryQuestionModel[]>(ALL_OFFICIAL_THEORY_QUESTIONS);
-  const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
+      // Helper mapping assetKey -> local question id across both banks
+      const keyToQuestionId = new Map<string, string>();
+      for (const q of [...bankQuestions, ...COMMON_THEORY_QUESTIONS]) {
+        keyToQuestionId.set(getTheoryQuestionAssetKey(q), q.id);
+      }
+
+      if (isAuthenticatedUser) {
+        try {
+          const [resState, legacyBmRes] = await Promise.all([
+            resourceApi.getState().catch(() => null),
+            studentApi.getBookmarks().catch(() => null),
+          ]);
+          if (!mounted) return;
+
+          for (const rec of resState?.data?.annotations || []) {
+            if (!rec.assetKey.startsWith('theory-q::')) continue;
+            if (rec.personalNote) nextNotes[rec.assetKey] = rec.personalNote;
+            if (rec.bookmarked) {
+              nextBookmarks[rec.assetKey] = true;
+              const qId = keyToQuestionId.get(rec.assetKey);
+              if (qId) nextLegacyIds.add(qId);
+            }
+          }
+
+          if (legacyBmRes?.success && legacyBmRes.data?.bookmarks) {
+            for (const b of legacyBmRes.data.bookmarks) {
+              nextLegacyIds.add(b.questionId);
+              const qObj = [...bankQuestions, ...COMMON_THEORY_QUESTIONS].find((q) => q.id === b.questionId);
+              if (qObj) {
+                const ak = getTheoryQuestionAssetKey(qObj);
+                nextBookmarks[ak] = true;
+                if (b.note && !nextNotes[ak]) nextNotes[ak] = b.note;
+              }
+            }
+          }
+        } catch {
+          // Graceful offline fallback below
+        }
+      } else {
+        const guestRows = await listGuestAnnotations().catch(() => []);
+        if (!mounted) return;
+        for (const rec of guestRows) {
+          if (!rec.assetKey.startsWith('theory-q::')) continue;
+          if (rec.personalNote) nextNotes[rec.assetKey] = rec.personalNote;
+          if (rec.bookmarked) {
+            nextBookmarks[rec.assetKey] = true;
+            const qId = keyToQuestionId.get(rec.assetKey);
+            if (qId) nextLegacyIds.add(qId);
+          }
+        }
+      }
+
+      if (mounted) {
+        setNotesByAssetKey(nextNotes);
+        setBookmarksByAssetKey(nextBookmarks);
+        setBookmarkedIds(nextLegacyIds);
+      }
+    }
+
+    void hydrateTheoryAnnotations();
+    return () => {
+      mounted = false;
+    };
+  }, [userId, isAuthenticatedUser, bankQuestions, annotationReloadTick]);
 
   useEffect(() => {
     let isMounted = true;
@@ -204,13 +266,13 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               difficulty: (q.difficulty as 'easy' | 'medium' | 'hard') || 'medium',
               aiHints: deep
                 ? {
-                    level1Focus: deep.examPoint,
-                    level2Strategy: deep.memoryTip,
-                    level3Boundary:
-                      deep.distractorAnalysis[0]?.confusionNote ||
-                      '注意區分題幹條件與各干擾項差異。',
-                    level4Breakdown: `${deep.correctAnalysis}｜實際應用：${deep.practicalApplication}`,
-                  }
+                  level1Focus: deep.examPoint,
+                  level2Strategy: deep.memoryTip,
+                  level3Boundary:
+                    deep.distractorAnalysis[0]?.confusionNote ||
+                    '注意區分題幹條件與各干擾項差異。',
+                  level4Breakdown: `${deep.correctAnalysis}｜實際應用：${deep.practicalApplication}`,
+                }
                 : undefined,
             };
           });
@@ -242,18 +304,20 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
     subjectTrack === 'common' ? COMMON_THEORY_QUESTIONS : bankQuestions;
   const filteredQuestions: TheoryQuestionModel[] =
     selectedSection === 'bookmarked'
-      ? [...bankQuestions, ...COMMON_THEORY_QUESTIONS].filter((q) => bookmarkedIds.has(q.id))
+      ? [...bankQuestions, ...COMMON_THEORY_QUESTIONS].filter(
+        (q) => bookmarkedIds.has(q.id) || bookmarksByAssetKey[getTheoryQuestionAssetKey(q)]
+      )
       : subjectTrack === 'common'
-      ? selectedSection === 'all_common' || selectedSection === 'all'
-        ? COMMON_THEORY_QUESTIONS
-        : COMMON_THEORY_QUESTIONS.filter((q) => q.subjectCode === selectedSection)
-      : selectedSection === 'all'
-      ? bankQuestions
-      : bankQuestions.filter((q) => q.officialSection === selectedSection);
+        ? selectedSection === 'all_common' || selectedSection === 'all'
+          ? COMMON_THEORY_QUESTIONS
+          : COMMON_THEORY_QUESTIONS.filter((q) => q.subjectCode === selectedSection)
+        : selectedSection === 'all'
+          ? bankQuestions
+          : bankQuestions.filter((q) => q.officialSection === selectedSection);
 
   const safeIdx = Math.min(currentIdx, Math.max(0, filteredQuestions.length - 1));
   const currentQ: TheoryQuestionModel = filteredQuestions[safeIdx] || activePool[0] || ALL_OFFICIAL_THEORY_QUESTIONS[0];
-  const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher');
+  const currentQuestionAssetKey = currentQ ? getTheoryQuestionAssetKey(currentQ) : '';
   const targetPdfFileName = currentQ?.sourceDoc || '173003A17.pdf';
   const matchedPdfAsset =
     resourceCatalog?.officialPdfs.find((p) => p.fileName === targetPdfFileName) || null;
@@ -262,11 +326,13 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
 
   useEffect(() => {
     if (currentQ?.id) {
-      setNoteText(getQuestionNote(userId, currentQ.id));
+      const ak = getTheoryQuestionAssetKey(currentQ);
+      const synced = notesByAssetKey[ak] ?? getQuestionNote(userId, currentQ.id);
+      setNoteText(synced);
       setNoteSavedMessage('');
       setIsNoteEditorOpen(false);
     }
-  }, [currentQ?.id, userId]);
+  }, [currentQ?.id, userId, notesByAssetKey]);
 
   const handleSelectOption = (key: 'A' | 'B' | 'C' | 'D') => {
     if (submittedQuestions[currentQ.id]) return; // already submitted
@@ -318,45 +384,150 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
     refreshWrongData();
   };
 
-  const toggleBookmark = (id: string) => {
-    const isAdded = toggleQuestionBookmark(userId, id);
-    const next = new Set(bookmarkedIds);
-    if (isAdded) {
-      next.add(id);
-    } else {
-      next.delete(id);
-    }
-    setBookmarkedIds(next);
+  const toggleBookmark = async (id: string) => {
+    const qObj = [...bankQuestions, ...COMMON_THEORY_QUESTIONS].find((q) => q.id === id) || currentQ;
+    const ak = qObj ? getTheoryQuestionAssetKey(qObj) : `theory-q::id::${id}`;
+    const prevBm = Boolean(bookmarkedIds.has(id) || bookmarksByAssetKey[ak]);
+    const nextBm = !prevBm;
 
-    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
-      if (isAdded) {
-        void studentApi.upsertBookmark(id, getQuestionNote(userId, id) || null).catch(() => {});
+    const next = new Set(bookmarkedIds);
+    if (nextBm) next.add(id);
+    else next.delete(id);
+    setBookmarkedIds(next);
+    setBookmarksByAssetKey((prev) => ({ ...prev, [ak]: nextBm }));
+
+    const currentSavedNote = (notesByAssetKey[ak] ?? getQuestionNote(userId, id) ?? '').trim();
+
+    if (isAuthenticatedUser) {
+      try {
+        if (!nextBm && !currentSavedNote) {
+          await resourceApi.clearAnnotation(ak, 1);
+        } else {
+          await resourceApi.saveAnnotation({
+            assetKey: ak,
+            pageNumber: 1,
+            annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: id }],
+            personalNote: currentSavedNote || null,
+            readingPage: 1,
+            bookmarked: nextBm,
+          });
+        }
+        if (nextBm) {
+          void studentApi.upsertBookmark(id, currentSavedNote || null).catch(() => { });
+        } else {
+          void studentApi.removeBookmark(id).catch(() => { });
+        }
+      } catch {
+        // ignore transient network glitch
+      }
+    } else {
+      toggleQuestionBookmark(userId, id);
+      if (!nextBm && !currentSavedNote) {
+        await deleteGuestAnnotationPage(ak, 1);
       } else {
-        void studentApi.removeBookmark(id).catch(() => {});
+        await saveGuestAnnotation({
+          assetKey: ak,
+          pageNumber: 1,
+          annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: id }],
+          personalNote: currentSavedNote || null,
+          readingPage: 1,
+          bookmarked: nextBm,
+        });
       }
     }
   };
 
-  const handleSaveNote = () => {
-    saveQuestionNote(userId, currentQ.id, noteText);
-    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
-      void studentApi
-        .upsertBookmark(currentQ.id, noteText)
-        .then(() => setBookmarkedIds((prev) => new Set(prev).add(currentQ.id)))
-        .catch(() => {});
+  const handleSaveNote = async () => {
+    const trimmed = noteText.trim();
+    const ak = currentQuestionAssetKey;
+    const isBm = Boolean(bookmarkedIds.has(currentQ.id) || bookmarksByAssetKey[ak]);
+
+    if (!trimmed) {
+      await handleDeleteNote();
+      return;
     }
-    setNoteSavedMessage('筆記已儲存');
-    setTimeout(() => setNoteSavedMessage(''), 2500);
+
+    setNotesByAssetKey((prev) => ({ ...prev, [ak]: trimmed }));
+    if (isAuthenticatedUser) {
+      try {
+        await resourceApi.saveAnnotation({
+          assetKey: ak,
+          pageNumber: 1,
+          annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: currentQ.id }],
+          personalNote: trimmed,
+          readingPage: 1,
+          bookmarked: isBm,
+        });
+        if (isBm) {
+          void studentApi.upsertBookmark(currentQ.id, trimmed).catch(() => { });
+        }
+        setNoteSavedMessage('筆記已儲存至雲端帳號資料庫');
+      } catch {
+        saveQuestionNote(userId, currentQ.id, trimmed);
+        setNoteSavedMessage('雲端暫時異常，已先行備援於本機');
+      }
+    } else {
+      saveQuestionNote(userId, currentQ.id, trimmed);
+      await saveGuestAnnotation({
+        assetKey: ak,
+        pageNumber: 1,
+        annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: currentQ.id }],
+        personalNote: trimmed,
+        readingPage: 1,
+        bookmarked: isBm,
+      });
+      setNoteSavedMessage('已暫存於訪客本機（登入後可同步至資料庫）');
+    }
+    setTimeout(() => setNoteSavedMessage(''), 2800);
   };
 
-  const handleDeleteNote = () => {
-    deleteQuestionNote(userId, currentQ.id);
-    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode && bookmarkedIds.has(currentQ.id)) {
-      void studentApi.upsertBookmark(currentQ.id, '').catch(() => {});
-    }
+  const handleDeleteNote = async () => {
+    const ak = currentQuestionAssetKey;
+    const isBm = Boolean(bookmarkedIds.has(currentQ.id) || bookmarksByAssetKey[ak]);
+
+    setNotesByAssetKey((prev) => {
+      const next = { ...prev };
+      delete next[ak];
+      return next;
+    });
     setNoteText('');
-    setNoteSavedMessage('筆記已刪除');
-    setTimeout(() => setNoteSavedMessage(''), 2500);
+
+    if (isAuthenticatedUser) {
+      try {
+        if (!isBm) {
+          await resourceApi.clearAnnotation(ak, 1);
+        } else {
+          await resourceApi.saveAnnotation({
+            assetKey: ak,
+            pageNumber: 1,
+            annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: currentQ.id }],
+            personalNote: null,
+            readingPage: 1,
+            bookmarked: true,
+          });
+          void studentApi.upsertBookmark(currentQ.id, '').catch(() => { });
+        }
+        setNoteSavedMessage('已從帳號資料庫刪除筆記');
+      } catch {
+        setNoteSavedMessage('雲端刪除失敗，請重試');
+      }
+    } else {
+      deleteQuestionNote(userId, currentQ.id);
+      if (!isBm) {
+        await deleteGuestAnnotationPage(ak, 1);
+      } else {
+        await saveGuestAnnotation({
+          assetKey: ak,
+          pageNumber: 1,
+          annotationsJson: [{ id: 'q-meta', tool: 'text', color: '#26343D', size: 1, text: currentQ.id }],
+          personalNote: null,
+          readingPage: 1,
+          bookmarked: true,
+        });
+      }
+      setNoteSavedMessage('本機筆記已刪除');
+    }
+    setTimeout(() => setNoteSavedMessage(''), 2800);
   };
 
   const handlePrev = () => {
@@ -577,6 +748,13 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
 
         {/* Main Content Layout */}
         <div className="container" style={{ marginTop: '24px' }}>
+          <div style={{ marginBottom: '16px' }}>
+            <GuestResourceMergeBanner
+              isAuthenticated={isAuthenticatedUser}
+              onRequireLogin={() => openAuth('login')}
+              onMerged={() => setAnnotationReloadTick((t) => t + 1)}
+            />
+          </div>
           {viewMode === 'wrong_notebook' ? (
             /* Wrong Questions Notebook & Personalized Review System */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -929,8 +1107,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                                 item.masteryStatus === 'mastered'
                                   ? '4px solid #2E7D32'
                                   : item.masteryStatus === 'reviewing'
-                                  ? '4px solid #E65100'
-                                  : '4px solid #C62828',
+                                    ? '4px solid #E65100'
+                                    : '4px solid #C62828',
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
@@ -1106,7 +1284,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
             </div>
           ) : (
             /* Chapter Practice Standard View */
-            <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '24px', alignItems: 'stretch' }} className="theory-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 290px) minmax(0, 1fr)', gap: '24px', alignItems: 'stretch' }} className="theory-grid">
               {/* Left Column: Chapter Filter & Study Stats */}
               <aside>
                 {/* Progress Summary Card */}
@@ -1116,7 +1294,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                     <span>本次練習統計</span>
                   </h3>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: '12px', marginBottom: '16px' }}>
                     <div style={{ background: 'var(--surface-sunken)', padding: '12px', borderRadius: 'var(--radius-sm)', textAlign: 'center' }}>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>已作答題數</div>
                       <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
@@ -1413,459 +1591,459 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                       </div>
                     </div>
 
-                  {/* Question Stem */}
-                  <h2 style={{ fontSize: '18px', lineHeight: 1.7, marginBottom: '20px', color: 'var(--color-brand-charcoal)', fontWeight: 600 }}>
-                    {currentQ.question}
-                  </h2>
+                    {/* Question Stem */}
+                    <h2 style={{ fontSize: '18px', lineHeight: 1.7, marginBottom: '20px', color: 'var(--color-brand-charcoal)', fontWeight: 600 }}>
+                      {currentQ.question}
+                    </h2>
 
-                  {(currentQ.hasImageOptions || currentQ.hasImageRef) && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                        padding: '10px 14px',
-                        marginBottom: '16px',
-                        borderRadius: '8px',
-                        backgroundColor: '#FFF8E1',
-                        border: '1px solid #FCD34D',
-                        fontSize: '12px',
-                        color: '#92400E',
-                      }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <ImageIcon size={15} />
-                        <span>
-                          {currentQ.hasImageOptions
-                            ? '此題官方 PDF 原檔選項含圖形排版符號（pdf 文字擷取可能簡化），建議對照原 PDF 第 '
-                            : '此題題幹參考官方圖示，建議點擊開啟原 PDF 第 '}
-                          {currentQ.officialPage} 頁確認圖面細節。
-                        </span>
-                      </span>
-                      {matchedPdfAsset && (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => setShowPdfDrawer(true)}
-                        >
-                          開啟第 {currentQ.officialPage} 頁對照圖例
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Optional Code Snippet */}
-                  {currentQ.codeSnippet && (
-                    <pre
-                      style={{
-                        backgroundColor: 'var(--surface-sunken)',
-                        padding: '14px 18px',
-                        borderRadius: 'var(--radius-sm)',
-                        fontFamily: 'Consolas, Monaco, monospace',
-                        fontSize: '13px',
-                        color: 'var(--color-brand-deep-slate)',
-                        border: '1px solid var(--border-subtle)',
-                        marginBottom: '24px',
-                        overflowX: 'auto',
-                      }}
-                    >
-                      <code>{currentQ.codeSnippet}</code>
-                    </pre>
-                  )}
-
-                  {/* Option List */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
-                    {currentQ.options.map((opt) => {
-                      const isChosen = currentAnswer === opt.key;
-                      let optionStyle: React.CSSProperties = {
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '12px',
-                        padding: '14px 18px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-default)',
-                        backgroundColor: 'var(--surface-base)',
-                        cursor: isSubmitted ? 'default' : 'pointer',
-                        transition: 'all 0.2s ease',
-                        textAlign: 'left',
-                      };
-
-                      if (isChosen && !isSubmitted) {
-                        optionStyle.borderColor = 'var(--color-brand-deep-slate)';
-                        optionStyle.backgroundColor = 'var(--surface-sunken)';
-                      } else if (isSubmitted) {
-                        if (opt.key === currentQ.correctAnswer) {
-                          optionStyle.borderColor = '#2E7D32';
-                          optionStyle.backgroundColor = 'rgba(46, 125, 50, 0.08)';
-                        } else if (isChosen && opt.key !== currentQ.correctAnswer) {
-                          optionStyle.borderColor = '#C62828';
-                          optionStyle.backgroundColor = 'rgba(198, 40, 40, 0.08)';
-                        }
-                      }
-
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => handleSelectOption(opt.key)}
-                          style={optionStyle}
-                        >
-                          <span
-                            style={{
-                              width: '26px',
-                              height: '26px',
-                              borderRadius: '50%',
-                              backgroundColor: isChosen ? 'var(--color-brand-deep-slate)' : 'var(--surface-sunken)',
-                              color: isChosen ? '#FFFFFF' : 'var(--text-secondary)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {opt.key}
-                          </span>
-                          <span style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
-                            {opt.text}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Answer Feedback & Submission CTA */}
-                  {!isSubmitted ? (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={handleSubmitAnswer}
-                        disabled={!currentAnswer}
-                        style={{ opacity: currentAnswer ? 1 : 0.5, cursor: currentAnswer ? 'pointer' : 'not-allowed' }}
-                      >
-                        確認送出此題答案
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border-subtle)' }}>
+                    {(currentQ.hasImageOptions || currentQ.hasImageRef) && (
                       <div
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '8px',
+                          padding: '10px 14px',
                           marginBottom: '16px',
-                          color: isCorrect ? '#2E7D32' : '#C62828',
-                          fontWeight: 700,
-                          fontSize: '16px',
+                          borderRadius: '8px',
+                          backgroundColor: '#FFF8E1',
+                          border: '1px solid #FCD34D',
+                          fontSize: '12px',
+                          color: '#92400E',
                         }}
                       >
-                        {isCorrect ? (
-                          <>
-                            <CheckCircle2 size={22} color="#2E7D32" />
-                            <span>回答正確！概念掌握完整。</span>
-                          </>
-                        ) : (
-                          <>
-                            <XCircle size={22} color="#C62828" />
-                            <span>
-                              回答不正確，正確解答為（{currentQ.correctAnswer}）。已自動收錄於本機錯題本。
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <ImageIcon size={15} />
+                          <span>
+                            {currentQ.hasImageOptions
+                              ? '此題官方 PDF 原檔選項含圖形排版符號（pdf 文字擷取可能簡化），建議對照原 PDF 第 '
+                              : '此題題幹參考官方圖示，建議點擊開啟原 PDF 第 '}
+                            {currentQ.officialPage} 頁確認圖面細節。
+                          </span>
+                        </span>
+                        {matchedPdfAsset && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setShowPdfDrawer(true)}
+                          >
+                            開啟第 {currentQ.officialPage} 頁對照圖例
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Optional Code Snippet */}
+                    {currentQ.codeSnippet && (
+                      <pre
+                        style={{
+                          backgroundColor: 'var(--surface-sunken)',
+                          padding: '14px 18px',
+                          borderRadius: 'var(--radius-sm)',
+                          fontFamily: 'Consolas, Monaco, monospace',
+                          fontSize: '13px',
+                          color: 'var(--color-brand-deep-slate)',
+                          border: '1px solid var(--border-subtle)',
+                          marginBottom: '24px',
+                          overflowX: 'auto',
+                        }}
+                      >
+                        <code>{currentQ.codeSnippet}</code>
+                      </pre>
+                    )}
+
+                    {/* Option List */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
+                      {currentQ.options.map((opt) => {
+                        const isChosen = currentAnswer === opt.key;
+                        let optionStyle: React.CSSProperties = {
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '12px',
+                          padding: '14px 18px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          backgroundColor: 'var(--surface-base)',
+                          cursor: isSubmitted ? 'default' : 'pointer',
+                          transition: 'all 0.2s ease',
+                          textAlign: 'left',
+                        };
+
+                        if (isChosen && !isSubmitted) {
+                          optionStyle.borderColor = 'var(--color-brand-deep-slate)';
+                          optionStyle.backgroundColor = 'var(--surface-sunken)';
+                        } else if (isSubmitted) {
+                          if (opt.key === currentQ.correctAnswer) {
+                            optionStyle.borderColor = '#2E7D32';
+                            optionStyle.backgroundColor = 'rgba(46, 125, 50, 0.08)';
+                          } else if (isChosen && opt.key !== currentQ.correctAnswer) {
+                            optionStyle.borderColor = '#C62828';
+                            optionStyle.backgroundColor = 'rgba(198, 40, 40, 0.08)';
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => handleSelectOption(opt.key)}
+                            style={optionStyle}
+                          >
+                            <span
+                              style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '50%',
+                                backgroundColor: isChosen ? 'var(--color-brand-deep-slate)' : 'var(--surface-sunken)',
+                                color: isChosen ? '#FFFFFF' : 'var(--text-secondary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {opt.key}
                             </span>
-                          </>
+                            <span style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
+                              {opt.text}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Answer Feedback & Submission CTA */}
+                    {!isSubmitted ? (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={handleSubmitAnswer}
+                          disabled={!currentAnswer}
+                          style={{ opacity: currentAnswer ? 1 : 0.5, cursor: currentAnswer ? 'pointer' : 'not-allowed' }}
+                        >
+                          確認送出此題答案
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border-subtle)' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            marginBottom: '16px',
+                            color: isCorrect ? '#2E7D32' : '#C62828',
+                            fontWeight: 700,
+                            fontSize: '16px',
+                          }}
+                        >
+                          {isCorrect ? (
+                            <>
+                              <CheckCircle2 size={22} color="#2E7D32" />
+                              <span>回答正確！概念掌握完整。</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle size={22} color="#C62828" />
+                              <span>
+                                回答不正確，正確解答為（{currentQ.correctAnswer}）。已自動收錄於本機錯題本。
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Structured 6-Part Deep Explanation + Personalized Wrong Diagnosis + AI Follow-Up */}
+                        {currentQ.deepExplanation ? (
+                          <DeepExplanationAiPanel
+                            questionId={currentQ.deepExplanation.questionId}
+                            selectedAnswer={selectedAnswers[currentQ.id]}
+                            correctAnswer={currentQ.correctAnswer}
+                            localExplanation={currentQ.deepExplanation}
+                            isAuthenticated={isAuthenticatedUser}
+                            onRequireLogin={() => openAuth('login')}
+                            onJumpToQuestion={(targetId) => {
+                              const foundIdx = filteredQuestions.findIndex(
+                                (fq) => fq.id === targetId || fq.deepExplanation?.questionId === targetId
+                              );
+                              if (foundIdx !== -1) {
+                                setCurrentIdx(foundIdx);
+                              } else {
+                                const allIdx = bankQuestions.findIndex(
+                                  (bq) => bq.id === targetId || bq.deepExplanation?.questionId === targetId
+                                );
+                                if (allIdx !== -1) {
+                                  setSelectedSection('all');
+                                  setCurrentIdx(allIdx);
+                                }
+                              }
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              backgroundColor: 'var(--surface-sunken)',
+                              padding: '16px 20px',
+                              borderRadius: 'var(--radius-sm)',
+                              fontSize: '13px',
+                              lineHeight: 1.8,
+                              color: 'var(--text-secondary)',
+                              marginBottom: '20px',
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
+                              官方試題解析說明：
+                            </div>
+                            {currentQ.explanation}
+                          </div>
+                        )}
+
+                        {/* 4-Step Socratic AI Guidance Accordion (Only for questions with detailed pedagogical hints) */}
+                        {currentQ.aiHints && (
+                          <div style={{ marginTop: '16px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <Sparkles size={15} color="var(--color-brand-gold)" />
+                              <span>AI 4 階認知鷹架解析（點擊階梯深入探討）</span>
+                            </div>
+
+                            {/* CTK-AUDIT-010: Educational Integrity & Independent Thinking Prompt Chip */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 12px',
+                                backgroundColor: 'var(--status-info-bg, #EDF3F7)',
+                                border: '1px solid var(--border-subtle, rgba(82, 107, 123, 0.12))',
+                                borderRadius: 'var(--radius-sm, 6px)',
+                                marginBottom: '12px',
+                                fontSize: '12px',
+                                lineHeight: 1.5,
+                                color: 'var(--text-secondary, var(--color-brand-deep-slate))',
+                              }}
+                            >
+                              <Lightbulb size={14} style={{ flexShrink: 0, color: 'var(--color-brand-gold-text, #7C663D)' }} />
+                              <span>碼上學 AI 思考鷹架：引導你拆解題意、釐清底層邏輯，培養獨立解題能力。</span>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px', marginBottom: '12px' }}>
+                              {[
+                                { step: 1, label: '1. 觀念聚焦' },
+                                { step: 2, label: '2. 思考破題' },
+                                { step: 3, label: '3. 邊界提點' },
+                                { step: 4, label: '4. 完整解構' },
+                              ].map((s) => (
+                                <button
+                                  key={s.step}
+                                  type="button"
+                                  onClick={() => setExpandedAiStep(expandedAiStep === s.step ? 0 : s.step)}
+                                  style={{
+                                    padding: '8px 10px',
+                                    borderRadius: '4px',
+                                    border: expandedAiStep === s.step ? '1px solid var(--color-brand-gold)' : '1px solid var(--border-default)',
+                                    backgroundColor: expandedAiStep === s.step ? 'var(--color-brand-deep-slate)' : 'var(--surface-base)',
+                                    color: expandedAiStep === s.step ? '#FFFFFF' : 'var(--text-primary)',
+                                    fontSize: '12px',
+                                    fontWeight: expandedAiStep === s.step ? 700 : 500,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {s.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            {expandedAiStep > 0 && (
+                              <div style={{ padding: '14px 18px', backgroundColor: '#F8F9FA', borderRadius: '6px', border: '1px solid #E9ECEF', fontSize: '13px', lineHeight: 1.7, color: '#334155' }}>
+                                <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
+                                  {expandedAiStep === 1 && '【第 1 階 · 觀念聚焦】核心原理：'}
+                                  {expandedAiStep === 2 && '【第 2 階 · 思考破題】思考脈絡：'}
+                                  {expandedAiStep === 3 && '【第 3 階 · 邊界提點】常見易錯細節：'}
+                                  {expandedAiStep === 4 && '【第 4 階 · 完整解構】考場規範總結：'}
+                                </div>
+                                {expandedAiStep === 1 && currentQ.aiHints.level1Focus}
+                                {expandedAiStep === 2 && currentQ.aiHints.level2Strategy}
+                                {expandedAiStep === 3 && currentQ.aiHints.level3Boundary}
+                                {expandedAiStep === 4 && currentQ.aiHints.level4Breakdown}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Personal Study Notes Section */}
+                    <div style={{ marginTop: '20px', borderTop: '1px dashed var(--border-subtle)', paddingTop: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setIsNoteEditorOpen(!isNoteEditorOpen)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: 'none',
+                            border: 'none',
+                            color: noteText ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)',
+                            cursor: 'pointer',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            padding: 0,
+                          }}
+                        >
+                          <Edit3 size={15} color="var(--color-brand-gold)" />
+                          <span>個人學習筆記 {noteText ? '(已有筆記)' : '(點擊撰寫)'}</span>
+                        </button>
+                        {noteSavedMessage && (
+                          <span style={{ fontSize: '12px', color: '#2E7D32', fontWeight: 600 }}>
+                            ✓ {noteSavedMessage}
+                          </span>
                         )}
                       </div>
 
-                      {/* Structured 6-Part Deep Explanation + Personalized Wrong Diagnosis + AI Follow-Up */}
-                      {currentQ.deepExplanation ? (
-                        <DeepExplanationAiPanel
-                          questionId={currentQ.deepExplanation.questionId}
-                          selectedAnswer={selectedAnswers[currentQ.id]}
-                          correctAnswer={currentQ.correctAnswer}
-                          localExplanation={currentQ.deepExplanation}
-                          isAuthenticated={isAuthenticatedUser}
-                          onRequireLogin={() => openAuth('login')}
-                          onJumpToQuestion={(targetId) => {
-                            const foundIdx = filteredQuestions.findIndex(
-                              (fq) => fq.id === targetId || fq.deepExplanation?.questionId === targetId
-                            );
-                            if (foundIdx !== -1) {
-                              setCurrentIdx(foundIdx);
-                            } else {
-                              const allIdx = bankQuestions.findIndex(
-                                (bq) => bq.id === targetId || bq.deepExplanation?.questionId === targetId
-                              );
-                              if (allIdx !== -1) {
-                                setSelectedSection('all');
-                                setCurrentIdx(allIdx);
-                              }
-                            }
-                          }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            backgroundColor: 'var(--surface-sunken)',
-                            padding: '16px 20px',
-                            borderRadius: 'var(--radius-sm)',
-                            fontSize: '13px',
-                            lineHeight: 1.8,
-                            color: 'var(--text-secondary)',
-                            marginBottom: '20px',
-                          }}
-                        >
-                          <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
-                            官方試題解析說明：
-                          </div>
-                          {currentQ.explanation}
-                        </div>
-                      )}
-
-                      {/* 4-Step Socratic AI Guidance Accordion (Only for questions with detailed pedagogical hints) */}
-                      {currentQ.aiHints && (
-                        <div style={{ marginTop: '16px' }}>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <Sparkles size={15} color="var(--color-brand-gold)" />
-                            <span>AI 4 階認知鷹架解析（點擊階梯深入探討）</span>
-                          </div>
-
-                          {/* CTK-AUDIT-010: Educational Integrity & Independent Thinking Prompt Chip */}
-                          <div
+                      {isNoteEditorOpen && (
+                        <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '12px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                          <textarea
+                            value={noteText}
+                            onChange={(e) => setNoteText(e.target.value)}
+                            placeholder="記錄本題的個人思考眉角、記憶訣竅或易混淆觀念..."
+                            rows={3}
                             style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              padding: '8px 12px',
-                              backgroundColor: 'var(--status-info-bg, #EDF3F7)',
-                              border: '1px solid var(--border-subtle, rgba(82, 107, 123, 0.12))',
-                              borderRadius: 'var(--radius-sm, 6px)',
-                              marginBottom: '12px',
-                              fontSize: '12px',
-                              lineHeight: 1.5,
-                              color: 'var(--text-secondary, var(--color-brand-deep-slate))',
+                              width: '100%',
+                              padding: '10px 12px',
+                              borderRadius: '4px',
+                              border: '1px solid var(--border-default)',
+                              backgroundColor: 'var(--surface-base)',
+                              color: 'var(--text-primary)',
+                              fontSize: '13px',
+                              lineHeight: 1.6,
+                              resize: 'vertical',
+                              marginBottom: '10px',
                             }}
-                          >
-                            <Lightbulb size={14} style={{ flexShrink: 0, color: 'var(--color-brand-gold-text, #7C663D)' }} />
-                            <span>碼上學 AI 思考鷹架：引導你拆解題意、釐清底層邏輯，培養獨立解題能力。</span>
-                          </div>
-
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
-                            {[
-                              { step: 1, label: '1. 觀念聚焦' },
-                              { step: 2, label: '2. 思考破題' },
-                              { step: 3, label: '3. 邊界提點' },
-                              { step: 4, label: '4. 完整解構' },
-                            ].map((s) => (
+                          />
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            {noteText && (
                               <button
-                                key={s.step}
                                 type="button"
-                                onClick={() => setExpandedAiStep(expandedAiStep === s.step ? 0 : s.step)}
-                                style={{
-                                  padding: '8px 10px',
-                                  borderRadius: '4px',
-                                  border: expandedAiStep === s.step ? '1px solid var(--color-brand-gold)' : '1px solid var(--border-default)',
-                                  backgroundColor: expandedAiStep === s.step ? 'var(--color-brand-deep-slate)' : 'var(--surface-base)',
-                                  color: expandedAiStep === s.step ? '#FFFFFF' : 'var(--text-primary)',
-                                  fontSize: '12px',
-                                  fontWeight: expandedAiStep === s.step ? 700 : 500,
-                                  cursor: 'pointer',
-                                }}
+                                className="btn btn-outline btn-xs"
+                                onClick={handleDeleteNote}
+                                style={{ color: '#C62828', borderColor: 'rgba(198, 40, 40, 0.3)' }}
                               >
-                                {s.label}
+                                <Trash2 size={13} />
+                                <span>刪除筆記</span>
                               </button>
-                            ))}
-                          </div>
-
-                          {expandedAiStep > 0 && (
-                            <div style={{ padding: '14px 18px', backgroundColor: '#F8F9FA', borderRadius: '6px', border: '1px solid #E9ECEF', fontSize: '13px', lineHeight: 1.7, color: '#334155' }}>
-                              <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
-                                {expandedAiStep === 1 && '【第 1 階 · 觀念聚焦】核心原理：'}
-                                {expandedAiStep === 2 && '【第 2 階 · 思考破題】思考脈絡：'}
-                                {expandedAiStep === 3 && '【第 3 階 · 邊界提點】常見易錯細節：'}
-                                {expandedAiStep === 4 && '【第 4 階 · 完整解構】考場規範總結：'}
-                              </div>
-                              {expandedAiStep === 1 && currentQ.aiHints.level1Focus}
-                              {expandedAiStep === 2 && currentQ.aiHints.level2Strategy}
-                              {expandedAiStep === 3 && currentQ.aiHints.level3Boundary}
-                              {expandedAiStep === 4 && currentQ.aiHints.level4Breakdown}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Personal Study Notes Section */}
-                  <div style={{ marginTop: '20px', borderTop: '1px dashed var(--border-subtle)', paddingTop: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setIsNoteEditorOpen(!isNoteEditorOpen)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: 'none',
-                          border: 'none',
-                          color: noteText ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)',
-                          cursor: 'pointer',
-                          fontSize: '13px',
-                          fontWeight: 600,
-                          padding: 0,
-                        }}
-                      >
-                        <Edit3 size={15} color="var(--color-brand-gold)" />
-                        <span>個人學習筆記 {noteText ? '(已有筆記)' : '(點擊撰寫)'}</span>
-                      </button>
-                      {noteSavedMessage && (
-                        <span style={{ fontSize: '12px', color: '#2E7D32', fontWeight: 600 }}>
-                          ✓ {noteSavedMessage}
-                        </span>
-                      )}
-                    </div>
-
-                    {isNoteEditorOpen && (
-                      <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '12px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-                        <textarea
-                          value={noteText}
-                          onChange={(e) => setNoteText(e.target.value)}
-                          placeholder="記錄本題的個人思考眉角、記憶訣竅或易混淆觀念..."
-                          rows={3}
-                          style={{
-                            width: '100%',
-                            padding: '10px 12px',
-                            borderRadius: '4px',
-                            border: '1px solid var(--border-default)',
-                            backgroundColor: 'var(--surface-base)',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            lineHeight: 1.6,
-                            resize: 'vertical',
-                            marginBottom: '10px',
-                          }}
-                        />
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                          {noteText && (
+                            )}
                             <button
                               type="button"
-                              className="btn btn-outline btn-xs"
-                              onClick={handleDeleteNote}
-                              style={{ color: '#C62828', borderColor: 'rgba(198, 40, 40, 0.3)' }}
+                              className="btn btn-primary btn-xs"
+                              onClick={handleSaveNote}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                             >
-                              <Trash2 size={13} />
-                              <span>刪除筆記</span>
+                              <Save size={13} />
+                              <span>儲存筆記</span>
                             </button>
-                          )}
+                          </div>
+                        </div>
+                      )}
+
+                      {!isNoteEditorOpen && noteText && (
+                        <div
+                          onClick={() => setIsNoteEditorOpen(true)}
+                          style={{
+                            backgroundColor: 'rgba(189, 167, 126, 0.08)',
+                            borderLeft: '3px solid var(--color-brand-gold)',
+                            padding: '10px 14px',
+                            borderRadius: '0 var(--radius-sm) var(--radius-sm) 0',
+                            fontSize: '13px',
+                            lineHeight: 1.6,
+                            color: 'var(--color-brand-deep-slate)',
+                            cursor: 'pointer',
+                          }}
+                          title="點擊展開編輯筆記"
+                        >
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>我的筆記（點擊可修改）：</div>
+                          {noteText}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Question Navigation Prev / Next */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '32px', paddingTop: '20px', borderTop: '1px solid var(--border-subtle)' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handlePrev}
+                        disabled={safeIdx === 0}
+                        style={{ opacity: safeIdx === 0 ? 0.4 : 1, cursor: safeIdx === 0 ? 'not-allowed' : 'pointer' }}
+                      >
+                        <ChevronLeft size={16} />
+                        <span>上一題</span>
+                      </button>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                          第 {safeIdx + 1} / {filteredQuestions.length} 題
+                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px' }}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={filteredQuestions.length}
+                            placeholder="題號"
+                            value={jumpInput}
+                            onChange={(e) => setJumpInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                const target = parseInt(jumpInput, 10);
+                                if (!isNaN(target) && target >= 1 && target <= filteredQuestions.length) {
+                                  setCurrentIdx(target - 1);
+                                  setExpandedAiStep(0);
+                                  setJumpInput('');
+                                }
+                              }
+                            }}
+                            style={{
+                              width: '56px',
+                              padding: '3px 6px',
+                              fontSize: '12px',
+                              borderRadius: '4px',
+                              border: '1px solid var(--border-default)',
+                              textAlign: 'center',
+                            }}
+                          />
                           <button
                             type="button"
-                            className="btn btn-primary btn-xs"
-                            onClick={handleSaveNote}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <Save size={13} />
-                            <span>儲存筆記</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {!isNoteEditorOpen && noteText && (
-                      <div
-                        onClick={() => setIsNoteEditorOpen(true)}
-                        style={{
-                          backgroundColor: 'rgba(189, 167, 126, 0.08)',
-                          borderLeft: '3px solid var(--color-brand-gold)',
-                          padding: '10px 14px',
-                          borderRadius: '0 var(--radius-sm) var(--radius-sm) 0',
-                          fontSize: '13px',
-                          lineHeight: 1.6,
-                          color: 'var(--color-brand-deep-slate)',
-                          cursor: 'pointer',
-                        }}
-                        title="點擊展開編輯筆記"
-                      >
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>我的筆記（點擊可修改）：</div>
-                        {noteText}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Question Navigation Prev / Next */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '32px', paddingTop: '20px', borderTop: '1px solid var(--border-subtle)' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={handlePrev}
-                      disabled={safeIdx === 0}
-                      style={{ opacity: safeIdx === 0 ? 0.4 : 1, cursor: safeIdx === 0 ? 'not-allowed' : 'pointer' }}
-                    >
-                      <ChevronLeft size={16} />
-                      <span>上一題</span>
-                    </button>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                        第 {safeIdx + 1} / {filteredQuestions.length} 題
-                      </span>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px' }}>
-                        <input
-                          type="number"
-                          min={1}
-                          max={filteredQuestions.length}
-                          placeholder="題號"
-                          value={jumpInput}
-                          onChange={(e) => setJumpInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                            className="btn btn-outline"
+                            onClick={() => {
                               const target = parseInt(jumpInput, 10);
                               if (!isNaN(target) && target >= 1 && target <= filteredQuestions.length) {
                                 setCurrentIdx(target - 1);
                                 setExpandedAiStep(0);
                                 setJumpInput('');
                               }
-                            }
-                          }}
-                          style={{
-                            width: '56px',
-                            padding: '3px 6px',
-                            fontSize: '12px',
-                            borderRadius: '4px',
-                            border: '1px solid var(--border-default)',
-                            textAlign: 'center',
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          onClick={() => {
-                            const target = parseInt(jumpInput, 10);
-                            if (!isNaN(target) && target >= 1 && target <= filteredQuestions.length) {
-                              setCurrentIdx(target - 1);
-                              setExpandedAiStep(0);
-                              setJumpInput('');
-                            }
-                          }}
-                          style={{ padding: '3px 8px', fontSize: '11px', height: '26px' }}
-                        >
-                          跳題
-                        </button>
+                            }}
+                            style={{ padding: '3px 8px', fontSize: '11px', height: '26px' }}
+                          >
+                            跳題
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={handleNext}
-                      disabled={safeIdx >= filteredQuestions.length - 1}
-                      style={{ opacity: safeIdx >= filteredQuestions.length - 1 ? 0.4 : 1, cursor: safeIdx >= filteredQuestions.length - 1 ? 'not-allowed' : 'pointer' }}
-                    >
-                      <span>下一題</span>
-                      <ChevronRight size={16} />
-                    </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleNext}
+                        disabled={safeIdx >= filteredQuestions.length - 1}
+                        style={{ opacity: safeIdx >= filteredQuestions.length - 1 ? 0.4 : 1, cursor: safeIdx >= filteredQuestions.length - 1 ? 'not-allowed' : 'pointer' }}
+                      >
+                        <span>下一題</span>
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
                   </div>
-                </div>
                 )}
               </div>
             </div>

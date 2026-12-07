@@ -22,7 +22,7 @@ import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../
 import { ProfileSettingsModal } from '../../components/ProfileSettingsModal';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { studentApi, StudentDashboardResponse, ClassAssignmentItem } from '../../services/api';
+import { studentApi, StudentDashboardResponse, ClassAssignmentItem, resourceApi } from '../../services/api';
 import { getWrongQuestionsStats } from '../../utils/wrongQuestionsStorage';
 import { getMockExamHistory, MockExamSession } from '../../utils/mockExamStorage';
 import { getPracticalProgress } from '../../utils/learningStorage';
@@ -33,7 +33,7 @@ interface StudentDashboardPageProps {
 }
 
 export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth, refreshUser } = useAuth();
+  const { user, openAuth, refreshUser, isDemoMode } = useAuth();
   const { goToHome, goToTheoryPractice, goToStudentPractical, goToMockExam, goToLearningProgress, goToGameCenter } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
@@ -78,10 +78,24 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
       })
       .catch(() => {});
 
+    if (user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode) {
+      resourceApi
+        .getState()
+        .then((res) => {
+          if (!isMounted || !res?.success || !res.data) return;
+          const theoryRows = (res.data.annotations || []).filter((a) => a.assetKey.startsWith('theory-q::'));
+          if (theoryRows.length > 0) {
+            setBookmarksCount(theoryRows.filter((a) => a.bookmarked).length);
+            setNotesCount(theoryRows.filter((a) => Boolean(a.personalNote?.trim())).length);
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => {
       isMounted = false;
     };
-  }, [userId, isJoinClassOpen]);
+  }, [userId, isJoinClassOpen, user, isDemoMode]);
 
   const refreshLocalDashboardData = () => {
     setWrongStats(getWrongQuestionsStats(userId));

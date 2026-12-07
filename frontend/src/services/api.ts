@@ -4190,9 +4190,10 @@ export const resourceApi = {
     });
   },
 
-  clearAnnotation: async (assetKey: string) => {
-    return request<{ deletedCount: number; assetKey: string }>(
-      `/resources/annotations/${encodeURIComponent(assetKey)}`,
+  clearAnnotation: async (assetKey: string, pageNumber?: number) => {
+    const qs = typeof pageNumber === 'number' ? `?pageNumber=${pageNumber}` : '';
+    return request<{ deletedCount: number; assetKey: string; pageNumber?: number | null }>(
+      `/resources/annotations/${encodeURIComponent(assetKey)}${qs}`,
       { method: 'DELETE' }
     );
   },

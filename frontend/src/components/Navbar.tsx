@@ -14,6 +14,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
   const { user, openAuth: contextOpenAuth, logout, isDemoMode, loginAsDemo } = useAuth();
   const { route, navigate } = useNavigation();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -81,22 +82,42 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
     };
   }, [mobileMenuOpen]);
 
-  const navLinks = [
+  useEffect(() => {
+    if (!toolsDropdownOpen) return;
+    const handleOutside = () => setToolsDropdownOpen(false);
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setToolsDropdownOpen(false);
+    };
+    window.addEventListener('click', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('click', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [toolsDropdownOpen]);
+
+  const primaryNavLinks = [
     { label: '首頁', href: '#hero' },
     { label: '教材中心', href: '#resources' },
     { label: '證照中心', href: '#certifications' },
     { label: '學科題庫', href: '#theory' },
     { label: '術科實作', href: '#practical' },
     { label: '全真模考', href: '#mock-exam' },
+  ];
+
+  const toolsNavLinks = [
     { label: '程式沙盒', href: '#code-editor' },
     { label: 'AI 教練', href: '#ai-coach' },
     { label: '遊戲中心', href: '#games' },
     { label: '學習進度', href: '#progress' },
   ];
 
+  const navLinks = [...primaryNavLinks, ...toolsNavLinks];
+
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     setMobileMenuOpen(false);
+    setToolsDropdownOpen(false);
 
     if (
       href.startsWith('#certifications') ||
@@ -175,7 +196,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   return (
     <>
       <header className={`glass-nav ${isScrolled ? 'scrolled' : ''}`}>
-        <div className="container" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div
+          className="nav-inner-container"
+          style={{
+            width: '100%',
+            maxWidth: '1440px',
+            margin: '0 auto',
+            padding: '0 clamp(14px, 2vw, 28px)',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
           {/* Brand Logo Lockup */}
           <a
             href="#hero"
@@ -215,9 +249,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             </div>
           </a>
 
-          {/* Desktop Navigation Links */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '32px' }} className="desktop-only-nav">
-            {navLinks.map((item) => {
+          {/* Desktop Navigation Links (6 Primary + Interactive Tools Dropdown for clean breathing room) */}
+          <nav style={{ display: 'flex', alignItems: 'center', gap: 'clamp(14px, 1.5vw, 24px)' }} className="desktop-only-nav">
+            {primaryNavLinks.map((item) => {
               const active = isLinkActive(item.href);
               return (
                 <a
@@ -229,7 +263,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                     fontWeight: active ? 700 : 500,
                     color: active ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
                     position: 'relative',
-                    padding: '6px 0',
+                    padding: '6px 2px',
                     borderBottom: active ? '2px solid var(--color-brand-gold)' : '2px solid transparent',
                     transition: 'color var(--duration-fast, 160ms) var(--ease-standard), border-color var(--duration-fast, 160ms) var(--ease-standard)',
                   }}
@@ -239,6 +273,88 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                 </a>
               );
             })}
+
+            <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+              {(() => {
+                const toolsActive = toolsNavLinks.some((t) => isLinkActive(t.href));
+                return (
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={toolsDropdownOpen}
+                    data-testid="navbar-tools-dropdown-btn"
+                    onClick={() => setToolsDropdownOpen((v) => !v)}
+                    className="nav-link-item"
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: toolsActive ? 700 : 500,
+                      color: toolsActive ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
+                      padding: '6px 4px',
+                      borderBottom: toolsActive ? '2px solid var(--color-brand-gold)' : '2px solid transparent',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>實戰與進度</span>
+                    <span style={{ fontSize: '11px', opacity: 0.75 }}>{toolsDropdownOpen ? '▴' : '▾'}</span>
+                  </button>
+                );
+              })()}
+
+              {toolsDropdownOpen && (
+                <div
+                  role="menu"
+                  aria-label="實戰工具與學習進度選單"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 10px)',
+                    left: 0,
+                    minWidth: '176px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: '12px',
+                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.12)',
+                    padding: '6px',
+                    zIndex: 1100,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  {toolsNavLinks.map((item) => {
+                    const active = isLinkActive(item.href);
+                    return (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        onClick={(e) => handleNavClick(e, item.href)}
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          fontWeight: active ? 700 : 500,
+                          color: active ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
+                          backgroundColor: active ? '#F5F2EA' : 'transparent',
+                          whiteSpace: 'nowrap',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <span>{item.label}</span>
+                        {active && (
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-brand-gold)' }} />
+                        )}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Action CTAs / User Auth Info */}
@@ -714,7 +830,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             letter-spacing: 0.08em;
           }
         }
-        @media (max-width: 1140px) {
+        @media (max-width: 1023px) {
           .desktop-only-nav, .desktop-only-cta {
             display: none !important;
           }
@@ -722,25 +838,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             display: flex !important;
           }
         }
-        @media (min-width: 1141px) and (max-width: 1279px) {
+        @media (min-width: 1024px) and (max-width: 1279px) {
           .desktop-only-nav {
             gap: 14px !important;
           }
           .nav-link-item {
-            font-size: 13px !important;
-            padding: 6px 4px !important;
+            font-size: 13.5px !important;
+            padding: 6px 2px !important;
             white-space: nowrap !important;
           }
           .desktop-only-cta {
             gap: 8px !important;
           }
-          .desktop-only-cta button {
-            padding: 5px 8px !important;
-          }
         }
         @media (min-width: 1280px) {
           .desktop-only-nav {
-            gap: 22px !important;
+            gap: 20px !important;
           }
           .nav-link-item {
             font-size: 14px !important;

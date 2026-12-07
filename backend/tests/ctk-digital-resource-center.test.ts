@@ -293,4 +293,27 @@ describe('CTK Digital Resource Center: Sync, Guest Merge, IDOR, CSRF, Admin Gove
       expect(content).not.toMatch(/T\s*組|T[1-5]\s*題組/);
     }
   });
+
+  it('supports scoped per-page deletion on DELETE /api/resources/annotations/:assetKey?pageNumber=N without cross-user access', async () => {
+    const studentId = mockSession('STUDENT', 'student-del-1');
+    const delSpy = vi
+      .spyOn(prisma.userResourceAnnotation, 'deleteMany')
+      .mockResolvedValue({ count: 1 } as any);
+
+    const res = await request(app)
+      .delete('/api/resources/annotations/theory-q%3A%3A17300%3A01%3A%3A1?pageNumber=2')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=raw-sess`, `${CSRF_COOKIE_NAME}=csrf-del-1`])
+      .set(CSRF_HEADER_NAME, 'csrf-del-1');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.deletedCount).toBe(1);
+    expect(res.body.data.pageNumber).toBe(2);
+    expect(delSpy).toHaveBeenCalledWith({
+      where: {
+        userId: studentId,
+        assetKey: 'theory-q::17300:01::1',
+        pageNumber: 2,
+      },
+    });
+  });
 });

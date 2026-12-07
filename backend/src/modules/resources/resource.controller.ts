@@ -201,7 +201,10 @@ export class ResourceController {
   async clearAssetAnnotations(req: Request, res: Response, next: NextFunction) {
     try {
       const assetKey = decodeURIComponent(req.params.assetKey);
-      const result = await resourceSyncService.clearAssetAnnotations(req.user!.id, assetKey);
+      const rawPage = req.query.pageNumber;
+      const pageNumber =
+        typeof rawPage === 'string' && /^\d+$/.test(rawPage) ? Number(rawPage) : undefined;
+      const result = await resourceSyncService.clearAssetAnnotations(req.user!.id, assetKey, pageNumber);
       return res.status(200).json({ success: true, data: result });
     } catch (err) {
       return next(err);

@@ -93,46 +93,78 @@
 }
 
 .ctk-dual-col-stack,
-.coach-grid > aside,
-.exam-grid > aside,
-.theory-grid > aside,
-.student-grid > aside,
-.teacher-grid > aside,
-.student-grid > div:first-child,
-.teacher-grid > div:first-child {
+.ctk-dual-grid > *,
+.coach-grid > *,
+.exam-grid > *,
+.theory-grid > *,
+.practical-detail-grid > *,
+.progress-dual-grid > *,
+.cert-detail-grid > *,
+.student-grid > *,
+.teacher-grid > * {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 100%;
 }
 
 .ctk-dual-col-stack > .card:last-child,
-.coach-grid > aside > .card:last-child,
-.exam-grid > aside > .card:last-child,
-.theory-grid > aside > .card:last-child,
-.student-grid > aside > .card:last-child,
-.teacher-grid > aside > .card:last-child,
-.student-grid > div:first-child > .card:last-child,
-.teacher-grid > div:first-child > .card:last-child,
+.ctk-dual-grid > * > .card:last-child,
+.coach-grid > * > .card:last-child,
+.exam-grid > * > .card:last-child,
+.theory-grid > * > .card:last-child,
+.practical-detail-grid > * > .card:last-child,
+.progress-dual-grid > * > .card:last-child,
+.cert-detail-grid > * > .card:last-child,
+.student-grid > * > .card:last-child,
+.teacher-grid > * > .card:last-child,
 .coach-grid > .card,
 .exam-grid > .card,
 .theory-grid > .card,
-.student-grid > .card,
-.teacher-grid > .card,
+.practical-detail-grid > .card,
 .progress-dual-grid > .card,
 .cert-detail-grid > .card,
+.student-grid > .card,
+.teacher-grid > .card,
 .ctk-card-grid > .card,
 .ctk-card-stretch {
   flex: 1 1 auto;
-  height: 100%;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 100%;
+}
+
+/* Desktop track clamping: prevent intrinsic content (PDF, code, audio tables) from widening 1fr tracks */
+@media (min-width: 1024px) {
+  .theory-grid {
+    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) !important;
+  }
+  .practical-detail-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) !important;
+  }
+  .coach-grid {
+    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) !important;
+  }
+  .progress-dual-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) !important;
+  }
+  .cert-detail-grid {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1.15fr) !important;
+  }
 }
 
 .ctk-card-body {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card code:not(pre code) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ctk-card-actions {

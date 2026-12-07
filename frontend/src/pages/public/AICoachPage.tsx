@@ -378,7 +378,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
 
         {/* Coach Interactive Interface */}
         <div className="container" style={{ marginTop: '24px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '24px', alignItems: 'stretch' }} className="coach-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 300px) minmax(0, 1fr)', gap: '24px', alignItems: 'stretch' }} className="coach-grid">
             {/* Left Column: Common Scenarios & Classification */}
             <aside>
               {/* Active Classification Badge */}

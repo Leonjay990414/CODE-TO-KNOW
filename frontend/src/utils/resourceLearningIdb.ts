@@ -191,6 +191,16 @@ export async function saveGuestAnnotation(
   return record;
 }
 
+export async function deleteGuestAnnotationPage(assetKey: string, pageNumber: number): Promise<void> {
+  const key = `${assetKey}::${pageNumber}`;
+  const fb = readFallbackStore();
+  if (fb.annotations[key]) {
+    delete fb.annotations[key];
+    writeFallbackStore(fb);
+  }
+  await deleteKeysFromStore(STORE_ANNOTATIONS, [key]);
+}
+
 export async function clearGuestAnnotationsForAsset(assetKey: string): Promise<void> {
   const all = await listGuestAnnotations();
   const keysToDelete = all.filter((a) => a.assetKey === assetKey).map((a) => a.key);

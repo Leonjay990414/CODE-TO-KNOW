@@ -99,14 +99,15 @@ export class ResourceSyncService {
     });
   }
 
-  async clearAssetAnnotations(userId: string, assetKey: string) {
+  async clearAssetAnnotations(userId: string, assetKey: string, pageNumber?: number) {
     const result = await prisma.userResourceAnnotation.deleteMany({
       where: {
         userId,
         assetKey,
+        ...(typeof pageNumber === 'number' && !Number.isNaN(pageNumber) ? { pageNumber } : {}),
       },
     });
-    return { deletedCount: result.count, assetKey };
+    return { deletedCount: result.count, assetKey, pageNumber: pageNumber ?? null };
   }
 
   async upsertChecklistItem(userId: string, input: UpsertChecklistInput) {

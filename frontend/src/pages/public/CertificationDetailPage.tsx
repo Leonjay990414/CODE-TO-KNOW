@@ -168,7 +168,7 @@ export const CertificationDetailPage: React.FC<CertificationDetailPageProps> = (
             )}
 
             {/* 2-Column Layout */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.9fr 1.1fr', gap: 'var(--space-8)' }} className="cert-detail-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.85fr) minmax(0, 1.15fr)', gap: 'var(--space-8)', alignItems: 'stretch' }} className="cert-detail-grid">
               {/* Left Column: Chapters & Practical Tasks */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
                 {/* 1. Exam Information Box */}

@@ -64,6 +64,9 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
   return (
     <div
       style={{
+        width: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
         border: '1px solid var(--border-default)',
         borderRadius: '10px',
         padding: '16px',
@@ -71,10 +74,11 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
+        overflow: 'hidden',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
-        <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
+        <div style={{ minWidth: 0, maxWidth: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <Volume2 size={16} color="#5A7D6C" />
             <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)' }}>
@@ -94,7 +98,7 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
               {badge.label}
             </span>
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', overflowWrap: 'anywhere' }}>
             PDF 版次：<strong>{pairing.pdfFile || '無'}</strong> ({pairing.pdfVersionTag || '-'})
             {'  |  '}
             音訊來源：<strong>{pairing.audioFile || '無對應音檔'}</strong>

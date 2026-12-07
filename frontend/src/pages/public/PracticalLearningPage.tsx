@@ -432,7 +432,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   <span>官方版面尺寸標準與結構規範</span>
                 </h3>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '20px' }}>
                   <div style={{ background: 'var(--surface-sunken)', padding: '12px 14px', borderRadius: '4px' }}>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>基準寬度與對齊</div>
                     <div style={{ fontSize: '13px', fontWeight: 600 }}>{currentTask.canvasSpec.width} · {currentTask.canvasSpec.centering}</div>
