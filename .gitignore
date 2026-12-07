@@ -60,3 +60,16 @@ skills/
 題組二_五.7z
 .vite/
 *.docx
+
+# Secrets, certificates, encrypted backups, local admin setup, and office lock files
+.local/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.dump
+*.bak
+*.sql.enc
+~$*
+/新增 文字文件.txt
