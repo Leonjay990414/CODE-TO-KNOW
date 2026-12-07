@@ -111,6 +111,14 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   const [loadingApp, setLoadingApp] = useState<boolean>(true);
   const [appError, setAppError] = useState<string | null>(null);
 
+  // Certified Teacher Self-Profile States (CTK-FINAL-COMPLETION-01 C4)
+  const [profileSchoolName, setProfileSchoolName] = useState<string>('');
+  const [profileDepartment, setProfileDepartment] = useState<string>('');
+  const [profileTitle, setProfileTitle] = useState<string>('');
+  const [profileEditing, setProfileEditing] = useState<boolean>(false);
+  const [savingProfile, setSavingProfile] = useState<boolean>(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
   // Classroom Management States
   const [classrooms, setClassrooms] = useState<ClassroomItem[]>([]);
   const [loadingClassrooms, setLoadingClassrooms] = useState<boolean>(false);
@@ -374,6 +382,48 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     fetchApplication();
     fetchTeachingClassrooms();
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.roles?.includes('TEACHER') && !user?.roles?.includes('ADMIN')) return;
+    void teacherApi.getMyProfile().then((res) => {
+      if (res.success && res.data?.profile) {
+        setProfileSchoolName(res.data.profile.schoolName || '');
+        setProfileDepartment(res.data.profile.department || '');
+        setProfileTitle(res.data.profile.title || '');
+      }
+    });
+  }, [user]);
+
+  const handleSaveTeacherProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileError(null);
+    if (profileSchoolName.trim().length < 2 || profileDepartment.trim().length < 2) {
+      setProfileError('任教學校／機構與科系專長至少需各 2 個字元');
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const res = await teacherApi.updateMyProfile({
+        schoolName: profileSchoolName.trim(),
+        department: profileDepartment.trim(),
+        title: profileTitle.trim() || null,
+      });
+      if (res.success && res.data?.profile) {
+        setProfileSchoolName(res.data.profile.schoolName);
+        setProfileDepartment(res.data.profile.department);
+        setProfileTitle(res.data.profile.title || '');
+        setProfileEditing(false);
+        setFeedbackMessage('教師個人教學檔案已儲存至資料庫！');
+        setTimeout(() => setFeedbackMessage(null), 4000);
+      } else {
+        setProfileError(res.error?.message || '儲存教師檔案失敗');
+      }
+    } catch {
+      setProfileError('無法連線伺服器，請稍後再試');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   useEffect(() => {
     if (selectedClassId) {
@@ -812,6 +862,48 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             </div>
           )}
 
+          {!loadingApp && application && application.status === 'NEEDS_REVISION' && (
+            <div className="card" style={{ padding: '18px 24px', backgroundColor: '#FFFBEB', border: '1px solid #F59E0B', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                <AlertCircle size={20} color="#D97706" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#92400E', margin: '0 0 6px 0' }}>
+                    教師資格申請需要補件 (Needs Revision)
+                  </h3>
+                  <p style={{ fontSize: '13px', color: '#78350F', margin: '0 0 10px 0', lineHeight: 1.6 }}>
+                    審核意見：{application.reviewNote || '請補齊更明確的任職證明文件或更新申請說明後重新送審。'}
+                  </p>
+                  {onOpenTeacherApply && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={onOpenTeacherApply}
+                      style={{ fontSize: '12px' }}
+                    >
+                      立即補件並重新送審
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!loadingApp && application && application.status === 'RESUBMITTED' && (
+            <div className="card" style={{ padding: '18px 24px', backgroundColor: '#EFF6FF', border: '1px solid #93C5FD', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                <Clock size={20} color="#2563EB" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#1E40AF', margin: '0 0 6px 0' }}>
+                    已補件待複審 (Resubmitted · 第 {application.revisionCount || 1} 次補件)
+                  </h3>
+                  <p style={{ fontSize: '13px', color: '#1E3A8A', margin: 0, lineHeight: 1.6 }}>
+                    您提交的補件資料與佐證文件正由管理員複審中，您可隨時點開教師申請視窗檢視或補充上傳文件。
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {!loadingApp && application && application.status === 'REJECTED' && (
             <div className="card" style={{ padding: '18px 24px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 'var(--radius-md)' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
@@ -863,6 +955,84 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {isTeacherApproved && (
+            <div className="card" style={{ padding: '16px 20px', marginTop: '12px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                    教師個人教學檔案（Teacher Profile）
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    {profileSchoolName || application?.schoolName || '尚未填寫學校／機構'} ·{' '}
+                    {profileDepartment || application?.subject || '尚未填寫科系／專長'}
+                    {profileTitle ? ` · ${profileTitle}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setProfileError(null);
+                    setProfileEditing((v) => !v);
+                  }}
+                >
+                  <Edit3 size={14} />
+                  <span>{profileEditing ? '取消編輯' : '編輯教學檔案'}</span>
+                </button>
+              </div>
+
+              {profileEditing && (
+                <form onSubmit={handleSaveTeacherProfile} style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px', alignItems: 'end' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>任教學校／培訓機構 *</label>
+                    <input
+                      type="text"
+                      value={profileSchoolName}
+                      onChange={(e) => setProfileSchoolName(e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>任教科系／教授專長 *</label>
+                    <input
+                      type="text"
+                      value={profileDepartment}
+                      onChange={(e) => setProfileDepartment(e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>教師職稱（選填）</label>
+                    <input
+                      type="text"
+                      value={profileTitle}
+                      onChange={(e) => setProfileTitle(e.target.value)}
+                      placeholder="例如：資訊科專任教師"
+                      maxLength={60}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={savingProfile}>
+                      {savingProfile ? '儲存中...' : '儲存教學檔案'}
+                    </button>
+                  </div>
+                  {profileError && (
+                    <div style={{ gridColumn: '1 / -1', fontSize: '12px', color: '#B91C1C' }}>
+                      {profileError}
+                    </div>
+                  )}
+                </form>
+              )}
             </div>
           )}
         </div>

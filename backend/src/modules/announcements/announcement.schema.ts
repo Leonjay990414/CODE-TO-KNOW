@@ -36,6 +36,16 @@ export const updateAnnouncementSchema = z.object({
   expiresAt: z.string().datetime().nullable().optional(),
 });
 
+export const recordGamePlaySessionSchema = z.object({
+  gameType: z.enum(['puzzle', 'css', 'bug-hunter', 'quiz-rush', 'web-builder']),
+  level: z.coerce.number().int().min(1).max(100).default(1),
+  score: z.coerce.number().int().min(0).max(100000).default(0),
+  accuracyPct: z.coerce.number().int().min(0).max(100).nullable().optional(),
+  durationSeconds: z.coerce.number().int().min(0).max(86400).default(0),
+  completed: z.boolean().default(true),
+});
+
 export type ListAnnouncementsQuery = z.infer<typeof listAnnouncementsQuerySchema>;
 export type CreateAnnouncementInput = z.infer<typeof createAnnouncementSchema>;
 export type UpdateAnnouncementInput = z.infer<typeof updateAnnouncementSchema>;
+export type RecordGamePlaySessionInput = z.infer<typeof recordGamePlaySessionSchema>;

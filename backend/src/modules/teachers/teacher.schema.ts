@@ -71,5 +71,25 @@ export const teacherDocumentParamSchema = z.object({
   docId: z.string().uuid('證明文件識別碼格式不正確'),
 });
 
+export const updateTeacherProfileSchema = z.object({
+  schoolName: z
+    .string()
+    .trim()
+    .min(2, '任教學校/機構名稱至少需 2 個字元')
+    .max(100, '學校名稱不得超過 100 個字元'),
+  department: z
+    .string()
+    .trim()
+    .min(2, '任教學科或科系至少需 2 個字元')
+    .max(100, '科系名稱不得超過 100 個字元'),
+  title: z
+    .string()
+    .trim()
+    .max(60, '職稱長度不得超過 60 個字元')
+    .nullable()
+    .optional(),
+});
+
 export type ApplyTeacherInput = z.infer<typeof applyTeacherSchema>;
 export type ResubmitTeacherApplicationInput = z.infer<typeof resubmitTeacherApplicationSchema>;
+export type UpdateTeacherProfileInput = z.infer<typeof updateTeacherProfileSchema>;

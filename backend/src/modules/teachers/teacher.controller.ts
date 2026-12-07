@@ -133,6 +133,38 @@ export class TeacherController {
       return next(error);
     }
   }
+
+  async getMyProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const profile = await teacherService.getMyProfile(req.user!.id);
+      return res.status(200).json({
+        success: true,
+        data: { profile },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateMyProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const profile = await teacherService.updateMyProfile(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({
+        success: true,
+        data: {
+          profile,
+          message: '教師個人教學檔案已更新並寫入稽核紀錄',
+        },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const teacherController = new TeacherController();

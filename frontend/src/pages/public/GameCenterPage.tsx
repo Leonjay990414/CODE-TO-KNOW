@@ -45,6 +45,7 @@ import {
 import {
   getRecommendedGamesByWeakness,
 } from '../../utils/gameLearningInterlock';
+import { announcementsApi } from '../../services/api';
 
 interface GameCenterPageProps {
   onOpenTeacherApply?: () => void;
@@ -78,6 +79,24 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
 
   const [selectedCategory, setSelectedCategory] = useState<GameCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [backendGameConfigs, setBackendGameConfigs] = useState<
+    Record<
+      string,
+      {
+        isEnabled: boolean;
+        timeLimitSeconds: number;
+        scoreMultiplier: number;
+      }
+    >
+  >({});
+
+  useEffect(() => {
+    void announcementsApi.getGameConfigs().then((res) => {
+      if (res.success && res.data?.configs) {
+        setBackendGameConfigs(res.data.configs);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     setStats(getOverallGameStats(userId));
@@ -126,8 +145,8 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       title: 'Code Puzzle (程式邏輯拼圖)',
       subtitle: '重組程式碼語意結構，鍛鍊階層思維與標準語法順序',
       icon: <Puzzle size={28} color="var(--color-brand-gold)" />,
-      status: 'AVAILABLE',
-      statusText: '已開放遊玩',
+      status: backendGameConfigs['puzzle']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
+      statusText: backendGameConfigs['puzzle']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
       tag: 'HTML5 / CSS / JS',
       categories: ['HTML', 'CSS', 'JS'],
       levelsCount: 4,
@@ -143,8 +162,8 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       title: 'CSS Designer (樣式排版設計師)',
       subtitle: '視覺化滑桿與屬性調校，直覺理解 Flexbox、盒模型與顏色對比',
       icon: <Palette size={28} color="#0284C7" />,
-      status: 'AVAILABLE',
-      statusText: '已開放遊玩',
+      status: backendGameConfigs['css']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
+      statusText: backendGameConfigs['css']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
       tag: '色彩 / 盒模型 / Flexbox / 卡片',
       categories: ['CSS'],
       levelsCount: 4,
@@ -160,8 +179,8 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       title: 'Bug Hunter (程式除錯獵人)',
       subtitle: '排查未閉合標籤、非法 CSS 屬性與 JS 大小寫邏輯漏洞',
       icon: <Bug size={28} color="#E11D48" />,
-      status: 'AVAILABLE',
-      statusText: '已開放遊玩',
+      status: backendGameConfigs['bug-hunter']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
+      statusText: backendGameConfigs['bug-hunter']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
       tag: 'HTML / CSS / JS 綜合除錯',
       categories: ['HTML', 'CSS', 'JS'],
       levelsCount: 4,
@@ -177,8 +196,8 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       title: 'Quiz Rush (證照疾速快答)',
       subtitle: '全量 605 題官方有效題庫高壓實力試煉，連鎖 Combo 加分',
       icon: <Zap size={28} color="#D97706" />,
-      status: 'AVAILABLE',
-      statusText: '已開放遊玩',
+      status: backendGameConfigs['quiz-rush']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
+      statusText: backendGameConfigs['quiz-rush']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
       tag: '605 題官方題庫 / 限時快答 / Combo',
       categories: ['EXAM'],
       levelsCount: 4,
@@ -194,8 +213,8 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       title: 'Web Builder (網頁架構拼裝工坊)',
       subtitle: '模組化組裝完整網頁區塊，即時預覽版面成果',
       icon: <Layout size={28} color="#059669" />,
-      status: 'AVAILABLE',
-      statusText: '已開放遊玩',
+      status: backendGameConfigs['web-builder']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
+      statusText: backendGameConfigs['web-builder']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
       tag: 'HTML5 語意地標 / 結構拼裝',
       categories: ['HTML'],
       levelsCount: 4,

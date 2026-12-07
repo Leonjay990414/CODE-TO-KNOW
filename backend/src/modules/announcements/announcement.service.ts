@@ -6,6 +6,7 @@ import { adminExtendedService } from '../admin/admin-extended.service.js';
 import {
   CreateAnnouncementInput,
   ListAnnouncementsQuery,
+  RecordGamePlaySessionInput,
   UpdateAnnouncementInput,
 } from './announcement.schema.js';
 
@@ -243,6 +244,30 @@ export class AnnouncementService {
 
   async getPublicGameConfigs() {
     return adminExtendedService.getPublicGameConfigs();
+  }
+
+  async recordGameSession(userId: string | null, input: RecordGamePlaySessionInput) {
+    const config = await prisma.gameConfigSetting.findUnique({
+      where: { gameType: input.gameType },
+    });
+
+    if (config && !config.isEnabled) {
+      throw new BadRequestError('此教育訓練遊戲目前由管理員設定為暫停開放狀態', 'GAME_DISABLED');
+    }
+
+    const session = await prisma.gamePlaySession.create({
+      data: {
+        userId: userId || null,
+        gameType: input.gameType,
+        level: input.level,
+        score: input.score,
+        accuracyPct: input.accuracyPct ?? null,
+        durationSeconds: input.durationSeconds,
+        completed: input.completed,
+      },
+    });
+
+    return { session };
   }
 }
 

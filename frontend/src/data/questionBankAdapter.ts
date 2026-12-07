@@ -7,6 +7,7 @@
 import officialBankJson from './officialTheoryQuestionBank.json';
 import officialExplanationsJson from './officialTheoryExplanations.json';
 import commonBankJson from './commonTheoryQuestionBank.json';
+import commonExplanationsJson from './commonTheoryExplanations.json';
 import { SAMPLE_THEORY_QUESTIONS, TheoryQuestion, QuestionOption } from './theoryQuestionsData';
 
 export interface DistractorAnalysisEntry {
@@ -74,6 +75,11 @@ SAMPLE_THEORY_QUESTIONS.forEach((q) => {
 const deepExplanationMap = new Map<string, QuestionDeepExplanation>();
 (officialExplanationsJson.items as QuestionDeepExplanation[]).forEach((exp) => {
   deepExplanationMap.set(exp.questionId, exp);
+});
+
+const commonDeepExplanationMap = new Map<string, QuestionDeepExplanation>();
+(commonExplanationsJson.items as QuestionDeepExplanation[]).forEach((exp) => {
+  commonDeepExplanationMap.set(exp.questionId, exp);
 });
 
 export function getDeepExplanationByQuestion(
@@ -176,13 +182,29 @@ export const COMMON_THEORY_QUESTIONS: TheoryQuestionModel[] = (
   }>
 ).map((raw) => {
   const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as 'A' | 'B' | 'C' | 'D';
+  const deep = commonDeepExplanationMap.get(raw.id);
+  const assembledExplanation = deep
+    ? `【本題考點】${deep.examPoint}\n【正解原理】${deep.correctAnalysis}\n【記憶重點】${deep.memoryTip}`
+    : `考查 ${raw.subjectCode}「${raw.sectionName}」重點條文（${raw.sourceDoc} 第 ${raw.pdfPage} 頁 #${raw.questionNumber}）：正確答案為 (${ans})「${raw.options[ans]}」。`;
+
+  const derivedAiHints = deep
+    ? {
+        level1Focus: deep.examPoint,
+        level2Strategy: deep.memoryTip,
+        level3Boundary:
+          deep.distractorAnalysis[0]?.confusionNote ||
+          `注意核對題幹條件與 (${ans}) 之判斷依據。`,
+        level4Breakdown: `${deep.correctAnalysis}｜實務應用：${deep.practicalApplication}`,
+      }
+    : undefined;
+
   return {
     id: raw.id,
     officialNumber: raw.questionNumber,
     officialSection: (['01', '02', '03', '04'].includes(raw.officialSection) ? raw.officialSection : '01') as '01' | '02' | '03' | '04',
     subjectCode: raw.subjectCode,
     sectionName: raw.subjectName,
-    category: `${raw.subjectCode} · ${raw.subjectName}`,
+    category: deep?.conceptTag || `${raw.subjectCode} · ${raw.subjectName}`,
     question: raw.question,
     options: [
       { key: 'A', text: raw.options.A },
@@ -191,14 +213,17 @@ export const COMMON_THEORY_QUESTIONS: TheoryQuestionModel[] = (
       { key: 'D', text: raw.options.D },
     ],
     correctAnswer: ans,
-    explanation: `依據勞動部技能檢定官方題本 ${raw.sourceDoc}（第 ${raw.pdfPage} 頁，題號 #${raw.questionNumber}），正確答案為 (${ans}) ${raw.options[ans]}。`,
+    explanation: assembledExplanation,
+    deepExplanation: deep,
     officialPage: raw.pdfPage,
     sourceDoc: raw.sourceDoc,
     hasImageOptions: Boolean(raw.hasImageOptions),
     hasImageRef: Boolean(raw.hasImageRef),
     isVerified: raw.isVerified,
-    hasDetailedExplanation: false,
+    hasDetailedExplanation: Boolean(deep),
+    keyRule: deep?.memoryTip,
     difficulty: 'medium',
+    aiHints: derivedAiHints,
   };
 });
 

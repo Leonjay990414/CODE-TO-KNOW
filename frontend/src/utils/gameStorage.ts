@@ -10,7 +10,17 @@
  * - Web Builder (網頁架構拼裝工坊)
  */
 
+import { announcementsApi } from '../services/api';
+
 export type GameId = 'code-puzzle' | 'css-designer' | 'bug-hunter' | 'quiz-rush' | 'web-builder';
+
+const GAME_ID_TO_BACKEND_TYPE: Record<GameId, 'puzzle' | 'css' | 'bug-hunter' | 'quiz-rush' | 'web-builder'> = {
+  'code-puzzle': 'puzzle',
+  'css-designer': 'css',
+  'bug-hunter': 'bug-hunter',
+  'quiz-rush': 'quiz-rush',
+  'web-builder': 'web-builder',
+};
 
 export interface LevelProgress {
   levelId: number;
@@ -175,6 +185,24 @@ export function saveLevelCompletion(
     }
   } catch (err) {
     console.error(`[GameStorage] Failed to save game progress to ${key}:`, err);
+  }
+
+  // Non-blocking sync to PostgreSQL GamePlaySession telemetry (guest or logged-in user)
+  const backendGameType = GAME_ID_TO_BACKEND_TYPE[gameId];
+  if (backendGameType) {
+    const derivedAccuracy = Math.min(100, Math.max(0, Math.round((updatedLevel.stars / 3) * 100)));
+    void announcementsApi
+      .recordGameSession({
+        gameType: backendGameType,
+        level: Math.max(1, Math.floor(levelId)),
+        score: Math.max(0, Math.floor(score)),
+        accuracyPct: derivedAccuracy,
+        durationSeconds: Math.max(0, Math.floor(timeSpentSeconds || 0)),
+        completed: true,
+      })
+      .catch(() => {
+        // Offline or network-degraded environments safely retain localStorage progress
+      });
   }
 
   return updatedRecord;

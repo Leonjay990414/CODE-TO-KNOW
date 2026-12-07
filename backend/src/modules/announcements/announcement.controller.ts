@@ -86,6 +86,18 @@ export class AnnouncementController {
       return next(error);
     }
   }
+
+  async recordGameSession(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await announcementService.recordGameSession(req.user?.id ?? null, req.body);
+      return res.status(201).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const announcementController = new AnnouncementController();

@@ -18,6 +18,7 @@ import {
 import {
   ApplyTeacherInput,
   ResubmitTeacherApplicationInput,
+  UpdateTeacherProfileInput,
 } from './teacher.schema.js';
 
 const ACTIVE_APPLICATION_STATUSES = ['PENDING', 'NEEDS_REVISION', 'RESUBMITTED'] as const;
@@ -618,6 +619,91 @@ export class TeacherService {
       expiresInSeconds: signed.expiresInSeconds,
       expiresAt: signed.expiresAt,
     };
+  }
+
+  /**
+   * Read the authenticated teacher's own TeacherProfile (falls back cleanly from latest APPROVED application).
+   */
+  async getMyProfile(userId: string) {
+    const profile = await prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (profile) {
+      return profile;
+    }
+
+    const latestApproved = await prisma.teacherApplication.findFirst({
+      where: { userId, status: 'APPROVED' },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    if (!latestApproved) {
+      return null;
+    }
+
+    return prisma.teacherProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        schoolName: latestApproved.schoolName,
+        department: latestApproved.subject,
+        title: null,
+        isVerified: true,
+      },
+      update: {},
+    });
+  }
+
+  /**
+   * Update the authenticated teacher's own TeacherProfile (schoolName, department, title).
+   * Strictly scoped to req.user.id — cannot escalate verification flag or edit another teacher.
+   */
+  async updateMyProfile(
+    userId: string,
+    input: UpdateTeacherProfileInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const cleanSchool = input.schoolName.trim();
+    const cleanDept = input.department.trim();
+    const cleanTitle = input.title && input.title.trim().length > 0 ? input.title.trim() : null;
+
+    const existing = await prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    const profile = await prisma.teacherProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        schoolName: cleanSchool,
+        department: cleanDept,
+        title: cleanTitle,
+        isVerified: true,
+      },
+      update: {
+        schoolName: cleanSchool,
+        department: cleanDept,
+        title: cleanTitle,
+      },
+    });
+
+    await logAuditEvent({
+      userId,
+      action: 'TEACHER_PROFILE_SELF_UPDATED',
+      details: {
+        profileId: profile.id,
+        previousSchoolName: existing?.schoolName ?? null,
+        schoolName: profile.schoolName,
+        department: profile.department,
+        title: profile.title,
+      },
+      ipAddress,
+      userAgent,
+    });
+
+    return profile;
   }
 }
 

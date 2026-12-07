@@ -4,18 +4,35 @@ import { authenticate, optionalAuthenticate } from '../../middleware/authenticat
 import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
+import { ForbiddenError } from '../../utils/errors.js';
 import {
   announcementIdParamSchema,
   createAnnouncementSchema,
   listAnnouncementsQuerySchema,
+  recordGamePlaySessionSchema,
   updateAnnouncementSchema,
 } from './announcement.schema.js';
 
 const router = Router();
 
-// Public sanitized game configuration read (from PostgreSQL SystemSetting)
+// Public sanitized game configuration read (from PostgreSQL GameConfigSetting)
 router.get('/game-configs', (req, res, next) =>
   announcementController.getPublicGameConfigs(req, res, next)
+);
+
+// Record educational game play session telemetry to PostgreSQL GamePlaySession (guest or authenticated)
+router.post(
+  '/game-configs/sessions',
+  optionalAuthenticate,
+  (req, _res, next) => {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    if (body.userId !== undefined || body.id !== undefined) {
+      return next(new ForbiddenError('安全防護：不得於請求內容指定 userId 或 id', 'FORBIDDEN_OWNER_FIELD'));
+    }
+    return next();
+  },
+  validateBody(recordGamePlaySessionSchema),
+  (req, res, next) => announcementController.recordGameSession(req, res, next)
 );
 
 // Public / authenticated listing (non-admins strictly receive PUBLISHED announcements only)

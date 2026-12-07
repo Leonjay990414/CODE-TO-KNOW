@@ -741,6 +741,83 @@ export const teacherApi = {
       }
     );
   },
+
+  getMyProfile: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          profile: {
+            id: 'demo-teacher-profile',
+            userId: 'demo-teacher-id',
+            schoolName: '示範資訊教育學院',
+            department: '網頁設計與資訊科',
+            title: '認證教師（展示）',
+            isVerified: true,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    }
+
+    return request<{
+      profile: {
+        id: string;
+        userId: string;
+        schoolName: string;
+        department: string;
+        title: string | null;
+        isVerified: boolean;
+        createdAt: string;
+        updatedAt: string;
+      } | null;
+    }>('/teachers/profile', {
+      method: 'GET',
+    });
+  },
+
+  updateMyProfile: async (payload: {
+    schoolName: string;
+    department: string;
+    title?: string | null;
+  }) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          profile: {
+            id: 'demo-teacher-profile',
+            userId: 'demo-teacher-id',
+            schoolName: payload.schoolName,
+            department: payload.department,
+            title: payload.title || null,
+            isVerified: true,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          message: '教師個人教學檔案已模擬更新（展示模式）。',
+        },
+      };
+    }
+
+    return request<{
+      profile: {
+        id: string;
+        userId: string;
+        schoolName: string;
+        department: string;
+        title: string | null;
+        isVerified: boolean;
+        createdAt: string;
+        updatedAt: string;
+      };
+      message: string;
+    }>('/teachers/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 export interface AuditLogEntry {
@@ -4035,10 +4112,55 @@ export const announcementsApi = {
 
   getGameConfigs: async () => {
     return request<{
-      key: string;
-      configs: Record<string, unknown> | null;
-      updatedAt: string | null;
+      key?: string;
+      configs: Record<
+        string,
+        {
+          gameType: string;
+          gameName: string;
+          isEnabled: boolean;
+          timeLimitSeconds: number;
+          tolerancePercentage: number;
+          scoreMultiplier: number;
+          levelCount: number;
+          questionCount: number;
+          updatedAt: string;
+        }
+      > | null;
+      list?: Array<{
+        gameType: string;
+        gameName: string;
+        isEnabled: boolean;
+        timeLimitSeconds: number;
+        tolerancePercentage: number;
+        scoreMultiplier: number;
+        levelCount: number;
+        questionCount: number;
+        updatedAt: string;
+      }>;
+      updatedAt?: string | null;
     }>('/announcements/game-configs', { method: 'GET' });
+  },
+
+  recordGameSession: async (payload: {
+    gameType: 'puzzle' | 'css' | 'bug-hunter' | 'quiz-rush' | 'web-builder';
+    level: number;
+    score: number;
+    accuracyPct?: number | null;
+    durationSeconds?: number;
+    completed?: boolean;
+  }) => {
+    if (isDemoMode || isProductionApiMissing || !API_BASE_URL) {
+      return { success: true, data: { skippedOffline: true } };
+    }
+
+    return request<{
+      session?: { id: string; gameType: string; score: number; createdAt: string };
+      skippedOffline?: boolean;
+    }>('/announcements/game-configs/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   create: async (payload: {

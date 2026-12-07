@@ -517,7 +517,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                       </div>
                       <ul className="guide-ul" style={{ marginBottom: 0 }}>
                         <li><strong>605 題專業學科（173003）</strong>：已完成逐題 6 段式深度教學解析（觀念核心、正解依據、錯誤選項辨析、實務連結、延伸補充、記憶關鍵）。</li>
-                        <li><strong>519 題共同／共用科目（90006–90009、90011）</strong>：已完整收錄題庫題目、官方答案與來源頁碼索引，完整 6 段式深度教學解析尚在持續建置中，複習時請優先對照原試題 PDF 與基礎題目說明。</li>
+                        <li><strong>519 題共同／共用科目（90006–90009、90011）</strong>：已同步補齊結構化考點解析、錯誤選項排除、實務連結與記憶重點；其中 8 題涉及原 PDF 標章與流程圖示（標記 <code>NEEDS_REVIEW</code>）時，請點開原題 PDF 對應頁碼對照圖例。</li>
                       </ul>
                     </div>
                   </div>

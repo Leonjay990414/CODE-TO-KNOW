@@ -71,7 +71,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'StudyTimeLog', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
 
   // 5. Teacher & Class Management (4 Models)
-  { model: 'TeacherProfile', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN moderate', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'TeacherProfile', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN moderate via /api/admin/teachers/:id', apiStatus: 'IMPLEMENTED', notes: 'Owner read/edit via GET/PATCH /api/teachers/profile; strict userId binding' },
   { model: 'Class', strategy: 'TEACHER_OR_ENROLLED', ownerFieldOrPath: 'creatorId (write) / enrollments[].studentId (read)', adminOverride: 'ADMIN / PLATFORM_ADMIN full override', apiStatus: 'IMPLEMENTED', notes: 'Classroom management endpoints (/api/classrooms)' },
   { model: 'ClassEnrollment', strategy: 'TEACHER_OR_ENROLLED', ownerFieldOrPath: 'studentId OR class.creatorId', adminOverride: 'ADMIN / PLATFORM_ADMIN full override', apiStatus: 'IMPLEMENTED', notes: 'Classroom student enrollment & roster management' },
   { model: 'ClassAssignment', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'class.creatorId (write) / class.enrollments[].studentId (read)', adminOverride: 'ADMIN / PLATFORM_ADMIN full override', apiStatus: 'IMPLEMENTED', notes: 'Class assignment dispatch, student inquiry & submission grades endpoints (/api/classrooms/:id/assignments, /api/student/my-assignments, /api/classrooms/:id/assignments/:assignmentId/submissions)' },

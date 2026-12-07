@@ -21,6 +21,7 @@ import { useNavigation } from '../../context/NavigationContext';
 import officialBank from '../../data/officialTheoryQuestionBank.json';
 import officialExplanationsJson from '../../data/officialTheoryExplanations.json';
 import commonBank from '../../data/commonTheoryQuestionBank.json';
+import commonExplanationsJson from '../../data/commonTheoryExplanations.json';
 import { QuestionDeepExplanation } from '../../data/questionBankAdapter';
 import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
 import {
@@ -107,6 +108,9 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
   const deepExpById = useMemo(() => {
     const map = new Map<string, QuestionDeepExplanation>();
     for (const item of officialExplanationsJson.items as QuestionDeepExplanation[]) {
+      map.set(item.questionId, item);
+    }
+    for (const item of commonExplanationsJson.items as QuestionDeepExplanation[]) {
       map.set(item.questionId, item);
     }
     return map;

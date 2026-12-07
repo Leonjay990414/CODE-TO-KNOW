@@ -1,12 +1,14 @@
 import express, { Router } from 'express';
 import { teacherController } from './teacher.controller.js';
 import { authenticate } from '../../middleware/authenticate.js';
+import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import {
   applyTeacherSchema,
   resubmitTeacherApplicationSchema,
   teacherApplicationIdParamSchema,
   teacherDocumentParamSchema,
+  updateTeacherProfileSchema,
 } from './teacher.schema.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 import { MAX_TEACHER_DOC_BYTES } from '../../services/teacher-document-storage.service.js';
@@ -67,6 +69,20 @@ router.get(
   '/applications/:id/documents/:docId/view',
   validateParams(teacherDocumentParamSchema),
   (req, res, next) => teacherController.getDocumentViewUrl(req, res, next)
+);
+
+router.get(
+  '/profile',
+  requireRoles(['TEACHER', 'ADMIN']),
+  (req, res, next) => teacherController.getMyProfile(req, res, next)
+);
+
+router.patch(
+  '/profile',
+  requireRoles(['TEACHER', 'ADMIN']),
+  rejectForgedOwnerFields(['userId', 'id', 'isVerified'], { resourceName: '教師教學檔案' }),
+  validateBody(updateTeacherProfileSchema),
+  (req, res, next) => teacherController.updateMyProfile(req, res, next)
 );
 
 export const teacherRoutes = router;
