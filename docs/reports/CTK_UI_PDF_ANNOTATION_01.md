@@ -66,7 +66,7 @@
 | 9 | 遊戲中心 | `#games` | 無 (`-15`) | 無 (`0`) | 無 (`0`) | 否 | PASS |
 | 10 | 學習進度 | `#progress` | 無 (`-15`) | 無 (`0`) | 無 (`0`) | 否 | PASS |
 
-*(註：`overflow = scrollWidth - innerWidth`，桌機 `-15` 為視窗預留 15px 捲軸寬度內完全無橫向捲軸；另外本案同時點擊驗證導覽列「實戰與進度 ▾」下拉選單成功展開 `程式沙盒`、`AI 教練`、`遊戲中心`、`學習進度` 四項。)*
+*(註：`overflow = scrollWidth - innerWidth`，桌機 `-15` 為視窗預留 15px 捲軸寬度內完全無橫向捲軸；另外針對全站 10 頁面所有 CSS Grid 同列卡片進行 DOM 高度掃描，全數回傳 `gridRowMismatches: []`〔同列高度差 ≤ 6px〕，且點擊導覽列「實戰與進度 ▾」下拉選單成功展開 `程式沙盒`、`AI 教練`、`遊戲中心`、`學習進度` 四項。)*
 
 ---
 
@@ -88,7 +88,7 @@
 以學科官方全卷 PDF `173003A17.pdf`（共 **39 頁**）於真實 Chrome 實測結果：
 
 1. **連續捲動與虛擬視窗節流渲染**：開啟後共建立 `39` 個頁面槽位 (`data-pdf-page="1..39"`)，僅針對當前可見頁 ±2 頁渲染 `<canvas>`，兼顧 39 頁滑順滾輪連續瀏覽與記憶體節流。
-2. **從第 1 頁滑到第 39 頁**：實測將 `[data-testid="pdf-continuous-scroll-viewport"]` 持續捲動至底部後，第 39 頁 Canvas 實測成功繪製 (`p39CanvasRendered = true`)，且頁碼跳轉輸入框即時同步更新為 **`39`**。
+2. **真實滑鼠滾輪 (`mouseWheel`) 與從第 1 頁滑到第 39 頁**：於 Chrome 實測直接對 `[data-testid="pdf-continuous-scroll-viewport"]` 連續派發 10 次原生 `Input.dispatchMouseEvent(mouseWheel)`，實測 `scrollTop` 由 `0` 順暢滾動至 `20793`、頁碼即時推進至第 **`19`** 頁；進一步捲動至底部後，第 39 頁 Canvas 實測成功繪製 (`p39CanvasRendered = true`)，且頁碼跳轉輸入框同步更新為 **`39`**。
 3. **翻頁按鈕與鍵盤操作**：實測點擊 `上一頁` 按鈕由 `38 -> 37`、焦點內觸發鍵盤 `ArrowRight` 由 `37 -> 38` 均正常定位對應頁面。
 4. **放大時內部水平捲動與全站寬度隔離**：連續放大 2 次後實測 `innerCanScrollX = true`（PDF 閱讀區內可水平捲動），且整站 `siteOverflowX = -15`（完全未撐開外部版面）。
 
@@ -108,7 +108,7 @@
 | 驗收案例 | 實測驗證內容與結果 | 狀態 |
 | :--- | :--- | :---: |
 | 1. 使用者 A 新增註記 | 寫入題目筆記 + PDF 第 5 頁畫筆與筆記均回傳 HTTP 200 | PASS |
-| 2. 重新整理後仍存在 | ブラウザ端實測儲存筆記 → 清空 `localStorage` → `Page.reload()` → 仍完整顯示雲端筆記 (`noteAfterReloadNewDevice = true`) | PASS |
+| 2. 重新整理後仍存在 | 瀏覽器端實測儲存筆記 → 清空 `localStorage` → `Page.reload()` → 仍完整顯示雲端筆記 (`noteAfterReloadNewDevice = true`) | PASS |
 | 3. 登出後重新登入恢復 | 登出後重新以同帳號登入，`GET /api/resources/state` 完整取回 `"V1 原始筆記錄"` | PASS |
 | 4. 使用者 B 隔離與越權阻擋 | 使用者 B 查詢回傳 `0` 筆 A 的紀錄；嘗試帶入 `userId: userAId` 竄改時遭後端回傳 `403` (`OWNERSHIP_FORBIDDEN`) | PASS |
 | 5. 修改既有註記不產生重複列 | 再次 `PUT` 更新為 `"V2 更新後筆記"` 後，PostgreSQL 實際列數維持 **`1` 筆** | PASS |
