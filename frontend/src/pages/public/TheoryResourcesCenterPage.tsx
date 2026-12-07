@@ -19,7 +19,10 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import officialBank from '../../data/officialTheoryQuestionBank.json';
+import officialExplanationsJson from '../../data/officialTheoryExplanations.json';
 import commonBank from '../../data/commonTheoryQuestionBank.json';
+import { QuestionDeepExplanation } from '../../data/questionBankAdapter';
+import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
 import {
   CuratedResourceAsset,
   resolveResourceUrl,
@@ -98,7 +101,16 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
   const [bookmarkedQuestions, setBookmarkedQuestions] = useState<Record<string, boolean>>({});
   const [questionNotes, setQuestionNotes] = useState<Record<string, string>>({});
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [expandedDeepQuestionId, setExpandedDeepQuestionId] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const deepExpById = useMemo(() => {
+    const map = new Map<string, QuestionDeepExplanation>();
+    for (const item of officialExplanationsJson.items as QuestionDeepExplanation[]) {
+      map.set(item.questionId, item);
+    }
+    return map;
+  }, []);
 
   // Normalize all questions cleanly once
   const allQuestions = useMemo<NormalizedQuestion[]>(() => {
@@ -618,10 +630,43 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                               color: '#1E293B',
                             }}
                           >
-                            {isCorrect ? '作答正確！' : `正解為 (${q.correctAnswer})。`}
-                            <span style={{ color: '#64748B', marginLeft: '6px' }}>
-                              出處：{q.sourceDoc}{q.pageRef ? ` 第 ${q.pageRef} 頁` : ''}
-                            </span>
+                            <div>
+                              {isCorrect ? '作答正確！' : `正解為 (${q.correctAnswer})。`}
+                              <span style={{ color: '#64748B', marginLeft: '6px' }}>
+                                出處：{q.sourceDoc}{q.pageRef ? ` 第 ${q.pageRef} 頁` : ''}
+                              </span>
+                            </div>
+                            {q.track === '173003' && (
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                style={{ marginTop: '8px' }}
+                                onClick={() =>
+                                  setExpandedDeepQuestionId(expandedDeepQuestionId === q.id ? null : q.id)
+                                }
+                              >
+                                {expandedDeepQuestionId === q.id ? '收合深度解析與 AI 追問' : '查看 6 面向深度解析與 AI 錯題追問'}
+                              </button>
+                            )}
+                            {expandedDeepQuestionId === q.id && deepExpById.get(q.id) && (
+                              <DeepExplanationAiPanel
+                                questionId={q.id}
+                                selectedAnswer={chosen}
+                                correctAnswer={q.correctAnswer}
+                                localExplanation={deepExpById.get(q.id)}
+                                isAuthenticated={isAuthenticated}
+                                onRequireLogin={() => openAuth('login')}
+                                onJumpToQuestion={(targetId) => {
+                                  setSearchQuery('');
+                                  setSectionFilter('ALL');
+                                  const idxInAll = filteredQuestions.findIndex((fq) => fq.id === targetId);
+                                  if (idxInAll !== -1) {
+                                    setPageIdx(Math.floor(idxInAll / PAGE_SIZE) + 1);
+                                  }
+                                  setExpandedDeepQuestionId(targetId);
+                                }}
+                              />
+                            )}
                           </div>
                         )}
 

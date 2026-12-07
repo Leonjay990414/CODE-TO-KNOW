@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { adminService } from './admin.service.js';
 import { adminGovernanceService } from './admin-governance.service.js';
 import { teacherService } from '../teachers/teacher.service.js';
+import { questionExplanationService } from '../questions/explanation.service.js';
 
 function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
   if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1) {
@@ -543,6 +544,51 @@ export class AdminController {
         req
       );
       return res.status(200).json({ success: true, data: { setting } });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listQuestionExplanations(req: Request, res: Response, next: NextFunction) {
+    try {
+      const q = req.query as unknown as {
+        status: 'ALL' | 'VERIFIED' | 'NEEDS_REVIEW' | 'DRAFT';
+        section: 'ALL' | '01' | '02' | '03' | '04';
+        search?: string;
+        page: number;
+        limit: number;
+      };
+      const data = await questionExplanationService.listAdminExplanations(q);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateQuestionExplanation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await questionExplanationService.updateAdminExplanation(
+        req.user!.id,
+        req.params.questionKey,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async regenerateQuestionExplanationDraft(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await questionExplanationService.regenerateAdminDraft(
+        req.user!.id,
+        req.params.questionKey,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data });
     } catch (error) {
       return next(error);
     }

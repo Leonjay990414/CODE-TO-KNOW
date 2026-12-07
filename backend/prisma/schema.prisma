@@ -70,6 +70,8 @@ model User {
   resourceAnnotations           UserResourceAnnotation[]
   practicalChecklists           UserPracticalChecklist[]
   managedResources              AdminManagedResource[]
+  verifiedQuestionExplanations  QuestionExplanationRecord[]   @relation("ExplanationVerifier")
+  updatedQuestionExplanations   QuestionExplanationRecord[]   @relation("ExplanationEditor")
 
   @@index([email])
   @@index([status])
@@ -1199,5 +1201,38 @@ model AdminManagedResource {
 
   @@index([domain, isActive])
   @@index([taskNumber])
+}
+
+// ==========================================
+// 10. 學科題庫深度教學解析與管理員審核版本控管 (QuestionExplanationRecord)
+// ==========================================
+
+model QuestionExplanationRecord {
+  id                       String    @id @default(uuid())
+  questionKey              String    @unique // e.g. "q17300-01-001"
+  officialNumber           Int?
+  officialSection          String?
+  conceptTag               String
+  examPoint                String    @db.Text
+  correctAnalysis          String    @db.Text
+  distractorAnalysisJson   Json      @default("[]")
+  practicalApplication     String    @db.Text
+  memoryTip                String    @db.Text
+  relatedConceptsJson      Json      @default("[]")
+  status                   String    @default("VERIFIED") // VERIFIED | NEEDS_REVIEW | DRAFT
+  reviewReason             String?   @db.Text
+  source                   String    @default("CURATED_KNOWLEDGE_BASE") // CURATED_KNOWLEDGE_BASE | ADMIN_EDITED | AI_DRAFT
+  version                  Int       @default(1)
+  verifiedById             String?
+  verifiedAt               DateTime?
+  updatedById              String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  verifiedBy User? @relation("ExplanationVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  updatedBy  User? @relation("ExplanationEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([officialSection, status])
+  @@index([status, updatedAt])
 }
 

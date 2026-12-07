@@ -5,8 +5,36 @@
  */
 
 import officialBankJson from './officialTheoryQuestionBank.json';
+import officialExplanationsJson from './officialTheoryExplanations.json';
 import commonBankJson from './commonTheoryQuestionBank.json';
 import { SAMPLE_THEORY_QUESTIONS, TheoryQuestion, QuestionOption } from './theoryQuestionsData';
+
+export interface DistractorAnalysisEntry {
+  key: 'A' | 'B' | 'C' | 'D';
+  text: string;
+  concept: string;
+  reason: string;
+  confusionNote: string;
+  whenApplicable: string;
+}
+
+export interface QuestionDeepExplanation {
+  questionId: string;
+  officialNumber: number;
+  officialSection: '01' | '02' | '03' | '04';
+  officialPage: number;
+  conceptTag: string;
+  examPoint: string;
+  correctAnalysis: string;
+  distractorAnalysis: DistractorAnalysisEntry[];
+  practicalApplication: string;
+  memoryTip: string;
+  relatedConcepts: string[];
+  status: 'VERIFIED' | 'NEEDS_REVIEW' | 'DRAFT';
+  reviewReason?: string | null;
+  source: string;
+  version: string | number;
+}
 
 export interface TheoryQuestionModel {
   id: string;
@@ -19,6 +47,7 @@ export interface TheoryQuestionModel {
   options: QuestionOption[];
   correctAnswer: 'A' | 'B' | 'C' | 'D';
   explanation: string;
+  deepExplanation?: QuestionDeepExplanation;
   officialPage: number;
   sourceDoc?: string;
   hasImageOptions?: boolean;
@@ -36,14 +65,28 @@ export interface TheoryQuestionModel {
   };
 }
 
-// 建立 5 題核心題的快速索引（以官方題號和章節匹配）
+// 建立 5 題核心題與 605 題深度教學解析之快速索引
 const sampleMap = new Map<number, TheoryQuestion>();
 SAMPLE_THEORY_QUESTIONS.forEach((q) => {
   sampleMap.set(q.officialNumber, q);
 });
 
+const deepExplanationMap = new Map<string, QuestionDeepExplanation>();
+(officialExplanationsJson.items as QuestionDeepExplanation[]).forEach((exp) => {
+  deepExplanationMap.set(exp.questionId, exp);
+});
+
+export function getDeepExplanationByQuestion(
+  officialSection?: string,
+  officialNumber?: number
+): QuestionDeepExplanation | undefined {
+  if (!officialSection || !officialNumber) return undefined;
+  const key = `q17300-${officialSection.padStart(2, '0')}-${String(officialNumber).padStart(3, '0')}`;
+  return deepExplanationMap.get(key);
+}
+
 /**
- * 完整轉換後的 605 題官方學科試題集
+ * 完整轉換後的 605 題官方學科試題集（全面搭載非模板深度解析與干擾項分析）
  */
 export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
   officialBankJson.questions as Array<{
@@ -60,6 +103,7 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
   }>
 ).map((raw) => {
   const sample = sampleMap.get(raw.questionNumber);
+  const deep = deepExplanationMap.get(raw.id);
 
   const opts: QuestionOption[] = [
     { key: 'A', text: raw.options.A },
@@ -70,7 +114,22 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
 
   const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as 'A' | 'B' | 'C' | 'D';
 
-  const defaultExplanation = `依據勞動部技能檢定 173003A17 官方規範，本題正確解答為 (${ans}) ${raw.options[ans]}（對應官方試題本第 ${raw.officialPage} 頁）。`;
+  const assembledExplanation = deep
+    ? `【本題考點】${deep.examPoint}\n【正解原理】${deep.correctAnalysis}\n【記憶重點】${deep.memoryTip}`
+    : sample
+      ? sample.explanation
+      : `考查「${raw.sectionName}」核心觀念：請核對正解 (${ans})「${raw.options[ans]}」之技術定位與應用條件。`;
+
+  const derivedAiHints = deep
+    ? {
+        level1Focus: deep.examPoint,
+        level2Strategy: deep.memoryTip,
+        level3Boundary:
+          deep.distractorAnalysis[0]?.confusionNote ||
+          `注意區分題幹指定條件與 (${ans}) 之適用邊界。`,
+        level4Breakdown: `${deep.correctAnalysis}｜實際應用：${deep.practicalApplication}`,
+      }
+    : sample?.aiHints;
 
   return {
     id: raw.id,
@@ -78,19 +137,20 @@ export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
     officialSection: raw.officialSection as '01' | '02' | '03' | '04',
     subjectCode: '17300',
     sectionName: raw.sectionName,
-    category: raw.category,
+    category: deep?.conceptTag || raw.category,
     question: raw.question,
     options: opts,
     correctAnswer: ans,
-    explanation: sample ? sample.explanation : defaultExplanation,
+    explanation: assembledExplanation,
+    deepExplanation: deep,
     officialPage: raw.officialPage,
     sourceDoc: '173003A17.pdf',
     isVerified: raw.isVerified,
-    hasDetailedExplanation: !!sample,
+    hasDetailedExplanation: Boolean(deep || sample),
     codeSnippet: sample?.codeSnippet,
-    keyRule: sample?.keyRule,
+    keyRule: deep?.memoryTip || sample?.keyRule,
     difficulty: sample?.difficulty || 'medium',
-    aiHints: sample?.aiHints,
+    aiHints: derivedAiHints,
   };
 });
 

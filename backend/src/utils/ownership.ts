@@ -118,6 +118,9 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'UserResourceAnnotation', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'PDF canvas strokes, highlighters, text notes, reading page & resource bookmarks synced via /api/resources/annotations & /api/resources/merge-guest' },
   { model: 'UserPracticalChecklist', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN / teacher support read', apiStatus: 'IMPLEMENTED', notes: 'Independent per-group (1..5) practical checklist state & personal notes synced via /api/resources/checklists' },
   { model: 'AdminManagedResource', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById', adminOverride: 'ADMIN / PLATFORM_ADMIN manage via /api/resources/admin-items', apiStatus: 'IMPLEMENTED', notes: 'Stores admin-managed PDF/audio/ZIP resource metadata, version tags & active status with AuditLog' },
+
+  // 14. Question Deep Pedagogical Explanation Governance (1 Model)
+  { model: 'QuestionExplanationRecord', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById / verifiedById', adminOverride: 'ADMIN manage/verify via /api/admin/question-explanations; public/auth read published teaching explanations', apiStatus: 'IMPLEMENTED', notes: 'Stores curated & admin-verified 6-part deep explanations, NEEDS_REVIEW audit state, version & AuditLog' },
 ] as const;
 
 /**

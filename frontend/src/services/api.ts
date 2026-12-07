@@ -1387,6 +1387,57 @@ export const adminApi = {
       body: JSON.stringify({ valueJson, ...(description !== undefined ? { description } : {}) }),
     });
   },
+
+  listQuestionExplanations: async (params?: {
+    status?: 'ALL' | 'VERIFIED' | 'NEEDS_REVIEW' | 'DRAFT';
+    section?: 'ALL' | '01' | '02' | '03' | '04';
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const qp = new URLSearchParams();
+    if (params?.status) qp.set('status', params.status);
+    if (params?.section) qp.set('section', params.section);
+    if (params?.search) qp.set('search', params.search);
+    if (params?.page) qp.set('page', String(params.page));
+    if (params?.limit) qp.set('limit', String(params.limit));
+    const qs = qp.toString();
+    return request<{
+      summary: { total: number; verifiedCount: number; needsReviewCount: number; draftCount: number };
+      pagination: PaginationMeta;
+      items: AdminQuestionExplanationListItem[];
+    }>(`/admin/question-explanations${qs ? `?${qs}` : ''}`, { method: 'GET' });
+  },
+
+  updateQuestionExplanation: async (
+    questionKey: string,
+    payload: {
+      conceptTag?: string;
+      examPoint?: string;
+      correctAnalysis?: string;
+      distractorAnalysis?: DistractorAnalysisItem[];
+      practicalApplication?: string;
+      memoryTip?: string;
+      relatedConcepts?: string[];
+      status?: 'VERIFIED' | 'NEEDS_REVIEW' | 'DRAFT';
+      reviewReason?: string | null;
+    }
+  ) => {
+    return request<QuestionDeepExplanationDto>(
+      `/admin/question-explanations/${encodeURIComponent(questionKey)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  regenerateExplanationDraft: async (questionKey: string) => {
+    return request<QuestionDeepExplanationDto>(
+      `/admin/question-explanations/${encodeURIComponent(questionKey)}/regenerate-draft`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+  },
 };
 
 export interface AdminDashboardMetricsResponse {
@@ -2234,7 +2285,120 @@ export const questionApi = {
   getQuestionById: async (id: string) => {
     return request<ApiQuestionItem>(`/questions/${id}`, { method: 'GET' });
   },
+
+  getDeepExplanation: async (questionKey: string) => {
+    return request<PersonalizedQuestionAnalysisResponse>(
+      `/questions/deep-explanation/${encodeURIComponent(questionKey)}`,
+      { method: 'GET' }
+    );
+  },
+
+  analyzeExplanation: async (
+    questionKey: string,
+    payload: { selectedAnswer?: 'A' | 'B' | 'C' | 'D'; timeSpentSeconds?: number }
+  ) => {
+    return request<PersonalizedQuestionAnalysisResponse>(
+      `/questions/deep-explanation/${encodeURIComponent(questionKey)}/analyze`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
+
+  askExplanationFollowup: async (
+    questionKey: string,
+    payload: { prompt: string; selectedAnswer?: 'A' | 'B' | 'C' | 'D' }
+  ) => {
+    return request<ExplanationFollowupResponse>(
+      `/questions/deep-explanation/${encodeURIComponent(questionKey)}/followup`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
 };
+
+export interface DistractorAnalysisItem {
+  key: 'A' | 'B' | 'C' | 'D';
+  text: string;
+  concept: string;
+  reason: string;
+  confusionNote: string;
+  whenApplicable: string;
+}
+
+export interface QuestionDeepExplanationDto {
+  questionId: string;
+  officialNumber: number;
+  officialSection: '01' | '02' | '03' | '04';
+  officialPage: number;
+  conceptTag: string;
+  examPoint: string;
+  correctAnalysis: string;
+  distractorAnalysis: DistractorAnalysisItem[];
+  practicalApplication: string;
+  memoryTip: string;
+  relatedConcepts: string[];
+  status: 'VERIFIED' | 'NEEDS_REVIEW' | 'DRAFT';
+  reviewReason?: string | null;
+  source: string;
+  version: number;
+  updatedAt?: string;
+}
+
+export interface PersonalizedQuestionAnalysisResponse {
+  question: {
+    id: string;
+    officialNumber: number;
+    officialSection: '01' | '02' | '03' | '04';
+    sectionName: string;
+    question: string;
+    options: Record<'A' | 'B' | 'C' | 'D', string>;
+    correctAnswer: 'A' | 'B' | 'C' | 'D';
+    officialPage: number;
+  };
+  explanation: QuestionDeepExplanationDto;
+  recommendedQuestions: Array<{
+    questionId: string;
+    officialNumber: number;
+    officialSection: string;
+    conceptTag: string;
+    question: string;
+  }>;
+  personalization: {
+    mode: 'AUTHENTICATED_CLOUD';
+    selectedAnswer: 'A' | 'B' | 'C' | 'D' | null;
+    isWrong: boolean;
+    selectedDistractor: DistractorAnalysisItem | null;
+    history: {
+      previousWrongCount: number;
+      consecutiveCorrectCount: number;
+      masteryStatus: string | null;
+      lastUserAnswer: string | null;
+      lastAttemptAt: string | null;
+      sameWorkItemAccuracyPct: number | null;
+      sameWorkItemCompleted: number;
+      sameConceptWrongCount: number;
+      personalNote: string | null;
+    };
+    personalizedNarrative: string;
+    actionSuggestion: string;
+  } | null;
+}
+
+export interface ExplanationFollowupResponse {
+  questionKey: string;
+  prompt: string;
+  reply: string;
+  groundedInRealHistory: boolean;
+}
+
+export interface AdminQuestionExplanationListItem {
+  questionId: string;
+  officialNumber: number;
+  officialSection: '01' | '02' | '03' | '04';
+  sectionName: string;
+  question: string;
+  options: Record<'A' | 'B' | 'C' | 'D', string>;
+  correctAnswer: 'A' | 'B' | 'C' | 'D';
+  explanation: QuestionDeepExplanationDto;
+}
 
 export interface ApiExamQuestionItem {
   order: number;

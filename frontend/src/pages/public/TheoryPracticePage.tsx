@@ -29,6 +29,7 @@ import {
   COMMON_THEORY_QUESTIONS,
   COMMON_SUBJECTS_LIST,
   OFFICIAL_SECTIONS_LIST,
+  getDeepExplanationByQuestion,
   TheoryQuestionModel,
 } from '../../data/questionBankAdapter';
 import {
@@ -36,6 +37,7 @@ import {
   THEORY_QUESTIONS_NOTE,
 } from '../../data/theoryQuestionsData';
 import { SourceBadge } from '../../components/SourceBadge';
+import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
 import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
@@ -176,22 +178,42 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       try {
         const res = await questionApi.getQuestions({ limit: 700 });
         if (isMounted && res.success && res.data?.questions && res.data.questions.length > 0) {
-          const mapped: TheoryQuestionModel[] = res.data.questions.map((q) => ({
-            id: q.id,
-            officialNumber: q.officialNumber,
-            officialSection: q.officialSection,
-            sectionName: q.sectionName,
-            category: q.sectionName,
-            question: q.question,
-            options: q.options.map((opt) => ({ key: opt.key as 'A' | 'B' | 'C' | 'D', text: opt.text })),
-            correctAnswer: q.correctAnswer as 'A' | 'B' | 'C' | 'D',
-            explanation: q.explanation,
-            officialPage: 1,
-            isVerified: true,
-            hasDetailedExplanation: Boolean(q.explanation),
-            codeSnippet: q.codeSnippet || undefined,
-            difficulty: (q.difficulty as 'easy' | 'medium' | 'hard') || 'medium',
-          }));
+          const mapped: TheoryQuestionModel[] = res.data.questions.map((q) => {
+            const deep = getDeepExplanationByQuestion(q.officialSection, q.officialNumber);
+            const ans = (['A', 'B', 'C', 'D'].includes(q.correctAnswer) ? q.correctAnswer : 'A') as 'A' | 'B' | 'C' | 'D';
+            const mergedExplanation = deep
+              ? `【本題考點】${deep.examPoint}\n【正解原理】${deep.correctAnalysis}\n【記憶重點】${deep.memoryTip}`
+              : q.explanation;
+            return {
+              id: q.id,
+              officialNumber: q.officialNumber,
+              officialSection: q.officialSection,
+              sectionName: q.sectionName,
+              category: deep?.conceptTag || q.sectionName,
+              question: q.question,
+              options: q.options.map((opt) => ({ key: opt.key as 'A' | 'B' | 'C' | 'D', text: opt.text })),
+              correctAnswer: ans,
+              explanation: mergedExplanation,
+              deepExplanation: deep,
+              officialPage: deep?.officialPage || 1,
+              sourceDoc: '173003A17.pdf',
+              isVerified: true,
+              hasDetailedExplanation: Boolean(deep || q.explanation),
+              codeSnippet: q.codeSnippet || undefined,
+              keyRule: deep?.memoryTip,
+              difficulty: (q.difficulty as 'easy' | 'medium' | 'hard') || 'medium',
+              aiHints: deep
+                ? {
+                    level1Focus: deep.examPoint,
+                    level2Strategy: deep.memoryTip,
+                    level3Boundary:
+                      deep.distractorAnalysis[0]?.confusionNote ||
+                      '注意區分題幹條件與各干擾項差異。',
+                    level4Breakdown: `${deep.correctAnalysis}｜實際應用：${deep.practicalApplication}`,
+                  }
+                : undefined,
+            };
+          });
           setBankQuestions(mapped);
           setIsBackendConnected(true);
         }
@@ -1556,23 +1578,50 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         )}
                       </div>
 
-                      {/* Official Explanation */}
-                      <div
-                        style={{
-                          backgroundColor: 'var(--surface-sunken)',
-                          padding: '16px 20px',
-                          borderRadius: 'var(--radius-sm)',
-                          fontSize: '13px',
-                          lineHeight: 1.8,
-                          color: 'var(--text-secondary)',
-                          marginBottom: '20px',
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
-                          官方試題解析說明：
+                      {/* Structured 6-Part Deep Explanation + Personalized Wrong Diagnosis + AI Follow-Up */}
+                      {currentQ.deepExplanation ? (
+                        <DeepExplanationAiPanel
+                          questionId={currentQ.deepExplanation.questionId}
+                          selectedAnswer={selectedAnswers[currentQ.id]}
+                          correctAnswer={currentQ.correctAnswer}
+                          localExplanation={currentQ.deepExplanation}
+                          isAuthenticated={isAuthenticatedUser}
+                          onRequireLogin={() => openAuth('login')}
+                          onJumpToQuestion={(targetId) => {
+                            const foundIdx = filteredQuestions.findIndex(
+                              (fq) => fq.id === targetId || fq.deepExplanation?.questionId === targetId
+                            );
+                            if (foundIdx !== -1) {
+                              setCurrentIdx(foundIdx);
+                            } else {
+                              const allIdx = bankQuestions.findIndex(
+                                (bq) => bq.id === targetId || bq.deepExplanation?.questionId === targetId
+                              );
+                              if (allIdx !== -1) {
+                                setSelectedSection('all');
+                                setCurrentIdx(allIdx);
+                              }
+                            }
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            backgroundColor: 'var(--surface-sunken)',
+                            padding: '16px 20px',
+                            borderRadius: 'var(--radius-sm)',
+                            fontSize: '13px',
+                            lineHeight: 1.8,
+                            color: 'var(--text-secondary)',
+                            marginBottom: '20px',
+                          }}
+                        >
+                          <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
+                            官方試題解析說明：
+                          </div>
+                          {currentQ.explanation}
                         </div>
-                        {currentQ.explanation}
-                      </div>
+                      )}
 
                       {/* 4-Step Socratic AI Guidance Accordion (Only for questions with detailed pedagogical hints) */}
                       {currentQ.aiHints && (

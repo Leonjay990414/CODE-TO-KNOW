@@ -34,6 +34,11 @@ import {
   settingKeyParamSchema,
   updateSystemSettingSchema,
 } from './admin.schema.js';
+import {
+  ListAdminExplanationsQuerySchema,
+  QuestionKeyParamSchema,
+  UpdateAdminExplanationBodySchema,
+} from '../questions/question.schema.js';
 
 const router = Router();
 
@@ -256,6 +261,29 @@ router.delete(
   requireRoles(['ADMIN']),
   validateParams(questionIdParamSchema),
   (req, res, next) => adminController.archiveQuestion(req, res, next)
+);
+
+// Deep pedagogical explanations governance (605 official questions, ADMIN only)
+router.get(
+  '/question-explanations',
+  requireRoles(['ADMIN']),
+  validateQuery(ListAdminExplanationsQuerySchema),
+  (req, res, next) => adminController.listQuestionExplanations(req, res, next)
+);
+
+router.patch(
+  '/question-explanations/:questionKey',
+  requireRoles(['ADMIN']),
+  validateParams(QuestionKeyParamSchema),
+  validateBody(UpdateAdminExplanationBodySchema),
+  (req, res, next) => adminController.updateQuestionExplanation(req, res, next)
+);
+
+router.post(
+  '/question-explanations/:questionKey/regenerate-draft',
+  requireRoles(['ADMIN']),
+  validateParams(QuestionKeyParamSchema),
+  (req, res, next) => adminController.regenerateQuestionExplanationDraft(req, res, next)
 );
 
 // Practical tasks & steps management (Real PostgreSQL API, ADMIN only)

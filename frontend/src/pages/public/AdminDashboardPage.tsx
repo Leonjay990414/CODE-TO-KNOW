@@ -26,6 +26,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AdminEmailManagementPanel } from '../../components/admin/AdminEmailManagementPanel';
+import { AdminExplanationGovernanceCard } from '../../components/admin/AdminExplanationGovernanceCard';
 import { AdminLayout, ADMIN_NAV_ITEMS } from '../../components/admin/AdminLayout';
 import { AdminOverviewPanel } from '../../components/admin/AdminOverviewPanel';
 import { AdminUsersAndStudentsPanel } from '../../components/admin/AdminUsersAndStudentsPanel';
@@ -2138,6 +2139,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 </div>
               )}
             </div>
+
+            {/* 605-Question Deep Explanation Governance & AI Quality Audit */}
+            <AdminExplanationGovernanceCard />
 
             {/* Real PostgreSQL Practical Tasks Management Panel */}
             <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
