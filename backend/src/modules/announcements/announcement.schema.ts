@@ -20,7 +20,9 @@ export const createAnnouncementSchema = z.object({
   targetRole: z.enum(['ALL', 'STUDENT', 'TEACHER']).default('ALL'),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
   isPinned: z.boolean().default(false),
+  scheduledAt: z.string().datetime().nullable().optional(),
   expiresAt: z.string().datetime().nullable().optional(),
+  classId: z.string().uuid().nullable().optional(),
 });
 
 export const updateAnnouncementSchema = z.object({
@@ -30,6 +32,7 @@ export const updateAnnouncementSchema = z.object({
   targetRole: z.enum(['ALL', 'STUDENT', 'TEACHER']).optional(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
   isPinned: z.boolean().optional(),
+  scheduledAt: z.string().datetime().nullable().optional(),
   expiresAt: z.string().datetime().nullable().optional(),
 });
 

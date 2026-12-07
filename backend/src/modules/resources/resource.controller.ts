@@ -8,6 +8,7 @@ import {
   UpsertAnnotationInput,
   UpsertChecklistInput,
 } from './resource-sync.service.js';
+import { adminExtendedService } from '../admin/admin-extended.service.js';
 
 export class ResourceController {
   async getCatalog(req: Request, res: Response, next: NextFunction) {
@@ -269,6 +270,58 @@ export class ResourceController {
         req.get('user-agent')
       );
       return res.status(200).json({ success: true, data: updated });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async getPublicHtmlMaterialMeta(req: Request, res: Response, next: NextFunction) {
+    try {
+      const slug = req.params.slug;
+      const previewMode = req.query.preview === '1' || req.query.preview === 'true';
+      const data = await adminExtendedService.getPublicHtmlMaterialMeta(
+        slug,
+        req.user ? { id: req.user.id, roles: req.user.roles } : null,
+        previewMode
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async streamPublicHtmlFile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const slug = req.params.slug;
+      const previewMode = req.query.preview === '1' || req.query.preview === 'true';
+      const rawWild = (req.params as Record<string, string | undefined>)[0];
+      const prefixPattern = /^\/html\/[^/]+(?:\/(.*))?$/;
+      const pathMatch = prefixPattern.exec(req.path);
+      const subPath =
+        rawWild || (pathMatch && pathMatch[1] ? decodeURIComponent(pathMatch[1]) : '') || 'index.html';
+
+      const resolved = await adminExtendedService.resolvePublicHtmlFile(
+        slug,
+        subPath,
+        req.user ? { id: req.user.id, roles: req.user.roles } : null,
+        previewMode
+      );
+
+      // Strict sandbox isolation: runs in opaque `null` origin (NO allow-same-origin),
+      // so arbitrary uploaded HTML/JS cannot access admin/student cookies, localStorage, or APIs.
+      res.setHeader(
+        'Content-Security-Policy',
+        'sandbox allow-scripts allow-forms allow-modals allow-popups'
+      );
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', resolved.mimeType);
+      res.setHeader('Content-Length', String(resolved.sizeBytes));
+      return res.status(200).send(resolved.buffer);
     } catch (err) {
       return next(err);
     }

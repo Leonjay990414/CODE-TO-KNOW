@@ -121,6 +121,16 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
 
   // 14. Question Deep Pedagogical Explanation Governance (1 Model)
   { model: 'QuestionExplanationRecord', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById / verifiedById', adminOverride: 'ADMIN manage/verify via /api/admin/question-explanations; public/auth read published teaching explanations', apiStatus: 'IMPLEMENTED', notes: 'Stores curated & admin-verified 6-part deep explanations, NEEDS_REVIEW audit state, version & AuditLog' },
+
+  // 15. CTK-ADMIN-CORE-01 Full Admin Console & Database Governance (8 Models)
+  { model: 'QuestionRevision', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'editedById (append-only question version log)', adminOverride: 'ADMIN read/write question revisions via /api/admin/questions/:id/revisions', apiStatus: 'IMPLEMENTED', notes: 'Captures immutable question content/answer snapshots on every admin edit' },
+  { model: 'HtmlMaterial', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'createdById / updatedById', adminOverride: 'ADMIN manage via /api/admin/html-materials; public/auth isolated read via /api/resources/html/:slug', apiStatus: 'IMPLEMENTED', notes: 'Multi-file HTML learning bundles served in null-origin CSP sandbox without allow-same-origin' },
+  { model: 'HtmlMaterialFile', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'materialId -> HtmlMaterial', adminOverride: 'ADMIN upload/replace; served under CSP sandbox with path-traversal protection', apiStatus: 'IMPLEMENTED', notes: 'Individual file payloads inside an HtmlMaterial package' },
+  { model: 'HtmlMaterialRevision', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'materialId -> HtmlMaterial', adminOverride: 'ADMIN read revision snapshots', apiStatus: 'IMPLEMENTED', notes: 'Version history snapshots on every HtmlMaterial creation or edit' },
+  { model: 'GameConfigSetting', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'updatedById', adminOverride: 'ADMIN manage via /api/admin/game-configs; public read via /api/announcements/game-configs', apiStatus: 'IMPLEMENTED', notes: 'Replaces frontend localStorage game prototype with real PostgreSQL persistence' },
+  { model: 'GamePlaySession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId (optional)', adminOverride: 'ADMIN read aggregated play stats via /api/admin/game-configs', apiStatus: 'IMPLEMENTED', notes: 'Educational game session logs & participation telemetry' },
+  { model: 'BackupRecord', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'createdById', adminOverride: 'PLATFORM_ADMIN / SYSTEM_OPERATOR trigger metadata snapshots; ADMIN / SYSTEM_OPERATOR read via /api/admin/system/backups', apiStatus: 'IMPLEMENTED', notes: 'Metadata & SHA-256 snapshot verification records (zero raw secrets or bulk PII download)' },
+  { model: 'DeploymentLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'recordedById', adminOverride: 'PLATFORM_ADMIN / SYSTEM_OPERATOR record deployments; ADMIN / SYSTEM_OPERATOR read via /api/admin/system/deployments', apiStatus: 'IMPLEMENTED', notes: 'Tracks local/staging/production deployment metadata safely' },
 ] as const;
 
 /**

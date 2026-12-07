@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { adminService } from './admin.service.js';
 import { adminGovernanceService } from './admin-governance.service.js';
+import { adminExtendedService } from './admin-extended.service.js';
 import { teacherService } from '../teachers/teacher.service.js';
 import { questionExplanationService } from '../questions/explanation.service.js';
 
@@ -230,7 +231,8 @@ export class AdminController {
         targetUserId,
         req.body,
         req.ip,
-        req.headers['user-agent'] as string | undefined
+        req.headers['user-agent'] as string | undefined,
+        resolveAdminActorRole(req.user?.roles)
       );
 
       return res.status(200).json({
@@ -302,7 +304,8 @@ export class AdminController {
         req.params.id as string,
         req.body,
         req.ip,
-        req.headers['user-agent'] as string | undefined
+        req.headers['user-agent'] as string | undefined,
+        resolveAdminActorRole(req.user?.roles)
       );
       return res.status(200).json({
         success: true,
@@ -589,6 +592,354 @@ export class AdminController {
         req.get('user-agent')
       );
       return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // CTK-ADMIN-CORE-01 Extended Endpoints
+  // ---------------------------------------------------------------------------
+  async getStudentLearningDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.getStudentLearningDetail(
+        req.params.id,
+        req.user!.id,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listTeachers(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listTeachers(
+        typeof req.query.search === 'string' ? req.query.search : undefined
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateTeacherProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.updateTeacherProfile(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data, message: '教師檔案資料已更新' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createAdminClassroom(req: Request, res: Response, next: NextFunction) {
+    try {
+      const classroom = await adminExtendedService.createAdminClassroom(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { classroom }, message: '班級已建立' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateAdminClassroom(req: Request, res: Response, next: NextFunction) {
+    try {
+      const classroom = await adminExtendedService.updateAdminClassroom(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data: { classroom }, message: '班級資料已更新' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async addClassroomMember(req: Request, res: Response, next: NextFunction) {
+    try {
+      const member = await adminExtendedService.addClassroomMember(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { member }, message: '學生已加入班級' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async removeClassroomMember(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.removeClassroomMember(
+        req.params.id,
+        req.params.studentId,
+        req.user!.id,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data, message: '已將學生移出班級' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listClassroomAnnouncements(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listClassroomAnnouncements(req.params.id);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createClassroomAnnouncement(req: Request, res: Response, next: NextFunction) {
+    try {
+      const announcement = await adminExtendedService.createClassroomAnnouncement(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { announcement }, message: '班級公告已發布' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createClassroomAssignment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const assignment = await adminExtendedService.createClassroomAssignment(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { assignment }, message: '班級作業已建立' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async deleteClassroomAssignment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.deleteClassroomAssignment(
+        req.params.id,
+        req.params.assignmentId,
+        req.user!.id,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data, message: '班級作業已移除' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getQuestionRevisions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.getQuestionRevisions(req.params.id);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async importQuestionsBatch(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.importQuestionsBatch(
+        req.user!.id,
+        req.body.questions,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({
+        success: true,
+        data,
+        message: `已成功匯入 ${data.importedCount} 道題目至題庫`,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async exportQuestions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.exportQuestions(
+        req.user!.id,
+        {
+          subjectCode: typeof req.query.subjectCode === 'string' ? req.query.subjectCode : undefined,
+          status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        },
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listHtmlMaterials(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listHtmlMaterials({
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        category: typeof req.query.category === 'string' ? req.query.category : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getHtmlMaterialDetail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.getHtmlMaterialDetail(req.params.id);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createHtmlMaterial(req: Request, res: Response, next: NextFunction) {
+    try {
+      const material = await adminExtendedService.createHtmlMaterial(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { material }, message: 'HTML 教材專案已建立' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateHtmlMaterial(req: Request, res: Response, next: NextFunction) {
+    try {
+      const material = await adminExtendedService.updateHtmlMaterial(
+        req.params.id,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data: { material }, message: 'HTML 教材專案已更新' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async deleteHtmlMaterial(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.deleteHtmlMaterial(
+        req.params.id,
+        req.user!.id,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data, message: 'HTML 教材專案已刪除' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listGameConfigs(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listGameConfigsWithStats();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateGameConfig(req: Request, res: Response, next: NextFunction) {
+    try {
+      const config = await adminExtendedService.updateGameConfig(
+        req.params.gameType,
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data: { config }, message: '遊戲參數已儲存至資料庫' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async resetAllGameConfigs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.resetAllGameConfigs(
+        req.user!.id,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(200).json({ success: true, data, message: '全部遊戲參數已重設為官方預設值' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listBackupRecords(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listBackupRecords();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createBackupRecord(req: Request, res: Response, next: NextFunction) {
+    try {
+      const record = await adminExtendedService.createBackupRecord(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { record }, message: '資料庫快照校驗紀錄已建立' });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listDeploymentLogs(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminExtendedService.listDeploymentLogs();
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createDeploymentLog(req: Request, res: Response, next: NextFunction) {
+    try {
+      const log = await adminExtendedService.createDeploymentLog(
+        req.user!.id,
+        req.body,
+        req.ip,
+        req.get('user-agent')
+      );
+      return res.status(201).json({ success: true, data: { log }, message: '部署紀錄已登記' });
     } catch (error) {
       return next(error);
     }

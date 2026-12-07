@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { School, Eye, X, Flame, Award, Code2, BookOpen } from 'lucide-react';
+import { School, Eye, X, Flame, Award, Code2, BookOpen, Plus, Trash2, UserPlus, Megaphone } from 'lucide-react';
 import { AdminDigitalResourcesGovernanceCard } from './AdminDigitalResourcesGovernanceCard';
 import {
   adminApi,
   AdminClassroomItem,
   AdminClassroomDetailResponse,
   AdminLearningAnalyticsResponse,
+  AdminTeacherItem,
+  AnnouncementItem,
   PaginationMeta,
 } from '../../services/api';
 
@@ -15,29 +17,53 @@ interface AdminClassesAndLearningPanelProps {
 
 export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanelProps> = ({ mode }) => {
   const [classes, setClasses] = useState<AdminClassroomItem[]>([]);
+  const [teachers, setTeachers] = useState<AdminTeacherItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [classDetail, setClassDetail] = useState<AdminClassroomDetailResponse | null>(null);
+  const [classAnnouncements, setClassAnnouncements] = useState<AnnouncementItem[]>([]);
   const [analytics, setAnalytics] = useState<AdminLearningAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  // Create Classroom Form State
+  const [showCreateClass, setShowCreateClass] = useState(false);
+  const [newClassName, setNewClassName] = useState('');
+  const [newClassDesc, setNewClassDesc] = useState('');
+  const [newClassTeacherId, setNewClassTeacherId] = useState('');
+
+  // Detail Modal Mutations
+  const [memberEmailInput, setMemberEmailInput] = useState('');
+  const [classAnnTitle, setClassAnnTitle] = useState('');
+  const [classAnnContent, setClassAnnContent] = useState('');
+  const [assignTitle, setAssignTitle] = useState('');
+  const [assignType, setAssignType] = useState<'MOCK_EXAM' | 'PRACTICAL_TASK'>('PRACTICAL_TASK');
+
+  const reloadClasses = async () => {
+    const [cRes, tRes] = await Promise.all([
+      adminApi.listClassrooms({ page: 1, limit: 20 }),
+      adminApi.listTeachers(),
+    ]);
+    if (cRes.success && cRes.data) {
+      setClasses(cRes.data.classrooms);
+      setPagination(cRes.data.pagination);
+    } else {
+      setErrorMsg(cRes.error?.message || '無法讀取班級清單');
+    }
+    if (tRes.success && tRes.data) {
+      setTeachers(tRes.data.teachers);
+      if (!newClassTeacherId && tRes.data.teachers[0]) {
+        setNewClassTeacherId(tRes.data.teachers[0].id);
+      }
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setErrorMsg(null);
     if (mode === 'classes') {
-      adminApi
-        .listClassrooms({ page: 1, limit: 20 })
-        .then((res) => {
-          if (!mounted) return;
-          if (res.success && res.data) {
-            setClasses(res.data.classrooms);
-            setPagination(res.data.pagination);
-          } else {
-            setErrorMsg(res.error?.message || '無法讀取班級清單');
-          }
-        })
-        .finally(() => mounted && setLoading(false));
+      reloadClasses().finally(() => mounted && setLoading(false));
     } else {
       adminApi
         .getLearningAnalytics()
@@ -57,8 +83,111 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
   }, [mode]);
 
   const openClassDetail = async (id: string) => {
-    const res = await adminApi.getClassroomDetail(id);
-    if (res.success && res.data) setClassDetail(res.data);
+    setErrorMsg(null);
+    const [detailRes, annRes] = await Promise.all([
+      adminApi.getClassroomDetail(id),
+      adminApi.listClassroomAnnouncements(id),
+    ]);
+    if (detailRes.success && detailRes.data) setClassDetail(detailRes.data);
+    if (annRes.success && annRes.data) setClassAnnouncements(annRes.data.announcements);
+  };
+
+  const handleCreateClassroom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClassName.trim() || !newClassTeacherId) return;
+    setErrorMsg(null);
+    const res = await adminApi.createClassroom({
+      name: newClassName.trim(),
+      description: newClassDesc.trim() || null,
+      teacherId: newClassTeacherId,
+    });
+    if (res.success) {
+      setActionMsg(`已建立班級「${newClassName}」`);
+      setNewClassName('');
+      setNewClassDesc('');
+      setShowCreateClass(false);
+      await reloadClasses();
+    } else {
+      setErrorMsg(res.error?.message || '建立班級失敗');
+    }
+  };
+
+  const handleToggleClassStatus = async (c: AdminClassroomItem) => {
+    const nextStatus = c.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE';
+    const res = await adminApi.updateClassroom(c.id, { status: nextStatus });
+    if (res.success) {
+      setActionMsg(`班級「${c.name}」狀態已更新為 ${nextStatus}`);
+      await reloadClasses();
+    }
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!classDetail || !memberEmailInput.trim()) return;
+    const res = await adminApi.addClassroomMember(classDetail.id, {
+      studentEmail: memberEmailInput.trim(),
+    });
+    if (res.success) {
+      setActionMsg(`已將學生 ${memberEmailInput.trim()} 加入班級`);
+      setMemberEmailInput('');
+      await openClassDetail(classDetail.id);
+      await reloadClasses();
+    } else {
+      setErrorMsg(res.error?.message || '加入學生失敗');
+    }
+  };
+
+  const handleRemoveMember = async (studentId: string) => {
+    if (!classDetail) return;
+    const res = await adminApi.removeClassroomMember(classDetail.id, studentId);
+    if (res.success) {
+      setActionMsg('已移除班級成員');
+      await openClassDetail(classDetail.id);
+      await reloadClasses();
+    }
+  };
+
+  const handleCreateClassAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!classDetail || !classAnnTitle.trim() || !classAnnContent.trim()) return;
+    const res = await adminApi.createClassroomAnnouncement(classDetail.id, {
+      title: classAnnTitle.trim(),
+      content: classAnnContent.trim(),
+    });
+    if (res.success) {
+      setClassAnnTitle('');
+      setClassAnnContent('');
+      setActionMsg('班級公告已發布');
+      await openClassDetail(classDetail.id);
+    }
+  };
+
+  const handleCreateAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!classDetail || !assignTitle.trim()) return;
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const res = await adminApi.createClassroomAssignment(classDetail.id, {
+      title: assignTitle.trim(),
+      type: assignType,
+      deadline,
+      passingScore: 60,
+    });
+    if (res.success) {
+      setAssignTitle('');
+      setActionMsg('已指派班級作業');
+      await openClassDetail(classDetail.id);
+      await reloadClasses();
+    }
+  };
+
+  const handleDeleteAssignment = async (assignmentId: string) => {
+    if (!classDetail) return;
+    const res = await adminApi.deleteClassroomAssignment(classDetail.id, assignmentId);
+    if (res.success) {
+      setActionMsg('已刪除班級作業');
+      await openClassDetail(classDetail.id);
+      await reloadClasses();
+    }
   };
 
   if (loading) {
@@ -71,6 +200,61 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
   if (mode === 'classes') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="card" style={{ padding: '16px 18px', backgroundColor: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>全平台班級與教學指派治理</h3>
+            <div style={{ fontSize: '12px', color: '#64748B' }}>支援管理員建立班級、指派授課教師、調整班級成員、發布班級公告與管理指派作業。</div>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreateClass((p) => !p)}>
+            <Plus size={14} /> {showCreateClass ? '收合表單' : '建立新班級'}
+          </button>
+        </div>
+
+        {actionMsg && (
+          <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#ECFDF5', border: '1px solid #6EE7B7', color: '#065F46', fontSize: '13px' }}>
+            {actionMsg}
+          </div>
+        )}
+
+        {showCreateClass && (
+          <form onSubmit={handleCreateClassroom} className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF', display: 'grid', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                placeholder="班級名稱（例：115 資訊二甲丙級實戰班）"
+                value={newClassName}
+                onChange={(e) => setNewClassName(e.target.value)}
+                required
+                style={{ flex: '1 1 220px', padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+              />
+              <select
+                value={newClassTeacherId}
+                onChange={(e) => setNewClassTeacherId(e.target.value)}
+                required
+                style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+              >
+                {teachers.length === 0 ? (
+                  <option value="">尚無已核准教師帳號</option>
+                ) : (
+                  teachers.map((t) => (
+                    <option key={t.id} value={t.id}>{t.displayName} ({t.email})</option>
+                  ))
+                )}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <input
+                type="text"
+                placeholder="班級描述 / 授課時段說明（選填）"
+                value={newClassDesc}
+                onChange={(e) => setNewClassDesc(e.target.value)}
+                style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+              />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={!newClassTeacherId}>確認建立班級</button>
+            </div>
+          </form>
+        )}
+
         <div className="card" style={{ padding: 0, overflowX: 'auto', backgroundColor: '#FFFFFF' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
@@ -105,9 +289,14 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
                     <td style={{ padding: '10px 14px' }}>{c.assignmentCount} 項</td>
                     <td style={{ padding: '10px 14px' }}>{c.status}</td>
                     <td style={{ padding: '10px 14px' }}>
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => openClassDetail(c.id)}>
-                        <Eye size={13} /> 檢視進度與卡點
-                      </button>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => openClassDetail(c.id)}>
+                          <Eye size={13} /> 管理成員與作業
+                        </button>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => handleToggleClassStatus(c)}>
+                          {c.status === 'ACTIVE' ? '封存' : '啟用'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -118,16 +307,32 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
 
         {classDetail && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 1100, backgroundColor: 'rgba(15,23,42,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-            <div className="card" style={{ maxWidth: '720px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '22px', backgroundColor: '#FFFFFF' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <h3 style={{ margin: 0 }}>{classDetail.name}（教師：{classDetail.teacher.displayName}）</h3>
+            <div className="card" style={{ maxWidth: '820px', width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: '22px', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>{classDetail.name}（加入碼：{classDetail.joinCode}）</h3>
+                  <div style={{ fontSize: '12px', color: '#64748B' }}>目前授課教師：{classDetail.teacher.displayName} ({classDetail.teacher.email})</div>
+                </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setClassDetail(null)}><X size={16} /></button>
               </div>
-              <div style={{ marginBottom: '14px', fontSize: '13px', color: '#475569' }}>
-                班級學生 {classDetail.students.length} 人 · 指派作業 {classDetail.assignments.length} 項（管理員輔助檢視，維持教師原班級管理權）
-              </div>
+
+              {/* Add Student Member Form */}
+              <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '10px', backgroundColor: '#FAF8F2', borderRadius: '8px' }}>
+                <input
+                  type="email"
+                  required
+                  placeholder="輸入學生 Email 直接加入此班級..."
+                  value={memberEmailInput}
+                  onChange={(e) => setMemberEmailInput(e.target.value)}
+                  style={{ flex: 1, minWidth: '200px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}
+                />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  <UserPlus size={13} /> 新增學生
+                </button>
+              </form>
+
               {classDetail.hotspots.length > 0 && (
-                <div style={{ marginBottom: '14px', padding: '12px', backgroundColor: '#FFF8E1', borderRadius: '8px' }}>
+                <div style={{ padding: '12px', backgroundColor: '#FFF8E1', borderRadius: '8px' }}>
                   <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '6px' }}>班級高頻錯誤熱區</div>
                   {classDetail.hotspots.map((h) => (
                     <div key={h.questionId} style={{ fontSize: '12px', marginBottom: '4px' }}>
@@ -136,11 +341,58 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
                   ))}
                 </div>
               )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {classDetail.students.map((st) => (
-                  <div key={st.id} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
-                    <span><strong>{st.displayName}</strong> ({st.email})</span>
-                    <span>模考 {st.examsCompleted} 次 (均 {st.averageScore ?? '--'}) · 術科完成 {st.practicalCompletedCount} · 錯題 {st.wrongQuestionsCount}</span>
+
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '6px' }}>班級成員名單 ({classDetail.students.length} 人)</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {classDetail.students.map((st) => (
+                    <div key={st.id} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span><strong>{st.displayName}</strong> ({st.email})</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span>模考 {st.examsCompleted} 次 (均 {st.averageScore ?? '--'}) · 術科完成 {st.practicalCompletedCount} · 錯題 {st.wrongQuestionsCount}</span>
+                        <button type="button" className="btn btn-outline btn-sm" style={{ color: '#DC2626', borderColor: '#FCA5A5', padding: '2px 8px' }} onClick={() => handleRemoveMember(st.id)}>
+                          <Trash2 size={12} /> 移除
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Class Assignments Management */}
+              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '12px' }}>
+                <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '8px' }}>指派作業管理 ({classDetail.assignments.length} 項)</div>
+                <form onSubmit={handleCreateAssignment} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <input type="text" placeholder="新作業名稱..." value={assignTitle} onChange={(e) => setAssignTitle(e.target.value)} required style={{ flex: 1, minWidth: '180px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+                  <select value={assignType} onChange={(e) => setAssignType(e.target.value as any)} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}>
+                    <option value="PRACTICAL_TASK">術科作業</option>
+                    <option value="MOCK_EXAM">模擬測驗</option>
+                  </select>
+                  <button type="submit" className="btn btn-outline btn-sm">新增指派</button>
+                </form>
+                {classDetail.assignments.map((a) => (
+                  <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '6px 8px', borderBottom: '1px solid #F1F5F9' }}>
+                    <span>{a.title} ({a.type}) · 截止 {new Date(a.deadline).toLocaleDateString('zh-TW')}</span>
+                    <button type="button" className="btn btn-ghost btn-sm" style={{ color: '#DC2626' }} onClick={() => handleDeleteAssignment(a.id)}>刪除</button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Class Announcements Management */}
+              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '12px' }}>
+                <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Megaphone size={14} color="#526B7B" /> 班級專屬公告 ({classAnnouncements.length} 則)
+                </div>
+                <form onSubmit={handleCreateClassAnnouncement} style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
+                  <input type="text" placeholder="班級公告標題" value={classAnnTitle} onChange={(e) => setClassAnnTitle(e.target.value)} required style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input type="text" placeholder="班級公告內容" value={classAnnContent} onChange={(e) => setClassAnnContent(e.target.value)} required style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+                    <button type="submit" className="btn btn-outline btn-sm">發布班級公告</button>
+                  </div>
+                </form>
+                {classAnnouncements.map((an) => (
+                  <div key={an.id} style={{ fontSize: '12px', padding: '6px 8px', backgroundColor: '#F8FAFC', borderRadius: '6px', marginBottom: '4px' }}>
+                    <strong>{an.title}</strong>：{an.content}
                   </div>
                 ))}
               </div>

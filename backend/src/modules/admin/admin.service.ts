@@ -6,6 +6,8 @@ import {
   NotFoundError,
 } from '../../utils/errors.js';
 import { logAuditEvent, sanitizeAuditDetails } from '../../utils/audit.js';
+import { recordSecurityEventSafely } from '../../utils/security-events.js';
+import { isOfficialProtectedQuestion } from './admin-extended.service.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import {
   CLOSED_CASE_RETENTION_DAYS,
@@ -1004,7 +1006,8 @@ export class AdminService {
     targetUserId: string,
     input: UpdateUserStatusInput,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     if (adminId === targetUserId) {
       throw new BadRequestError('安全防護：管理員無法修改自己的帳號狀態');
@@ -1012,10 +1015,64 @@ export class AdminService {
 
     const targetUser = await prisma.user.findUnique({
       where: { id: targetUserId },
+      include: {
+        roles: {
+          select: { role: { select: { name: true } } },
+        },
+      },
     });
 
-    if (!targetUser) {
+    if (!targetUser || targetUser.deletedAt != null) {
       throw new NotFoundError('找不到指定的使用者帳號');
+    }
+
+    const targetRoleNames = ((targetUser as any).roles || []).map((r: any) => r.role.name as string);
+    const targetIsPrivileged = targetRoleNames.some((r: string) =>
+      ['PLATFORM_ADMIN', 'ADMIN', 'SYSTEM_OPERATOR'].includes(r)
+    );
+
+    if (actorRole !== 'PLATFORM_ADMIN' && targetIsPrivileged) {
+      await recordSecurityEventSafely({
+        eventType: 'RBAC_PRIVILEGE_ESCALATION_BLOCKED',
+        severity: 'HIGH',
+        userId: adminId,
+        ipAddress,
+        userAgent,
+        details: {
+          action: 'UPDATE_USER_STATUS',
+          targetUserId,
+          targetRoles: targetRoleNames,
+          actorRole,
+        },
+      });
+      throw new ForbiddenError(
+        '權限不足：一般管理員不得停用或修改平台總管理員、其他管理員或系統維運帳號之狀態',
+        'INSUFFICIENT_PERMISSIONS'
+      );
+    }
+
+    const targetHasAdminTier = targetRoleNames.some((r: string) =>
+      ['PLATFORM_ADMIN', 'ADMIN'].includes(r)
+    );
+    if (targetHasAdminTier && input.status !== 'ACTIVE' && typeof (prisma as any).user?.count === 'function') {
+      const otherActiveAdmins = await prisma.user.count({
+        where: {
+          id: { not: targetUserId },
+          deletedAt: null,
+          status: 'ACTIVE',
+          roles: {
+            some: {
+              role: { name: { in: ['ADMIN', 'PLATFORM_ADMIN'] } },
+            },
+          },
+        },
+      });
+      if (otherActiveAdmins === 0) {
+        throw new BadRequestError(
+          '安全防護：無法停用最後一位啟用中的平台管理員帳號',
+          'LAST_ADMIN_PROTECTED'
+        );
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -1025,6 +1082,15 @@ export class AdminService {
         select: { id: true, email: true, displayName: true, status: true },
       });
 
+      if (input.status !== 'ACTIVE' && typeof (tx as any).session?.updateMany === 'function') {
+        await (tx as any).session
+          .updateMany({
+            where: { userId: targetUserId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          })
+          .catch(() => {});
+      }
+
       await logAuditEvent({
         userId: adminId,
         action: 'USER_STATUS_UPDATED',
@@ -1033,10 +1099,26 @@ export class AdminService {
           targetUserEmail: u.email,
           previousStatus: targetUser.status,
           newStatus: input.status,
+          actorRole,
         },
         ipAddress,
         userAgent,
       });
+
+      if (input.status !== 'ACTIVE' || targetIsPrivileged) {
+        await recordSecurityEventSafely({
+          eventType: 'SENSITIVE_ADMIN_ACTION',
+          severity: 'WARNING',
+          userId: adminId,
+          ipAddress,
+          userAgent,
+          details: {
+            action: 'USER_STATUS_UPDATED',
+            targetUserId,
+            newStatus: input.status,
+          },
+        });
+      }
 
       return u;
     });
@@ -1055,8 +1137,29 @@ export class AdminService {
     input: UpdateUserRoleInput,
     ipAddress?: string,
     userAgent?: string,
-    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
+    actorRole?: 'ADMIN' | 'PLATFORM_ADMIN'
   ) {
+    if (actorRole === 'ADMIN') {
+      await recordSecurityEventSafely({
+        eventType: 'RBAC_PRIVILEGE_ESCALATION_BLOCKED',
+        severity: 'HIGH',
+        userId: adminId,
+        ipAddress,
+        userAgent,
+        details: {
+          action: 'UPDATE_USER_ROLE',
+          targetUserId,
+          role: input.role,
+          roleAction: input.action,
+          actorRole,
+        },
+      });
+      throw new ForbiddenError(
+        '權限不足：僅平台總管理員 (PLATFORM_ADMIN) 可變更使用者角色',
+        'INSUFFICIENT_PERMISSIONS'
+      );
+    }
+
     if (adminId === targetUserId && input.action === 'grant') {
       throw new BadRequestError(
         '安全防護：管理員禁止對自己進行權限提升或授與新角色',
@@ -1409,6 +1512,10 @@ export class AdminService {
           explanation: input.explanation,
           sourceName: input.sourceName,
           sourceVersion: input.sourceVersion,
+          sourceOrigin: 'PLATFORM_SUPPLEMENT',
+          imageUrl: (input as any).imageUrl ?? null,
+          reviewStatus: 'APPROVED',
+          version: 1,
           status: 'ACTIVE',
           options: {
             create: input.options.map((opt, idx) => ({
@@ -1457,9 +1564,15 @@ export class AdminService {
   async updateQuestion(
     adminId: string,
     questionId: string,
-    input: UpdateAdminQuestionInput,
+    input: UpdateAdminQuestionInput & {
+      imageUrl?: string | null;
+      reviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED';
+      revisionNote?: string;
+      confirmOfficialOverride?: boolean;
+    },
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    actorRole: 'ADMIN' | 'PLATFORM_ADMIN' = 'ADMIN'
   ) {
     if (Object.keys(input).length === 0) {
       throw new BadRequestError('請至少提供一個需要更新的題目欄位');
@@ -1474,13 +1587,53 @@ export class AdminService {
       throw new NotFoundError('找不到指定的題目紀錄');
     }
 
+    const officialProtected = isOfficialProtectedQuestion(existing as any);
+    const changesOfficialCore =
+      (input.questionText !== undefined && input.questionText !== existing.questionText) ||
+      (input.correctAnswer !== undefined && input.correctAnswer !== existing.correctAnswer) ||
+      input.options !== undefined;
+
+    if (officialProtected && changesOfficialCore) {
+      if (actorRole !== 'PLATFORM_ADMIN' || !input.confirmOfficialOverride) {
+        throw new ForbiddenError(
+          '官方來源題庫保護：17300 正式官方試題之題幹、選項與官方答案受保護；僅平台總管理員 (PLATFORM_ADMIN) 確認官方堪誤覆寫後可調整核心題幹，一般管理員可補充或修訂教學解析與難度標記',
+          'OFFICIAL_SOURCE_PROTECTED'
+        );
+      }
+    }
+
     const effectiveOptions = input.options ?? existing.options.map((o) => ({ key: o.key, text: o.text }));
     const effectiveAnswer = input.correctAnswer ?? existing.correctAnswer;
     const effectiveType = input.questionType ?? existing.questionType;
 
     this.validateQuestionOptionsAndAnswer(effectiveOptions, effectiveAnswer, effectiveType);
 
+    const nextVersion = ((existing as any).version || 1) + 1;
+
     const updated = await prisma.$transaction(async (tx) => {
+      if (typeof (tx as any).questionRevision?.create === 'function') {
+        await (tx as any).questionRevision
+          .create({
+            data: {
+              questionId,
+              version: (existing as any).version || 1,
+              note: input.revisionNote || '管理後台更新題目紀錄',
+              editedById: adminId,
+              snapshotJson: {
+                questionText: existing.questionText,
+                codeSnippet: existing.codeSnippet,
+                imageUrl: (existing as any).imageUrl ?? null,
+                correctAnswer: existing.correctAnswer,
+                explanation: existing.explanation,
+                difficulty: existing.difficulty,
+                status: existing.status,
+                options: existing.options.map((o) => ({ key: o.key, text: o.text })),
+              },
+            },
+          })
+          .catch(() => {});
+      }
+
       if (input.options) {
         await tx.questionOption.deleteMany({
           where: { questionId },
@@ -1500,13 +1653,16 @@ export class AdminService {
         data: {
           ...(input.questionText !== undefined ? { questionText: input.questionText } : {}),
           ...(input.codeSnippet !== undefined ? { codeSnippet: input.codeSnippet } : {}),
+          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
           ...(input.questionType !== undefined ? { questionType: input.questionType } : {}),
           ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
           ...(input.correctAnswer !== undefined ? { correctAnswer: input.correctAnswer } : {}),
           ...(input.explanation !== undefined ? { explanation: input.explanation } : {}),
           ...(input.sourceName !== undefined ? { sourceName: input.sourceName } : {}),
           ...(input.sourceVersion !== undefined ? { sourceVersion: input.sourceVersion } : {}),
+          ...(input.reviewStatus !== undefined ? { reviewStatus: input.reviewStatus } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
+          version: nextVersion,
         },
         include: {
           subject: {

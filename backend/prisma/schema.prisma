@@ -73,6 +73,16 @@ model User {
   verifiedQuestionExplanations  QuestionExplanationRecord[]   @relation("ExplanationVerifier")
   updatedQuestionExplanations   QuestionExplanationRecord[]   @relation("ExplanationEditor")
 
+  // 全平台管理後台擴充關聯 (CTK-ADMIN-CORE-01 Additive Relations)
+  createdHtmlMaterials          HtmlMaterial[]                @relation("HtmlMaterialCreator")
+  updatedHtmlMaterials          HtmlMaterial[]                @relation("HtmlMaterialUpdater")
+  htmlMaterialRevisions         HtmlMaterialRevision[]
+  updatedGameConfigs            GameConfigSetting[]
+  gamePlaySessions              GamePlaySession[]
+  backupRecords                 BackupRecord[]
+  deploymentLogs                DeploymentLog[]
+  questionRevisions             QuestionRevision[]
+
   @@index([email])
   @@index([status])
 }
@@ -260,20 +270,25 @@ model Announcement {
   targetRole  String             @default("ALL") // ALL, STUDENT, TEACHER
   status      AnnouncementStatus @default(DRAFT)
   isPinned    Boolean            @default(false)
+  scheduledAt DateTime?
   publishedAt DateTime?
   expiresAt   DateTime?
+  classId     String?
   authorId    String
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 
-  author User               @relation("UserAnnouncements", fields: [authorId], references: [id], onDelete: Restrict)
-  reads  AnnouncementRead[]
+  author   User               @relation("UserAnnouncements", fields: [authorId], references: [id], onDelete: Restrict)
+  classRef Class?             @relation(fields: [classId], references: [id], onDelete: Cascade)
+  reads    AnnouncementRead[]
 
   @@index([publishedAt])
+  @@index([scheduledAt])
   @@index([targetRole])
   @@index([status])
   @@index([isPinned])
   @@index([category])
+  @@index([classId])
   @@index([authorId])
 }
 
@@ -340,6 +355,7 @@ model Question {
   officialNumber Int? // 官方考卷題號 (如 24, 58)
   questionText   String   @db.Text
   codeSnippet    String?  @db.Text
+  imageUrl       String?
   questionType   String   @default("SINGLE_CHOICE") // SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE
   difficulty     String   @default("MEDIUM") // EASY, MEDIUM, HARD
   correctAnswer  String // "B" or "A,C"
@@ -347,6 +363,9 @@ model Question {
   sourceName     String // e.g. "勞動部技能檢定中心 173003A17 測試參考資料"
   sourceUrl      String?
   sourceVersion  String // e.g. "113/114年版"
+  sourceOrigin   String   @default("OFFICIAL_SOURCE") // OFFICIAL_SOURCE | PLATFORM_SUPPLEMENT
+  reviewStatus   String   @default("APPROVED") // DRAFT | PENDING_REVIEW | APPROVED
+  version        Int      @default(1)
   status         String   @default("ACTIVE") // ACTIVE, DEPRECATED
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -357,10 +376,28 @@ model Question {
   wrongRecords    WrongQuestionRecord[]
   bookmarks       QuestionBookmark[]
   answerSnapshots ExamAnswerSnapshot[]
+  revisions       QuestionRevision[]
 
   @@index([subjectId, status])
   @@index([difficulty])
   @@index([sourceVersion])
+  @@index([sourceOrigin])
+  @@index([reviewStatus])
+}
+
+model QuestionRevision {
+  id           String   @id @default(uuid())
+  questionId   String
+  version      Int
+  note         String?  @db.Text
+  snapshotJson Json
+  editedById   String?
+  createdAt    DateTime @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  editedBy User?    @relation(fields: [editedById], references: [id], onDelete: SetNull)
+
+  @@index([questionId, version])
 }
 
 model QuestionOption {
@@ -526,6 +563,7 @@ model Class {
   certification Certification     @relation(fields: [certificationId], references: [id], onDelete: Restrict)
   enrollments   ClassEnrollment[]
   assignments   ClassAssignment[]
+  announcements Announcement[]
 
   @@index([creatorId])
   @@index([certificationId])
@@ -1234,5 +1272,144 @@ model QuestionExplanationRecord {
 
   @@index([officialSection, status])
   @@index([status, updatedAt])
+}
+
+// ==========================================
+// 11. 全平台管理後台擴充模型 (CTK-ADMIN-CORE-01)
+// ==========================================
+
+model HtmlMaterial {
+  id                String   @id @default(uuid())
+  slug              String   @unique
+  title             String
+  category          String   @default("PRACTICAL_REF") // PRACTICAL_REF | LESSON | INTERACTIVE | GENERAL
+  description       String?  @db.Text
+  entryFile         String   @default("index.html")
+  status            String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  accessLevel       String   @default("PUBLIC") // PUBLIC | AUTHENTICATED
+  version           Int      @default(1)
+  totalBytes        Int      @default(0)
+  fileCount         Int      @default(0)
+  filesManifestJson Json     @default("[]")
+  createdById       String?
+  updatedById       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  createdBy User?                  @relation("HtmlMaterialCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?                  @relation("HtmlMaterialUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  files     HtmlMaterialFile[]
+  revisions HtmlMaterialRevision[]
+
+  @@index([status, category])
+  @@index([updatedAt])
+}
+
+model HtmlMaterialFile {
+  id           String   @id @default(uuid())
+  materialId   String
+  relativePath String
+  mimeType     String
+  encoding     String   @default("utf8") // utf8 | base64
+  contentText  String   @db.Text
+  sizeBytes    Int      @default(0)
+  sha256Hash   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  material HtmlMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, relativePath])
+  @@index([materialId])
+}
+
+model HtmlMaterialRevision {
+  id                String   @id @default(uuid())
+  materialId        String
+  version           Int
+  title             String
+  entryFile         String
+  status            String
+  summaryNote       String?  @db.Text
+  filesSnapshotJson Json     @default("[]")
+  createdById       String?
+  createdAt         DateTime @default(now())
+
+  material  HtmlMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([materialId, version])
+}
+
+model GameConfigSetting {
+  id                  String   @id @default(uuid())
+  gameType            String   @unique // puzzle | css | bug-hunter | quiz-rush | web-builder
+  gameName            String
+  isEnabled           Boolean  @default(true)
+  timeLimitSeconds    Int      @default(0)
+  tolerancePercentage Int      @default(0)
+  scoreMultiplier     Float    @default(1.0)
+  levelCount          Int      @default(4)
+  questionCount       Int      @default(10)
+  paramsJson          Json     @default("{}")
+  updatedById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([isEnabled])
+}
+
+model GamePlaySession {
+  id              String   @id @default(uuid())
+  userId          String?
+  gameType        String
+  level           Int      @default(1)
+  score           Int      @default(0)
+  accuracyPct     Int?
+  durationSeconds Int      @default(0)
+  completed       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([gameType, createdAt])
+  @@index([userId, createdAt])
+}
+
+model BackupRecord {
+  id             String   @id @default(uuid())
+  backupType     String   // CURRICULUM_SNAPSHOT | QUESTION_BANK_SNAPSHOT | CONFIG_SNAPSHOT | MANUAL_RECORD
+  scope          String   @default("LOCAL_DEV")
+  status         String   @default("COMPLETED") // COMPLETED | VERIFIED | FAILED
+  targetLabel    String   // Sanitized identifier only (zero connection strings or secrets)
+  sizeBytes      Int      @default(0)
+  checksumSha256 String?
+  summaryJson    Json?
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([backupType])
+}
+
+model DeploymentLog {
+  id           String   @id @default(uuid())
+  environment  String   // local | staging | production
+  serviceName  String
+  gitBranch    String?
+  gitSha       String?
+  status       String   // SUCCESS | FAILED | PENDING | RECORDED
+  notes        String?  @db.Text
+  metadataJson Json?
+  recordedById String?
+  createdAt    DateTime @default(now())
+
+  recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([environment, createdAt])
 }
 

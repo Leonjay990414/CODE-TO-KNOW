@@ -116,6 +116,10 @@ const WebBuilderPage = lazyWithRetry(
   () => import('../pages/public/WebBuilderPage').then((m) => ({ default: m.WebBuilderPage })),
   'WebBuilderPage'
 );
+const HtmlMaterialViewerPage = lazyWithRetry(
+  () => import('../pages/public/HtmlMaterialViewerPage').then((m) => ({ default: m.HtmlMaterialViewerPage })),
+  'HtmlMaterialViewerPage'
+);
 
 export const GameLoadingFallback: React.FC = () => (
   <div
@@ -630,6 +634,15 @@ export const AppContent: React.FC = () => {
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <WebBuilderPage />
+          </Suspense>
+        );
+      case 'html-viewer':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <HtmlMaterialViewerPage
+              slug={route.htmlSlug || ''}
+              onOpenTeacherApply={handleOpenTeacherApply}
+            />
           </Suspense>
         );
       case 'resource-hub':

@@ -4,6 +4,7 @@ import { GasEmailProvider } from '../../services/gas-email.provider.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { recordSecurityEventSafely, resolveRequestId } from '../../utils/security-events.js';
+import { getApmSnapshot } from '../../utils/apm-metrics.js';
 import type { Request } from 'express';
 
 const PROD_SUPABASE_REF = 'ypibmyfxfhsyfdwxprpi';
@@ -760,6 +761,10 @@ export class AdminGovernanceService {
       'SystemSetting',
       'AuditLog',
       'EmailQueue',
+      'HtmlMaterial',
+      'GameConfigSetting',
+      'BackupRecord',
+      'DeploymentLog',
     ];
     const tableStatus = requiredTables.map((name) => ({
       tableName: name,
@@ -843,6 +848,27 @@ export class AdminGovernanceService {
       }
     }
 
+    let dbSizeBytes: number | null = null;
+    let activeConnections: number | null = null;
+    if (dbStatus === 'connected') {
+      try {
+        const sizeRows = await prisma.$queryRawUnsafe<Array<{ size_bytes: bigint | number | string }>>(
+          `SELECT pg_database_size(current_database())::bigint AS size_bytes`
+        );
+        if (sizeRows?.[0]?.size_bytes !== undefined) {
+          dbSizeBytes = Number(sizeRows[0].size_bytes);
+        }
+        const connRows = await prisma.$queryRawUnsafe<Array<{ active_conns: bigint | number | string }>>(
+          `SELECT COUNT(*)::int AS active_conns FROM pg_stat_activity WHERE datname = current_database()`
+        );
+        if (connRows?.[0]?.active_conns !== undefined) {
+          activeConnections = Number(connRows[0].active_conns);
+        }
+      } catch {
+        // Non-fatal: limited DB role may not expose pg_stat_activity
+      }
+    }
+
     const recentSecurityErrors = (prisma as any).securityEvent?.count
       ? await (prisma as any).securityEvent
           .count({
@@ -854,6 +880,19 @@ export class AdminGovernanceService {
           .catch(() => 0)
       : 0;
 
+    const rateLimited24h = (prisma as any).securityEvent?.count
+      ? await (prisma as any).securityEvent
+          .count({
+            where: {
+              createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+              eventType: 'RATE_LIMITED',
+            },
+          })
+          .catch(() => 0)
+      : 0;
+
+    const apm = getApmSnapshot();
+
     return {
       checkedAt: new Date().toISOString(),
       api: {
@@ -861,10 +900,14 @@ export class AdminGovernanceService {
         environment: env.NODE_ENV,
         uptimeSeconds: Math.round(process.uptime()),
         highSeveritySecurityEvents24h: recentSecurityErrors,
+        rateLimited24h,
       },
+      apm,
       database: {
         status: dbStatus,
         latencyMs: dbLatencyMs,
+        sizeBytes: dbSizeBytes,
+        activeConnections,
         totalTablesCount: existingTables.length,
         requiredTablesStatus: tableStatus,
         migrationsApplied: migrations,

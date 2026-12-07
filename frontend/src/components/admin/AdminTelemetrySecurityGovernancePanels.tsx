@@ -18,6 +18,8 @@ import {
   AdminSecurityEventItem,
   AdminRoleMatrixItem,
   AdminSystemSettingItem,
+  AdminBackupRecordItem,
+  AdminDeploymentLogItem,
 } from '../../services/api';
 
 // 08. AI 服務管理（誠實區分 OFFLINE_RULES 與 Disabled，絕不顯示偽造 Token/費用）
@@ -80,15 +82,25 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
   const [loading, setLoading] = useState(true);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [backups, setBackups] = useState<AdminBackupRecordItem[]>([]);
+  const [deployments, setDeployments] = useState<AdminDeploymentLogItem[]>([]);
+  const [depService, setDepService] = useState('code-to-know-api');
+  const [depEnv, setDepEnv] = useState<'local' | 'staging' | 'production'>('staging');
+  const [depNotes, setDepNotes] = useState('');
 
   const loadAll = async () => {
     setLoading(true);
-    const [hRes, aRes] = await Promise.all([
+    const [hRes, aRes, bRes, dRes] = await Promise.all([
       adminApi.getSystemHealthTelemetry(),
       adminApi.listSystemAlerts({ page: 1, limit: 20 }),
+      adminApi.listBackups(),
+      adminApi.listDeploymentLogs(),
     ]);
     if (hRes.success && hRes.data) setHealth(hRes.data);
     if (aRes.success && aRes.data) setAlerts(aRes.data.alerts);
+    if (bRes.success && bRes.data) setBackups(bRes.data.backups);
+    if (dRes.success && dRes.data) setDeployments(dRes.data.logs);
     setLoading(false);
   };
 
@@ -97,10 +109,44 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
   }, []);
 
   const handleAlertStatus = async (id: string, status: 'ACKNOWLEDGED' | 'RESOLVED') => {
+    setErrMsg(null);
     const res = await adminApi.updateSystemAlert(id, { status, resolutionNote: noteById[id] });
     if (res.success) {
-      setMsg(`警示狀態已更新為 ${status} 并寫入稽核日誌`);
+      setMsg(`警示狀態已更新為 ${status} 並寫入稽核日誌`);
       await loadAll();
+    } else {
+      setErrMsg(res.error?.message || '警示更新失敗');
+    }
+  };
+
+  const handleTriggerBackupSnapshot = async (
+    backupType: 'CURRICULUM_SNAPSHOT' | 'QUESTION_BANK_SNAPSHOT' | 'CONFIG_SNAPSHOT'
+  ) => {
+    setErrMsg(null);
+    const res = await adminApi.createBackupRecord({ backupType });
+    if (res.success) {
+      setMsg(`已完成「${backupType}」雜湊快照校驗並登記至資料庫`);
+      await loadAll();
+    } else {
+      setErrMsg(res.error?.message || '建立快照紀錄失敗（需 PLATFORM_ADMIN 或 SYSTEM_OPERATOR 權限）');
+    }
+  };
+
+  const handleCreateDeploymentLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrMsg(null);
+    const res = await adminApi.createDeploymentLog({
+      environment: depEnv,
+      serviceName: depService.trim() || 'code-to-know',
+      status: 'RECORDED',
+      notes: depNotes.trim() || undefined,
+    });
+    if (res.success) {
+      setMsg('已登記部署／維運驗證紀錄');
+      setDepNotes('');
+      await loadAll();
+    } else {
+      setErrMsg(res.error?.message || '登記部署紀錄失敗');
     }
   };
 
@@ -118,45 +164,71 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
       </div>
 
       {msg && <div style={{ padding: '10px', backgroundColor: '#ECFDF5', borderRadius: '6px', color: '#065F46', fontSize: '13px' }}>{msg}</div>}
+      {errMsg && <div style={{ padding: '10px', backgroundColor: '#FEF2F2', borderRadius: '6px', color: '#991B1B', fontSize: '13px' }}>{errMsg}</div>}
 
       {health && !focusDb && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
-          <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-            <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}><Activity size={16} color="#5A7D6C" /> API 執行狀態</div>
-            <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.api.status}</strong> ({health.api.environment})</div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>Uptime：{health.api.uptimeSeconds}s · 24h 高危資安事件：{health.api.highSeveritySecurityEvents24h}</div>
-          </div>
-
-          <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-            <div style={{ fontWeight: 700 }}>Render 部署來源資訊</div>
-            <div style={{ fontSize: '13px', marginTop: '6px' }}>SHA：<strong>{health.render.deployedGitSha || '無法取得'}</strong></div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>{health.render.note}</div>
-          </div>
-
-          <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-            <div style={{ fontWeight: 700 }}>Storage Bucket 狀態</div>
-            <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.storage.status}</strong></div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>{health.storage.note}</div>
-            {health.storage.buckets.map((b) => (
-              <div key={b.name} style={{ fontSize: '11px' }}>
-                {b.name}: {b.exists === null ? '未知' : b.exists ? (b.public ? '存在(誤公開!)' : '存在(Private)') : '未建立'}
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+            <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
+              <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}><Activity size={16} color="#5A7D6C" /> API 執行與 APM 延遲</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.api.status}</strong> ({health.api.environment})</div>
+              <div style={{ fontSize: '12px', color: '#475569' }}>
+                P50：{health.apm?.p50LatencyMs ?? '--'} ms · P95：{health.apm?.p95LatencyMs ?? '--'} ms
               </div>
-            ))}
+              <div style={{ fontSize: '11px', color: '#64748B' }}>
+                近15分請求 {health.apm?.recentRequests ?? 0} ({health.apm?.requestsPerMinute ?? 0}/min) · 錯誤率 {health.apm?.errorRatePct ?? 0}% · 429限流 {health.api.rateLimited24h ?? 0}
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
+              <div style={{ fontWeight: 700 }}>Render 部署來源資訊</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>SHA：<strong>{health.render.deployedGitSha || '本機/未綁定 Render ENV'}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.render.note}</div>
+            </div>
+
+            <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
+              <div style={{ fontWeight: 700 }}>Storage Bucket 狀態</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.storage.status}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.storage.note}</div>
+              {health.storage.buckets.map((b) => (
+                <div key={b.name} style={{ fontSize: '11px' }}>
+                  {b.name}: {b.exists === null ? '未知' : b.exists ? (b.public ? '存在(誤公開!)' : '存在(Private)') : '未建立'}
+                </div>
+              ))}
+            </div>
+
+            <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
+              <div style={{ fontWeight: 700 }}>GAS Webhook 實測</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.gas.status}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.gas.detail}</div>
+            </div>
           </div>
 
-          <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-            <div style={{ fontWeight: 700 }}>GAS Webhook 實測</div>
-            <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.gas.status}</strong></div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>{health.gas.detail}</div>
-          </div>
-        </div>
+          {health.apm && health.apm.hotspots.length > 0 && (
+            <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
+              <h4 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 700 }}>即時 API 端點延遲與異常統計（近 15 分鐘）</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px', fontSize: '12px' }}>
+                {health.apm.hotspots.map((h) => (
+                  <div key={`${h.method}-${h.route}`} style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontWeight: 700 }}>{h.method} {h.route}</div>
+                    <div style={{ color: '#475569' }}>呼叫 {h.count} 次 · 均 {h.avgLatencyMs} ms · 最大 {h.maxLatencyMs} ms · 錯誤 {h.errors}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {health && (
         <div className="card" style={{ padding: '18px', backgroundColor: '#FFFFFF' }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <Database size={16} color="#526B7B" />
-            <span>PostgreSQL 資料庫健康、核心資料表與 Migration 紀錄（總資料表 {health.database.totalTablesCount} 張 · 延遲 {health.database.latencyMs ?? '--'} ms）</span>
+            <span>
+              PostgreSQL 健康與 Schema（資料表 {health.database.totalTablesCount} 張 · 延遲 {health.database.latencyMs ?? '--'} ms
+              {health.database.sizeBytes ? ` · 容量 ${(health.database.sizeBytes / (1024 * 1024)).toFixed(2)} MB` : ''}
+              {health.database.activeConnections !== null && health.database.activeConnections !== undefined ? ` · 連線 ${health.database.activeConnections}` : ''}）
+            </span>
           </h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
             {health.database.requiredTablesStatus.map((t) => (
@@ -225,6 +297,62 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
             ))}
           </div>
         )}
+      </div>
+
+      {/* Backup Snapshots Metadata & Deployment Log */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '14px' }}>
+        <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700 }}>資料快照校驗與備份紀錄（嚴格限制不提供原始個資下載）</h3>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('QUESTION_BANK_SNAPSHOT')}>
+              校驗題庫快照
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('CURRICULUM_SNAPSHOT')}>
+              校驗教材快照
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('CONFIG_SNAPSHOT')}>
+              校驗平台組態
+            </button>
+          </div>
+          {backups.length === 0 ? (
+            <div style={{ fontSize: '12px', color: '#64748B' }}>尚無備份快照紀錄</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '220px', overflowY: 'auto' }}>
+              {backups.map((b) => (
+                <div key={b.id} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                  <div style={{ fontWeight: 700 }}>{b.backupType} · {b.status} ({b.sizeBytes} bytes)</div>
+                  <div style={{ color: '#64748B', fontSize: '11px' }}>SHA-256：{b.checksumSha256?.slice(0, 20)}... · {new Date(b.createdAt).toLocaleString('zh-TW')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700 }}>部署歷史與環境紀錄 (DeploymentLog)</h3>
+          <form onSubmit={handleCreateDeploymentLog} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            <select value={depEnv} onChange={(e) => setDepEnv(e.target.value as any)} style={{ padding: '5px 8px', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '12px' }}>
+              <option value="local">local</option>
+              <option value="staging">staging</option>
+              <option value="production">production</option>
+            </select>
+            <input type="text" value={depService} onChange={(e) => setDepService(e.target.value)} placeholder="服務名稱" style={{ width: '130px', padding: '5px 8px', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+            <input type="text" value={depNotes} onChange={(e) => setDepNotes(e.target.value)} placeholder="備註 / SHA..." style={{ flex: 1, minWidth: '120px', padding: '5px 8px', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+            <button type="submit" className="btn btn-primary btn-sm">登記紀錄</button>
+          </form>
+          {deployments.length === 0 ? (
+            <div style={{ fontSize: '12px', color: '#64748B' }}>尚無部署異動紀錄</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '220px', overflowY: 'auto' }}>
+              {deployments.map((d) => (
+                <div key={d.id} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                  <div style={{ fontWeight: 700 }}>[{d.environment}] {d.serviceName} — {d.status}</div>
+                  <div style={{ color: '#64748B', fontSize: '11px' }}>{d.notes || '--'} · {new Date(d.createdAt).toLocaleString('zh-TW')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -334,7 +462,7 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const isPlatformAdmin = userRoles.includes('PLATFORM_ADMIN') || userRoles.includes('ADMIN');
+  const isPlatformAdmin = userRoles.includes('PLATFORM_ADMIN');
 
   const load = async () => {
     setLoading(true);
@@ -392,8 +520,13 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
         </div>
       ) : (
         <div className="card" style={{ padding: '18px', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <Settings size={17} color="#526B7B" /> <span>平台安全與營運組態（不含 Secret／金鑰）</span>
+            {!isPlatformAdmin && (
+              <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
+                唯讀模式（僅 PLATFORM_ADMIN 可異動敏感組態）
+              </span>
+            )}
           </h3>
           {settings.map((st) => (
             <div key={st.key} style={{ padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>

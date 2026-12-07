@@ -1204,12 +1204,16 @@ export const adminApi = {
     payload: Partial<{
       questionText: string;
       codeSnippet: string | null;
+      imageUrl: string | null;
       questionType: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
       difficulty: 'EASY' | 'MEDIUM' | 'HARD';
       correctAnswer: string;
       explanation: string;
       sourceName: string;
       sourceVersion: string;
+      reviewStatus: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED';
+      revisionNote: string;
+      confirmOfficialOverride: boolean;
       status: 'ACTIVE' | 'DEPRECATED';
       options: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }>;
     }>
@@ -1218,6 +1222,62 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+
+  getQuestionRevisions: async (id: string) => {
+    return request<{
+      question: {
+        id: string;
+        officialNumber?: number | null;
+        sourceName: string;
+        sourceOrigin?: string;
+        reviewStatus?: string;
+        version?: number;
+        isOfficialProtected: boolean;
+        updatedAt: string;
+      };
+      revisions: Array<{
+        id: string;
+        version: number;
+        note?: string | null;
+        snapshotJson: Record<string, unknown>;
+        editedBy?: { id: string; displayName: string; email: string } | null;
+        createdAt: string;
+      }>;
+    }>(`/admin/questions/${id}/revisions`, { method: 'GET' });
+  },
+
+  importQuestionsBatch: async (
+    questions: Array<{
+      subjectCode: string;
+      officialNumber?: number | null;
+      questionText: string;
+      codeSnippet?: string | null;
+      imageUrl?: string | null;
+      questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE';
+      difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
+      correctAnswer: string;
+      explanation: string;
+      sourceName?: string;
+      sourceVersion?: string;
+      options: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }>;
+    }>
+  ) => {
+    return request<{ importedCount: number; questionIds: string[] }>('/admin/questions/import', {
+      method: 'POST',
+      body: JSON.stringify({ questions }),
+    });
+  },
+
+  exportQuestions: async (params?: { subjectCode?: string; status?: 'ACTIVE' | 'DEPRECATED' | 'ALL' }) => {
+    const qp = new URLSearchParams();
+    if (params?.subjectCode) qp.set('subjectCode', params.subjectCode);
+    if (params?.status) qp.set('status', params.status);
+    const qs = qp.toString();
+    return request<{ exportedAt: string; total: number; questions: unknown[] }>(
+      `/admin/questions/export${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
   },
 
   archiveQuestion: async (id: string) => {
@@ -1438,7 +1498,471 @@ export const adminApi = {
       { method: 'POST', body: JSON.stringify({}) }
     );
   },
+
+  // CTK-ADMIN-CORE-01: Student Detailed Governance
+  getStudentLearningDetail: async (studentId: string) => {
+    return request<AdminStudentLearningDetailResponse>(
+      `/admin/students/${encodeURIComponent(studentId)}/detail`,
+      { method: 'GET' }
+    );
+  },
+
+  // Teacher Profile Management
+  listTeachers: async (search?: string) => {
+    const qp = new URLSearchParams();
+    if (search?.trim()) qp.set('search', search.trim());
+    const qs = qp.toString();
+    return request<{ teachers: AdminTeacherItem[] }>(`/admin/teachers${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  },
+
+  updateTeacherProfile: async (
+    teacherId: string,
+    payload: { schoolName?: string; department?: string; title?: string | null; isVerified?: boolean }
+  ) => {
+    return request<{ teacherProfile: AdminTeacherProfileItem }>(
+      `/admin/teachers/${encodeURIComponent(teacherId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+  },
+
+  // Admin Classroom CRUD & Member / Announcement / Assignment Governance
+  createClassroom: async (payload: {
+    name: string;
+    description?: string | null;
+    teacherId: string;
+    certificationCode?: string;
+  }) => {
+    return request<{ classroom: AdminClassroomItem }>('/admin/classes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateClassroom: async (
+    classId: string,
+    payload: { name?: string; description?: string | null; status?: 'ACTIVE' | 'ARCHIVED'; teacherId?: string }
+  ) => {
+    return request<{ classroom: AdminClassroomItem }>(`/admin/classes/${encodeURIComponent(classId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  addClassroomMember: async (
+    classId: string,
+    payload: { studentId?: string; studentEmail?: string; seatNumber?: string | null }
+  ) => {
+    return request<{ member: unknown }>(`/admin/classes/${encodeURIComponent(classId)}/members`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  removeClassroomMember: async (classId: string, studentId: string) => {
+    return request<{ classId: string; studentId: string }>(
+      `/admin/classes/${encodeURIComponent(classId)}/members/${encodeURIComponent(studentId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listClassroomAnnouncements: async (classId: string) => {
+    return request<{ announcements: AnnouncementItem[] }>(
+      `/admin/classes/${encodeURIComponent(classId)}/announcements`,
+      { method: 'GET' }
+    );
+  },
+
+  createClassroomAnnouncement: async (
+    classId: string,
+    payload: { title: string; content: string; isPinned?: boolean }
+  ) => {
+    return request<{ announcement: AnnouncementItem }>(
+      `/admin/classes/${encodeURIComponent(classId)}/announcements`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
+
+  createClassroomAssignment: async (
+    classId: string,
+    payload: {
+      title: string;
+      type: 'MOCK_EXAM' | 'PRACTICAL_TASK';
+      practicalTaskId?: string | null;
+      examPaperId?: string | null;
+      deadline: string;
+      passingScore?: number;
+    }
+  ) => {
+    return request<{ assignment: unknown }>(`/admin/classes/${encodeURIComponent(classId)}/assignments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteClassroomAssignment: async (classId: string, assignmentId: string) => {
+    return request<{ id: string }>(
+      `/admin/classes/${encodeURIComponent(classId)}/assignments/${encodeURIComponent(assignmentId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // HTML File Management & Direct Isolated Links
+  listHtmlMaterials: async (params?: { status?: string; category?: string; search?: string }) => {
+    const qp = new URLSearchParams();
+    if (params?.status) qp.set('status', params.status);
+    if (params?.category) qp.set('category', params.category);
+    if (params?.search) qp.set('search', params.search);
+    const qs = qp.toString();
+    return request<{ materials: AdminHtmlMaterialItem[] }>(
+      `/admin/html-materials${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  getHtmlMaterialDetail: async (id: string) => {
+    return request<{ material: AdminHtmlMaterialDetail }>(
+      `/admin/html-materials/${encodeURIComponent(id)}`,
+      { method: 'GET' }
+    );
+  },
+
+  createHtmlMaterial: async (payload: {
+    slug: string;
+    title: string;
+    category?: 'PRACTICAL_REF' | 'LESSON' | 'INTERACTIVE' | 'GENERAL';
+    description?: string | null;
+    entryFile?: string;
+    status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    accessLevel?: 'PUBLIC' | 'AUTHENTICATED';
+    summaryNote?: string;
+    files: AdminHtmlMaterialFileInput[];
+  }) => {
+    return request<{ material: AdminHtmlMaterialItem }>('/admin/html-materials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateHtmlMaterial: async (
+    id: string,
+    payload: Partial<{
+      title: string;
+      category: 'PRACTICAL_REF' | 'LESSON' | 'INTERACTIVE' | 'GENERAL';
+      description: string | null;
+      entryFile: string;
+      status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+      accessLevel: 'PUBLIC' | 'AUTHENTICATED';
+      summaryNote: string;
+      files: AdminHtmlMaterialFileInput[];
+    }>
+  ) => {
+    return request<{ material: AdminHtmlMaterialItem }>(
+      `/admin/html-materials/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+  },
+
+  deleteHtmlMaterial: async (id: string) => {
+    return request<{ id: string; slug: string }>(
+      `/admin/html-materials/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  getPublicHtmlMaterialMeta: async (slug: string, preview = false) => {
+    return request<AdminHtmlMaterialItem>(
+      `/resources/html/${encodeURIComponent(slug)}/meta${preview ? '?preview=1' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  // Game Configs & Participation Telemetry (PostgreSQL backed)
+  listGameConfigs: async () => {
+    return request<{
+      configs: AdminGameConfigDbItem[];
+      recentSessions: AdminGameSessionLog[];
+    }>('/admin/game-configs', { method: 'GET' });
+  },
+
+  updateGameConfig: async (
+    gameType: 'puzzle' | 'css' | 'bug-hunter' | 'quiz-rush' | 'web-builder',
+    payload: Partial<{
+      isEnabled: boolean;
+      timeLimitSeconds: number;
+      tolerancePercentage: number;
+      scoreMultiplier: number;
+      levelCount: number;
+      questionCount: number;
+    }>
+  ) => {
+    return request<{ config: AdminGameConfigDbItem }>(
+      `/admin/game-configs/${encodeURIComponent(gameType)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+  },
+
+  resetGameConfigs: async () => {
+    return request<{
+      configs: AdminGameConfigDbItem[];
+      recentSessions: AdminGameSessionLog[];
+    }>('/admin/game-configs/reset', { method: 'POST', body: JSON.stringify({}) });
+  },
+
+  // Backups & Deployment Logs
+  listBackups: async () => {
+    return request<{ backups: AdminBackupRecordItem[] }>('/admin/system/backups', { method: 'GET' });
+  },
+
+  createBackupRecord: async (payload: {
+    backupType: 'CURRICULUM_SNAPSHOT' | 'QUESTION_BANK_SNAPSHOT' | 'CONFIG_SNAPSHOT';
+    notes?: string;
+  }) => {
+    return request<{ record: AdminBackupRecordItem }>('/admin/system/backups', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listDeploymentLogs: async () => {
+    return request<{
+      runtime: {
+        nodeEnv: string;
+        frontendUrl: string;
+        renderServiceName: string | null;
+        renderGitCommit: string | null;
+        gasEnvironment: string | null;
+        emailProvider: string;
+        senderEmail: string;
+      };
+      logs: AdminDeploymentLogItem[];
+    }>('/admin/system/deployments', { method: 'GET' });
+  },
+
+  createDeploymentLog: async (payload: {
+    environment: 'local' | 'staging' | 'production';
+    serviceName: string;
+    gitBranch?: string;
+    gitSha?: string;
+    status: 'SUCCESS' | 'FAILED' | 'PENDING' | 'RECORDED';
+    notes?: string;
+  }) => {
+    return request<{ log: AdminDeploymentLogItem }>('/admin/system/deployments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
+
+export interface AdminStudentLearningDetailResponse {
+  student: {
+    id: string;
+    email: string;
+    displayName: string;
+    status: string;
+    createdAt: string;
+    roles: string[];
+    profile?: { nickname?: string | null; educationLevel?: string | null; bio?: string | null; timezone?: string } | null;
+  };
+  enrolledClasses: Array<{ classId: string; name: string; joinCode: string; teacherName: string; joinedAt: string }>;
+  unitProgresses: Array<{
+    subjectCode: string;
+    subjectTitle: string;
+    completedQuestions: number;
+    accuracyRate: number;
+    status: string;
+    lastStudiedAt: string;
+  }>;
+  wrongQuestions: Array<{
+    id: string;
+    questionId: string;
+    officialNumber?: number | null;
+    subjectTitle: string;
+    questionText: string;
+    wrongCount: number;
+    masteryStatus: string;
+    lastWrongAt: string;
+  }>;
+  bookmarks: Array<{
+    id: string;
+    questionId: string;
+    officialNumber?: number | null;
+    subjectTitle: string;
+    questionText: string;
+    note?: string | null;
+    createdAt: string;
+  }>;
+  resourceAnnotations: Array<{
+    id: string;
+    assetKey: string;
+    pageNumber: number;
+    readingPage: number;
+    bookmarked: boolean;
+    personalNote?: string | null;
+    highlightCount: number;
+    updatedAt: string;
+  }>;
+  practicalProgresses: Array<{
+    id: string;
+    taskNumber: number;
+    taskCode: string;
+    taskTitle: string;
+    status: string;
+    practiceCount: number;
+    completedAt?: string | null;
+    updatedAt: string;
+  }>;
+  examAttempts: Array<{
+    id: string;
+    paperTitle: string;
+    score?: number | null;
+    correctCount?: number | null;
+    totalQuestions?: number | null;
+    status: string;
+    startedAt: string;
+    submittedAt?: string | null;
+  }>;
+  studySummary: {
+    recentLoggedMinutes: number;
+    recentLogsCount: number;
+    recentActivity: Array<{ studyDate: string; activityType: string; durationSec: number }>;
+  };
+  gamePlaySessions: Array<{
+    id: string;
+    gameType: string;
+    level: number;
+    score: number;
+    accuracyPct?: number | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminTeacherProfileItem {
+  id: string;
+  userId: string;
+  schoolName: string;
+  department: string;
+  title?: string | null;
+  isVerified: boolean;
+}
+
+export interface AdminTeacherItem {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  createdAt: string;
+  teacherProfile?: AdminTeacherProfileItem | null;
+  classCount: number;
+  classes: Array<{ id: string; name: string; status: string; studentCount: number }>;
+  latestApplication?: { id: string; status: string; schoolName: string; reviewedAt?: string | null } | null;
+}
+
+export interface AdminHtmlMaterialFileInput {
+  relativePath: string;
+  contentText: string;
+  encoding?: 'utf8' | 'base64';
+  mimeType?: string;
+}
+
+export interface AdminHtmlMaterialItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  description?: string | null;
+  entryFile: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  accessLevel: 'PUBLIC' | 'AUTHENTICATED';
+  version: number;
+  totalBytes: number;
+  fileCount: number;
+  filesManifestJson: Array<{ relativePath: string; mimeType: string; sizeBytes: number; sha256Hash: string }>;
+  directSiteHash: string;
+  isolatedRenderUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: { id: string; displayName: string } | null;
+  updatedBy?: { id: string; displayName: string } | null;
+}
+
+export interface AdminHtmlMaterialDetail extends AdminHtmlMaterialItem {
+  files: Array<{
+    id: string;
+    relativePath: string;
+    mimeType: string;
+    encoding: 'utf8' | 'base64';
+    contentText: string;
+    sizeBytes: number;
+    sha256Hash: string;
+  }>;
+  revisions: Array<{
+    id: string;
+    version: number;
+    title: string;
+    entryFile: string;
+    status: string;
+    summaryNote?: string | null;
+    createdAt: string;
+    createdBy?: { id: string; displayName: string } | null;
+  }>;
+}
+
+export interface AdminGameConfigDbItem {
+  id: string;
+  gameType: 'puzzle' | 'css' | 'bug-hunter' | 'quiz-rush' | 'web-builder';
+  gameName: string;
+  isEnabled: boolean;
+  timeLimitSeconds: number;
+  tolerancePercentage: number;
+  scoreMultiplier: number;
+  levelCount: number;
+  questionCount: number;
+  updatedAt: string;
+  stats: {
+    totalPlays: number;
+    averageScore: number | null;
+    averageAccuracyPct: number | null;
+  };
+}
+
+export interface AdminGameSessionLog {
+  id: string;
+  gameType: string;
+  level: number;
+  score: number;
+  accuracyPct?: number | null;
+  durationSeconds: number;
+  completed: boolean;
+  createdAt: string;
+  player?: { id: string; displayName: string; email: string } | null;
+}
+
+export interface AdminBackupRecordItem {
+  id: string;
+  backupType: string;
+  scope: string;
+  status: string;
+  targetLabel: string;
+  sizeBytes: number;
+  checksumSha256?: string | null;
+  summaryJson?: Record<string, unknown> | null;
+  createdAt: string;
+  createdBy?: { id: string; displayName: string; email: string } | null;
+}
+
+export interface AdminDeploymentLogItem {
+  id: string;
+  environment: string;
+  serviceName: string;
+  gitBranch?: string | null;
+  gitSha?: string | null;
+  status: string;
+  notes?: string | null;
+  createdAt: string;
+  recordedBy?: { id: string; displayName: string } | null;
+}
 
 export interface AdminDashboardMetricsResponse {
   generatedAt: string;
@@ -1602,10 +2126,39 @@ export interface AdminSystemHealthTelemetryResponse {
     environment: string;
     uptimeSeconds: number;
     highSeveritySecurityEvents24h: number;
+    rateLimited24h?: number;
+  };
+  apm?: {
+    windowMinutes: number;
+    recentRequests: number;
+    requestsPerMinute: number;
+    avgLatencyMs: number | null;
+    p50LatencyMs: number | null;
+    p95LatencyMs: number | null;
+    recent4xx: number;
+    recent5xx: number;
+    recent429: number;
+    errorRatePct: number;
+    lifetime: {
+      totalRequests: number;
+      total4xx: number;
+      total5xx: number;
+      total429: number;
+    };
+    hotspots: Array<{
+      method: string;
+      route: string;
+      count: number;
+      errors: number;
+      avgLatencyMs: number;
+      maxLatencyMs: number;
+    }>;
   };
   database: {
     status: 'connected' | 'disconnected';
     latencyMs: number | null;
+    sizeBytes?: number | null;
+    activeConnections?: number | null;
     totalTablesCount: number;
     requiredTablesStatus: Array<{ tableName: string; exists: boolean }>;
     migrationsApplied: Array<{ migration_name: string; finished_at: string | null }>;
@@ -3495,6 +4048,8 @@ export const announcementsApi = {
     targetRole?: 'ALL' | 'STUDENT' | 'TEACHER';
     status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     isPinned?: boolean;
+    scheduledAt?: string | null;
+    expiresAt?: string | null;
   }) => {
     return request<{ announcement: AnnouncementItem }>('/announcements', {
       method: 'POST',
@@ -3511,6 +4066,8 @@ export const announcementsApi = {
       targetRole: 'ALL' | 'STUDENT' | 'TEACHER';
       status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
       isPinned: boolean;
+      scheduledAt: string | null;
+      expiresAt: string | null;
     }>
   ) => {
     return request<{ announcement: AnnouncementItem }>(`/announcements/${id}`, {

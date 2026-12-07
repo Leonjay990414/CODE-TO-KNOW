@@ -31,18 +31,13 @@ import { AdminLayout, ADMIN_NAV_ITEMS } from '../../components/admin/AdminLayout
 import { AdminOverviewPanel } from '../../components/admin/AdminOverviewPanel';
 import { AdminUsersAndStudentsPanel } from '../../components/admin/AdminUsersAndStudentsPanel';
 import { AdminClassesAndLearningPanel } from '../../components/admin/AdminClassesAndLearningPanel';
+import { AdminHtmlMaterialsPanel } from '../../components/admin/AdminHtmlMaterialsPanel';
 import {
   AdminAiGovernancePanel,
   AdminSystemAndDatabasePanel,
   AdminSecurityMonitorPanel,
   AdminRolesAndSettingsPanel,
 } from '../../components/admin/AdminTelemetrySecurityGovernancePanels';
-import {
-  AdminGameSetting,
-  getAllGameSettings,
-  updateGameSetting,
-  resetAllGameSettings,
-} from '../../utils/adminGameConfigManager';
 import { GameTypeKey } from '../../utils/teacherGameTaskManager';
 import { StatCard, EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
@@ -52,6 +47,9 @@ import {
   announcementsApi,
   AnnouncementItem,
   AdminTeacherApplicationWithUser,
+  AdminTeacherItem,
+  AdminGameConfigDbItem,
+  AdminGameSessionLog,
   AuditLogEntry,
   PaginationMeta,
   SystemHealthData,
@@ -121,6 +119,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [announcementTargetRole, setAnnouncementTargetRole] = useState<'ALL' | 'STUDENT' | 'TEACHER'>('ALL');
   const [announcementStatus, setAnnouncementStatus] = useState<'DRAFT' | 'PUBLISHED'>('PUBLISHED');
   const [announcementPinned, setAnnouncementPinned] = useState<boolean>(false);
+  const [announcementScheduledAt, setAnnouncementScheduledAt] = useState<string>('');
+  const [editingAnnouncement, setEditingAnnouncement] = useState<AnnouncementItem | null>(null);
+  const [editAnnTitle, setEditAnnTitle] = useState<string>('');
+  const [editAnnContent, setEditAnnContent] = useState<string>('');
+  const [editAnnPinned, setEditAnnPinned] = useState<boolean>(false);
+  const [editAnnScheduledAt, setEditAnnScheduledAt] = useState<string>('');
   const [submittingAnnouncement, setSubmittingAnnouncement] = useState<boolean>(false);
 
   const fetchAnnouncements = async () => {
@@ -143,6 +147,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
     setSubmittingAnnouncement(true);
     try {
+      const scheduledIso = announcementScheduledAt ? new Date(announcementScheduledAt).toISOString() : null;
       const res = await announcementsApi.create({
         title: announcementTitle.trim(),
         content: announcementContent.trim(),
@@ -150,16 +155,50 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         targetRole: announcementTargetRole,
         status: announcementStatus,
         isPinned: announcementPinned,
+        scheduledAt: scheduledIso,
       });
       if (res.success) {
         setAnnouncementTitle('');
         setAnnouncementContent('');
         setAnnouncementPinned(false);
-        setFeedbackMessage('✓ 平台公告已寫入資料庫並記錄至稽核日誌');
+        setAnnouncementScheduledAt('');
+        setFeedbackMessage('✓ 平台公告已寫入 PostgreSQL 資料庫並記錄至稽核日誌');
         setTimeout(() => setFeedbackMessage(null), 4000);
         fetchAnnouncements();
       } else {
         alert(res.error?.message || '建立公告失敗');
+      }
+    } finally {
+      setSubmittingAnnouncement(false);
+    }
+  };
+
+  const handleStartEditAnnouncement = (item: AnnouncementItem) => {
+    setEditingAnnouncement(item);
+    setEditAnnTitle(item.title);
+    setEditAnnContent(item.content);
+    setEditAnnPinned(item.isPinned);
+    setEditAnnScheduledAt((item as any).scheduledAt ? String((item as any).scheduledAt).slice(0, 16) : '');
+  };
+
+  const handleSaveEditAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAnnouncement) return;
+    setSubmittingAnnouncement(true);
+    try {
+      const res = await announcementsApi.update(editingAnnouncement.id, {
+        title: editAnnTitle.trim(),
+        content: editAnnContent.trim(),
+        isPinned: editAnnPinned,
+        scheduledAt: editAnnScheduledAt ? new Date(editAnnScheduledAt).toISOString() : null,
+      });
+      if (res.success) {
+        setEditingAnnouncement(null);
+        setFeedbackMessage('✓ 公告內容與排程設定已更新至 PostgreSQL');
+        setTimeout(() => setFeedbackMessage(null), 3500);
+        fetchAnnouncements();
+      } else {
+        alert(res.error?.message || '更新公告失敗');
       }
     } finally {
       setSubmittingAnnouncement(false);
@@ -186,9 +225,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
-  // Game Configurations State (P14-GAM-015 Local Prototype)
-  const [gameSettings, setGameSettings] = useState<Record<GameTypeKey, AdminGameSetting>>(() => getAllGameSettings());
+  // Game Configurations State (PostgreSQL GameConfigSetting + GamePlaySession)
+  const [gameDbConfigs, setGameDbConfigs] = useState<AdminGameConfigDbItem[]>([]);
+  const [gameRecentSessions, setGameRecentSessions] = useState<AdminGameSessionLog[]>([]);
+  const [loadingGameConfigs, setLoadingGameConfigs] = useState<boolean>(false);
   const [gameSettingFeedback, setGameSettingFeedback] = useState<string | null>(null);
+
+  // Certified Teachers Registry State
+  const [teachersList, setTeachersList] = useState<AdminTeacherItem[]>([]);
+  const [editingTeacher, setEditingTeacher] = useState<AdminTeacherItem | null>(null);
+  const [editTeacherSchool, setEditTeacherSchool] = useState('');
+  const [editTeacherDept, setEditTeacherDept] = useState('');
+  const [editTeacherTitle, setEditTeacherTitle] = useState('');
 
   // Teacher Applications State
   const [appStatusFilter, setAppStatusFilter] = useState<
@@ -269,6 +317,87 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [editQuestionExplanation, setEditQuestionExplanation] = useState<string>('');
   const [editQuestionAnswer, setEditQuestionAnswer] = useState<string>('');
   const [savingQuestionEdit, setSavingQuestionEdit] = useState<boolean>(false);
+  const [showBatchImportModal, setShowBatchImportModal] = useState<boolean>(false);
+  const [batchImportJson, setBatchImportJson] = useState<string>('[\n  {\n    "subjectCode": "17300-01",\n    "questionText": "範例補編試題敘述（至少5字）",\n    "questionType": "SINGLE_CHOICE",\n    "difficulty": "MEDIUM",\n    "correctAnswer": "A",\n    "explanation": "教學解析說明",\n    "options": [\n      { "key": "A", "text": "選項 A" },\n      { "key": "B", "text": "選項 B" },\n      { "key": "C", "text": "選項 C" },\n      { "key": "D", "text": "選項 D" }\n    ]\n  }\n]');
+  const [questionRevisionsModal, setQuestionRevisionsModal] = useState<{
+    question: { id: string; sourceName: string; isOfficialProtected: boolean; version?: number };
+    revisions: Array<{ id: string; version: number; note?: string | null; editedBy?: { displayName: string } | null; createdAt: string }>;
+  } | null>(null);
+
+  const fetchTeachersRegistry = async () => {
+    const res = await adminApi.listTeachers();
+    if (res.success && res.data) {
+      setTeachersList(res.data.teachers);
+    }
+  };
+
+  const handleSaveTeacherProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTeacher) return;
+    const res = await adminApi.updateTeacherProfile(editingTeacher.id, {
+      schoolName: editTeacherSchool.trim(),
+      department: editTeacherDept.trim(),
+      title: editTeacherTitle.trim() || null,
+    });
+    if (res.success) {
+      setEditingTeacher(null);
+      setFeedbackMessage('✓ 認證教師資料已更新並記錄稽核日誌');
+      setTimeout(() => setFeedbackMessage(null), 3500);
+      await fetchTeachersRegistry();
+    } else {
+      alert(res.error?.message || '更新教師檔案失敗');
+    }
+  };
+
+  const handleOpenQuestionRevisions = async (qId: string) => {
+    const res = await adminApi.getQuestionRevisions(qId);
+    if (res.success && res.data) {
+      setQuestionRevisionsModal(res.data);
+    } else {
+      alert(res.error?.message || '讀取版本歷史失敗');
+    }
+  };
+
+  const handleBatchImportQuestions = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const parsed = JSON.parse(batchImportJson);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        alert('請提供有效的 JSON 題目陣列');
+        return;
+      }
+      const res = await adminApi.importQuestionsBatch(parsed);
+      if (res.success && res.data) {
+        setShowBatchImportModal(false);
+        setFeedbackMessage(`✓ 已批次匯入 ${res.data.importedCount} 道題目至 PostgreSQL 題庫`);
+        setTimeout(() => setFeedbackMessage(null), 4000);
+        fetchAdminQuestions(1);
+        fetchOverview();
+      } else {
+        alert(res.error?.message || '批次匯入失敗');
+      }
+    } catch {
+      alert('JSON 格式解析失敗，請確認括號與引號格式');
+    }
+  };
+
+  const handleExportQuestionsJson = async () => {
+    const res = await adminApi.exportQuestions({
+      subjectCode: questionSubjectFilter === 'ALL' ? undefined : questionSubjectFilter,
+      status: questionStatusFilter,
+    });
+    if (res.success && res.data) {
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ctk-questions-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setFeedbackMessage(`✓ 已匯出 ${res.data.total} 道題目並記錄至稽核日誌`);
+      setTimeout(() => setFeedbackMessage(null), 3500);
+    }
+  };
 
   const fetchAdminQuestions = async (
     page = questionPagination.page,
@@ -593,6 +722,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   useEffect(() => {
     if (activeTab === 'applications') {
       fetchApplications(appStatusFilter, 1);
+      void fetchTeachersRegistry();
     } else if (activeTab === 'governance') {
       fetchUsers(1);
     } else if (activeTab === 'audit') {
@@ -603,7 +733,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       fetchAdminQuestions(1);
       fetchAdminPracticals();
     } else if (activeTab === 'game-configs') {
-      setGameSettings(getAllGameSettings());
+      void fetchGameDbConfigs();
     }
   }, [activeTab]);
 
@@ -734,59 +864,56 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
+  const fetchGameDbConfigs = async () => {
+    setLoadingGameConfigs(true);
+    try {
+      const res = await adminApi.listGameConfigs();
+      if (res.success && res.data) {
+        setGameDbConfigs(res.data.configs);
+        setGameRecentSessions(res.data.recentSessions);
+      }
+    } finally {
+      setLoadingGameConfigs(false);
+    }
+  };
+
   const handleUpdateGameConfig = async (
     key: GameTypeKey,
-    updates: Partial<Omit<AdminGameSetting, 'gameType' | 'gameName' | 'updatedAt'>>
+    updates: Partial<{
+      isEnabled: boolean;
+      timeLimitSeconds: number;
+      tolerancePercentage: number;
+      scoreMultiplier: number;
+      levelCount: number;
+      questionCount: number;
+    }>
   ) => {
-    try {
-      const userRole = user?.roles?.[0] || (user as any)?.role || 'ADMIN';
-      const updated = updateGameSetting(key, updates, userRole);
-      const nextAll = { ...gameSettings, [key]: updated };
-      setGameSettings(nextAll);
-
-      if (userRoles.includes('PLATFORM_ADMIN')) {
-        const res = await adminApi.updateSystemSetting(
-          'game_configs',
-          nextAll,
-          '平台五款教育遊戲全域規則設定'
-        );
-        if (res.success) {
-          setGameSettingFeedback(`✓ 已更新並同步至 PostgreSQL：【${updated.gameName}】`);
-        } else {
-          setGameSettingFeedback(`⚠️ 本機已更新，雲端同步提示：${res.error?.message || '權限不足或連線失敗'}`);
-        }
-      } else {
-        setGameSettingFeedback(`ℹ️ 本機預覽已更新【${updated.gameName}】（全域資料庫寫入僅限 PLATFORM_ADMIN）`);
-      }
+    setGameDbConfigs((prev) =>
+      prev.map((c) => (c.gameType === key ? { ...c, ...updates } : c))
+    );
+    const res = await adminApi.updateGameConfig(key, updates);
+    if (res.success && res.data) {
+      setGameDbConfigs((prev) =>
+        prev.map((c) => (c.gameType === key ? { ...c, ...res.data!.config } : c))
+      );
+      setGameSettingFeedback(`✓ 已即時寫入 PostgreSQL：【${res.data.config.gameName}】`);
       setTimeout(() => setGameSettingFeedback(null), 3500);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '更新失敗';
-      alert(msg);
+    } else {
+      alert(res.error?.message || '儲存遊戲參數失敗');
+      await fetchGameDbConfigs();
     }
   };
 
   const handleResetAllGameConfigs = async () => {
-    if (confirm('確定要將全站 5 款遊戲之管理參數重設為官方預設值嗎？')) {
-      try {
-        const userRole = user?.roles?.[0] || (user as any)?.role || 'ADMIN';
-        resetAllGameSettings(userRole);
-        const resetMap = getAllGameSettings();
-        setGameSettings(resetMap);
-        if (userRoles.includes('PLATFORM_ADMIN')) {
-          await adminApi.updateSystemSetting(
-            'game_configs',
-            resetMap,
-            '平台五款教育遊戲全域規則設定（已重設預設）'
-          );
-          setGameSettingFeedback('✓ 已重設為官方預設值並同步寫入 PostgreSQL！');
-        } else {
-          setGameSettingFeedback('ℹ️ 本機已重設為預設值（全域寫入僅限 PLATFORM_ADMIN）');
-        }
-        setTimeout(() => setGameSettingFeedback(null), 3500);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : '重設失敗';
-        alert(msg);
-      }
+    if (!confirm('確定要將全站 5 款遊戲之管理參數重設為官方預設值嗎？')) return;
+    const res = await adminApi.resetGameConfigs();
+    if (res.success && res.data) {
+      setGameDbConfigs(res.data.configs);
+      setGameRecentSessions(res.data.recentSessions);
+      setGameSettingFeedback('✓ 已重設為官方預設值並寫入 PostgreSQL 資料庫！');
+      setTimeout(() => setGameSettingFeedback(null), 3500);
+    } else {
+      alert(res.error?.message || '重設失敗');
     }
   };
 
@@ -889,6 +1016,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   useEffect(() => {
     setActiveTab(mapSectionToLegacyTab(section));
+    if (section === 'announcements') {
+      void fetchAnnouncements();
+    }
   }, [section]);
 
   return (
@@ -982,6 +1112,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           {(section === 'roles' || section === 'settings') && (
             <AdminRolesAndSettingsPanel mode={section} userRoles={userRoles} />
           )}
+
+          {section === 'html-materials' && <AdminHtmlMaterialsPanel />}
 
           {(section === 'teachers' ||
             section === 'questions' ||
@@ -1259,6 +1391,61 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 )}
               </div>
             )}
+
+            {/* Certified Teachers Roster & Profile Governance */}
+            <div className="card" style={{ padding: '20px', marginTop: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>已認證教師名冊與檔案管理 ({teachersList.length} 位)</h3>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>檢視授課教師資料、關聯班級與即時編修任教單位。</div>
+                </div>
+                <button type="button" className="btn btn-outline btn-sm" onClick={fetchTeachersRegistry}>
+                  <RefreshCw size={14} /> 重新整理教師名冊
+                </button>
+              </div>
+              {teachersList.length === 0 ? (
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>目前尚無已授權 TEACHER 角色的使用者。</div>
+              ) : (
+                <div style={{ display: 'grid', gap: '10px' }}>
+                  {teachersList.map((t) => (
+                    <div key={t.id} style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '14px' }}>{t.displayName} <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 400 }}>({t.email})</span></div>
+                        <div style={{ fontSize: '12px', color: '#475569' }}>
+                          {t.teacherProfile ? `${t.teacherProfile.schoolName} · ${t.teacherProfile.department} ${t.teacherProfile.title || ''}` : '尚未建立教師檔案'} · 開課 {t.classCount} 班 · 狀態 {t.status}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => {
+                          setEditingTeacher(t);
+                          setEditTeacherSchool(t.teacherProfile?.schoolName || '');
+                          setEditTeacherDept(t.teacherProfile?.department || '');
+                          setEditTeacherTitle(t.teacherProfile?.title || '');
+                        }}
+                      >
+                        編輯教師檔案
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {editingTeacher && (
+                <form onSubmit={handleSaveTeacherProfile} style={{ marginTop: '14px', padding: '14px', borderRadius: '8px', backgroundColor: '#FAF8F2', border: '1px solid #D9D2C4', display: 'grid', gap: '8px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '13px' }}>編輯教師檔案：{editingTeacher.displayName}</div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <input type="text" placeholder="學校/機構名稱" value={editTeacherSchool} onChange={(e) => setEditTeacherSchool(e.target.value)} required style={{ flex: '1 1 180px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
+                    <input type="text" placeholder="科別/系所" value={editTeacherDept} onChange={(e) => setEditTeacherDept(e.target.value)} required style={{ flex: '1 1 150px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
+                    <input type="text" placeholder="職稱（選填）" value={editTeacherTitle} onChange={(e) => setEditTeacherTitle(e.target.value)} style={{ flex: '1 1 120px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingTeacher(null)}>取消</button>
+                    <button type="submit" className="btn btn-primary btn-sm">儲存教師資料</button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         )}
 
@@ -1855,6 +2042,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
+                    onClick={() => setShowBatchImportModal((p) => !p)}
+                  >
+                    批次匯入 JSON
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={handleExportQuestionsJson}
+                  >
+                    匯出題庫 JSON
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
                     onClick={() => fetchAdminQuestions(questionPagination.page)}
                     disabled={loadingQuestions}
                   >
@@ -1863,6 +2064,35 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   </button>
                 </div>
               </div>
+
+              {showBatchImportModal && (
+                <form
+                  onSubmit={handleBatchImportQuestions}
+                  style={{
+                    padding: '14px',
+                    marginBottom: '16px',
+                    borderRadius: '8px',
+                    backgroundColor: '#FAF8F2',
+                    border: '1px solid #D9D2C4',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '13px' }}>
+                    批次匯入補編題庫 JSON（單次最多 100 題，自動標記為 PLATFORM_SUPPLEMENT 以保護官方原題）
+                  </div>
+                  <textarea
+                    rows={8}
+                    value={batchImportJson}
+                    onChange={(e) => setBatchImportJson(e.target.value)}
+                    style={{ width: '100%', padding: '10px', fontFamily: 'monospace', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowBatchImportModal(false)}>取消</button>
+                    <button type="submit" className="btn btn-primary btn-sm">執行批次匯入</button>
+                  </div>
+                </form>
+              )}
 
               {/* Create Question Form */}
               {showCreateQuestionForm && (
@@ -2046,6 +2276,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{q.questionType} · 正解：{q.correctAnswer}</span>
                           </div>
                           <div style={{ display: 'flex', gap: '6px' }}>
+                            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleOpenQuestionRevisions(q.id)}>
+                              版本紀錄
+                            </button>
                             <button type="button" className="btn btn-outline btn-sm" onClick={() => handleStartEditQuestion(q)}>
                               編輯
                             </button>
@@ -2395,28 +2628,27 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
         )}
 
-        {/* Tab 8: Game Configurations (P14-GAM-015 Local Prototype) */}
+        {/* Tab 8: Game Configurations (Real PostgreSQL API) */}
         {activeTab === 'game-configs' && (
           <div className="container" style={{ marginTop: '24px' }}>
-            {/* Prototype Transparency Notice */}
             <div
               className="card"
               style={{
                 padding: '16px 20px',
-                backgroundColor: '#EFF6FF',
-                border: '1px solid #BFDBFE',
+                backgroundColor: '#ECFDF5',
+                border: '1px solid #A7F3D0',
                 borderRadius: 'var(--radius-md)',
                 marginBottom: '20px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                <Activity size={20} color="#1D4ED8" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <Activity size={20} color="#047857" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div>
-                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1E40AF', margin: '0 0 4px 0' }}>
-                    【本機管理原型】平台管理員教育遊戲參數配置 (P14-GAM-015)
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#065F46', margin: '0 0 4px 0' }}>
+                    五大教育遊戲全域參數與遊玩紀錄（PostgreSQL 即時持久化）
                   </h4>
-                  <p style={{ fontSize: '12px', color: '#1E3A8A', margin: 0, lineHeight: 1.6 }}>
-                    此介面為教育遊戲後台參數管理之本機展示原型。可即時調整各遊戲之倒數秒數、樣式比對容差與計分倍率，設定資料以 <code>ctk_admin_game_configs</code> 儲存於瀏覽器 LocalStorage。本原型尚未介接雲端管理資料庫與全站 WebSocket 廣播通知。
+                  <p style={{ fontSize: '12px', color: '#065F46', margin: 0, lineHeight: 1.6 }}>
+                    所有開關、關卡倒數秒數、容差門檻、關卡數與計分倍率均直接儲存於 PostgreSQL <code>GameConfigSetting</code>，變更即刻同步並寫入 <code>AuditLog</code>。
                   </p>
                 </div>
               </div>
@@ -2440,7 +2672,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   五大教育遊戲營運參數調整
                 </h3>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  參數變更將立即影響本機遊玩體驗（倒數計時、容差門檻與得分倍率）
+                  參數變更立即儲存資料庫並影響前台遊戲規則
                 </div>
               </div>
 
@@ -2453,8 +2685,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
+                  onClick={fetchGameDbConfigs}
+                  disabled={loadingGameConfigs}
+                >
+                  <RefreshCw size={14} /> 重新整理
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
                   onClick={handleResetAllGameConfigs}
-                  style={{ minHeight: '44px', color: '#DC2626', borderColor: '#FCA5A5' }}
+                  style={{ minHeight: '40px', color: '#DC2626', borderColor: '#FCA5A5' }}
                 >
                   <RefreshCw size={14} />
                   <span>全部重設為官方預設值</span>
@@ -2462,134 +2702,160 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               </div>
             </div>
 
-            {/* Game Config Cards Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
-              {(Object.keys(gameSettings) as GameTypeKey[]).map((key) => {
-                const setting = gameSettings[key];
-                return (
-                  <div
-                    key={key}
-                    className="card"
-                    style={{
-                      padding: '20px',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: 'var(--surface-base)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                        <h4 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                          {setting.gameName}
-                        </h4>
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '12px',
-                            backgroundColor: setting.isEnabled ? '#DCFCE7' : '#FEE2E2',
-                            color: setting.isEnabled ? '#15803D' : '#991B1B',
-                          }}
-                        >
-                          {setting.isEnabled ? '正常開放中' : '已停用維護'}
-                        </span>
+            {loadingGameConfigs && gameDbConfigs.length === 0 ? (
+              <div className="card" style={{ padding: '28px', textAlign: 'center' }}>載入教育遊戲參數與統計資料中...</div>
+            ) : (
+              <>
+                {/* Game Config Cards Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+                  {gameDbConfigs.map((setting) => {
+                    const key = setting.gameType;
+                    return (
+                      <div
+                        key={key}
+                        className="card"
+                        style={{
+                          padding: '20px',
+                          border: '1px solid var(--border-default)',
+                          borderRadius: 'var(--radius-md)',
+                          backgroundColor: 'var(--surface-base)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                            <h4 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                              {setting.gameName}
+                            </h4>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '12px',
+                                backgroundColor: setting.isEnabled ? '#DCFCE7' : '#FEE2E2',
+                                color: setting.isEnabled ? '#15803D' : '#991B1B',
+                              }}
+                            >
+                              {setting.isEnabled ? '正常開放中' : '已停用維護'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '12px' }}>
+                            累計遊玩 {setting.stats.totalPlays} 次 · 平均得分 {setting.stats.averageScore ?? '--'}
+                          </div>
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
+                              <input
+                                type="checkbox"
+                                checked={setting.isEnabled}
+                                onChange={(e) => handleUpdateGameConfig(key, { isEnabled: e.target.checked })}
+                                style={{ width: '16px', height: '16px' }}
+                              />
+                              <span>允許學員遊玩此遊戲</span>
+                            </label>
+
+                            <div>
+                              <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                                <span>關卡倒數計時（秒）：</span>
+                                <span style={{ color: 'var(--text-muted)' }}>{setting.timeLimitSeconds === 0 ? '無時間限制' : `${setting.timeLimitSeconds} 秒`}</span>
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={300}
+                                step={5}
+                                value={setting.timeLimitSeconds}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Math.min(300, Number(e.target.value) || 0));
+                                  void handleUpdateGameConfig(key, { timeLimitSeconds: val });
+                                }}
+                                style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
+                              />
+                            </div>
+
+                            <div>
+                              <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                                <span>比對容差門檻（%）：</span>
+                                <span style={{ color: 'var(--text-muted)' }}>{setting.tolerancePercentage}%</span>
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={50}
+                                step={1}
+                                value={setting.tolerancePercentage}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Math.min(50, Number(e.target.value) || 0));
+                                  void handleUpdateGameConfig(key, { tolerancePercentage: val });
+                                }}
+                                style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
+                              />
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                              <div>
+                                <label style={{ fontSize: '12px', fontWeight: 600 }}>關卡數</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={10}
+                                  value={setting.levelCount}
+                                  onChange={(e) => {
+                                    const val = Math.max(1, Math.min(10, Number(e.target.value) || 4));
+                                    void handleUpdateGameConfig(key, { levelCount: val });
+                                  }}
+                                  style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
+                                />
+                              </div>
+                              <div>
+                                <label style={{ fontSize: '12px', fontWeight: 600 }}>計分倍率</label>
+                                <input
+                                  type="number"
+                                  min={0.5}
+                                  max={3.0}
+                                  step={0.1}
+                                  value={setting.scoreMultiplier}
+                                  onChange={(e) => {
+                                    const val = Math.max(0.5, Math.min(3.0, Number(e.target.value) || 1.0));
+                                    void handleUpdateGameConfig(key, { scoreMultiplier: val });
+                                  }}
+                                  style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
+                          <span>識別碼: {setting.gameType}</span>
+                          <span>更新: {new Date(setting.updatedAt).toLocaleString('zh-TW')}</span>
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '16px' }}>
-                        {/* Enable Toggle */}
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-                          <input
-                            type="checkbox"
-                            checked={setting.isEnabled}
-                            onChange={(e) => handleUpdateGameConfig(key, { isEnabled: e.target.checked })}
-                            style={{ width: '16px', height: '16px' }}
-                          />
-                          <span>允許學員遊玩此遊戲</span>
-                        </label>
-
-                        {/* Countdown Time Limit */}
-                        <div>
-                          <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                            <span>關卡倒數計時（秒）：</span>
-                            <span style={{ color: 'var(--text-muted)' }}>{setting.timeLimitSeconds === 0 ? '無時間限制' : `${setting.timeLimitSeconds} 秒`}</span>
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={300}
-                            step={5}
-                            value={setting.timeLimitSeconds}
-                            onChange={(e) => {
-                              const val = Math.max(0, Math.min(300, Number(e.target.value) || 0));
-                              handleUpdateGameConfig(key, { timeLimitSeconds: val });
-                            }}
-                            style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
-                          />
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                            範圍 0～300 秒（填 0 代表無作答倒數限制）
-                          </div>
+                {/* Recent Game Sessions */}
+                <div className="card" style={{ padding: '18px', marginTop: '20px' }}>
+                  <h4 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700 }}>近期學員遊戲參與紀錄 ({gameRecentSessions.length} 筆)</h4>
+                  {gameRecentSessions.length === 0 ? (
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>尚無資料庫遊玩場次紀錄。</div>
+                  ) : (
+                    <div style={{ display: 'grid', gap: '6px', fontSize: '12px' }}>
+                      {gameRecentSessions.map((gs) => (
+                        <div key={gs.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', borderBottom: '1px solid #F1F5F9' }}>
+                          <span><strong>{gs.player?.displayName || '匿名/體驗學員'}</strong> · {gs.gameType} (Lv.{gs.level})</span>
+                          <span>分數 {gs.score} · {new Date(gs.createdAt).toLocaleString('zh-TW')}</span>
                         </div>
-
-                        {/* Tolerance */}
-                        <div>
-                          <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                            <span>比對容差門檻（%）：</span>
-                            <span style={{ color: 'var(--text-muted)' }}>{setting.tolerancePercentage}%</span>
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={50}
-                            step={1}
-                            value={setting.tolerancePercentage}
-                            onChange={(e) => {
-                              const val = Math.max(0, Math.min(50, Number(e.target.value) || 0));
-                              handleUpdateGameConfig(key, { tolerancePercentage: val });
-                            }}
-                            style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
-                          />
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                            樣式與積木排版之偏差容許範圍（0～50%）
-                          </div>
-                        </div>
-
-                        {/* Multiplier */}
-                        <div>
-                          <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                            <span>計分加權倍率：</span>
-                            <span style={{ color: 'var(--text-muted)' }}>{setting.scoreMultiplier.toFixed(1)}x</span>
-                          </label>
-                          <input
-                            type="number"
-                            min={0.5}
-                            max={3.0}
-                            step={0.1}
-                            value={setting.scoreMultiplier}
-                            onChange={(e) => {
-                              const val = Math.max(0.5, Math.min(3.0, Number(e.target.value) || 1.0));
-                              handleUpdateGameConfig(key, { scoreMultiplier: val });
-                            }}
-                            style={{ width: '100%', padding: '6px 10px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
-                          />
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                            連擊與過關得分倍率加權（0.5x ～ 3.0x）
-                          </div>
-                        </div>
-                      </div>
+                      ))}
                     </div>
-
-                    <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>識別碼: {setting.gameType}</span>
-                      <span>上次更新: {new Date(setting.updatedAt).toLocaleTimeString()}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -2659,12 +2925,43 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     />
                     <span>置頂顯示</span>
                   </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    <span>排程發布：</span>
+                    <input
+                      type="datetime-local"
+                      value={announcementScheduledAt}
+                      onChange={(e) => setAnnouncementScheduledAt(e.target.value)}
+                      style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '12px' }}
+                    />
+                  </label>
                   <button type="submit" className="btn btn-primary btn-sm" disabled={submittingAnnouncement}>
                     {submittingAnnouncement ? '送出中...' : '建立公告'}
                   </button>
                 </div>
               </form>
             </div>
+
+            {editingAnnouncement && (
+              <div className="card" style={{ padding: '20px', marginBottom: '20px', border: '1px solid #BDA77E', backgroundColor: '#FAF8F2' }}>
+                <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 10px' }}>編輯公告內容：{editingAnnouncement.title}</h3>
+                <form onSubmit={handleSaveEditAnnouncement} style={{ display: 'grid', gap: '10px' }}>
+                  <input type="text" value={editAnnTitle} onChange={(e) => setEditAnnTitle(e.target.value)} required style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
+                  <textarea rows={3} value={editAnnContent} onChange={(e) => setEditAnnContent(e.target.value)} required style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }} />
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                      <input type="checkbox" checked={editAnnPinned} onChange={(e) => setEditAnnPinned(e.target.checked)} />
+                      <span>置頂顯示</span>
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                      <span>排程時間：</span>
+                      <input type="datetime-local" value={editAnnScheduledAt} onChange={(e) => setEditAnnScheduledAt(e.target.value)} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }} />
+                    </label>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingAnnouncement(null)}>取消</button>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={submittingAnnouncement}>儲存編輯</button>
+                  </div>
+                </form>
+              </div>
+            )}
 
             <div className="card" style={{ padding: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
@@ -2701,6 +2998,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         <div style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>{item.content}</div>
                       </div>
                       <div style={{ display: 'flex', gap: '8px' }}>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => handleStartEditAnnouncement(item)}>
+                          編輯
+                        </button>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => handleToggleAnnouncementStatus(item)}>
                           {item.status === 'PUBLISHED' ? '封存' : '發布'}
                         </button>
@@ -2713,6 +3013,32 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           刪除
                         </button>
                       </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {questionRevisionsModal && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 1200, backgroundColor: 'rgba(15,23,42,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+            <div className="card" style={{ maxWidth: '620px', width: '100%', maxHeight: '80vh', overflowY: 'auto', padding: '20px', backgroundColor: '#FFFFFF' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>題目版本與編修歷史 (目前 v{questionRevisionsModal.question.version ?? 1})</h3>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuestionRevisionsModal(null)}><X size={16} /></button>
+              </div>
+              <div style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
+                來源：{questionRevisionsModal.question.sourceName} · {questionRevisionsModal.question.isOfficialProtected ? '官方原題保護中' : '平台補編題目'}
+              </div>
+              {questionRevisionsModal.revisions.length === 0 ? (
+                <div style={{ fontSize: '12px', color: '#64748B' }}>此題目目前為初始版本，尚無歷史修訂紀錄。</div>
+              ) : (
+                <div style={{ display: 'grid', gap: '8px' }}>
+                  {questionRevisionsModal.revisions.map((r) => (
+                    <div key={r.id} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                      <div><strong>v{r.version}</strong> · {r.note || '修訂紀錄'}</div>
+                      <div style={{ color: '#64748B' }}>編修人：{r.editedBy?.displayName || '系統'} · {new Date(r.createdAt).toLocaleString('zh-TW')}</div>
                     </div>
                   ))}
                 </div>

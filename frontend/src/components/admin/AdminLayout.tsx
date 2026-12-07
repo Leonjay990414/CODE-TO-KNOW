@@ -22,6 +22,7 @@ import {
   X,
   ArrowLeft,
   LogOut,
+  FileCode2,
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
 
@@ -42,6 +43,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
   { key: 'classes', label: '05. 班級與教學', group: '教學與學習監控', icon: School, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/classes' },
   { key: 'questions', label: '06. 題庫與教材', group: '教學與學習監控', icon: BookOpen, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/questions' },
+  { key: 'html-materials', label: 'HTML 教材與獨立連結', group: '教學與學習監控', icon: FileCode2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/html-materials' },
   { key: 'learning', label: '07. 學習歷程監控', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/learning' },
   { key: 'standards', label: '課綱發布管控', group: '教學與學習監控', icon: Award, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/standards' },
 
@@ -55,7 +57,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'security', label: '12. 資安監控中心', group: '維運、資安與權限', icon: ShieldAlert, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/security' },
   { key: 'audit-logs', label: '13. 操作稽核紀錄', group: '維運、資安與權限', icon: FileSearch, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/audit-logs' },
   { key: 'settings', label: '14. 系統設定', group: '維運、資安與權限', icon: Settings, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/settings' },
-  { key: 'roles', label: '15. 角色與權限', group: '維運、資安與權限', icon: KeyRound, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/roles' },
+  { key: 'roles', label: '15. 角色與權限', group: '維運、資安與權限', icon: KeyRound, allowedRoles: ['PLATFORM_ADMIN'], hash: '#admin/roles' },
 ];
 
 interface AdminLayoutProps {

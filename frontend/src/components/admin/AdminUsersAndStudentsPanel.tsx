@@ -14,6 +14,7 @@ import {
   AdminUserItem,
   AdminUserDetailResponse,
   AdminStudentItem,
+  AdminStudentLearningDetailResponse,
   PaginationMeta,
 } from '../../services/api';
 
@@ -28,8 +29,8 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
   currentUserId,
   currentUserRoles,
 }) => {
-  const canAssignRoles =
-    currentUserRoles.includes('PLATFORM_ADMIN') || currentUserRoles.includes('ADMIN');
+  const isPlatformAdmin = currentUserRoles.includes('PLATFORM_ADMIN');
+  const canAssignRoles = isPlatformAdmin;
 
   // Users list state
   const [users, setUsers] = useState<AdminUserItem[]>([]);
@@ -42,8 +43,10 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  // User Detail Modal
+  // User Detail Modal & Student Learning Detail Modal
   const [detailUser, setDetailUser] = useState<AdminUserDetailResponse | null>(null);
+  const [studentLearningDetail, setStudentLearningDetail] =
+    useState<AdminStudentLearningDetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
 
   // Confirmation Modal for Status or Role mutation
@@ -104,12 +107,23 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
   const openDetail = async (userId: string) => {
     setLoadingDetail(true);
     setDetailUser(null);
+    setStudentLearningDetail(null);
+    setErrorMsg(null);
     try {
-      const res = await adminApi.getUserDetail(userId);
-      if (res.success && res.data) {
-        setDetailUser(res.data);
+      if (mode === 'students') {
+        const res = await adminApi.getStudentLearningDetail(userId);
+        if (res.success && res.data) {
+          setStudentLearningDetail(res.data);
+        } else {
+          setErrorMsg(res.error?.message || '無法讀取學生學習歷程詳情');
+        }
       } else {
-        setErrorMsg(res.error?.message || '無法讀取帳號詳情');
+        const res = await adminApi.getUserDetail(userId);
+        if (res.success && res.data) {
+          setDetailUser(res.data);
+        } else {
+          setErrorMsg(res.error?.message || '無法讀取帳號詳情');
+        }
       }
     } finally {
       setLoadingDetail(false);
@@ -287,6 +301,10 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
             <tbody>
               {users.map((u) => {
                 const isSelf = u.id === currentUserId;
+                const targetIsPrivileged = u.roles.some((r) =>
+                  ['PLATFORM_ADMIN', 'ADMIN', 'SYSTEM_OPERATOR'].includes(r)
+                );
+                const canChangeStatus = !isSelf && (isPlatformAdmin || !targetIsPrivileged);
                 return (
                   <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                     <td style={{ padding: '10px 14px' }}>
@@ -322,7 +340,7 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => openDetail(u.id)}>
                           <Eye size={13} /> 詳情
                         </button>
-                        {!isSelf && u.status === 'ACTIVE' && (
+                        {canChangeStatus && u.status === 'ACTIVE' && (
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -332,7 +350,7 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
                             <UserX size={13} /> 停用
                           </button>
                         )}
-                        {!isSelf && u.status !== 'ACTIVE' && (
+                        {canChangeStatus && u.status !== 'ACTIVE' && (
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -381,19 +399,99 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
         </div>
       </div>
 
-      {/* Detail Drawer / Modal */}
-      {(loadingDetail || detailUser) && (
+      {/* User Account Detail Modal & Student Learning Detail Modal */}
+      {(loadingDetail || detailUser || studentLearningDetail) && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1100, backgroundColor: 'rgba(15,23,42,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div className="card" style={{ maxWidth: '680px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '22px', backgroundColor: '#FFFFFF' }}>
+          <div className="card" style={{ maxWidth: '820px', width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: '22px', backgroundColor: '#FFFFFF' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>使用者帳號與學習紀錄詳情</h3>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDetailUser(null)}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>
+                {studentLearningDetail ? '學生全方位學習歷程與紀錄詳情' : '使用者帳號與安全詳情'}
+              </h3>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setDetailUser(null);
+                  setStudentLearningDetail(null);
+                }}
+              >
                 <X size={16} />
               </button>
             </div>
-            {loadingDetail || !detailUser ? (
+            {loadingDetail ? (
               <div>載入詳情中...</div>
-            ) : (
+            ) : studentLearningDetail ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
+                <div style={{ padding: '12px', backgroundColor: '#FAF8F2', borderRadius: '8px' }}>
+                  <div><strong>學生：</strong>{studentLearningDetail.student.displayName} ({studentLearningDetail.student.email}) · 狀態：{studentLearningDetail.student.status}</div>
+                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                    所屬班級：{studentLearningDetail.enrolledClasses.length} 個 · 近期累積學習分鐘：{studentLearningDetail.studySummary.recentLoggedMinutes} 分鐘
+                  </div>
+                </div>
+
+                <div>
+                  <strong>學科單元進度 ({studentLearningDetail.unitProgresses.length})：</strong>
+                  {studentLearningDetail.unitProgresses.length === 0 ? (
+                    <span style={{ color: '#64748B', marginLeft: '6px' }}>尚無練習紀錄</span>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px', marginTop: '6px' }}>
+                      {studentLearningDetail.unitProgresses.map((u) => (
+                        <div key={u.subjectCode} style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                          <div style={{ fontWeight: 700 }}>{u.subjectCode} {u.subjectTitle}</div>
+                          <div>已練 {u.completedQuestions} 題 · 正確率 {Math.round(u.accuracyRate * 100)}% ({u.status})</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <strong>術科 5 大題組實作進度 ({studentLearningDetail.practicalProgresses.length})：</strong>
+                  {studentLearningDetail.practicalProgresses.length === 0 ? (
+                    <span style={{ color: '#64748B', marginLeft: '6px' }}>尚無術科實作紀錄</span>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                      {studentLearningDetail.practicalProgresses.map((p) => (
+                        <div key={p.id} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}>
+                          題組 {p.taskNumber} ({p.taskTitle})：<strong>{p.status}</strong> · 練習 {p.practiceCount} 次
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <strong>模擬考紀錄 ({studentLearningDetail.examAttempts.length})：</strong>
+                  {studentLearningDetail.examAttempts.length === 0 ? (
+                    <span style={{ color: '#64748B', marginLeft: '6px' }}>尚無模考紀錄</span>
+                  ) : (
+                    <ul style={{ margin: '6px 0 0', paddingLeft: '18px', fontSize: '12px' }}>
+                      {studentLearningDetail.examAttempts.map((e) => (
+                        <li key={e.id}>
+                          {e.paperTitle} — {e.status} · 分數：{e.score ?? '--'} ({e.correctCount ?? 0}/{e.totalQuestions ?? 80}) · {new Date(e.startedAt).toLocaleString('zh-TW')}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <strong>個人錯題與題庫書籤：</strong>錯題 {studentLearningDetail.wrongQuestions.length} 筆 · 書籤 {studentLearningDetail.bookmarks.length} 筆 · PDF/教材註記與高亮 {studentLearningDetail.resourceAnnotations.length} 頁
+                </div>
+                {studentLearningDetail.resourceAnnotations.length > 0 && (
+                  <div style={{ padding: '10px', backgroundColor: '#F8FAFC', borderRadius: '8px', fontSize: '12px' }}>
+                    <strong>最近教材註記／書籤紀錄：</strong>
+                    <ul style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
+                      {studentLearningDetail.resourceAnnotations.slice(0, 6).map((a) => (
+                        <li key={a.id}>
+                          {a.assetKey} (p.{a.pageNumber}) — 高亮 {a.highlightCount} 筆 {a.bookmarked ? '· ★已書籤' : ''} {a.personalNote ? `· 筆記：${a.personalNote.slice(0, 60)}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : detailUser ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
                 <div><strong>姓名 / Email：</strong>{detailUser.displayName} ({detailUser.email})</div>
                 <div><strong>角色：</strong>{detailUser.roles.join(', ')} · <strong>狀態：</strong>{detailUser.status}</div>
@@ -418,7 +516,7 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
                   </ul>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       )}

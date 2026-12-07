@@ -27,7 +27,8 @@ export type AppPage =
   | 'css-designer'
   | 'bug-hunter'
   | 'quiz-rush'
-  | 'web-builder';
+  | 'web-builder'
+  | 'html-viewer';
 
 export type AdminSectionKey =
   | 'overview'
@@ -47,13 +48,15 @@ export type AdminSectionKey =
   | 'roles'
   | 'announcements'
   | 'game-configs'
-  | 'standards';
+  | 'standards'
+  | 'html-materials';
 
 export interface RouteState {
   page: AppPage;
   certId?: string;
   taskId?: number;
   taskStep?: number;
+  htmlSlug?: string;
   practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   adminSection?: AdminSectionKey;
   legalTab?: 'privacy' | 'terms' | 'ethics' | 'faq';
@@ -247,11 +250,18 @@ export function parseHash(rawHash: string): RouteState {
       'announcements',
       'game-configs',
       'standards',
+      'html-materials',
     ];
     const adminSection: AdminSectionKey = validSections.includes(slug as AdminSectionKey)
       ? (slug as AdminSectionKey)
       : 'overview';
     return { page: 'admin-dashboard', adminSection, hash: rawHash };
+  }
+
+  // Route: isolated HTML interactive material viewer (#html/:slug)
+  const htmlMatch = hash.match(/^html\/([a-z0-9][a-z0-9-]{0,80})/);
+  if (htmlMatch) {
+    return { page: 'html-viewer', htmlSlug: htmlMatch[1], hash: rawHash };
   }
 
   // Route: system operations & telemetry (unified into Admin Console -> system section)

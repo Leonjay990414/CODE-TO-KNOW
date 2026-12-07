@@ -2,6 +2,7 @@ import { prisma } from '../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
+import { adminExtendedService } from '../admin/admin-extended.service.js';
 import {
   CreateAnnouncementInput,
   ListAnnouncementsQuery,
@@ -21,7 +22,10 @@ export class AnnouncementService {
       }
     } else {
       where.status = 'PUBLISHED';
-      where.OR = [{ expiresAt: null }, { expiresAt: { gt: new Date() } }];
+      where.AND = [
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        { OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
+      ];
     }
 
     if (query.category) {
@@ -71,8 +75,10 @@ export class AnnouncementService {
         targetRole: input.targetRole,
         status: input.status,
         isPinned: input.isPinned,
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
         publishedAt: input.status === 'PUBLISHED' ? new Date() : null,
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+        classId: input.classId || null,
         authorId,
       },
       include: {
@@ -129,6 +135,9 @@ export class AnnouncementService {
         ...(input.targetRole !== undefined ? { targetRole: input.targetRole } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.isPinned !== undefined ? { isPinned: input.isPinned } : {}),
+        ...(input.scheduledAt !== undefined
+          ? { scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null }
+          : {}),
         ...(input.expiresAt !== undefined
           ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null }
           : {}),
@@ -233,30 +242,7 @@ export class AnnouncementService {
   }
 
   async getPublicGameConfigs() {
-    try {
-      const setting = await (prisma as any).systemSetting.findUnique({
-        where: { key: 'game_configs' },
-        select: {
-          key: true,
-          valueJson: true,
-          updatedAt: true,
-        },
-      });
-      return {
-        key: 'game_configs',
-        configs: setting?.valueJson || null,
-        updatedAt: setting?.updatedAt ? new Date(setting.updatedAt).toISOString() : null,
-      };
-    } catch (err: any) {
-      if (err?.code === 'P2021') {
-        return {
-          key: 'game_configs',
-          configs: null,
-          updatedAt: null,
-        };
-      }
-      throw err;
-    }
+    return adminExtendedService.getPublicGameConfigs();
   }
 }
 

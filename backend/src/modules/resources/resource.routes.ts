@@ -144,3 +144,27 @@ resourceRoutes.patch(
   validateBody(UpdateAdminResourceBodySchema),
   (req, res, next) => resourceController.updateAdminResource(req, res, next)
 );
+
+// Public / Permission-Checked Isolated HTML Learning Materials (#html/:slug -> /api/resources/html/:slug/*)
+// Served with strict `sandbox` CSP (without `allow-same-origin`) so HTML executes in opaque `null` origin.
+resourceRoutes.get(
+  '/html/:slug/meta',
+  optionalAuthenticate,
+  (req, res, next) => resourceController.getPublicHtmlMaterialMeta(req, res, next)
+);
+
+resourceRoutes.get(
+  '/html/:slug',
+  optionalAuthenticate,
+  (req, res) => {
+    const slug = encodeURIComponent(req.params.slug);
+    const previewQs = req.query.preview ? `?preview=${encodeURIComponent(String(req.query.preview))}` : '';
+    return res.redirect(302, `/api/resources/html/${slug}/index.html${previewQs}`);
+  }
+);
+
+resourceRoutes.get(
+  '/html/:slug/*',
+  optionalAuthenticate,
+  (req, res, next) => resourceController.streamPublicHtmlFile(req, res, next)
+);

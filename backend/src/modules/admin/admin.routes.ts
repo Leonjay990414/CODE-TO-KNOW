@@ -33,6 +33,24 @@ import {
   listSecurityEventsQuerySchema,
   settingKeyParamSchema,
   updateSystemSettingSchema,
+  batchImportQuestionsSchema,
+  listTeachersQuerySchema,
+  updateTeacherProfileSchema,
+  createAdminClassSchema,
+  updateAdminClassSchema,
+  addClassMemberSchema,
+  classMemberParamSchema,
+  classAnnouncementBodySchema,
+  classAssignmentBodySchema,
+  classAssignmentParamSchema,
+  htmlMaterialIdParamSchema,
+  listHtmlMaterialsQuerySchema,
+  createHtmlMaterialSchema,
+  updateHtmlMaterialSchema,
+  gameTypeParamSchema,
+  updateGameConfigSchema,
+  createBackupRecordSchema,
+  createDeploymentLogSchema,
 } from './admin.schema.js';
 import {
   ListAdminExplanationsQuerySchema,
@@ -235,6 +253,26 @@ router.patch(
 
 // Question bank management (Real PostgreSQL API, ADMIN only)
 router.get(
+  '/questions/export',
+  requireRoles(['ADMIN']),
+  (req, res, next) => adminController.exportQuestions(req, res, next)
+);
+
+router.post(
+  '/questions/import',
+  requireRoles(['ADMIN']),
+  validateBody(batchImportQuestionsSchema),
+  (req, res, next) => adminController.importQuestionsBatch(req, res, next)
+);
+
+router.get(
+  '/questions/:id/revisions',
+  requireRoles(['ADMIN']),
+  validateParams(questionIdParamSchema),
+  (req, res, next) => adminController.getQuestionRevisions(req, res, next)
+);
+
+router.get(
   '/questions',
   requireRoles(['ADMIN']),
   validateQuery(listAdminQuestionsQuerySchema),
@@ -307,6 +345,176 @@ router.patch(
   validateParams(practicalTaskIdParamSchema),
   validateBody(updateAdminPracticalTaskSchema),
   (req, res, next) => adminController.updatePracticalTask(req, res, next)
+);
+
+// Student detailed learning governance (ADMIN / PLATFORM_ADMIN only)
+router.get(
+  '/students/:id/detail',
+  requireRoles(['ADMIN']),
+  validateParams(userIdParamSchema),
+  (req, res, next) => adminController.getStudentLearningDetail(req, res, next)
+);
+
+// Teacher governance (ADMIN / PLATFORM_ADMIN only)
+router.get(
+  '/teachers',
+  requireRoles(['ADMIN']),
+  validateQuery(listTeachersQuerySchema),
+  (req, res, next) => adminController.listTeachers(req, res, next)
+);
+
+router.patch(
+  '/teachers/:id',
+  requireRoles(['ADMIN']),
+  validateParams(userIdParamSchema),
+  validateBody(updateTeacherProfileSchema),
+  (req, res, next) => adminController.updateTeacherProfile(req, res, next)
+);
+
+// Classroom governance CRUD & member/announcement/assignment management (ADMIN / PLATFORM_ADMIN only)
+router.post(
+  '/classes',
+  requireRoles(['ADMIN']),
+  validateBody(createAdminClassSchema),
+  (req, res, next) => adminController.createAdminClassroom(req, res, next)
+);
+
+router.patch(
+  '/classes/:id',
+  requireRoles(['ADMIN']),
+  validateParams(classIdParamSchema),
+  validateBody(updateAdminClassSchema),
+  (req, res, next) => adminController.updateAdminClassroom(req, res, next)
+);
+
+router.post(
+  '/classes/:id/members',
+  requireRoles(['ADMIN']),
+  validateParams(classIdParamSchema),
+  validateBody(addClassMemberSchema),
+  (req, res, next) => adminController.addClassroomMember(req, res, next)
+);
+
+router.delete(
+  '/classes/:id/members/:studentId',
+  requireRoles(['ADMIN']),
+  validateParams(classMemberParamSchema),
+  (req, res, next) => adminController.removeClassroomMember(req, res, next)
+);
+
+router.get(
+  '/classes/:id/announcements',
+  requireRoles(['ADMIN']),
+  validateParams(classIdParamSchema),
+  (req, res, next) => adminController.listClassroomAnnouncements(req, res, next)
+);
+
+router.post(
+  '/classes/:id/announcements',
+  requireRoles(['ADMIN']),
+  validateParams(classIdParamSchema),
+  validateBody(classAnnouncementBodySchema),
+  (req, res, next) => adminController.createClassroomAnnouncement(req, res, next)
+);
+
+router.post(
+  '/classes/:id/assignments',
+  requireRoles(['ADMIN']),
+  validateParams(classIdParamSchema),
+  validateBody(classAssignmentBodySchema),
+  (req, res, next) => adminController.createClassroomAssignment(req, res, next)
+);
+
+router.delete(
+  '/classes/:id/assignments/:assignmentId',
+  requireRoles(['ADMIN']),
+  validateParams(classAssignmentParamSchema),
+  (req, res, next) => adminController.deleteClassroomAssignment(req, res, next)
+);
+
+// HTML File Governance & Direct Isolated Links (ADMIN / PLATFORM_ADMIN only)
+router.get(
+  '/html-materials',
+  requireRoles(['ADMIN']),
+  validateQuery(listHtmlMaterialsQuerySchema),
+  (req, res, next) => adminController.listHtmlMaterials(req, res, next)
+);
+
+router.get(
+  '/html-materials/:id',
+  requireRoles(['ADMIN']),
+  validateParams(htmlMaterialIdParamSchema),
+  (req, res, next) => adminController.getHtmlMaterialDetail(req, res, next)
+);
+
+router.post(
+  '/html-materials',
+  requireRoles(['ADMIN']),
+  validateBody(createHtmlMaterialSchema),
+  (req, res, next) => adminController.createHtmlMaterial(req, res, next)
+);
+
+router.patch(
+  '/html-materials/:id',
+  requireRoles(['ADMIN']),
+  validateParams(htmlMaterialIdParamSchema),
+  validateBody(updateHtmlMaterialSchema),
+  (req, res, next) => adminController.updateHtmlMaterial(req, res, next)
+);
+
+router.delete(
+  '/html-materials/:id',
+  requireRoles(['ADMIN']),
+  validateParams(htmlMaterialIdParamSchema),
+  (req, res, next) => adminController.deleteHtmlMaterial(req, res, next)
+);
+
+// Game Configurations & Participation Telemetry (PostgreSQL backed, ADMIN / PLATFORM_ADMIN)
+router.get(
+  '/game-configs',
+  requireRoles(['ADMIN']),
+  (req, res, next) => adminController.listGameConfigs(req, res, next)
+);
+
+router.post(
+  '/game-configs/reset',
+  requireRoles(['ADMIN']),
+  (req, res, next) => adminController.resetAllGameConfigs(req, res, next)
+);
+
+router.patch(
+  '/game-configs/:gameType',
+  requireRoles(['ADMIN']),
+  validateParams(gameTypeParamSchema),
+  validateBody(updateGameConfigSchema),
+  (req, res, next) => adminController.updateGameConfig(req, res, next)
+);
+
+// System Backups Metadata & Deployment Tracking (ADMIN / SYSTEM_OPERATOR read; PLATFORM_ADMIN / SYSTEM_OPERATOR write)
+router.get(
+  '/system/backups',
+  requireRoles(['ADMIN', 'SYSTEM_OPERATOR']),
+  (req, res, next) => adminController.listBackupRecords(req, res, next)
+);
+
+router.post(
+  '/system/backups',
+  requireRoles(['PLATFORM_ADMIN', 'SYSTEM_OPERATOR']),
+  validateBody(createBackupRecordSchema),
+  (req, res, next) => adminController.createBackupRecord(req, res, next)
+);
+
+router.get(
+  '/system/deployments',
+  requireRoles(['ADMIN', 'SYSTEM_OPERATOR']),
+  (req, res, next) => adminController.listDeploymentLogs(req, res, next)
+);
+
+router.post(
+  '/system/deployments',
+  requireRoles(['PLATFORM_ADMIN', 'SYSTEM_OPERATOR']),
+  validateBody(createDeploymentLogSchema),
+  (req, res, next) => adminController.createDeploymentLog(req, res, next)
 );
 
 export const adminRoutes = router;

@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import { generalRateLimiter } from './middleware/rate-limiter.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { resolveRequestId } from './utils/security-events.js';
+import { apmMetricsMiddleware } from './utils/apm-metrics.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { teacherRoutes } from './modules/teachers/teacher.routes.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
@@ -57,13 +58,14 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser(env.SESSION_SECRET));
 
-  // Global rate limiter + Request ID attribution
+  // Global rate limiter + Request ID attribution + APM latency telemetry
   app.use((req, res, next) => {
     const rid = resolveRequestId(req);
     (req as any).requestId = rid;
     res.setHeader('x-request-id', rid);
     next();
   });
+  app.use(apmMetricsMiddleware);
   app.use(generalRateLimiter);
 
   // Public health check with minimal information disclosure
