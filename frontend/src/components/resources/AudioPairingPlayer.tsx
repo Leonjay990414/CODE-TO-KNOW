@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Volume2, AlertTriangle, CheckCircle2, HelpCircle, Download, Lock } from 'lucide-react';
+import { Volume2, AlertTriangle, CheckCircle2, HelpCircle, Download } from 'lucide-react';
 import { CuratedResourceAsset, ResourceAudioPairingItem, resolveResourceUrl } from '../../services/api';
 import { formatBytes, formatDuration } from '../../data/ctkResourceCatalog';
 import { AudioWaveformPlayer } from '../motion/AudioWaveformPlayer';
@@ -7,7 +7,7 @@ import { AudioWaveformPlayer } from '../motion/AudioWaveformPlayer';
 interface AudioPairingPlayerProps {
   pairing: ResourceAudioPairingItem;
   audioAsset?: CuratedResourceAsset | null;
-  isAuthenticated: boolean;
+  isAuthenticated?: boolean;
   onRequireLogin?: () => void;
 }
 
@@ -44,8 +44,6 @@ const STATUS_BADGE: Record<
 export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
   pairing,
   audioAsset,
-  isAuthenticated,
-  onRequireLogin,
 }) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const badge = STATUS_BADGE[pairing.status] || STATUS_BADGE.MANUAL_REVIEW;
@@ -136,68 +134,41 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
         </div>
       )}
 
-      {/* Player Controls (11｜Real Playback Audio Waveform) */}
+      {/* Player Controls (11｜Real Playback Audio Waveform — Public + Authenticated) */}
       {pairing.publishedAudioRel && audioAsset ? (
-        isAuthenticated ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <AudioWaveformPlayer
-              src={streamUrl}
-              playbackRate={playbackRate}
-              onPlaybackRateChange={handleSpeedChange}
-              title={pairing.subjectTitle}
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <a
-                href={downloadUrl}
-                download={audioAsset.fileName}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#26343D',
-                  textDecoration: 'none',
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid #CBD5E1',
-                  backgroundColor: '#FAF8F2',
-                }}
-              >
-                <Download size={13} />
-                <span>下載標準 MP3</span>
-              </a>
-            </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <AudioWaveformPlayer
+            src={streamUrl}
+            playbackRate={playbackRate}
+            onPlaybackRateChange={handleSpeedChange}
+            downloadUrl={downloadUrl}
+            downloadFileName={audioAsset.fileName}
+            title={pairing.subjectTitle}
+            subtitle={`檔案：${audioAsset.fileName}`}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <a
+              href={downloadUrl}
+              download={audioAsset.fileName}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '12px',
+                fontWeight: 600,
+                color: '#26343D',
+                textDecoration: 'none',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#FAF8F2',
+              }}
+            >
+              <Download size={13} />
+              <span>下載音訊檔案</span>
+            </a>
           </div>
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '8px',
-              padding: '10px 12px',
-              backgroundColor: '#F8FAFC',
-              borderRadius: '6px',
-              border: '1px dashed #CBD5E1',
-            }}
-          >
-            <span style={{ fontSize: '12px', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Lock size={14} color="#64748B" />
-              <span>有聲音檔受平台授權保護，請登入後線上播放與跳轉音軌</span>
-            </span>
-            {onRequireLogin && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={onRequireLogin}
-              >
-                登入解鎖播放
-              </button>
-            )}
-          </div>
-        )
+        </div>
       ) : null}
     </div>
   );

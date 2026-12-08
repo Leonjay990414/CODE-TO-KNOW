@@ -13,6 +13,7 @@ export type AppPage =
   | 'theory-resources'
   | 'practical-resources'
   | 'practical-checklist'
+  | 'pdf-reader'
   | 'code-editor'
   | 'ai-coach'
   | 'learning-progress'
@@ -50,7 +51,8 @@ export type AdminSectionKey =
   | 'announcements'
   | 'game-configs'
   | 'standards'
-  | 'html-materials';
+  | 'html-materials'
+  | 'pdf-links';
 
 export interface RouteState {
   page: AppPage;
@@ -58,6 +60,11 @@ export interface RouteState {
   taskId?: number;
   taskStep?: number;
   htmlSlug?: string;
+  pdfResourceId?: string;
+  pdfPage?: number;
+  pdfQuestionId?: string;
+  pdfReturnTo?: string;
+  pdfReturnLabel?: string;
   practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   adminSection?: AdminSectionKey;
   legalTab?: 'privacy' | 'terms' | 'ethics' | 'faq';
@@ -126,11 +133,29 @@ export function parseHash(rawHash: string): RouteState {
     return { page: 'user-guide', hash: rawHash };
   }
 
+  // Route: Unified Smart PDF Reader Hub (#resources/pdf or #resources/pdf/:resourceId?page=X&questionId=Y)
+  const [hashBasePath, hashQueryString = ''] = hash.split('?');
+  if (hashBasePath === 'resources/pdf' || hashBasePath.startsWith('resources/pdf/')) {
+    const encodedId = hashBasePath.slice('resources/pdf'.length).replace(/^\//, '');
+    const qp = new URLSearchParams(hashQueryString);
+    const parsedPage = Number(qp.get('page') || '1');
+    return {
+      page: 'pdf-reader',
+      certId: 'web-design-c',
+      pdfResourceId: encodedId ? decodeURIComponent(encodedId) : undefined,
+      pdfPage: Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1,
+      pdfQuestionId: qp.get('questionId') || undefined,
+      pdfReturnTo: qp.get('returnTo') || undefined,
+      pdfReturnLabel: qp.get('returnLabel') || undefined,
+      hash: rawHash,
+    };
+  }
+
   // Route: Integrated Digital Resource Center (#resources, #resources/theory, #resources/practical, #resources/practical/:n, #resources/practical/:n/checklist)
-  if (hash === 'resources' || hash === 'resource-center') {
+  if (hashBasePath === 'resources' || hashBasePath === 'resource-center') {
     return { page: 'resource-hub', certId: 'web-design-c', hash: rawHash };
   }
-  if (hash === 'resources/theory' || hash === 'theory-resources') {
+  if (hashBasePath === 'resources/theory' || hashBasePath === 'theory-resources') {
     return { page: 'theory-resources', certId: 'web-design-c', hash: rawHash };
   }
   if (hash === 'resources/practical' || hash === 'practical-resources' || hash === 'resources-practical') {
@@ -261,6 +286,7 @@ export function parseHash(rawHash: string): RouteState {
       'game-configs',
       'standards',
       'html-materials',
+      'pdf-links',
     ];
     const adminSection: AdminSectionKey = validSections.includes(slug as AdminSectionKey)
       ? (slug as AdminSectionKey)

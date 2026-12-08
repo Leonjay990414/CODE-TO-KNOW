@@ -4812,7 +4812,7 @@ export interface ResourceCatalogResponse {
 
 export interface ResourceAnnotationStroke {
   id: string;
-  tool: 'pen' | 'highlighter' | 'text';
+  tool: 'pen' | 'highlighter' | 'text' | 'arrow';
   color: string;
   size: number;
   points?: Array<{ x: number; y: number }>;
@@ -5082,6 +5082,340 @@ export const resourceApi = {
     );
   },
 };
+
+export interface PdfResourceRecord {
+  id: string;
+  resourceKey: string;
+  title: string;
+  domain: string;
+  certificationCode: string | null;
+  subjectCode: string | null;
+  taskNumber: number | null;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256: string | null;
+  versionNumber: number;
+  versionTag: string | null;
+  pageCount: number;
+  hasTextLayer: boolean;
+  isScanned: boolean;
+  ocrStatus: string;
+  visibility: string;
+  storageType: string;
+  linkCount?: number;
+  contentUrl: string;
+  downloadUrl: string;
+}
+
+export interface PdfLinkedQuestionDetail {
+  questionKey: string;
+  questionId: string | null;
+  subjectCode: string;
+  subjectName: string;
+  officialSection: string;
+  officialNumber: number;
+  questionText: string;
+  options: Record<'A' | 'B' | 'C' | 'D', string>;
+  correctAnswer: string;
+  sourceDoc: string;
+  pdfPage: number | null;
+  unverifiedCandidateOnly?: boolean;
+  explanation?: {
+    conceptTag?: string;
+    examPoint?: string;
+    correctAnalysis?: string;
+    distractorAnalysis?: Array<{ optionKey: string; reason: string }>;
+    practicalApplication?: string;
+    memoryTip?: string;
+    relatedConcepts?: string[];
+  } | null;
+}
+
+export interface PdfQuestionLinkItem {
+  id: string;
+  pdfResourceId: string;
+  questionId: string | null;
+  questionKey: string;
+  officialNumber: number | null;
+  pageNumber: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  coordinateSystem: string;
+  pdfVersion: number;
+  textExcerpt: string | null;
+  linkType: string;
+  matchMethod: string;
+  confidence: number;
+  verificationStatus: 'VERIFIED' | 'NEEDS_REVIEW' | 'UNMATCHED' | 'REJECTED' | string;
+  sourceLabel: string | null;
+  question: PdfLinkedQuestionDetail | null;
+}
+
+export interface ReverseQuestionPdfLinkItem {
+  id: string;
+  pdfResourceId: string;
+  resourceKey: string;
+  pdfTitle: string;
+  fileName: string;
+  pdfType: string;
+  taskNumber: number | null;
+  subjectCode: string | null;
+  pdfVersion: number;
+  versionTag: string | null;
+  pageNumber: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  linkType: string;
+  matchMethod: string;
+  confidence: number;
+  verificationStatus: string;
+}
+
+export const pdfIntelligenceApi = {
+  listResources: async () => {
+    return request<PdfResourceRecord[]>('/pdf-resources', { method: 'GET' });
+  },
+
+  getPdfQuestions: async (
+    idOrKey: string,
+    opts?: { page?: number; version?: number; status?: string }
+  ) => {
+    const qs = new URLSearchParams();
+    if (opts?.page) qs.set('page', String(opts.page));
+    if (opts?.version) qs.set('version', String(opts.version));
+    if (opts?.status) qs.set('status', opts.status);
+    const qStr = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ resource: PdfResourceRecord; links: PdfQuestionLinkItem[] }>(
+      `/pdf-resources/${encodeURIComponent(idOrKey)}/questions${qStr}`,
+      { method: 'GET' }
+    );
+  },
+
+  getQuestionPdfLinks: async (questionIdOrKey: string) => {
+    return request<{
+      questionRef: string;
+      questionKey: string;
+      links: ReverseQuestionPdfLinkItem[];
+    }>(`/questions/${encodeURIComponent(questionIdOrKey)}/pdf-links`, { method: 'GET' });
+  },
+
+  autoDetect: async (idOrKey: string, stage = true) => {
+    return request<{
+      pageCount: number;
+      hasTextLayer: boolean;
+      isScanned: boolean;
+      ocrStatus: string;
+      message?: string;
+      detectedCount: number;
+      persistedCount?: number;
+      candidates: Array<{
+        questionKey: string;
+        officialNumber: number;
+        pageNumber: number;
+        confidence: number;
+        textExcerpt: string;
+      }>;
+    }>(`/pdf-resources/${encodeURIComponent(idOrKey)}/auto-detect?stage=${stage ? 'true' : 'false'}`, {
+      method: 'POST',
+    });
+  },
+
+  batchConfirm: async (
+    idOrKey: string,
+    linkIds: string[],
+    action: 'VERIFY' | 'REJECT' | 'NEEDS_REVIEW'
+  ) => {
+    return request<{ updatedCount: number; status: string }>(
+      `/pdf-resources/${encodeURIComponent(idOrKey)}/batch-confirm`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ linkIds, action }),
+      }
+    );
+  },
+
+  bumpVersion: async (idOrKey: string, payload: { versionTag?: string; notes?: string }) => {
+    return request<{ resource: PdfResourceRecord; migratedLinksForReviewCount: number }>(
+      `/pdf-resources/${encodeURIComponent(idOrKey)}/bump-version`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  createLink: async (payload: {
+    pdfResourceId: string;
+    questionKey: string;
+    questionId?: string | null;
+    officialNumber?: number | null;
+    pageNumber: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    textExcerpt?: string | null;
+    linkType?: 'QUESTION_REGION' | 'EXPLANATION_REF' | 'PRACTICAL_SPEC';
+    verificationStatus?: 'VERIFIED' | 'NEEDS_REVIEW';
+    sourceLabel?: string | null;
+  }) => {
+    return request<PdfQuestionLinkItem>('/pdf-question-links', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateLink: async (id: string, payload: Partial<PdfQuestionLinkItem>) => {
+    return request<PdfQuestionLinkItem>(`/pdf-question-links/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteLink: async (id: string) => {
+    return request<{ deletedId: string; deleted: boolean }>(
+      `/pdf-question-links/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  searchQuestions: async (q?: string, subjectCode?: string, limit = 30) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set('q', q);
+    if (subjectCode && subjectCode !== 'ALL') qs.set('subjectCode', subjectCode);
+    qs.set('limit', String(limit));
+    return request<PdfLinkedQuestionDetail[]>(`/pdfs/search-questions?${qs.toString()}`, {
+      method: 'GET',
+    });
+  },
+
+  listBookmarks: async () => {
+    return request<Array<{ id: string; assetKey: string; pageNumber: number; label: string | null }>>(
+      '/pdfs/bookmarks',
+      { method: 'GET' }
+    );
+  },
+
+  upsertBookmark: async (assetKey: string, pageNumber: number, label?: string | null) => {
+    return request('/pdfs/bookmarks', {
+      method: 'PUT',
+      body: JSON.stringify({ assetKey, pageNumber, label: label ?? null }),
+    });
+  },
+
+  deleteBookmark: async (assetKey: string, pageNumber: number) => {
+    return request(`/pdfs/bookmarks/${encodeURIComponent(assetKey)}/${pageNumber}`, {
+      method: 'DELETE',
+    });
+  },
+
+  listProgress: async () => {
+    return request<
+      Array<{
+        assetKey: string;
+        lastPage: number;
+        totalPages: number;
+        zoomScale: number;
+        fitMode: string;
+        lastOpenedAt: string;
+      }>
+    >('/pdfs/progress', { method: 'GET' });
+  },
+
+  upsertProgress: async (payload: {
+    assetKey: string;
+    lastPage: number;
+    totalPages: number;
+    zoomScale: number;
+    fitMode: 'FIT_WIDTH' | 'FIT_PAGE' | 'CUSTOM';
+  }) => {
+    return request('/pdfs/progress', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listUploads: async () => {
+    return request<
+      Array<{
+        id: string;
+        pdfResourceId: string;
+        assetKey: string;
+        originalFileName: string;
+        fileSizeBytes: number;
+        visibility: string;
+        createdAt: string;
+        contentUrl: string;
+        downloadUrl: string;
+        pdfResource: PdfResourceRecord;
+      }>
+    >('/pdfs/uploads', { method: 'GET' });
+  },
+
+  deleteUpload: async (idOrResourceId: string) => {
+    return request<{ deletedId: string; deleted: boolean }>(
+      `/pdfs/uploads/${encodeURIComponent(idOrResourceId)}`,
+      { method: 'DELETE' }
+    );
+  },
+};
+
+export async function uploadUserPdfWithProgress(
+  file: File,
+  opts: {
+    title?: string;
+    domain?: 'USER_UPLOAD' | 'TEACHER' | 'PRACTICAL' | 'THEORY';
+    visibility?: 'PRIVATE' | 'AUTHENTICATED' | 'PUBLIC';
+    subjectCode?: string;
+    taskNumber?: number;
+  },
+  onProgress?: (pct: number) => void
+): Promise<{ success: boolean; data?: any; error?: { message: string } }> {
+  const csrf = await getCsrfToken();
+  const base = (API_BASE_URL || '/api').replace(/\/+$/, '');
+  const qs = new URLSearchParams();
+  qs.set('fileName', file.name);
+  if (opts.title) qs.set('title', opts.title);
+  if (opts.domain) qs.set('domain', opts.domain);
+  if (opts.visibility) qs.set('visibility', opts.visibility);
+  if (opts.subjectCode) qs.set('subjectCode', opts.subjectCode);
+  if (opts.taskNumber) qs.set('taskNumber', String(opts.taskNumber));
+
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${base}/pdfs/upload?${qs.toString()}`, true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', 'application/pdf');
+    xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+    if (csrf) xhr.setRequestHeader('x-csrf-token', csrf);
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText || '{}');
+        resolve(parsed);
+      } catch {
+        resolve({ success: false, error: { message: `PDF 上傳失敗 (HTTP ${xhr.status})` } });
+      }
+    };
+
+    xhr.onerror = () => {
+      resolve({ success: false, error: { message: 'PDF 上傳過程發生網路錯誤' } });
+    };
+
+    xhr.send(file);
+  });
+}
 
 export interface AiServiceStatusResponse {
   mode: 'OFFLINE_RULES' | string;

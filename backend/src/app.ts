@@ -20,6 +20,7 @@ import { studentRoutes } from './modules/students/student.routes.js';
 import { announcementRoutes } from './modules/announcements/announcement.routes.js';
 import { notificationRoutes, adminEmailRoutes } from './modules/notifications/notification.routes.js';
 import { resourceRoutes } from './modules/resources/resource.routes.js';
+import { pdfIntelligenceRoutes } from './modules/resources/pdf-intelligence.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
 import { teacherExamRoutes } from './modules/teacher-exams/teacher-exam.routes.js';
 import { prisma } from './config/database.js';
@@ -107,6 +108,8 @@ export function createApp(): Express {
   app.use('/api/admin', adminRoutes);
   app.use('/api/classrooms', classroomRoutes);
   app.use('/api/certifications', certificationRoutes);
+  // Mount PDF intelligence routes ahead of /api/questions so GET /api/questions/:id/pdf-links resolves cleanly
+  app.use('/api', pdfIntelligenceRoutes);
   app.use('/api/questions', questionRoutes);
   app.use('/api/exams', examRoutes);
   app.use('/api/wrong-questions', wrongQuestionRoutes);

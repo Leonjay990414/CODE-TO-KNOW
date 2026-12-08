@@ -52,10 +52,11 @@ resourceRoutes.get(
   (req, res, next) => resourceController.getPracticalCode(req, res, next)
 );
 
-// Authenticated resource content streaming / range audio / PDF / ZIP / 173003B13 download
+// Resource content streaming / range audio / PDF / ZIP / 173003B13 download
+// Service enforces authentication for STARTER_ZIP / OFFICIAL_7Z while enabling guest reading/audio on curated PDFs & paired audio
 resourceRoutes.get(
   '/assets/:assetKey/content',
-  authenticate,
+  optionalAuthenticate,
   validateParams(AssetKeyParamSchema),
   (req, res, next) => resourceController.streamAsset(req, res, next)
 );

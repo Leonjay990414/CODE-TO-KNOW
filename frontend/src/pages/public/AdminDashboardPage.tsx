@@ -38,6 +38,7 @@ import {
   AdminSecurityMonitorPanel,
   AdminRolesAndSettingsPanel,
 } from '../../components/admin/AdminTelemetrySecurityGovernancePanels';
+import { TeacherPdfQuestionLinkPanel } from '../../components/teacher/TeacherPdfQuestionLinkPanel';
 import { GameTypeKey } from '../../utils/teacherGameTaskManager';
 import { StatCard, EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
@@ -1114,6 +1115,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           )}
 
           {section === 'html-materials' && <AdminHtmlMaterialsPanel />}
+
+          {section === 'pdf-links' && <TeacherPdfQuestionLinkPanel />}
 
           {(section === 'teachers' ||
             section === 'questions' ||

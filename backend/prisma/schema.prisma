@@ -87,6 +87,14 @@ model User {
   createdPaperVersions          ExamPaperVersion[]            @relation("ExamPaperVersionCreator")
   questionCurations             TeacherQuestionCuration[]
 
+  // 全站 PDF 智慧閱讀與題目雙向連結 (CTK-PDF-AUDIO-01 & CTK-PDF-QUESTION-LINK-01 Additive Relations)
+  ownedPdfResources             PdfResource[]
+  pdfBookmarks                  PdfBookmark[]
+  pdfReadingProgresses          PdfReadingProgress[]
+  pdfUploadRecords              PdfUploadRecord[]
+  createdPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkCreator")
+  updatedPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkUpdater")
+
   @@index([email])
   @@index([status])
 }
@@ -1522,5 +1530,140 @@ model DeploymentLog {
   recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([environment, createdAt])
+}
+
+// ==========================================
+// 12. 全站 PDF 智慧閱讀、題目雙向連結、書籤、進度與私有上傳 (CTK-PDF-AUDIO-01 & CTK-PDF-QUESTION-LINK-01)
+// ==========================================
+
+model PdfResource {
+  id                String   @id @default(uuid())
+  resourceKey       String   @unique
+  title             String
+  domain            String   @default("THEORY") // THEORY | PRACTICAL | OFFICIAL | HANDOUT | GUIDE | USER_UPLOAD
+  certificationCode String?
+  subjectCode       String?
+  taskNumber        Int?
+  fileName          String
+  mimeType          String   @default("application/pdf")
+  fileSizeBytes     Int      @default(0)
+  sha256            String?
+  versionNumber     Int      @default(1)
+  versionTag        String?
+  pageCount         Int      @default(0)
+  hasTextLayer      Boolean  @default(false)
+  isScanned         Boolean  @default(false)
+  ocrStatus         String   @default("NOT_NEEDED") // NOT_NEEDED | NEEDS_OCR_OR_MANUAL | COMPLETED | FAILED
+  ocrTextJson       Json?
+  visibility        String   @default("PUBLIC") // PUBLIC | AUTHENTICATED | PRIVATE
+  storageType       String   @default("BUNDLE") // BUNDLE | UPLOAD_LOCAL | SUPABASE_PRIVATE
+  storageKey        String?
+  ownerUserId       String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  ownerUser       User?                @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  questionLinks   PdfQuestionLink[]
+  bookmarks       PdfBookmark[]
+  readingProgress PdfReadingProgress[]
+  uploadRecords   PdfUploadRecord[]
+
+  @@index([domain, isActive])
+  @@index([subjectCode])
+  @@index([taskNumber])
+  @@index([ownerUserId, visibility])
+}
+
+model PdfQuestionLink {
+  id                 String   @id @default(uuid())
+  pdfResourceId      String
+  questionId         String?
+  questionKey        String
+  officialNumber     Int?
+  pageNumber         Int
+  x                  Float
+  y                  Float
+  width              Float
+  height             Float
+  coordinateSystem   String   @default("NORMALIZED_TOP_LEFT_V1")
+  pdfVersion         Int      @default(1)
+  textExcerpt        String?  @db.Text
+  linkType           String   @default("QUESTION_REGION") // QUESTION_REGION | EXPLANATION_REF | PRACTICAL_SPEC
+  matchMethod        String   @default("MANUAL") // TEXT_LAYER_AUTO | OCR_AUTO | MANUAL
+  confidence         Float    @default(1.0)
+  verificationStatus String   @default("NEEDS_REVIEW") // VERIFIED | NEEDS_REVIEW | UNMATCHED | REJECTED
+  sourceLabel        String?
+  createdById        String?
+  updatedById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  pdfResource PdfResource @relation(fields: [pdfResourceId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation("PdfQuestionLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?       @relation("PdfQuestionLinkUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([pdfResourceId, questionKey, pageNumber, pdfVersion, x, y])
+  @@index([pdfResourceId, pageNumber, pdfVersion])
+  @@index([questionId])
+  @@index([questionKey])
+  @@index([verificationStatus])
+}
+
+model PdfBookmark {
+  id            String   @id @default(uuid())
+  userId        String
+  pdfResourceId String?
+  assetKey      String
+  pageNumber    Int
+  label         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdfResource PdfResource? @relation(fields: [pdfResourceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, assetKey, pageNumber])
+  @@index([userId, updatedAt])
+}
+
+model PdfReadingProgress {
+  id            String   @id @default(uuid())
+  userId        String
+  pdfResourceId String?
+  assetKey      String
+  lastPage      Int      @default(1)
+  totalPages    Int      @default(0)
+  zoomScale     Float    @default(1.0)
+  fitMode       String   @default("FIT_WIDTH") // FIT_WIDTH | FIT_PAGE | CUSTOM
+  lastOpenedAt  DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdfResource PdfResource? @relation(fields: [pdfResourceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, assetKey])
+  @@index([userId, lastOpenedAt])
+}
+
+model PdfUploadRecord {
+  id               String   @id @default(uuid())
+  userId           String
+  pdfResourceId    String
+  assetKey         String   @unique
+  originalFileName String
+  mimeType         String   @default("application/pdf")
+  fileSizeBytes    Int
+  sha256           String
+  storagePath      String
+  visibility       String   @default("PRIVATE") // PRIVATE | CLASSROOM | PUBLIC_RESOURCE
+  isDeleted        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdfResource PdfResource @relation(fields: [pdfResourceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDeleted, createdAt])
 }
 

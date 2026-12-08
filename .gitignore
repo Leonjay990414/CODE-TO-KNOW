@@ -31,6 +31,7 @@ scratch/
 tmp/
 work/
 backend/storage/
+storage/
 graphify-out/
 docs/development/
 

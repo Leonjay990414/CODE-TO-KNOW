@@ -41,6 +41,7 @@ import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationA
 import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
+import { QuestionPdfJumpButton } from '../../components/resources/QuestionPdfJumpButton';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
 import {
   deleteGuestAnnotationPage,
@@ -1798,6 +1799,9 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                               官方試題解析說明：
                             </div>
                             {currentQ.explanation}
+                            <div style={{ marginTop: '10px' }}>
+                              <QuestionPdfJumpButton questionId={currentQ.id} />
+                            </div>
                           </div>
                         )}
 

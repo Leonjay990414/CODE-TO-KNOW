@@ -19,6 +19,7 @@ import {
   PersonalizedQuestionAnalysisResponse,
   questionApi,
 } from '../../services/api';
+import { QuestionPdfJumpButton } from '../resources/QuestionPdfJumpButton';
 
 interface DeepExplanationAiPanelProps {
   questionId: string;
@@ -226,6 +227,11 @@ export const DeepExplanationAiPanel: React.FC<DeepExplanationAiPanelProps> = ({
       )}
 
       <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {/* Bidirectional Source PDF Navigation */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <QuestionPdfJumpButton questionId={questionId} />
+        </div>
+
         {/* Personalized Cloud Wrong Analysis OR Guest Local Banner */}
         {isAuthenticated && analysisData?.personalization ? (
           <div

@@ -25,6 +25,7 @@ import {
   FileCode2,
   PanelLeftClose,
   PanelLeftOpen,
+  Layers,
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
 
@@ -45,6 +46,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
   { key: 'classes', label: '05. 班級與教學', group: '教學與學習監控', icon: School, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/classes' },
   { key: 'questions', label: '06. 題庫與教材', group: '教學與學習監控', icon: BookOpen, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/questions' },
+  { key: 'pdf-links', label: 'PDF 題目定位管理', group: '教學與學習監控', icon: Layers, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/pdf-links' },
   { key: 'html-materials', label: 'HTML 教材與獨立連結', group: '教學與學習監控', icon: FileCode2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/html-materials' },
   { key: 'learning', label: '07. 學習歷程監控', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/learning' },
   { key: 'standards', label: '課綱發布管控', group: '教學與學習監控', icon: Award, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/standards' },

@@ -34,6 +34,7 @@ import { Navbar } from '../../components/Navbar';
 import { TeacherResourcesAdminPanel } from '../../components/resources/TeacherResourcesAdminPanel';
 import { TeacherQuestionBankPanel } from '../../components/teacher/TeacherQuestionBankPanel';
 import { TeacherExamPaperCenterPanel } from '../../components/teacher/TeacherExamPaperCenterPanel';
+import { TeacherPdfQuestionLinkPanel } from '../../components/teacher/TeacherPdfQuestionLinkPanel';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
@@ -88,6 +89,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     | 'benchmark'
     | 'curriculum'
     | 'resources'
+    | 'pdf-links'
     | 'announcements'
     | 'game-tasks'
   >('roster');
@@ -1189,6 +1191,16 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             >
               <FolderKanban size={14} />
               <span>教材資源與音訊配對管理</span>
+            </button>
+            <button
+              type="button"
+              data-testid="teacher-tab-pdf-links"
+              className={`btn btn-sm ${activeTab === 'pdf-links' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('pdf-links')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Layers size={14} />
+              <span>PDF 題目定位管理</span>
             </button>
           </div>
         </div>
@@ -2336,6 +2348,13 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         {activeTab === 'resources' && (
           <div className="container" style={{ marginTop: '24px' }}>
             <TeacherResourcesAdminPanel />
+          </div>
+        )}
+
+        {/* Tab 7: Teacher PDF Question Link & Version Governance Panel */}
+        {activeTab === 'pdf-links' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <TeacherPdfQuestionLinkPanel />
           </div>
         )}
 

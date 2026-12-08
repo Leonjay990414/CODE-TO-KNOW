@@ -124,6 +124,7 @@ export class ResourceController {
       res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader('Content-Type', contentType);
       res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
 
       const isAttachment =
         forceDownload ||

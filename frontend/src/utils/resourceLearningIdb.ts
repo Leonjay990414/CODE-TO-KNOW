@@ -6,7 +6,7 @@
 
 export interface PdfAnnotationStroke {
   id: string;
-  tool: 'pen' | 'highlighter' | 'text';
+  tool: 'pen' | 'highlighter' | 'text' | 'arrow';
   color: string;
   size: number;
   points?: Array<{ x: number; y: number }>;
@@ -14,6 +14,26 @@ export interface PdfAnnotationStroke {
   x?: number;
   y?: number;
   createdAt?: string;
+}
+
+export interface LocalRecentPdfEntry {
+  assetKey: string;
+  title: string;
+  fileName: string;
+  lastPage: number;
+  totalPages: number;
+  zoomScale: number;
+  fitMode: 'FIT_WIDTH' | 'FIT_PAGE' | 'CUSTOM';
+  updatedAt: string;
+}
+
+export interface LocalUploadedPdfDraft {
+  assetKey: string;
+  title: string;
+  fileName: string;
+  fileSizeBytes: number;
+  bytes: ArrayBuffer;
+  updatedAt: string;
 }
 
 export interface LocalResourceAnnotation {
@@ -37,9 +57,11 @@ export interface LocalPracticalChecklistItem {
 }
 
 const DB_NAME = 'code_to_know_resources_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_ANNOTATIONS = 'annotations';
 const STORE_CHECKLISTS = 'checklists';
+const STORE_RECENT_PDFS = 'recent_pdfs';
+const STORE_LOCAL_PDF_BLOBS = 'local_pdf_blobs';
 const FALLBACK_STORAGE_KEY = 'ctk_guest_resources_fallback_v1';
 
 interface FallbackStorePayload {
@@ -83,6 +105,12 @@ function openDatabase(): Promise<IDBDatabase | null> {
         }
         if (!db.objectStoreNames.contains(STORE_CHECKLISTS)) {
           db.createObjectStore(STORE_CHECKLISTS, { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains(STORE_RECENT_PDFS)) {
+          db.createObjectStore(STORE_RECENT_PDFS, { keyPath: 'assetKey' });
+        }
+        if (!db.objectStoreNames.contains(STORE_LOCAL_PDF_BLOBS)) {
+          db.createObjectStore(STORE_LOCAL_PDF_BLOBS, { keyPath: 'assetKey' });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -266,4 +294,38 @@ export async function clearAllGuestState(): Promise<void> {
       checklists.map((c) => c.key)
     ),
   ]);
+}
+
+export async function listRecentPdfs(): Promise<LocalRecentPdfEntry[]> {
+  const rows = await getAllFromStore<LocalRecentPdfEntry>(STORE_RECENT_PDFS);
+  if (!rows) return [];
+  return rows.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+export async function saveRecentPdfProgress(entry: Omit<LocalRecentPdfEntry, 'updatedAt'>): Promise<void> {
+  await putInStore<LocalRecentPdfEntry>(STORE_RECENT_PDFS, {
+    ...entry,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function saveGuestUploadedPdfBlob(draft: Omit<LocalUploadedPdfDraft, 'updatedAt'>): Promise<boolean> {
+  return putInStore<LocalUploadedPdfDraft>(STORE_LOCAL_PDF_BLOBS, {
+    ...draft,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function listGuestUploadedPdfBlobs(): Promise<LocalUploadedPdfDraft[]> {
+  const rows = await getAllFromStore<LocalUploadedPdfDraft>(STORE_LOCAL_PDF_BLOBS);
+  return (rows || []).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+export async function getGuestUploadedPdfBlob(assetKey: string): Promise<LocalUploadedPdfDraft | null> {
+  const all = await listGuestUploadedPdfBlobs();
+  return all.find((x) => x.assetKey === assetKey) || null;
+}
+
+export async function deleteGuestUploadedPdfBlob(assetKey: string): Promise<void> {
+  await deleteKeysFromStore(STORE_LOCAL_PDF_BLOBS, [assetKey]);
 }

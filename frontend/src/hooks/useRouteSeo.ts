@@ -42,6 +42,10 @@ export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
     title: '術科題組獨立檢核清單｜碼上學 CODE TO KNOW',
     description: '依題組一～題組五分別追蹤考場必評點勾選完成度、個人備註與跨裝置同步狀態。',
   },
+  'pdf-reader': {
+    title: '智慧 PDF 閱讀與雙向題庫工作台｜碼上學 CODE TO KNOW',
+    description: '支援 PDF 畫筆／螢光筆／箭頭／文字批註、題目框選解析雙向跳轉、批註版 PDF 下載與個人檔案上傳。',
+  },
   'code-editor': {
     title: '網頁實務程式碼沙盒編輯器｜碼上學 CODE TO KNOW',
     description: '免安裝環境即可直接於瀏覽器進行 HTML5 與 CSS3 安全沙盒即時預覽與 RWD 響應測試。',

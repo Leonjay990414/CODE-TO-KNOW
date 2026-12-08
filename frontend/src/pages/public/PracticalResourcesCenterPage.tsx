@@ -1053,16 +1053,13 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
                           <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '10px' }}>
                             檔案：{aud.fileName}（考場指定背景音樂／網頁音效素材）
                           </div>
-                          {isAuthenticated ? (
-                            <AudioWaveformPlayer
-                              src={resolveResourceUrl(aud.contentUrl)}
-                              title={aud.title}
-                            />
-                          ) : (
-                            <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth('login')}>
-                              登入後試聽素材音檔
-                            </button>
-                          )}
+                          <AudioWaveformPlayer
+                            src={resolveResourceUrl(aud.contentUrl)}
+                            downloadUrl={resolveResourceUrl(aud.downloadUrl)}
+                            downloadFileName={aud.fileName}
+                            title={aud.title}
+                            subtitle={`檔案：${aud.fileName}`}
+                          />
                         </div>
                       ))
                     ) : (

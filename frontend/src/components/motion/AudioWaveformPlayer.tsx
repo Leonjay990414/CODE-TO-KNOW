@@ -1,6 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Play, Pause, Volume2 } from 'lucide-react';
-import { gsap, ensureGsapRegistered, usePrefersReducedMotion } from '../../utils/motion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Download,
+  Loader2,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { resolveResourceUrl } from '../../services/api';
 
 export interface AudioWaveformPlayerProps {
   src: string;
@@ -9,252 +19,500 @@ export interface AudioWaveformPlayerProps {
   downloadUrl?: string;
   downloadFileName?: string;
   title?: string;
+  subtitle?: string;
+  showSpeedControls?: boolean;
 }
 
-const BAR_COUNT = 26;
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
 
-function formatMmSs(sec: number): string {
+const formatTime = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) return '00:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
+  const mins = Math.floor(sec / 60);
+  const secs = Math.floor(sec % 60);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+const MEDIA_ERROR_LABELS: Record<number, string> = {
+  1: '音訊載入已中止',
+  2: '網路連線中斷，無法串流音訊檔案',
+  3: '音訊解碼失敗（瀏覽器不支援此編碼格式或檔案受損）',
+  4: '找不到可用的音訊來源或格式不被支援（HTTP / MIME 異常）',
+};
 
 export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
   src,
-  playbackRate = 1,
+  playbackRate,
   onPlaybackRateChange,
+  downloadUrl,
+  downloadFileName,
   title,
+  subtitle,
+  showSpeedControls = true,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const tweenRef = useRef<gsap.core.Tween | null>(null);
-
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [errorText, setErrorText] = useState<string | null>(null);
-  const reducedMotion = usePrefersReducedMotion();
+  const [volume, setVolume] = useState(0.95);
+  const [muted, setMuted] = useState(false);
+  const [internalRate, setInternalRate] = useState<number>(playbackRate ?? 1);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
+  const effectiveSrc = useMemo(() => {
+    const resolved = src.startsWith('blob:') || src.startsWith('data:') ? src : resolveResourceUrl(src);
+    if (!reloadNonce || resolved.startsWith('blob:') || resolved.startsWith('data:')) return resolved;
+    const sep = resolved.includes('?') ? '&' : '?';
+    return `${resolved}${sep}_retry=${reloadNonce}`;
+  }, [src, reloadNonce]);
+
+  const effectiveDownloadUrl = useMemo(() => {
+    if (!downloadUrl) return effectiveSrc;
+    return downloadUrl.startsWith('blob:') || downloadUrl.startsWith('data:')
+      ? downloadUrl
+      : resolveResourceUrl(downloadUrl);
+  }, [downloadUrl, effectiveSrc]);
+
+  const activeRate = playbackRate ?? internalRate;
+
+  const bars = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, idx) => {
+        const wave = Math.sin(idx * 0.65) * 0.45 + Math.cos(idx * 1.1) * 0.25 + 0.55;
+        return Math.max(0.2, Math.min(1, wave));
+      }),
+    []
+  );
+
+  // Sync playback rate
+  useEffect(() => {
+    if (playbackRate !== undefined) {
+      setInternalRate(playbackRate);
+    }
+    if (audioRef.current) {
+      audioRef.current.playbackRate = activeRate;
+    }
+  }, [playbackRate, activeRate]);
+
+  // Sync volume & mute
   useEffect(() => {
     if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
+      audioRef.current.volume = muted ? 0 : volume;
+      audioRef.current.muted = muted;
     }
-  }, [playbackRate]);
+  }, [volume, muted]);
 
-  // Reset state if audio source switches
+  // Reset state whenever src changes
   useEffect(() => {
-    setIsPlaying(false);
+    setPlaying(false);
     setCurrentTime(0);
     setDuration(0);
-    setErrorText(null);
-  }, [src]);
-
-  // GSAP genuine playback-synced waveform animation
-  useEffect(() => {
-    if (!svgRef.current) return;
-    const bars = Array.from(svgRef.current.querySelectorAll<SVGRectElement>('rect'));
-    if (tweenRef.current) {
-      tweenRef.current.kill();
-      tweenRef.current = null;
+    setAudioError(null);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current.playbackRate = activeRate;
+      audioRef.current.load();
     }
+  }, [effectiveSrc]);
 
-    ensureGsapRegistered();
-
-    if (isPlaying && !reducedMotion) {
-      gsap.set(bars, { transformOrigin: 'center center' });
-      tweenRef.current = gsap.to(bars, {
-        scaleY: 'random(0.12, 1)',
-        duration: 'random(0.22, 0.5)',
-        repeat: -1,
-        yoyo: true,
-        repeatRefresh: true,
-        ease: 'sine.inOut',
-        stagger: { amount: 0.18, from: 'center' },
-      });
-    } else {
-      gsap.to(bars, {
-        scaleY: 0.18,
-        duration: reducedMotion ? 0 : 0.22,
-        ease: 'power2.out',
-        transformOrigin: 'center center',
-      });
+  const handleSpeedSelect = (rate: number) => {
+    setInternalRate(rate);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = rate;
     }
+    onPlaybackRateChange?.(rate);
+  };
 
-    return () => {
-      if (tweenRef.current) {
-        tweenRef.current.kill();
-        tweenRef.current = null;
-      }
-    };
-  }, [isPlaying, reducedMotion]);
-
-  const togglePlay = async () => {
-    const audio = audioRef.current;
-    if (!audio || !src) return;
-    setErrorText(null);
+  const diagnoseAudioFailure = async (mediaErrorCode?: number) => {
+    const baseMsg = (mediaErrorCode && MEDIA_ERROR_LABELS[mediaErrorCode]) || '音訊載入失敗';
     try {
-      if (audio.paused) {
-        await audio.play();
-      } else {
-        audio.pause();
+      const head = await fetch(effectiveSrc, { method: 'HEAD', credentials: 'include' });
+      if (!head.ok) {
+        if (head.status === 401 || head.status === 403) {
+          setAudioError(`無法播放（HTTP ${head.status}）：此音訊資源需要授權或登入後存取。`);
+          return;
+        }
+        if (head.status === 404) {
+          setAudioError(`找不到音訊檔案（HTTP 404），請確認教材音訊資產是否已同步至伺服器。`);
+          return;
+        }
+        setAudioError(`${baseMsg}（伺服器回應 HTTP ${head.status}）`);
+        return;
       }
+      const ctype = head.headers.get('content-type') || 'unknown';
+      setAudioError(`${baseMsg}（Content-Type: ${ctype}）`);
     } catch {
-      setIsPlaying(false);
-      setErrorText('無法播放音檔（請確認連線或音訊權限）');
+      setAudioError(`${baseMsg}（請確認後端串流服務連線是否正常）`);
     }
   };
 
-  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const togglePlay = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+    setAudioError(null);
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+      return;
+    }
+    try {
+      setLoading(true);
+      await el.play();
+      setPlaying(true);
+    } catch (err) {
+      setPlaying(false);
+      const msg = err instanceof Error ? err.message : '';
+      if (msg && msg.toLowerCase().includes('abort')) {
+        setAudioError('瀏覽器中斷播放請求，請再試一次。');
+      } else {
+        await diagnoseAudioFailure(el.error?.code);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReplay = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.currentTime = 0;
+    setCurrentTime(0);
+    setAudioError(null);
+    try {
+      await el.play();
+      setPlaying(true);
+    } catch {
+      await diagnoseAudioFailure(el.error?.code);
+    }
+  };
+
+  const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+  const seekToRatio = (ratio: number) => {
+    const el = audioRef.current;
+    if (!el || !duration || Number.isNaN(duration)) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const nextTime = clamped * duration;
+    el.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
 
   return (
     <div
-      className="ctk-audio-waveform-shell"
+      data-testid="audio-waveform-player"
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px',
-        padding: '10px 14px',
-        borderRadius: '12px',
-        backgroundColor: '#F5F2EA',
-        border: '1px solid #D9D2C4',
+        gap: '10px',
+        padding: '14px 16px',
+        borderRadius: '14px',
+        background: 'linear-gradient(135deg, #26343D 0%, #30424D 100%)',
+        color: '#F5F2EA',
+        border: '1px solid rgba(189, 167, 126, 0.35)',
+        boxShadow: '0 8px 20px rgba(38, 52, 61, 0.14)',
       }}
     >
       <audio
         ref={audioRef}
-        src={src}
+        src={effectiveSrc}
         preload="metadata"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
-        onTimeUpdate={() => {
-          if (audioRef.current) setCurrentTime(audioRef.current.currentTime || 0);
+        crossOrigin="use-credentials"
+        onLoadStart={() => setLoading(true)}
+        onWaiting={() => setLoading(true)}
+        onCanPlay={() => {
+          setLoading(false);
+          setAudioError(null);
         }}
-        onLoadedMetadata={() => {
-          if (audioRef.current) {
-            setDuration(audioRef.current.duration || 0);
-            audioRef.current.playbackRate = playbackRate;
-          }
+        onLoadedMetadata={(e) => {
+          setLoading(false);
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d)) setDuration(d);
         }}
-        onError={() => {
-          setIsPlaying(false);
-          setErrorText('音訊檔案載入失敗，請稍後重試');
+        onTimeUpdate={(e) => {
+          setCurrentTime(e.currentTarget.currentTime);
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrentTime(duration);
+        }}
+        onError={(e) => {
+          setLoading(false);
+          setPlaying(false);
+          void diagnoseAudioFailure(e.currentTarget.error?.code);
         }}
       />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-        {/* Left circular Play / Pause button */}
+      {/* Top row: Play/Replay + Title + Time + Download */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => void togglePlay()}
-          aria-label={isPlaying ? `暫停 ${title || '音訊'}` : `播放 ${title || '音訊'}`}
+          aria-label={playing ? '暫停播放' : '播放音訊'}
           style={{
             width: '40px',
             height: '40px',
             borderRadius: '50%',
             border: 'none',
-            backgroundColor: isPlaying ? '#BDA77E' : '#26343D',
-            color: isPlaying ? '#26343D' : '#FFFFFF',
-            display: 'inline-flex',
+            backgroundColor: '#BDA77E',
+            color: '#1F2A30',
+            display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
             flexShrink: 0,
-            transition: 'background-color 0.2s ease, transform 0.15s ease',
+            boxShadow: '0 4px 12px rgba(189,167,126,0.35)',
           }}
         >
-          {isPlaying ? <Pause size={16} /> : <Play size={16} style={{ marginLeft: '2px' }} />}
+          {loading ? (
+            <Loader2 size={17} className="animate-spin" />
+          ) : playing ? (
+            <Pause size={17} />
+          ) : (
+            <Play size={17} style={{ marginLeft: '2px' }} />
+          )}
         </button>
 
-        {/* Center real playback SVG waveform */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <svg
-            ref={svgRef}
-            viewBox={`0 0 ${BAR_COUNT * 8} 32`}
-            width="100%"
-            height="32"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            {Array.from({ length: BAR_COUNT }).map((_, idx) => {
-              const x = idx * 8 + 2;
-              const filled = (idx / BAR_COUNT) * 100 <= progressPct;
-              return (
-                <rect
-                  key={idx}
-                  x={x}
-                  y={2}
-                  width={4}
-                  height={28}
-                  rx={2}
-                  fill={isPlaying ? (filled ? '#26343D' : '#526B7B') : filled ? '#526B7B' : '#B6C3CC'}
-                  style={{ transform: 'scaleY(0.18)', transformOrigin: 'center center' }}
-                />
-              );
-            })}
-          </svg>
-
-          {/* Clickable seek bar */}
-          <input
-            type="range"
-            min={0}
-            max={duration || 100}
-            step={0.5}
-            value={Math.min(currentTime, duration || 100)}
-            disabled={duration <= 0}
-            aria-label="拖曳調整音訊播放進度"
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              setCurrentTime(next);
-              if (audioRef.current) {
-                audioRef.current.currentTime = next;
-              }
-            }}
-            style={{ width: '100%', accentColor: '#526B7B', height: '4px', cursor: duration > 0 ? 'pointer' : 'default' }}
-          />
-        </div>
-
-        {/* Right real formatted time */}
-        <div
+        <button
+          type="button"
+          onClick={() => void handleReplay()}
+          aria-label="從頭重播"
+          title="從頭重播"
           style={{
-            fontSize: '12px',
-            fontWeight: 700,
-            fontFamily: 'var(--font-sans-en), monospace',
-            color: '#26343D',
-            whiteSpace: 'nowrap',
+            width: '32px',
+            height: '32px',
+            borderRadius: '50%',
+            border: '1px solid rgba(255,255,255,0.2)',
+            backgroundColor: 'rgba(255,255,255,0.08)',
+            color: '#F5F2EA',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
             flexShrink: 0,
           }}
         >
-          {formatMmSs(currentTime)} / {formatMmSs(duration)}
+          <RotateCcw size={14} />
+        </button>
+
+        <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+          {title && (
+            <div
+              style={{
+                fontSize: '13px',
+                fontWeight: 700,
+                color: '#F5F2EA',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {title}
+            </div>
+          )}
+          <div style={{ fontSize: '11px', color: '#D9E2EA', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+            {subtitle && <span style={{ opacity: 0.85 }}>{subtitle}</span>}
+          </div>
         </div>
+
+        {(downloadUrl || src) && (
+          <a
+            href={effectiveDownloadUrl}
+            download={downloadFileName || true}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '12px',
+              padding: '5px 10px',
+              borderRadius: '8px',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#F5F2EA',
+              textDecoration: 'none',
+              fontWeight: 600,
+            }}
+          >
+            <Download size={13} />
+            <span>下載音檔</span>
+          </a>
+        )}
       </div>
 
-      {onPlaybackRateChange && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <Volume2 size={13} color="#526B7B" />
-            <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>語速：</span>
-            {[0.8, 1, 1.25, 1.5].map((r) => (
+      {/* Waveform Progress Scrubber */}
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="音訊播放進度條"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(currentTime)}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          seekToRatio((e.clientX - rect.left) / rect.width);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' && duration > 0) {
+            e.preventDefault();
+            seekToRatio((currentTime + 5) / duration);
+          } else if (e.key === 'ArrowLeft' && duration > 0) {
+            e.preventDefault();
+            seekToRatio((currentTime - 5) / duration);
+          }
+        }}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${bars.length}, 1fr)`,
+          alignItems: 'end',
+          gap: '3px',
+          height: '34px',
+          cursor: 'pointer',
+          padding: '4px 0',
+        }}
+      >
+        {bars.map((heightRatio, idx) => {
+          const barPct = ((idx + 1) / bars.length) * 100;
+          const active = barPct <= progressPct;
+          const animScale = playing
+            ? Math.max(0.25, heightRatio * (0.75 + Math.sin(currentTime * 6 + idx) * 0.25))
+            : heightRatio;
+
+          return (
+            <div
+              key={idx}
+              style={{
+                height: `${Math.round(animScale * 100)}%`,
+                borderRadius: '999px',
+                backgroundColor: active ? '#BDA77E' : 'rgba(217, 226, 234, 0.28)',
+                transition: 'background-color 0.2s ease, height 0.16s ease',
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Controls row: Volume/Mute + Playback Speed */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+          paddingTop: '4px',
+          borderTop: '1px solid rgba(255,255,255,0.1)',
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? '取消靜音' : '靜音'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px',
+              borderRadius: '6px',
+              backgroundColor: 'transparent',
+              border: 'none',
+              color: '#D9E2EA',
+              cursor: 'pointer',
+            }}
+          >
+            {muted || volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={muted ? 0 : volume}
+            aria-label="音量調整"
+            onChange={(e) => {
+              const nextVol = Number(e.target.value);
+              setVolume(nextVol);
+              if (nextVol > 0 && muted) setMuted(false);
+            }}
+            style={{ width: '78px', accentColor: '#BDA77E', cursor: 'pointer' }}
+          />
+        </div>
+
+        {showSpeedControls && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', color: '#D9E2EA', marginRight: '2px' }}>語速：</span>
+            {SPEED_OPTIONS.map((rate) => (
               <button
-                key={r}
+                key={rate}
                 type="button"
-                onClick={() => onPlaybackRateChange(r)}
+                onClick={() => handleSpeedSelect(rate)}
                 style={{
-                  padding: '2px 8px',
+                  padding: '2px 7px',
+                  borderRadius: '6px',
                   fontSize: '11px',
-                  fontWeight: playbackRate === r ? 700 : 500,
-                  borderRadius: '4px',
-                  border: playbackRate === r ? '1px solid #526B7B' : '1px solid #CBD5E1',
-                  backgroundColor: playbackRate === r ? '#D9E2EA' : '#FFFFFF',
-                  color: playbackRate === r ? '#26343D' : '#475569',
+                  fontWeight: 700,
+                  border: activeRate === rate ? '1px solid #BDA77E' : '1px solid rgba(255,255,255,0.18)',
+                  backgroundColor: activeRate === rate ? '#BDA77E' : 'transparent',
+                  color: activeRate === rate ? '#1F2A30' : '#E2E8F0',
                   cursor: 'pointer',
                 }}
               >
-                {r}x
+                {rate}x
               </button>
             ))}
           </div>
-          {errorText && <span style={{ fontSize: '11px', color: '#B91C1C' }}>{errorText}</span>}
+        )}
+      </div>
+
+      {/* Diagnostic Error Banner with Retry */}
+      {audioError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+            padding: '8px 10px',
+            borderRadius: '8px',
+            backgroundColor: 'rgba(153, 27, 27, 0.3)',
+            border: '1px solid rgba(254, 202, 202, 0.5)',
+            fontSize: '12px',
+            color: '#FECACA',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <AlertCircle size={14} style={{ flexShrink: 0 }} />
+            <span>{audioError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAudioError(null);
+              setReloadNonce((n) => n + 1);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              borderRadius: '6px',
+              border: '1px solid rgba(255,255,255,0.35)',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#FFFFFF',
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={12} />
+            <span>重試載入</span>
+          </button>
         </div>
       )}
     </div>

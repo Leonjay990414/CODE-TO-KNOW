@@ -35,7 +35,7 @@ export const CatalogQuerySchema = z.object({
 
 const AnnotationStrokeSchema = z.object({
   id: z.string().min(1).max(80),
-  tool: z.enum(['pen', 'highlighter', 'text']),
+  tool: z.enum(['pen', 'highlighter', 'text', 'arrow']),
   color: z.string().min(1).max(32),
   size: z.number().min(1).max(48).default(3),
   points: z

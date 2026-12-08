@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -362,6 +362,35 @@ function buildCuratedAssetMap(manifest: ResourceManifest): Map<string, CuratedDo
       originalRelPath: f.originalRelPath,
       mimeMismatchDetected: f.mimeMismatchDetected,
       mimeMismatchNote: f.mimeMismatchNote ?? null,
+      contentUrl: `/api/resources/assets/${encodeURIComponent(key)}/content`,
+      downloadUrl: `/api/resources/assets/${encodeURIComponent(key)}/content?download=1`,
+    });
+  }
+
+  // 4. Ensure paired audio tracks (especially practical web MP3s) from audioPairings are registered
+  for (const pairing of manifest.audioPairings) {
+    if (!pairing.publishedAudioRel) continue;
+    const key = makeAssetKey(pairing.publishedAudioRel);
+    if (map.has(key)) continue;
+    const meta = pairing.audioMeta as
+      | (AudioPairingRecord['audioMeta'] & { sourcePath?: string; publishedBytes?: number })
+      | null
+      | undefined;
+    map.set(key, {
+      assetKey: key,
+      category: pairing.domain === 'THEORY' ? 'THEORY_AUDIO' : 'PRACTICAL_AUDIO',
+      title: `${pairing.subjectTitle}（${pairing.audioFile || '配對音訊'}）`,
+      description: pairing.evidence,
+      taskNumber: pairing.taskNumber ?? null,
+      subjectCode: pairing.subjectCode || null,
+      fileName: path.posix.basename(pairing.publishedAudioRel),
+      mimeType: 'audio/mpeg',
+      fileSizeBytes: meta?.publishedBytes ?? 0,
+      sha256: meta?.publishedSha256 ?? '',
+      storageKey: pairing.publishedAudioRel,
+      originalRelPath: meta?.sourcePath || pairing.audioFile || '',
+      mimeMismatchDetected: false,
+      mimeMismatchNote: null,
       contentUrl: `/api/resources/assets/${encodeURIComponent(key)}/content`,
       downloadUrl: `/api/resources/assets/${encodeURIComponent(key)}/content?download=1`,
     });
@@ -816,12 +845,26 @@ export class ResourceService {
     signedUrl: string | null;
   }> {
     const normalizedKey = makeAssetKey(assetKey);
+    if (
+      !userId &&
+      (normalizedKey.startsWith('starter-') || normalizedKey.includes('.7z') || normalizedKey.includes('.zip'))
+    ) {
+      throw new UnauthorizedError('請先登入再下載檢定素材壓縮包', 'UNAUTHENTICATED');
+    }
+
     const manifest = loadManifest();
     const assetMap = buildCuratedAssetMap(manifest);
     const asset = assetMap.get(normalizedKey) || assetMap.get(assetKey);
 
     if (!asset) {
       throw new NotFoundError(`找不到指定的教材資源 (${assetKey})`, 'RESOURCE_ASSET_NOT_FOUND');
+    }
+
+    // Preserve strict authentication requirement for ZIP/7z starter archives while allowing
+    // guests and authenticated students to read public educational PDFs and play curated audio.
+    const requiresAuth = asset.category === 'STARTER_ZIP' || asset.category === 'OFFICIAL_7Z';
+    if (requiresAuth && !userId) {
+      throw new UnauthorizedError('請先登入再下載檢定素材壓縮包', 'UNAUTHENTICATED');
     }
 
     // Best-effort audit logging when DB is available
@@ -854,6 +897,30 @@ export class ResourceService {
       const origAbs = path.resolve(PROJECT_ROOT, asset.originalRelPath);
       if (origAbs.startsWith(PROJECT_ROOT + path.sep) && fs.existsSync(origAbs) && fs.statSync(origAbs).isFile()) {
         return { asset, localAbsPath: origAbs, signedUrl: null };
+      }
+    }
+
+    // 2b. Practical audio fallback to verified original practical-ref file with accurate detected MIME (e.g. audio/mp4)
+    if (asset.category === 'PRACTICAL_AUDIO' && asset.taskNumber) {
+      const taskRelFallback: Record<number, string> = {
+        3: path.join('original', 'set3', 'others', 'park.mp3'),
+        4: path.join('original', 'set4', 'music', '0401.mp3'),
+        5: path.join('original', 'set5', 'music', '0501.mp3'),
+      };
+      const relFallback = taskRelFallback[asset.taskNumber];
+      if (relFallback) {
+        const refAbs = path.resolve(PRACTICAL_REF_ROOT, relFallback);
+        if (refAbs.startsWith(PRACTICAL_REF_ROOT + path.sep) && fs.existsSync(refAbs) && fs.statSync(refAbs).isFile()) {
+          return {
+            asset: {
+              ...asset,
+              mimeType: detectActualMimeType(refAbs),
+              fileSizeBytes: fs.statSync(refAbs).size,
+            },
+            localAbsPath: refAbs,
+            signedUrl: null,
+          };
+        }
       }
     }
 

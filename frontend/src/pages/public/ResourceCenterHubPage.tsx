@@ -247,6 +247,13 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                 >
                   純題庫模式 (#theory)
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => navigate('#resources/pdf')}
+                >
+                  智慧 PDF 閱讀與上傳工作台
+                </button>
               </div>
             </section>
 

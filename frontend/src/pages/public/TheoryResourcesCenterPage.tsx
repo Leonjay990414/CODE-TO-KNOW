@@ -32,6 +32,7 @@ import {
 } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { QuestionPdfJumpButton } from '../../components/resources/QuestionPdfJumpButton';
 import { AudioWaveformPlayer } from '../../components/motion';
 import {
   listGuestAnnotations,
@@ -104,7 +105,46 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
   const [questionNotes, setQuestionNotes] = useState<Record<string, string>>({});
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [expandedDeepQuestionId, setExpandedDeepQuestionId] = useState<string | null>(null);
+  const [returnPdfInfo, setReturnPdfInfo] = useState<{ assetKey: string; page: number } | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  // Sync URL hash query (?track=...&questionId=...&fromPdf=...&fromPage=...)
+  useEffect(() => {
+    const syncFromHash = () => {
+      const rawHash = window.location.hash || '';
+      const qIdx = rawHash.indexOf('?');
+      if (qIdx === -1) {
+        setReturnPdfInfo(null);
+        return;
+      }
+      const qp = new URLSearchParams(rawHash.slice(qIdx + 1));
+      const t = qp.get('track');
+      if (t === '173003' || t === '90011' || t === '90006-90009') {
+        setTrack(t);
+        setMode('questions');
+      }
+      const qid = qp.get('questionId');
+      if (qid) {
+        setSearchQuery(qid);
+        setSectionFilter('ALL');
+        setPageIdx(1);
+        setExpandedDeepQuestionId(qid);
+      }
+      const fp = qp.get('fromPdf');
+      const fPage = Number(qp.get('fromPage') || '1');
+      if (fp) {
+        setReturnPdfInfo({
+          assetKey: fp,
+          page: Number.isFinite(fPage) && fPage >= 1 ? fPage : 1,
+        });
+      } else {
+        setReturnPdfInfo(null);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
 
   const deepExpById = useMemo(() => {
     const map = new Map<string, QuestionDeepExplanation>();
@@ -258,6 +298,7 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
       if (sectionFilter !== 'ALL' && q.sectionCode !== sectionFilter) return false;
       if (!kw) return true;
       return (
+        q.id.toLowerCase().includes(kw) ||
         q.question.toLowerCase().includes(kw) ||
         q.options.A.toLowerCase().includes(kw) ||
         q.options.B.toLowerCase().includes(kw) ||
@@ -698,9 +739,24 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                         )}
                       </div>
 
-                      <div className="ctk-card-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#64748B' }}>
-                        <span>{q.sourceDoc}</span>
-                        {noteText && !isEditingNote && <span style={{ color: '#3D6B58', fontWeight: 600 }}>已記錄個人筆記</span>}
+                      <div className="ctk-card-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: '#64748B' }}>
+                        <QuestionPdfJumpButton questionId={q.id} variant="badge" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {returnPdfInfo && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() =>
+                                navigate(
+                                  `#resources/pdf/${encodeURIComponent(returnPdfInfo.assetKey)}?page=${returnPdfInfo.page}&questionId=${encodeURIComponent(q.id)}`
+                                )
+                              }
+                            >
+                              返回 PDF 第 {returnPdfInfo.page} 頁
+                            </button>
+                          )}
+                          {noteText && !isEditingNote && <span style={{ color: '#3D6B58', fontWeight: 600 }}>已記錄個人筆記</span>}
+                        </div>
                       </div>
                     </article>
                   );
@@ -846,25 +902,19 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                             {pairing?.evidence ? `｜${pairing.evidence}` : ''}
                           </p>
 
-                          {audioAsset && isAuthenticated ? (
+                          {audioAsset ? (
                             <div style={{ marginTop: '6px' }}>
                               <AudioWaveformPlayer
                                 src={resolveResourceUrl(audioAsset.contentUrl)}
+                                downloadUrl={resolveResourceUrl(audioAsset.downloadUrl)}
+                                downloadFileName={audioAsset.fileName}
                                 title={subj.name}
+                                subtitle={`檔案：${audioAsset.fileName}`}
                               />
                             </div>
                           ) : (
                             <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', fontSize: '13px', color: '#475569' }}>
-                              {isAuthenticated ? (
-                                '音檔索引準備中，可重整目錄後播放。'
-                              ) : (
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                                  <span>為保障授權資源，音檔串流需登入後播放。</span>
-                                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth('login')}>
-                                    立即登入
-                                  </button>
-                                </div>
-                              )}
+                              音檔索引準備中，請確認後端資源服務連線或重整目錄。
                             </div>
                           )}
                         </div>
@@ -880,7 +930,7 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                           >
                             練習 {subj.code} 題庫 ({subj.count} 題)
                           </button>
-                          {audioAsset && isAuthenticated && (
+                          {audioAsset && (
                             <a
                               href={resolveResourceUrl(audioAsset.downloadUrl)}
                               download={audioAsset.fileName}

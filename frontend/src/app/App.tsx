@@ -89,6 +89,10 @@ const PracticalChecklistPage = lazyWithRetry(
   () => import('../pages/public/PracticalChecklistPage').then((m) => ({ default: m.PracticalChecklistPage })),
   'PracticalChecklistPage'
 );
+const PdfReaderHubPage = lazyWithRetry(
+  () => import('../pages/public/PdfReaderHubPage').then((m) => ({ default: m.PdfReaderHubPage })),
+  'PdfReaderHubPage'
+);
 const UserGuidePage = lazyWithRetry(
   () => import('../pages/public/UserGuidePage').then((m) => ({ default: m.UserGuidePage })),
   'UserGuidePage'
@@ -678,6 +682,19 @@ export const AppContent: React.FC = () => {
           <Suspense fallback={<PageLoadingFallback />}>
             <PracticalChecklistPage
               taskNumber={route.taskId || 1}
+              onOpenTeacherApply={handleOpenTeacherApply}
+            />
+          </Suspense>
+        );
+      case 'pdf-reader':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <PdfReaderHubPage
+              resourceId={route.pdfResourceId}
+              initialPage={route.pdfPage}
+              initialQuestionId={route.pdfQuestionId}
+              returnToHash={route.pdfReturnTo}
+              returnLabel={route.pdfReturnLabel}
               onOpenTeacherApply={handleOpenTeacherApply}
             />
           </Suspense>

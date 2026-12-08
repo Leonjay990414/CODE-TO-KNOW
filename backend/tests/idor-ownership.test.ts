@@ -160,14 +160,14 @@ describe('Ownership Inventory & IDOR Protection', () => {
     });
   });
 
-  it('covers every single model in backend/prisma/schema.prisma (65 models) accurately', () => {
+  it('covers every single model in backend/prisma/schema.prisma (70 models) accurately', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const schemaPath = path.resolve(__dirname, '../prisma/schema.prisma');
     const schemaText = fs.readFileSync(schemaPath, 'utf8');
     const schemaModels = Array.from(schemaText.matchAll(/^model\s+(\w+)\s+\{/gm)).map((m) => m[1]);
 
-    expect(schemaModels).toHaveLength(65);
-    expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(65);
+    expect(schemaModels).toHaveLength(70);
+    expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(70);
 
     const inventoryModels = PRISMA_MODEL_OWNERSHIP_INVENTORY.map((entry) => entry.model);
     expect(new Set(inventoryModels)).toEqual(new Set(schemaModels));
