@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, AlertCircle, Database, Server, Mail, ShieldAlert, TrendingUp } from 'lucide-react';
+import { RefreshCw, AlertCircle, Database, Server, Mail, ShieldAlert, TrendingUp, Users, GraduationCap, ShieldCheck } from 'lucide-react';
 import { adminApi, AdminDashboardMetricsResponse } from '../../services/api';
+import { StatCard } from '../common/StatCard';
 
 interface AdminOverviewPanelProps {
   onNavigateSection: (section: any) => void;
@@ -142,6 +143,61 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
             <RefreshCw size={14} />
           </button>
         </div>
+      </div>
+
+      {/* Animated Real Stat Cards Highlight Trio (GSAP Count-up + Sparkline Draw + Immediate Warnings) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+        <StatCard
+          index={0}
+          label="真實註冊學生人數"
+          value={s.studentsTotal}
+          unit="位"
+          icon={Users}
+          iconColor="#5A7D6C"
+          sparkline={data.trends.hasUserGrowthData ? data.trends.userGrowth.map((d) => d.count) : undefined}
+          sparklineColor="#5A7D6C"
+          trendText={`今日新增 ${s.newUsersToday} 位 · 今日登入 ${s.dailyLoginsToday} 人`}
+          trendType="positive"
+          onClick={() => onNavigateSection('students')}
+        />
+        <StatCard
+          index={1}
+          label="系統學習活動總次"
+          value={s.mockExamsCompletedCount + s.practicalPracticesCount}
+          unit="筆實測"
+          icon={GraduationCap}
+          iconColor="#526B7B"
+          sparkline={
+            data.trends.hasLearningTrendData
+              ? data.trends.learningActivity.map((d) => d.exams + d.practicals)
+              : undefined
+          }
+          sparklineColor="#526B7B"
+          trendText={`模擬考 ${s.mockExamsCompletedCount} 次 · 術科 ${s.practicalPracticesCount} 筆`}
+          trendType="neutral"
+          onClick={() => onNavigateSection('learning')}
+        />
+        <StatCard
+          index={2}
+          label="教師資格審查與認證數"
+          value={s.teachersTotal}
+          unit="位認證教師"
+          icon={ShieldCheck}
+          iconColor="#7C663D"
+          sparkline={
+            data.trends.hasTeacherTrendData
+              ? data.trends.teacherApplications.map((d) => d.submitted)
+              : undefined
+          }
+          sparklineColor="#BDA77E"
+          trendText={
+            s.pendingTeacherApplications > 0
+              ? `待審核／待補件：${s.pendingTeacherApplications} 件`
+              : `已核准申請總計 ${s.approvedTeacherApplications} 件`
+          }
+          trendType={s.pendingTeacherApplications > 0 ? 'subtle' : 'positive'}
+          onClick={() => onNavigateSection('teachers')}
+        />
       </div>
 
       {/* Role & Teacher Applications KPIs */}

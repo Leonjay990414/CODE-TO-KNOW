@@ -348,6 +348,28 @@ export class AdminService {
           update: {},
         });
 
+        if (typeof (tx as any).teacherProfile?.upsert === 'function') {
+          await tx.teacherProfile
+            .upsert({
+              where: { userId: application.userId },
+              create: {
+                userId: application.userId,
+                schoolName: application.schoolName,
+                department: application.subject,
+                title: null,
+                isVerified: true,
+              },
+              update: {
+                schoolName: application.schoolName,
+                department: application.subject,
+                isVerified: true,
+              },
+            })
+            .catch((err) => {
+              if (!isMissingBatch02TableError(err)) throw err;
+            });
+        }
+
         if (typeof (tx as any).teacherVerificationDocument?.updateMany === 'function') {
           await tx.teacherVerificationDocument
             .updateMany({

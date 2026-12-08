@@ -23,6 +23,7 @@ import {
   TeacherBankQuestionItem,
   TeacherQuestionBankResponse,
 } from '../../services/api';
+import { ConfirmDialog } from '../motion/ConfirmDialog';
 
 interface TeacherQuestionBankPanelProps {
   onSendSelectedToPaperBuilder: (questionIds: string[]) => void;
@@ -59,6 +60,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
   const [batchMessage, setBatchMessage] = useState<string | null>(null);
   const [batchAuditReport, setBatchAuditReport] = useState<any | null>(null);
   const [batchBusy, setBatchBusy] = useState<boolean>(false);
+  const [excludeConfirmOpen, setExcludeConfirmOpen] = useState<boolean>(false);
   const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
 
   const loadBank = useCallback(async () => {
@@ -418,7 +420,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
               type="button"
               className="btn btn-outline btn-xs"
               disabled={batchBusy || selectedIds.length === 0}
-              onClick={() => void runBatchAction('EXCLUDE')}
+              onClick={() => setExcludeConfirmOpen(true)}
             >
               <EyeOff size={13} /> <span>批次排除</span>
             </button>
@@ -490,16 +492,32 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
             return (
               <div
                 key={q.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isChecked}
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest('button, input, a, label')) return;
+                  toggleSelect(q.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' && (e.target as HTMLElement) === e.currentTarget) {
+                    e.preventDefault();
+                    toggleSelect(q.id);
+                  }
+                }}
+                className="ctk-selectable-card"
                 style={{
                   padding: '14px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   border: q.isExcluded
                     ? '1px dashed #94A3B8'
                     : isChecked
                       ? '2px solid var(--color-brand-deep-slate)'
                       : '1px solid var(--border-subtle)',
-                  backgroundColor: q.isExcluded ? '#F8FAFC' : 'var(--surface-base)',
+                  backgroundColor: q.isExcluded ? '#F8FAFC' : isChecked ? '#FAF8F2' : 'var(--surface-base)',
                   opacity: q.isExcluded ? 0.78 : 1,
+                  cursor: 'pointer',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
@@ -510,7 +528,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
                       onChange={() => toggleSelect(q.id)}
                       aria-label={`選取第 ${q.officialNumber || idx + 1} 題`}
                     />
-                    <span className="badge badge-slate">項目 {q.officialSection} #{q.officialNumber ?? idx + 1}</span>
+                    <span className="badge badge-slate ctk-selectable-thumb" style={{ transition: 'transform 0.2s ease' }}>項目 {q.officialSection} #{q.officialNumber ?? idx + 1}</span>
                     <span className="badge badge-neutral">{q.questionType === 'MULTIPLE_CHOICE' ? '多選' : q.questionType === 'TRUE_FALSE' ? '是非' : '單選'}</span>
                     <span className="badge badge-gold">{q.categoryTag}</span>
                     {q.explanationStatus === 'NEEDS_REVIEW' ? (
@@ -527,6 +545,22 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
                   </div>
 
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <span
+                      className="ctk-selectable-check-circle"
+                      aria-hidden="true"
+                      title={isChecked ? '已選取' : '點擊選取'}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                        <path
+                          className="ctk-selectable-check-path"
+                          d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                          stroke="#FFFFFF"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
                     <button type="button" className="btn btn-ghost btn-xs" onClick={() => moveCustomQuestion(q.id, -1)} title="自訂上移">
                       <ArrowUp size={13} />
                     </button>
@@ -605,6 +639,57 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
           </div>
         )}
       </div>
+
+      {/* 09｜Selectable Cards Floating Bottom Action Capsule */}
+      <div
+        className={`ctk-selection-dock ${selectedIds.length > 0 ? 'is-visible' : ''}`}
+        role="region"
+        aria-label="題庫批次操作浮動控制列"
+      >
+        <span style={{ fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+          已選 <strong style={{ color: '#BDA77E', fontSize: '15px' }}>{selectedIds.length}</strong> 項
+        </span>
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          style={{ borderColor: 'rgba(245, 242, 234, 0.35)', color: '#F5F2EA', backgroundColor: 'transparent' }}
+          onClick={handleClearSelection}
+        >
+          取消全選
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          style={{ borderColor: 'rgba(252, 165, 165, 0.5)', color: '#FCA5A5', backgroundColor: 'transparent' }}
+          disabled={batchBusy}
+          onClick={() => setExcludeConfirmOpen(true)}
+        >
+          批次排除
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-xs"
+          style={{ backgroundColor: '#BDA77E', color: '#26343D', borderColor: '#BDA77E', fontWeight: 700 }}
+          onClick={() => onSendSelectedToPaperBuilder(selectedIds)}
+        >
+          下一步：加入試卷 →
+        </button>
+      </div>
+
+      <ConfirmDialog
+        isOpen={excludeConfirmOpen}
+        title="確認批次排除選取題目"
+        description={`即將把已選取的 ${selectedIds.length} 道題目標記為教師「已排除（TeacherQuestionCuration）」狀態（不會改動官方原始題幹或答案）。確認繼續嗎？`}
+        confirmLabel="確認排除"
+        cancelLabel="保留題目"
+        danger
+        busy={batchBusy}
+        onCancel={() => setExcludeConfirmOpen(false)}
+        onConfirm={() => {
+          setExcludeConfirmOpen(false);
+          void runBatchAction('EXCLUDE');
+        }}
+      />
     </div>
   );
 };

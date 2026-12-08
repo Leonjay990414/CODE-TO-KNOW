@@ -123,7 +123,7 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
       expect(html).toContain('href="#feedback"');
       expect(html).toContain('意見回饋');
 
-      expect(html).toContain('href="mailto:contact@codetoknow.edu"');
+      expect(html).toContain('href="mailto:codetoknow.notification@gmail.com"');
     });
 
     it('verifies footer responsive layout styling for mobile (max-width: 540px)', () => {

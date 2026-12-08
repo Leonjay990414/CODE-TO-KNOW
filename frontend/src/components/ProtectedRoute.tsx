@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Lock,
   ShieldAlert,
@@ -47,6 +47,36 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 }) => {
   const { user, authStatus, authError, openAuth, refreshUser, isDemoMode, loginAsDemo } = useAuth();
   const { route, goToHome, goToStudentDashboard } = useNavigation();
+  const [syncingPermissions, setSyncingPermissions] = useState(false);
+  const syncedRouteKeyRef = useRef<string | null>(null);
+
+  const requiredRolesKey = (requiredRoles || []).join(',');
+
+  // Before rendering 403 on a restricted route, perform one silent server role sync so newly approved teachers get immediate access without full reload.
+  useEffect(() => {
+    if (isDemoMode || authStatus !== 'authenticated' || !user || !requiredRoles || requiredRoles.length === 0) {
+      return;
+    }
+    const userRoles = user.roles || [];
+    const acceptedRoles = expandCompatibleFrontendRoles(requiredRoles);
+    const hasRole = userRoles.some((role) => acceptedRoles.includes(role));
+    if (hasRole) return;
+
+    const visitKey = `${user.id}:${route.hash}:${requiredRolesKey}`;
+    if (syncedRouteKeyRef.current === visitKey) return;
+    syncedRouteKeyRef.current = visitKey;
+
+    let active = true;
+    setSyncingPermissions(true);
+    void refreshUser({ silent: true }).finally(() => {
+      if (active) {
+        setSyncingPermissions(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [authStatus, isDemoMode, user, route.hash, requiredRoles, requiredRolesKey, refreshUser]);
 
   // When unauthenticated, preserve intended route in sessionStorage
   useEffect(() => {
@@ -529,6 +559,28 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     const hasRequiredRole = userRoles.some((role) => acceptedRoles.includes(role));
 
     if (!hasRequiredRole) {
+      if (syncingPermissions) {
+        return (
+          <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
+            <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
+            <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-12) var(--space-4)' }} aria-live="polite" aria-busy="true">
+              <div className="card" style={{ maxWidth: '480px', width: '100%', textAlign: 'center', padding: 'var(--space-10) var(--space-8)', backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-md)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'rgba(143, 169, 184, 0.15)', color: 'var(--color-brand-muted-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto var(--space-4) auto' }}>
+                  <RefreshCw size={26} className="animate-spin" />
+                </div>
+                <h2 className="text-h3" style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>
+                  正在向伺服器同步最新帳號權限...
+                </h2>
+                <p className="text-body-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+                  正在確認最新審核與角色狀態，請稍候片刻。
+                </p>
+              </div>
+            </main>
+            <Footer />
+          </div>
+        );
+      }
+
       const isTeacherRequired = requiredRoles.includes('TEACHER');
 
       return (
@@ -742,6 +794,25 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
                     >
                       <School size={16} />
                       申請認證教師資格
+                    </button>
+                  )}
+
+                  {!isDemoMode && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => {
+                        setSyncingPermissions(true);
+                        void refreshUser({ silent: true }).finally(() => setSyncingPermissions(false));
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <RefreshCw size={16} />
+                      立即同步最新權限
                     </button>
                   )}
 

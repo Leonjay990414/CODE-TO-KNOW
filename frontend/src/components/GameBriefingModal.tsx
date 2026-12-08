@@ -124,6 +124,7 @@ export const GameBriefingModal: React.FC<GameBriefingModalProps> = ({
     >
       <div
         ref={modalRef}
+        className="ctk-modal-panel-enter"
         style={{
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',

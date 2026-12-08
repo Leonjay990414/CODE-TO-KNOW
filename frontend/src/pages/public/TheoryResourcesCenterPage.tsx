@@ -32,6 +32,7 @@ import {
 } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { AudioWaveformPlayer } from '../../components/motion';
 import {
   listGuestAnnotations,
   saveGuestAnnotation,
@@ -846,12 +847,12 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                           </p>
 
                           {audioAsset && isAuthenticated ? (
-                            <audio
-                              controls
-                              preload="none"
-                              src={resolveResourceUrl(audioAsset.contentUrl)}
-                              style={{ width: '100%', marginTop: '4px' }}
-                            />
+                            <div style={{ marginTop: '6px' }}>
+                              <AudioWaveformPlayer
+                                src={resolveResourceUrl(audioAsset.contentUrl)}
+                                title={subj.name}
+                              />
+                            </div>
                           ) : (
                             <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', fontSize: '13px', color: '#475569' }}>
                               {isAuthenticated ? (

@@ -77,6 +77,14 @@ export interface User {
   status?: string;
   emailVerifiedAt?: string | null;
   mustChangePassword?: boolean;
+  latestTeacherApplication?: {
+    id: string;
+    status: string;
+    schoolName?: string;
+    subject?: string;
+    reviewedAt?: string | null;
+    reviewNote?: string | null;
+  } | null;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -455,6 +463,7 @@ export const authApi = {
 
     return request<{ user: User }>('/auth/me', {
       method: 'GET',
+      cache: 'no-store',
     });
   },
 

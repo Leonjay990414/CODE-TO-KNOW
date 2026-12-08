@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Volume2, AlertTriangle, CheckCircle2, HelpCircle, Download, Lock } from 'lucide-react';
 import { CuratedResourceAsset, ResourceAudioPairingItem, resolveResourceUrl } from '../../services/api';
 import { formatBytes, formatDuration } from '../../data/ctkResourceCatalog';
+import { AudioWaveformPlayer } from '../motion/AudioWaveformPlayer';
 
 interface AudioPairingPlayerProps {
   pairing: ResourceAudioPairingItem;
@@ -46,7 +47,6 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
   isAuthenticated,
   onRequireLogin,
 }) => {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const badge = STATUS_BADGE[pairing.status] || STATUS_BADGE.MANUAL_REVIEW;
 
@@ -56,9 +56,6 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
 
   const handleSpeedChange = (rate: number) => {
     setPlaybackRate(rate);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = rate;
-    }
   };
 
   return (
@@ -139,43 +136,17 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
         </div>
       )}
 
-      {/* Player Controls */}
+      {/* Player Controls (11｜Real Playback Audio Waveform) */}
       {pairing.publishedAudioRel && audioAsset ? (
         isAuthenticated ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <audio
-              ref={audioRef}
-              controls
-              preload="metadata"
+            <AudioWaveformPlayer
               src={streamUrl}
-              onLoadedMetadata={() => {
-                if (audioRef.current) audioRef.current.playbackRate = playbackRate;
-              }}
-              style={{ width: '100%', height: '40px' }}
+              playbackRate={playbackRate}
+              onPlaybackRateChange={handleSpeedChange}
+              title={pairing.subjectTitle}
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>語速：</span>
-                {[0.8, 1, 1.25, 1.5].map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => handleSpeedChange(r)}
-                    style={{
-                      padding: '3px 9px',
-                      fontSize: '11px',
-                      fontWeight: playbackRate === r ? 700 : 500,
-                      borderRadius: '4px',
-                      border: playbackRate === r ? '1px solid #5A7D6C' : '1px solid #CBD5E1',
-                      backgroundColor: playbackRate === r ? '#EBF2EE' : '#FFFFFF',
-                      color: playbackRate === r ? '#2E4C3E' : '#475569',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {r}x
-                  </button>
-                ))}
-              </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <a
                 href={downloadUrl}
                 download={audioAsset.fileName}

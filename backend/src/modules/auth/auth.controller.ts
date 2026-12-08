@@ -27,15 +27,21 @@ export class AuthController {
       }
 
       const csrfToken = setCsrfCookie(res);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      const regMessage = result.verificationEmailDispatched
+        ? '帳號已建立並完成登入；系統已寄發帳號驗證信至您的信箱，請前往收信並完成驗證。'
+        : env.NODE_ENV === 'production'
+          ? '帳號已建立並完成登入；目前電子郵件驗證服務尚未啟用，暫時無法寄送驗證信。'
+          : '帳號已建立並完成登入；目前使用本機測試模式，未實際寄送驗證信。';
 
       return res.status(201).json({
         success: true,
         data: {
           user: result.user,
           csrfToken,
-          message: env.NODE_ENV === 'production'
-            ? '帳號已建立並完成登入；目前電子郵件驗證服務尚未啟用，暫時無法寄送驗證信。'
-            : '帳號已建立並完成登入；目前使用本機測試模式，未實際寄送驗證信。',
+          verificationEmailDispatched: Boolean(result.verificationEmailDispatched),
+          message: regMessage,
           // In development/test mode, expose verification token for ease of testing
           ...(env.NODE_ENV !== 'production' ? { verificationToken: result.verificationToken } : {}),
         },
@@ -65,6 +71,7 @@ export class AuthController {
 
       // Also refresh CSRF token cookie on login
       const csrfToken = setCsrfCookie(res);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
       return res.status(200).json({
         success: true,
@@ -110,6 +117,8 @@ export class AuthController {
 
   async getMe(req: Request, res: Response, next: NextFunction) {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.setHeader('Pragma', 'no-cache');
       if (!req.user) {
         return res.status(401).json({
           success: false,

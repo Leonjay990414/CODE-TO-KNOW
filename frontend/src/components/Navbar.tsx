@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell } from 'lucide-react';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
@@ -19,6 +19,38 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   const { route, navigate } = useNavigation();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const desktopNavCapsuleRef = useRef<HTMLElement>(null);
+  const [navSliderStyle, setNavSliderStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  });
+  const [hoveredNavHref, setHoveredNavHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncActiveNavPill = () => {
+      const container = desktopNavCapsuleRef.current;
+      if (!container) return;
+      const activeEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
+      if (!activeEl) {
+        setNavSliderStyle((prev) => ({ ...prev, opacity: 0 }));
+        return;
+      }
+      const left =
+        activeEl.tagName === 'BUTTON' && activeEl.parentElement
+          ? activeEl.parentElement.offsetLeft
+          : activeEl.offsetLeft;
+      setNavSliderStyle({
+        left,
+        width: activeEl.offsetWidth,
+        opacity: 1,
+      });
+    };
+
+    syncActiveNavPill();
+    window.addEventListener('resize', syncActiveNavPill);
+    return () => window.removeEventListener('resize', syncActiveNavPill);
+  }, [route.page, hoveredNavHref]);
 
   useEffect(() => {
     if (!user?.id || isDemoMode) {
@@ -191,14 +223,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   };
 
   const getRoleBadge = (roles: string[] = []) => {
-    if (roles.includes('ADMIN')) return <span className="badge badge-gold" style={{ fontSize: '11px', padding: '2px 8px' }}>管理員</span>;
-    if (roles.includes('TEACHER')) return <span className="badge badge-slate" style={{ fontSize: '11px', padding: '2px 8px' }}>認證教師</span>;
+    if (roles.includes('PLATFORM_ADMIN') || roles.includes('ADMIN')) {
+      return <span className="badge badge-gold" style={{ fontSize: '11px', padding: '2px 8px' }}>管理員</span>;
+    }
+    if (roles.includes('TEACHER')) {
+      return <span className="badge badge-slate" style={{ fontSize: '11px', padding: '2px 8px' }}>認證教師</span>;
+    }
     return <span className="badge badge-subtle" style={{ fontSize: '11px', padding: '2px 8px' }}>學員</span>;
   };
 
   return (
     <>
-      <header className={`glass-nav ${isScrolled ? 'scrolled' : ''}`}>
+      <header className={`glass-nav ${isScrolled ? 'scrolled' : ''}`} style={{ zIndex: 125 }}>
         <div
           className="nav-inner-container"
           style={{
@@ -252,25 +288,54 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             </div>
           </a>
 
-          {/* Desktop Navigation Links (6 Primary + Interactive Tools Dropdown for clean breathing room) */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 'clamp(14px, 1.5vw, 24px)' }} className="desktop-only-nav">
+          {/* Desktop Navigation Links (12｜Sliding Nav Highlight Capsule) */}
+          <nav
+            ref={desktopNavCapsuleRef}
+            style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+            className="desktop-only-nav ctk-nav-capsule"
+            onPointerLeave={() => setHoveredNavHref(null)}
+          >
+            <div
+              className="ctk-nav-slider"
+              aria-hidden="true"
+              style={{
+                transform: `translateX(${navSliderStyle.left}px)`,
+                width: `${navSliderStyle.width}px`,
+                opacity: navSliderStyle.opacity,
+              }}
+            />
             {primaryNavLinks.map((item) => {
               const active = isLinkActive(item.href);
+              const isHighlighted = hoveredNavHref ? hoveredNavHref === item.href : active;
               return (
                 <a
                   key={item.href}
                   href={item.href}
+                  data-nav-href={item.href}
+                  data-nav-active={active ? 'true' : 'false'}
+                  onPointerEnter={(e) => {
+                    setHoveredNavHref(item.href);
+                    setNavSliderStyle({
+                      left: e.currentTarget.offsetLeft,
+                      width: e.currentTarget.offsetWidth,
+                      opacity: 1,
+                    });
+                  }}
+                  onFocus={(e) => {
+                    setHoveredNavHref(item.href);
+                    setNavSliderStyle({
+                      left: e.currentTarget.offsetLeft,
+                      width: e.currentTarget.offsetWidth,
+                      opacity: 1,
+                    });
+                  }}
                   onClick={(e) => handleNavClick(e, item.href)}
                   style={{
                     fontSize: '14px',
                     fontWeight: active ? 700 : 500,
-                    color: active ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
-                    position: 'relative',
-                    padding: '6px 2px',
-                    borderBottom: active ? '2px solid var(--color-brand-gold)' : '2px solid transparent',
-                    transition: 'color var(--duration-fast, 160ms) var(--ease-standard), border-color var(--duration-fast, 160ms) var(--ease-standard)',
+                    color: isHighlighted ? '#FFFFFF' : 'var(--text-primary)',
                   }}
-                  className="nav-link-item"
+                  className={`nav-link-item ctk-nav-capsule-item ${isHighlighted ? 'is-pill-highlighted' : ''}`}
                 >
                   {item.label}
                 </a>
@@ -280,25 +345,43 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
               {(() => {
                 const toolsActive = toolsNavLinks.some((t) => isLinkActive(t.href));
+                const toolsHighlighted = hoveredNavHref ? hoveredNavHref === '#tools-dropdown' : toolsActive;
                 return (
                   <button
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={toolsDropdownOpen}
                     data-testid="navbar-tools-dropdown-btn"
+                    data-nav-active={toolsActive ? 'true' : 'false'}
+                    onPointerEnter={(e) => {
+                      setHoveredNavHref('#tools-dropdown');
+                      setNavSliderStyle({
+                        left: (e.currentTarget.parentElement as HTMLElement)?.offsetLeft || 0,
+                        width: e.currentTarget.offsetWidth,
+                        opacity: 1,
+                      });
+                    }}
+                    onFocus={(e) => {
+                      setHoveredNavHref('#tools-dropdown');
+                      setNavSliderStyle({
+                        left: (e.currentTarget.parentElement as HTMLElement)?.offsetLeft || 0,
+                        width: e.currentTarget.offsetWidth,
+                        opacity: 1,
+                      });
+                    }}
                     onClick={() => setToolsDropdownOpen((v) => !v)}
-                    className="nav-link-item"
+                    className={`nav-link-item ctk-nav-capsule-item ${toolsHighlighted ? 'is-pill-highlighted' : ''}`}
                     style={{
                       fontSize: '14px',
                       fontWeight: toolsActive ? 700 : 500,
-                      color: toolsActive ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
-                      padding: '6px 4px',
-                      borderBottom: toolsActive ? '2px solid var(--color-brand-gold)' : '2px solid transparent',
+                      color: toolsHighlighted ? '#FFFFFF' : 'var(--text-primary)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
+                      background: 'none',
+                      border: 'none',
                     }}
                   >
                     <span>實戰與進度</span>
@@ -434,7 +517,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                   {getRoleBadge(user.roles)}
                 </button>
 
-                {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN')) && (
+                {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
@@ -528,111 +611,99 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             )}
           </div>
 
-          {/* Mobile Hamburger Toggle Button */}
+          {/* Mobile Hamburger Toggle Button (14｜3-line morph to X) */}
           <button
             type="button"
-            className="mobile-only-toggle hamburger-toggle-btn"
+            className={`mobile-only-toggle hamburger-toggle-btn ctk-hamburger-btn ${mobileMenuOpen ? 'open' : ''}`}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? '關閉選單' : '開啟導覽選單'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-drawer"
           >
-            <div className={`hamburger-lines-box ${mobileMenuOpen ? 'is-open' : ''}`} aria-hidden="true">
-              <span className="hamburger-bar hamburger-bar-top" />
-              <span className="hamburger-bar hamburger-bar-mid" />
-              <span className="hamburger-bar hamburger-bar-bot" />
+            <div className="ctk-hamburger-lines" aria-hidden="true">
+              <span className="ctk-hamburger-line" />
+              <span className="ctk-hamburger-line" />
+              <span className="ctk-hamburger-line" />
             </div>
           </button>
         </div>
       </header>
 
-      {/* Mobile Menu Drawer */}
-      {mobileMenuOpen && (
+      {/* Mobile Menu Drawer (14｜Circular Clip-Path Reveal + 0.07s Stagger) */}
+      <div
+        id="mobile-navigation-drawer"
+        role="dialog"
+        aria-modal={mobileMenuOpen}
+        aria-hidden={!mobileMenuOpen}
+        aria-label="行動版導覽選單"
+        className={`ctk-mobile-drawer-overlay ${mobileMenuOpen ? 'open' : ''}`}
+        onClick={() => setMobileMenuOpen(false)}
+      >
         <div
-          id="mobile-navigation-drawer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="行動版導覽選單"
+          className="mobile-drawer-scrollable"
           style={{
-            position: 'fixed',
-            top: '72px',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(38, 52, 61, 0.45)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            zIndex: 'var(--z-index-drawer)',
+            backgroundColor: 'var(--surface-base)',
+            width: '100%',
+            maxHeight: 'calc(100dvh - 104px)',
+            overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain',
+            padding: '18px 18px calc(40px + env(safe-area-inset-bottom, 20px)) 18px',
             display: 'flex',
             flexDirection: 'column',
+            gap: '8px',
+            borderRadius: '16px',
+            border: '1px solid var(--border-default)',
+            boxShadow: 'var(--shadow-lg)',
+            boxSizing: 'border-box',
           }}
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={(e) => e.stopPropagation()}
         >
+          {navLinks.map((item, idx) => {
+            const active = isLinkActive(item.href);
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                tabIndex={mobileMenuOpen ? 0 : -1}
+                onClick={(e) => handleNavClick(e, item.href)}
+                style={{
+                  fontSize: '15px',
+                  fontWeight: active ? 700 : 500,
+                  color: active ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
+                  padding: '12px 14px',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  borderLeft: active ? '4px solid var(--color-brand-gold)' : '4px solid transparent',
+                  backgroundColor: active ? 'var(--surface-sunken)' : 'transparent',
+                  borderRadius: 'var(--radius-xs)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: '44px',
+                  boxSizing: 'border-box',
+                  transitionDelay: mobileMenuOpen ? `${idx * 70}ms` : '0ms',
+                }}
+                className="ctk-drawer-stagger-item"
+              >
+                <span>{item.label}</span>
+                {active && (
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-brand-gold)' }} />
+                )}
+              </a>
+            );
+          })}
           <div
-            className="mobile-drawer-scrollable"
             style={{
-              backgroundColor: 'var(--surface-base)',
-              width: '100%',
-              maxHeight: 'calc(100vh - 72px)',
-              overflowY: 'auto',
-              WebkitOverflowScrolling: 'touch',
-              overscrollBehavior: 'contain',
-              padding: '20px 20px calc(48px + env(safe-area-inset-bottom, 24px)) 20px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px',
-              borderBottom: '1px solid var(--border-default)',
-              boxShadow: 'var(--shadow-lg)',
-              boxSizing: 'border-box',
+              gap: '12px',
+              marginTop: '12px',
+              paddingTop: '12px',
+              borderTop: '1px solid var(--border-subtle)',
+              transitionDelay: mobileMenuOpen ? `${navLinks.length * 70}ms` : '0ms',
             }}
-            onClick={(e) => e.stopPropagation()}
+            className="ctk-drawer-stagger-item"
           >
-            {navLinks.map((item, idx) => {
-              const active = isLinkActive(item.href);
-              return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={(e) => handleNavClick(e, item.href)}
-                  style={{
-                    fontSize: '15px',
-                    fontWeight: active ? 700 : 500,
-                    color: active ? 'var(--color-brand-deep-slate)' : 'var(--text-primary)',
-                    padding: '12px 14px',
-                    borderBottom: '1px solid var(--border-subtle)',
-                    borderLeft: active ? '4px solid var(--color-brand-gold)' : '4px solid transparent',
-                    backgroundColor: active ? 'var(--surface-sunken)' : 'transparent',
-                    borderRadius: 'var(--radius-xs)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    minHeight: '44px',
-                    boxSizing: 'border-box',
-                    animation: 'mobileMenuSlideDown 280ms cubic-bezier(0.16, 1, 0.3, 1) both',
-                    animationDelay: `${idx * 40}ms`,
-                  }}
-                  className="mobile-menu-item-stagger"
-                >
-                  <span>{item.label}</span>
-                  {active && (
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-brand-gold)' }} />
-                  )}
-                </a>
-              );
-            })}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-                marginTop: '12px',
-                paddingTop: '12px',
-                borderTop: '1px solid var(--border-subtle)',
-                animation: 'mobileMenuSlideDown 280ms cubic-bezier(0.16, 1, 0.3, 1) both',
-                animationDelay: `${navLinks.length * 40}ms`,
-              }}
-              className="mobile-menu-item-stagger"
-            >
               {user ? (
                 <>
                   <div
@@ -657,7 +728,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                     {getRoleBadge(user.roles)}
                   </div>
 
-                  {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN')) && (
+                  {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
                     <button
                       type="button"
                       className="btn btn-outline"
@@ -769,7 +840,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             </div>
           </div>
         </div>
-      )}
 
       <style>{`
         .brand-logo-lockup {

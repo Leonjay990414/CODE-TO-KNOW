@@ -1,0 +1,540 @@
+/* ============================================================================
+ * CODE TO KNOW — Unified Motion & Interactive Effects System (CTK-UI-MOTION-MASTER-01)
+ * Brand Palette: Warm Ivory (#F5F2EA), Deep Slate (#526B7B), Charcoal (#26343D), Champagne Gold (#BDA77E)
+ * ============================================================================ */
+
+/* --- 03. Border Spotlight Grid --- */
+.ctk-spotlight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 1023px) {
+  .ctk-spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .ctk-spotlight-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ctk-spotlight-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 1px;
+  background: var(--border-default, #d9d2c4);
+  background-image: radial-gradient(
+    260px circle at var(--x, -999px) var(--y, -999px),
+    rgba(189, 167, 126, var(--spot-opacity, 0)),
+    rgba(82, 107, 123, calc(var(--spot-opacity, 0) * 0.45)) 45%,
+    transparent 75%
+  );
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.ctk-spotlight-card-inner {
+  position: relative;
+  height: 100%;
+  border-radius: 15px;
+  background-color: #ffffff;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.ctk-spotlight-card-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    340px circle at var(--x, -999px) var(--y, -999px),
+    rgba(189, 167, 126, calc(var(--spot-opacity, 0) * 0.14)),
+    transparent 70%
+  );
+  z-index: 0;
+}
+
+.ctk-spotlight-card-inner > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* --- 04. Masonry Cascade --- */
+.ctk-masonry-grid {
+  column-count: 3;
+  column-gap: 16px;
+}
+
+@media (max-width: 1023px) {
+  .ctk-masonry-grid {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 639px) {
+  .ctk-masonry-grid {
+    column-count: 1;
+  }
+}
+
+.ctk-masonry-item {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  display: inline-block;
+  width: 100%;
+}
+
+/* --- 05. Liquid Glass Flip Card --- */
+.ctk-glass-flip-stage {
+  perspective: 1400px;
+}
+
+.ctk-glass-flip-card {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+  transform-style: preserve-3d;
+  cursor: pointer;
+}
+
+.ctk-glass-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+  background: rgba(245, 242, 234, 0.78);
+  border: 1px solid rgba(189, 167, 126, 0.45);
+  box-shadow: 0 18px 36px rgba(38, 52, 61, 0.12);
+}
+
+.ctk-glass-face-back {
+  transform: rotateY(180deg);
+  background: rgba(38, 52, 61, 0.94);
+  color: #f5f2ea;
+}
+
+.ctk-glass-face-back.is-vertical-flip {
+  transform: rotateX(180deg);
+}
+
+.ctk-glass-lens {
+  position: absolute;
+  inset: -16px;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 22% 20%, rgba(189, 167, 126, 0.32), transparent 55%),
+    radial-gradient(circle at 80% 78%, rgba(143, 169, 184, 0.34), transparent 60%),
+    linear-gradient(135deg, #f5f2ea 0%, #d9e2ea 100%);
+  filter: blur(14px) saturate(1.25);
+  transform: scale(1.06);
+}
+
+.ctk-glass-face-back .ctk-glass-lens {
+  background: radial-gradient(circle at 20% 25%, rgba(189, 167, 126, 0.25), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(82, 107, 123, 0.45), transparent 60%),
+    linear-gradient(135deg, #26343d 0%, #374a57 100%);
+}
+
+.ctk-prismatic-border {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(
+    from var(--prism-angle, 0deg),
+    rgba(189, 167, 126, 0.75),
+    rgba(217, 226, 234, 0.65),
+    rgba(82, 107, 123, 0.55),
+    rgba(255, 255, 255, 0.85),
+    rgba(189, 167, 126, 0.75)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.ctk-flip-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 48%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  opacity: 0;
+}
+
+.ctk-glass-face > .ctk-glass-content {
+  position: relative;
+  z-index: 3;
+}
+
+/* --- 06. Bento Showcase Highlighter --- */
+.ctk-bento-stage {
+  position: relative;
+  width: 100%;
+  height: 520px;
+}
+
+.ctk-bento-card {
+  position: absolute;
+  border-radius: 18px;
+  border: 1px solid var(--border-default, #d9d2c4);
+  overflow: hidden;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ctk-bento-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px rgba(38, 52, 61, 0.12);
+}
+
+.ctk-highlighter {
+  background-image: linear-gradient(transparent 58%, rgba(189, 167, 126, 0.48) 58%);
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  background-position: 0 0;
+  padding: 0 2px;
+}
+
+@media (max-width: 900px) {
+  .ctk-bento-stage {
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .ctk-bento-card {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 168px;
+  }
+}
+
+/* --- 07. Sticker Peel --- */
+.ctk-sticker-peel-wrap {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  user-select: none;
+}
+
+.ctk-sticker-breathing {
+  animation: ctkStickerBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes ctkStickerBreathe {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(-0.8deg) scale(1.015);
+  }
+}
+
+/* --- 09. Selectable Cards & Bottom Floating Capsule --- */
+.ctk-selectable-card {
+  position: relative;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ctk-selectable-card[aria-pressed='true'] {
+  transform: scale(0.99);
+  border-color: var(--color-brand-deep-slate, #526b7b) !important;
+  box-shadow: 0 0 0 2px rgba(189, 167, 126, 0.55), 0 8px 20px rgba(38, 52, 61, 0.08);
+}
+
+.ctk-selectable-card[aria-pressed='true'] .ctk-selectable-thumb {
+  transform: scale(1.05);
+}
+
+.ctk-selectable-check-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.ctk-selectable-card[aria-pressed='true'] .ctk-selectable-check-circle {
+  background-color: #526b7b;
+  border-color: #526b7b;
+  transform: scale(1.08);
+}
+
+.ctk-selectable-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.ctk-selectable-card[aria-pressed='true'] .ctk-selectable-check-path {
+  stroke-dashoffset: 0;
+}
+
+.ctk-selection-dock {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translate(-50%, 120px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1200;
+  background-color: #26343d;
+  color: #f5f2ea;
+  border: 1px solid rgba(189, 167, 126, 0.5);
+  border-radius: 999px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.25s ease;
+}
+
+.ctk-selection-dock.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* --- 12. Sliding Nav Highlight --- */
+.ctk-nav-capsule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background-color: rgba(245, 242, 234, 0.88);
+  border: 1px solid var(--border-subtle, #e2dcd0);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.ctk-nav-slider {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background-color: var(--color-brand-deep-slate, #526b7b);
+  transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1), width 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1), opacity 0.2s ease;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ctk-nav-capsule-item {
+  position: relative;
+  z-index: 1;
+  border-radius: 999px;
+  padding: 6px 12px !important;
+  border-bottom: none !important;
+  transition: color 0.22s ease;
+}
+
+.ctk-nav-capsule-item.is-pill-highlighted {
+  color: #ffffff !important;
+}
+
+.ctk-nav-capsule-item::after {
+  display: none !important;
+}
+
+/* --- 13. Unified Modal Dialog Overlay & Overshoot Entrance --- */
+.ctk-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(38, 52, 61, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: var(--z-index-modal, 1300);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.ctk-modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ctk-modal-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -40%) scale(0.9);
+  opacity: 0;
+  transition: transform 0.38s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.28s ease;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.ctk-modal-overlay.open .ctk-modal-dialog {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+
+/* Keyframe variant for conditionally mounted modals that immediately open */
+@keyframes ctkModalOvershootEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ctkOverlayFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.ctk-modal-backdrop-enter {
+  animation: ctkOverlayFadeIn 0.35s ease forwards;
+}
+
+.ctk-modal-panel-enter {
+  animation: ctkModalOvershootEnter 0.38s cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+
+/* --- 14. Hamburger Menu Reveal --- */
+.ctk-hamburger-lines {
+  position: relative;
+  width: 20px;
+  height: 16px;
+  display: inline-block;
+}
+
+.ctk-hamburger-line {
+  position: absolute;
+  left: 0;
+  width: 20px;
+  height: 2px;
+  background-color: currentColor;
+  border-radius: 2px;
+  transition: top 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s ease, opacity 0.25s ease;
+}
+
+.ctk-hamburger-line:nth-child(1) {
+  top: 0;
+}
+.ctk-hamburger-line:nth-child(2) {
+  top: 7px;
+}
+.ctk-hamburger-line:nth-child(3) {
+  top: 14px;
+}
+
+.ctk-hamburger-btn.open .ctk-hamburger-line:nth-child(1) {
+  top: 7px;
+  transform: rotate(45deg);
+}
+.ctk-hamburger-btn.open .ctk-hamburger-line:nth-child(2) {
+  width: 0;
+  opacity: 0;
+}
+.ctk-hamburger-btn.open .ctk-hamburger-line:nth-child(3) {
+  top: 7px;
+  transform: rotate(-45deg);
+}
+
+.ctk-mobile-drawer-overlay {
+  position: fixed;
+  top: 72px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100dvh - 72px);
+  background-color: rgba(245, 242, 234, 0.98);
+  backdrop-filter: blur(18px);
+  z-index: 115;
+  padding: 16px 20px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  clip-path: circle(0% at calc(100% - 36px) 0px);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: clip-path 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease, visibility 0.6s step-end;
+}
+
+.ctk-mobile-drawer-overlay.open {
+  clip-path: circle(150% at calc(100% - 36px) 0px);
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition: clip-path 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease, visibility 0s step-start;
+}
+
+.ctk-drawer-stagger-item {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ctk-mobile-drawer-overlay.open .ctk-drawer-stagger-item {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* --- Reduced Motion Global Respect --- */
+@media (prefers-reduced-motion: reduce) {
+  .ctk-spotlight-card,
+  .ctk-bento-card,
+  .ctk-selectable-card,
+  .ctk-selection-dock,
+  .ctk-nav-slider,
+  .ctk-modal-overlay,
+  .ctk-modal-dialog,
+  .ctk-hamburger-line,
+  .ctk-mobile-drawer-overlay,
+  .ctk-drawer-stagger-item {
+    transition: none !important;
+    animation: none !important;
+  }
+  .ctk-sticker-breathing {
+    animation: none !important;
+  }
+  .ctk-modal-backdrop-enter,
+  .ctk-modal-panel-enter {
+    animation: none !important;
+  }
+}

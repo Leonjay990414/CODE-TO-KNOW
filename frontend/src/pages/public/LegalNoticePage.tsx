@@ -337,7 +337,7 @@ const PrivacyPolicyContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        聯絡窗口：<code>contact@codetoknow.edu</code>（官方預留信箱）｜詳細完整條款請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
+        聯絡窗口：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>（CODE TO KNOW 官方信箱）｜詳細完整條款請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
       </div>
     </div>
   );
@@ -391,7 +391,7 @@ const TermsOfServiceContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
+        網站聯絡信箱：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
       </div>
     </div>
   );
@@ -475,7 +475,7 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Q5. 忘記密碼、收不到系統信件或遇到系統錯誤怎麼辦？',
-    a: '若於註冊驗證或重設密碼時未收到由系統專用信箱 codetoknow.notification@gmail.com 寄出的通知信，請先檢查垃圾信件匣；有任何帳戶或平台問題，可透過頁尾「問題回報」或寄信至網站公開聯絡信箱 contact@codetoknow.edu 與我們聯繫。',
+    a: '若於註冊驗證、教師申請通知或重設密碼時未收到由官方專用信箱 codetoknow.notification@gmail.com 寄出的通知信，請先檢查垃圾信件匣；有任何帳戶、建議或平台問題，也可透過頁尾「問題回報」或寄信至 codetoknow.notification@gmail.com 與我們聯繫。',
   },
 ];
 

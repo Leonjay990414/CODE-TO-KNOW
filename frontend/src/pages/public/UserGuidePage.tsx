@@ -913,7 +913,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                         <li><strong>學生（<code>STUDENT</code>）</strong>：僅可存取個人學習歷程、公開教材與個人所屬班級任務，禁止查看他班資料。</li>
                         <li><strong>認證教師（<code>TEACHER</code>）</strong>：僅可管理自己授課班級的教學數據與個人教學檔案，無法更改全站帳號權限或系統維運設定。</li>
                         <li><strong>平台治理與維運（<code>ADMIN</code> / <code>PLATFORM_ADMIN</code> / <code>SYSTEM_OPERATOR</code>）</strong>：於獨立授權路由運作，不會混入一般學生／教師導覽列中；並依據角色職責限制各自可編輯的題庫、公告、設定或維運紀錄範圍。</li>
-                        <li><strong>對外聯絡與系統寄信區分</strong>：網站公開諮詢請寄至 <a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: 'var(--color-brand-deep-slate)' }}>contact@codetoknow.edu</a>；註冊驗證與密碼重設等系統自動通知信則固定由系統專用通知信箱 <code>codetoknow.notification@gmail.com</code> 寄發。</li>
+                        <li><strong>對外聯絡與系統寄信統一帳號</strong>：網站公開諮詢、帳戶問題回報與註冊驗證／重設密碼／教師審核等官方系統通知信，皆統一使用指定信箱 <a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: 'var(--color-brand-deep-slate)' }}>codetoknow.notification@gmail.com</a>（寄件名稱：CODE TO KNOW）。</li>
                       </ul>
                     </div>
                   </div>

@@ -329,7 +329,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="card"
+        className="card ctk-modal-panel-enter"
         style={{
           width: '100%',
           maxWidth: '480px',

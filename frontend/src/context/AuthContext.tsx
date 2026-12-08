@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import {
   authApi,
   User,
@@ -10,6 +10,10 @@ import {
 
 export type AuthModalMode = 'login' | 'register' | 'forgot-password' | 'reset-password';
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+
+export interface RefreshUserOptions {
+  silent?: boolean;
+}
 
 interface AuthContextType {
   user: User | null;
@@ -25,11 +29,28 @@ interface AuthContextType {
   loginAsDemo: (role?: 'STUDENT' | 'TEACHER') => void;
   register: (data: { email: string; password: string; displayName: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  refreshUser: (options?: RefreshUserOptions) => Promise<User | null>;
   setUser: (user: User | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function hasUserSnapshotChanged(prev: User | null, next: User): boolean {
+  if (!prev) return true;
+  if (
+    prev.id !== next.id ||
+    prev.displayName !== next.displayName ||
+    prev.status !== next.status ||
+    prev.emailVerifiedAt !== next.emailVerifiedAt ||
+    prev.mustChangePassword !== next.mustChangePassword ||
+    prev.latestTeacherApplication?.status !== next.latestTeacherApplication?.status
+  ) {
+    return true;
+  }
+  const prevRoles = [...(prev.roles || [])].sort().join('|');
+  const nextRoles = [...(next.roles || [])].sort().join('|');
+  return prevRoles !== nextRoles;
+}
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -38,17 +59,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [authError, setAuthError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const lastSilentSyncAtRef = useRef<number>(0);
 
-  const refreshUser = async () => {
-    setIsLoading(true);
-    setAuthStatus('loading');
+  const refreshUser = useCallback(async (options?: RefreshUserOptions): Promise<User | null> => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setIsLoading(true);
+      setAuthStatus('loading');
+    } else {
+      lastSilentSyncAtRef.current = Date.now();
+    }
+
     try {
       const res = await authApi.getMe();
       if (res.success && res.data?.user) {
-        setUser(res.data.user);
+        const freshUser = res.data.user;
+        setUser((prev) => (hasUserSnapshotChanged(prev, freshUser) ? freshUser : prev));
         setAuthStatus('authenticated');
         setAuthError(null);
-      } else {
+        return freshUser;
+      }
+
+      if (!silent || (res.error?.code && res.error.code !== 'NETWORK_ERROR')) {
         setUser(null);
         if (res.error?.code === 'NETWORK_ERROR') {
           setAuthStatus('error');
@@ -58,18 +90,75 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setAuthError(null);
         }
       }
+      return null;
     } catch {
-      setUser(null);
-      setAuthStatus('error');
-      setAuthError('無法連線至認證服務，請檢查網路連線或伺服器狀態');
+      if (!silent) {
+        setUser(null);
+        setAuthStatus('error');
+        setAuthError('無法連線至認證服務，請檢查網路連線或伺服器狀態');
+      }
+      return null;
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    refreshUser();
-  }, []);
+    void refreshUser();
+  }, [refreshUser]);
+
+  // Keep client-side role & permission snapshot fresh when user switches tabs, focuses window, or changes hash routes.
+  useEffect(() => {
+    if (isDemoMode || authStatus !== 'authenticated') return;
+
+    const triggerDebouncedSync = () => {
+      if (Date.now() - lastSilentSyncAtRef.current < 1500) return;
+      void refreshUser({ silent: true });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerDebouncedSync();
+      }
+    };
+
+    const handleHashChange = () => {
+      const h = (window.location.hash || '').toLowerCase();
+      if (h.startsWith('#teacher') || h.startsWith('#admin') || h.startsWith('#student') || h.startsWith('#progress')) {
+        triggerDebouncedSync();
+      }
+    };
+
+    window.addEventListener('focus', triggerDebouncedSync);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('hashchange', handleHashChange);
+
+    return () => {
+      window.removeEventListener('focus', triggerDebouncedSync);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, [authStatus, refreshUser]);
+
+  // Light background sync ONLY while applicant has a pending teacher application and has not yet unlocked TEACHER role.
+  useEffect(() => {
+    if (isDemoMode || authStatus !== 'authenticated' || !user) return;
+    const appStatus = user.latestTeacherApplication?.status;
+    const isAwaitingTeacherApproval =
+      !user.roles?.includes('TEACHER') &&
+      (appStatus === 'PENDING' || appStatus === 'RESUBMITTED' || appStatus === 'NEEDS_REVISION');
+    if (!isAwaitingTeacherApproval) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshUser({ silent: true });
+      }
+    }, 12000);
+
+    return () => window.clearInterval(timer);
+  }, [authStatus, user, refreshUser]);
 
   const openAuth = (mode: AuthModalMode = 'login') => {
     setAuthModalMode(mode);

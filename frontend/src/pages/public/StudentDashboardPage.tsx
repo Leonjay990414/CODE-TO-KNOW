@@ -14,6 +14,7 @@ import {
   Edit3,
   Database,
   ClipboardList,
+  GraduationCap,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
@@ -184,6 +185,17 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                   >
                     <Edit3 size={14} />
                     <span>個人資料與密碼</span>
+                  </button>
+                )}
+                {user && (user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => { window.location.hash = '#teacher'; }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', borderColor: 'var(--color-brand-deep-slate)' }}
+                  >
+                    <GraduationCap size={14} />
+                    <span>前往教師工作台</span>
                   </button>
                 )}
                 <button

@@ -397,7 +397,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   }, [user]);
 
   useEffect(() => {
-    if (!user?.roles?.includes('TEACHER') && !user?.roles?.includes('ADMIN')) return;
+    if (!user?.roles?.includes('TEACHER') && !user?.roles?.includes('ADMIN') && !user?.roles?.includes('PLATFORM_ADMIN')) return;
     void teacherApi.getMyProfile().then((res) => {
       if (res.success && res.data?.profile) {
         setProfileSchoolName(res.data.profile.schoolName || '');
@@ -591,7 +591,11 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     setTimeout(() => setFeedbackMessage(null), 3000);
   };
 
-  const isTeacherApproved = user?.roles.includes('TEACHER') || application?.status === 'APPROVED';
+  const isTeacherApproved =
+    user?.roles.includes('TEACHER') ||
+    user?.roles.includes('ADMIN') ||
+    user?.roles.includes('PLATFORM_ADMIN') ||
+    application?.status === 'APPROVED';
 
   // Game Task Handlers (P14-GAM-014 Local Prototype)
   useEffect(() => {
@@ -608,7 +612,11 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
       return;
     }
     const hasPermission = hasTeacherAssignmentPermission(
-      user?.roles?.includes('TEACHER') ? 'TEACHER' : ((user as any)?.role || 'STUDENT'),
+      user?.roles?.includes('TEACHER')
+        ? 'TEACHER'
+        : user?.roles?.includes('ADMIN') || user?.roles?.includes('PLATFORM_ADMIN')
+          ? 'ADMIN'
+          : ((user as any)?.role || 'STUDENT'),
       application?.status
     );
     if (!hasPermission && !isTeacherApproved) {

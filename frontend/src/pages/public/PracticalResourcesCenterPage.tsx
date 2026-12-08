@@ -38,6 +38,7 @@ import {
 } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { MasonryAssetGallery, AudioWaveformPlayer } from '../../components/motion';
 import { PracticalAnswerPreviewPanel } from '../../components/resources/PracticalAnswerPreviewPanel';
 import { PracticalHotspotDiagram } from '../../components/resources/PracticalHotspotDiagram';
 import { PracticalAssetComparisonPanel } from '../../components/resources/PracticalAssetComparisonPanel';
@@ -340,6 +341,125 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
                 );
               })}
             </div>
+
+            {/* 04｜Masonry Cascade & 10｜Swipe Down to Dismiss Official T1-T5 Visual Asset Gallery */}
+            <section
+              className="card"
+              style={{
+                marginTop: '28px',
+                padding: '24px',
+                borderRadius: '18px',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid var(--border-default)',
+              }}
+              aria-label="五大術科實作官方圖文素材瀑布流預覽"
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+                <div>
+                  <span className="badge badge-gold" style={{ fontSize: '11px', marginBottom: '6px' }}>
+                    MASONRY GALLERY × SWIPE LIGHTBOX
+                  </span>
+                  <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#26343D', margin: 0 }}>
+                    五大題組官方圖文素材總覽（點擊圖片可全螢幕檢視並向下拖曳關閉）
+                  </h2>
+                </div>
+              </div>
+
+              <MasonryAssetGallery
+                items={[
+                  {
+                    id: 'mas-t1-0101',
+                    title: '題組一 · 校園社團橫幅與活動攝影 (0101.jpg)',
+                    subtitle: '17300-104301/answer/images/0101.jpg · 點擊放大預覽',
+                    badge: '題組一 104301',
+                    imageUrl: './practical/104301/answer/images/0101.jpg',
+                    aspectHint: 'wide',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/1'),
+                  },
+                  {
+                    id: 'mas-t3-park',
+                    title: '題組三 · 台灣國家公園導覽地圖 (national_park.jpg)',
+                    subtitle: '17300-104303/answer/images/national_park.jpg · 影像地圖熱點主圖',
+                    badge: '題組三 104303',
+                    imageUrl: './practical/104303/answer/images/national_park.jpg',
+                    aspectHint: 'tall',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/3'),
+                  },
+                  {
+                    id: 'mas-t5-0511',
+                    title: '題組五 · 書曼的旅遊相簿主圖 (0511a.jpg)',
+                    subtitle: '17300-104305/answer/album5/0511a.jpg · JS 點擊縮圖切換大圖',
+                    badge: '題組五 104305',
+                    imageUrl: './practical/104305/answer/album5/0511a.jpg',
+                    aspectHint: 'square',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/5'),
+                  },
+                  {
+                    id: 'mas-t4-0401',
+                    title: '題組四 · 網路行銷流行皮件展示 (0401.jpg)',
+                    subtitle: '17300-104304/answer/images/0401.jpg · 3×3 商品區圖檔',
+                    badge: '題組四 104304',
+                    imageUrl: './practical/104304/answer/images/0401.jpg',
+                    aspectHint: 'square',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/4'),
+                  },
+                  {
+                    id: 'mas-t2-0201',
+                    title: '題組二 · 運動廣場主頁圖檔 (0201.png)',
+                    subtitle: '17300-104302/answer/images/0201.png · 版面導覽圖資',
+                    badge: '題組二 104302',
+                    imageUrl: './practical/104302/answer/images/0201.png',
+                    aspectHint: 'wide',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/2'),
+                  },
+                  {
+                    id: 'mas-t3-yangming',
+                    title: '題組三 · 陽明山國家公園主題照 (park0301.jpg)',
+                    subtitle: '17300-104303/answer/images/park0301.jpg · 子頁面圖文內容',
+                    badge: '題組三 104303',
+                    imageUrl: './practical/104303/answer/images/park0301.jpg',
+                    aspectHint: 'square',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/3'),
+                  },
+                  {
+                    id: 'mas-t4-0402',
+                    title: '題組四 · 真皮休閒鞋商品圖 (0402.jpg)',
+                    subtitle: '17300-104304/answer/images/0402.jpg · 雙視窗詳情頁素材',
+                    badge: '題組四 104304',
+                    imageUrl: './practical/104304/answer/images/0402.jpg',
+                    aspectHint: 'tall',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/4'),
+                  },
+                  {
+                    id: 'mas-t5-0521',
+                    title: '題組五 · 雪霸旅遊攝影相簿 (0521a.jpg)',
+                    subtitle: '17300-104305/answer/album5/0521a.jpg · album5 官方素材',
+                    badge: '題組五 104305',
+                    imageUrl: './practical/104305/answer/album5/0521a.jpg',
+                    aspectHint: 'square',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/5'),
+                  },
+                  {
+                    id: 'mas-t5-0531',
+                    title: '題組五 · 太魯閣風景攝影相簿 (0531a.jpg)',
+                    subtitle: '17300-104305/answer/album5/0531a.jpg · album5 官方素材',
+                    badge: '題組五 104305',
+                    imageUrl: './practical/104305/answer/album5/0531a.jpg',
+                    aspectHint: 'wide',
+                    actionLabel: '進入教學',
+                    onAction: () => navigate('#resources/practical/5'),
+                  },
+                ]}
+              />
+            </section>
           </div>
         </main>
 
@@ -934,7 +1054,10 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
                             檔案：{aud.fileName}（考場指定背景音樂／網頁音效素材）
                           </div>
                           {isAuthenticated ? (
-                            <audio controls preload="none" src={resolveResourceUrl(aud.contentUrl)} style={{ width: '100%' }} />
+                            <AudioWaveformPlayer
+                              src={resolveResourceUrl(aud.contentUrl)}
+                              title={aud.title}
+                            />
                           ) : (
                             <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth('login')}>
                               登入後試聽素材音檔

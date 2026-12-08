@@ -11,6 +11,13 @@ import { FinalCTA } from '../../components/FinalCTA';
 import { Footer } from '../../components/Footer';
 import { AuthModal } from '../../components/AuthModal';
 import { TeacherApplyModal } from '../../components/TeacherApplyModal';
+import {
+  StaggeredCoreModulesSection,
+  FocusCarouselSection,
+  BorderSpotlightSection,
+  LiquidGlassFlipSection,
+  BentoLearningShowcaseSection,
+} from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
 interface HomePageProps {
@@ -77,23 +84,33 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
           <Hero />
         </div>
 
+        <StaggeredCoreModulesSection />
+
         <div className="fade-in-section">
           <BrandStory />
         </div>
+
+        <FocusCarouselSection />
 
         <div className="fade-in-section">
           <LearningExperience />
         </div>
 
+        <BorderSpotlightSection />
+
         <div className="fade-in-section">
           <AIScaffoldingDemo />
         </div>
+
+        <LiquidGlassFlipSection />
 
         <div className="fade-in-section">
           <StudentTeacherDual
             onOpenTeacherApply={handleTeacherApplyClick}
           />
         </div>
+
+        <BentoLearningShowcaseSection />
 
         <div className="fade-in-section">
           <MembershipComparison onOpenAuth={openAuth} />

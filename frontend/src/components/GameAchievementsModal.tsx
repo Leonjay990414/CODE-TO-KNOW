@@ -12,11 +12,11 @@ import {
   Sparkles,
   Award,
   Lock,
-  CheckCircle2,
 } from 'lucide-react';
 import {
   getDetailedAchievements,
 } from '../utils/gameAchievementEngine';
+import { StickerPeelBadge } from './motion/StickerPeelBadge';
 
 interface GameAchievementsModalProps {
   isOpen: boolean;
@@ -159,6 +159,7 @@ export const GameAchievementsModal: React.FC<GameAchievementsModalProps> = ({
     >
       <div
         ref={modalRef}
+        className="ctk-modal-panel-enter"
         style={{
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',
@@ -313,81 +314,35 @@ export const GameAchievementsModal: React.FC<GameAchievementsModalProps> = ({
                 <div
                   key={ach.id}
                   style={{
-                    padding: '14px 16px',
-                    borderRadius: '10px',
-                    border: ach.isUnlocked ? '1px solid #BFDBFE' : '1px solid #E2E8F0',
-                    backgroundColor: ach.isUnlocked ? '#FFFFFF' : '#F8FAFC',
                     display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '12px',
-                    position: 'relative',
-                    boxShadow: ach.isUnlocked ? '0 2px 4px rgba(37,99,235,0.06)' : 'none',
+                    flexDirection: 'column',
+                    gap: '6px',
                   }}
                 >
-                  {/* Badge Icon circle */}
+                  <StickerPeelBadge
+                    title={ach.title}
+                    subtitle={ach.subtitle}
+                    accentColor={ach.badgeColor}
+                    isUnlocked={ach.isUnlocked}
+                    icon={renderBadgeIcon(ach.badgeIcon, ach.badgeColor, ach.isUnlocked)}
+                  />
                   <div
                     style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '50%',
-                      backgroundColor: ach.isUnlocked ? `${ach.badgeColor}15` : '#E2E8F0',
-                      border: ach.isUnlocked ? `2px solid ${ach.badgeColor}` : '2px solid #CBD5E1',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #E2E8F0',
+                      backgroundColor: ach.isUnlocked ? '#F0FDF4' : '#F8FAFC',
+                      fontSize: '11.5px',
+                      color: ach.isUnlocked ? '#166534' : '#64748B',
+                      lineHeight: 1.45,
                     }}
                   >
-                    {renderBadgeIcon(ach.badgeIcon, ach.badgeColor, ach.isUnlocked)}
-                  </div>
-
-                  {/* Badge Info */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-                      <span
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: 700,
-                          color: ach.isUnlocked ? '#0F172A' : '#64748B',
-                        }}
-                      >
-                        {ach.title}
-                      </span>
-                      {ach.isUnlocked ? (
-                        <CheckCircle2 size={14} color="#16A34A" />
-                      ) : (
-                        <Lock size={12} color="#94A3B8" />
-                      )}
-                    </div>
-
-                    <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '6px' }}>
-                      {ach.subtitle}
-                    </div>
-
-                    <p style={{ fontSize: '12px', color: '#475569', margin: '0 0 8px', lineHeight: 1.5 }}>
-                      {ach.description}
-                    </p>
-
-                    <div
-                      style={{
-                        padding: '4px 8px',
-                        backgroundColor: ach.isUnlocked ? '#F0FDF4' : '#F1F5F9',
-                        borderRadius: '4px',
-                        fontSize: '11px',
-                        color: ach.isUnlocked ? '#166534' : '#64748B',
-                        display: 'inline-block',
-                      }}
-                    >
+                    <div>{ach.description}</div>
+                    <div style={{ fontWeight: 700, marginTop: '3px' }}>
                       {ach.isUnlocked
                         ? `✓ 已達成：${ach.requirementDescription}`
                         : `條件：${ach.requirementDescription}`}
                     </div>
-
-                    {ach.isUnlocked && ach.unlockedAt && (
-                      <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '4px' }}>
-                        解鎖時間：{new Date(ach.unlockedAt).toLocaleDateString()}
-                      </div>
-                    )}
                   </div>
                 </div>
               ))}

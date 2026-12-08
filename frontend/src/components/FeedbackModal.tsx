@@ -122,6 +122,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
         role="dialog"
         aria-label="使用者回饋與問題回報"
         aria-modal="true"
+        className="ctk-modal-panel-enter"
         style={{
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',

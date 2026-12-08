@@ -130,6 +130,10 @@ export class AuthService {
     return {
       sessionToken: rawSessionToken,
       expiresAt: sessionExpiresAt,
+      verificationEmailDispatched:
+        persistentVerifyRes?.status === 'SENT_TO_GAS' ||
+        persistentVerifyRes?.status === 'QUEUED' ||
+        persistentVerifyRes?.status === 'SENDING',
       user: {
         id: user.id,
         email: user.email,

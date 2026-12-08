@@ -59,7 +59,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
   onClose,
   onOpenAuth,
 }) => {
-  const { user, openAuth: contextOpenAuth, isDemoMode } = useAuth();
+  const { user, openAuth: contextOpenAuth, isDemoMode, refreshUser } = useAuth();
 
   // Form Fields
   const [schoolName, setSchoolName] = useState('');
@@ -95,6 +95,14 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         setSubject(res.data.application.subject || '');
         setReason(res.data.application.reason || '');
         setProofUrl(res.data.application.proofUrl || '');
+        if (
+          res.data.application.status === 'APPROVED' &&
+          !user.roles.includes('TEACHER') &&
+          !user.roles.includes('ADMIN') &&
+          !user.roles.includes('PLATFORM_ADMIN')
+        ) {
+          await refreshUser({ silent: true });
+        }
       } else {
         setExistingApp(null);
       }
@@ -371,7 +379,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="teacher-apply-modal-title"
-        className="card"
+        className="card ctk-modal-panel-enter"
         style={{
           width: '100%',
           maxWidth: '580px',
@@ -551,14 +559,27 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
               </strong>{' '}
               權限，無需重複申請。教學中心所有班級數據與組卷功能已全部為您就緒！
             </p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleClose}
-              style={{ height: '40px', padding: '0 20px', fontSize: '13px' }}
-            >
-              我知道了
-            </button>
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  handleClose();
+                  window.location.hash = '#teacher';
+                }}
+                style={{ height: '40px', padding: '0 20px', fontSize: '13px' }}
+              >
+                前往教師教學管理中心
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleClose}
+                style={{ height: '40px', padding: '0 20px', fontSize: '13px' }}
+              >
+                我知道了
+              </button>
+            </div>
           </div>
         )}
 
