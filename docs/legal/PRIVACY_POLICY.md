@@ -56,7 +56,7 @@
 - **本機展示與預覽模式（Demo Mode / GitHub Pages）**：
   - 於公開靜態預覽站中，不建立遠端資料庫連線。示範帳號（`STUDENT`、`TEACHER`）與模擬題庫暫存於瀏覽器之 `LocalStorage` 或記憶體中，關閉或清理瀏覽器即可重置。
 - **後端 API 與本機隔離資料庫環境**：
-  - 正式帳號與核心資料模型（Prisma 36 業務模型）儲存於具備安全存取控制之 PostgreSQL 資料庫。
+  - 正式帳號與核心資料模型（Prisma 65 業務模型）儲存於具備安全存取控制之 PostgreSQL 資料庫。
   - 目前所有正式備份均採用高強度 AES-256-GCM 密碼學加密儲存（C2KB 規格），金鑰與密文嚴格實體分離。
 - **雲端正式託管庫（Supabase / Render）**：
   - 目前生產資料庫切換與遠端服務處於待正式安全割接驗證階段（AUTH-03 BLOCKED 隔離狀態），尚未開放對外寫入真實大量生產數據。
@@ -74,7 +74,7 @@
 
 1. **無商業廣告與第三方行銷追蹤**：本平台目前**未嵌入**任何第三方商業廣告追蹤代碼（如 Google AdSense、Facebook Pixel 等），亦不將您的個資販售或提供給行銷業者。
 2. **外部字型資源**：平台前端引用 Google Fonts（Noto Sans TC、Inter、JetBrains Mono）以確保跨裝置字體排版一致性，連線僅傳輸瀏覽器必要標頭，不包含會員帳號資訊。
-3. **電子郵件發信服務（待確認）**：目前後端發信模組設定為開發模擬（`ConsoleEmailProvider`）與未啟用狀態（`DisabledEmailProvider`），尚未串接第三方商業郵件供應商（如 SendGrid、AWS SES 或 Resend）。正式上線前將補正對應服務商與傳輸規範。
+3. **電子郵件發信服務**：開發環境預設採開發模擬（`ConsoleEmailProvider`）或未啟用模式（`DisabledEmailProvider`）；正式與預檢環境支援經 HMAC-SHA256 簽章驗證之 Google Apps Script（GAS）郵件中繼或 Gmail OAuth 服務（指定官方寄件帳號：`codetoknow.notification@gmail.com`），不轉售或移作非平台通知用途。
 4. **大語言模型 API（待確認）**：AI 智慧導師目前以前端本地教學規則與示範資料庫運作，尚未直接向外部大語言模型（如 Google Gemini API、Vertex AI）傳輸使用者即時對話資料。未來串接時將另行公告並嚴格執行脫敏處理。
 
 ---
@@ -99,10 +99,10 @@
 
 | 儲存機制 | 儲存鍵值／名稱範例 | 主要用途 | 生命週期 |
 | :--- | :--- | :--- | :--- |
-| **HTTP Cookie** | `c2k_session`、`c2k_csrf_token` | 維持登入驗證、身分識別與 CSRF 資安防護 | 瀏覽器關閉或登出時過期 |
+| **HTTP Cookie** | `code_to_know_session`、`XSRF-TOKEN` | 維持登入驗證、身分識別與 CSRF 資安防護 | 瀏覽器關閉或登出時過期 |
 | **LocalStorage** | `ctk_demo_user` | 於靜態展示站記錄訪客切換之角色身份 | 使用者手動清理前有效 |
 | **LocalStorage** | `ctk_code_editor_autosave_*` | 實作程式編輯器本地即時自動存檔，防作答遺失 | 留存於使用者本機端 |
-| **SessionStorage** | `intended_route` | 記錄登入前預計造訪之受保護頁面，登入後自動導回 | 分頁關閉後自動清除 |
+| **SessionStorage** | `ctk_intended_route` | 記錄登入前預計造訪之受保護頁面，登入後自動導回 | 分頁關閉後自動清除 |
 
 ---
 

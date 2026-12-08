@@ -1,9 +1,11 @@
 import React from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigation } from '../context/NavigationContext';
 
 export const FinalCTA: React.FC = () => {
   const { openAuth } = useAuth();
+  const { navigate } = useNavigation();
 
   return (
     <section className="section-padding" style={{ backgroundColor: 'var(--surface-base)', position: 'relative' }}>
@@ -64,9 +66,9 @@ export const FinalCTA: React.FC = () => {
                 type="button"
                 className="btn btn-outline btn-lg btn-mobile-full"
                 style={{ borderColor: 'rgba(217, 210, 196, 0.4)', color: '#FFFFFF' }}
-                onClick={() => openAuth('register')}
+                onClick={() => navigate('#user-guide')}
               >
-                <span>預約教師/機構演示</span>
+                <span>閱讀平台使用指南</span>
               </button>
             </div>
           </div>

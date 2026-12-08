@@ -133,8 +133,11 @@ export function parseHash(rawHash: string): RouteState {
   if (hash === 'resources/theory' || hash === 'theory-resources') {
     return { page: 'theory-resources', certId: 'web-design-c', hash: rawHash };
   }
-  if (hash === 'resources/practical' || hash === 'practical-resources') {
+  if (hash === 'resources/practical' || hash === 'practical-resources' || hash === 'resources-practical') {
     return { page: 'practical-resources', certId: 'web-design-c', hash: rawHash };
+  }
+  if (hash === 'resources-checklist' || hash === 'practical-checklist') {
+    return { page: 'practical-checklist', certId: 'web-design-c', taskId: 1, hash: rawHash };
   }
   const checklistMatch = hash.match(/^resources\/practical\/([1-5])\/checklist$/);
   if (checklistMatch) {

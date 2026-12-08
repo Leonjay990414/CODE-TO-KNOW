@@ -84,10 +84,10 @@ const CORE_MODULES: CoreModuleCard[] = [
   },
   {
     id: 'interactive-games',
-    tag: 'GAMES · 4 MODES',
-    title: '四大程式與設計闖關遊戲',
-    line1: 'CodePuzzle 語法拼裝、CSSDesigner 排版調校即時練手。',
-    line2: 'BugHunter 除錯挑戰與 QuizRush 限時快答強化反應力。',
+    tag: 'GAMES · 5 MODES',
+    title: '五大程式與設計闖關遊戲',
+    line1: 'CodePuzzle 語法拼裝、CSSDesigner 排版與 WebBuilder 積木實戰。',
+    line2: '搭配 BugHunter 除錯挑戰與 QuizRush 限時快答強化檢定反應力。',
     href: '#games',
     accent: '#526B7B',
     icon: Gamepad2,
@@ -322,7 +322,7 @@ const FOCUS_SLIDES = [
     badge: '題組一 · 17300-104301',
     title: '校園社團介紹網（動態社團展示與跑馬燈）',
     desc: '內含 frameset/iframe 版型結構、社團切換連結與藍色標楷體跑馬燈查核要點。',
-    href: '#resources-practical',
+    href: '#resources/practical/1',
     cta: '前往題組一教材',
     tone: '#526B7B',
   },
@@ -331,7 +331,7 @@ const FOCUS_SLIDES = [
     badge: '題組二 · 17300-104302',
     title: '運動廣場連結網（互動變色與子頁面回導）',
     desc: '收錄完整 CSS hover/mouseover 圖文連結與原試題 GIF/JPG 素材包下載。',
-    href: '#resources-practical',
+    href: '#resources/practical/2',
     cta: '前往題組二教材',
     tone: '#7C663D',
   },
@@ -340,7 +340,7 @@ const FOCUS_SLIDES = [
     badge: '題組三 · 17300-104303',
     title: '國家公園介紹網（影像地圖座標與 park.mp3）',
     desc: '完整涵蓋矩形與多邊形 Image Map 座標檢查、音檔下載屬性與跨分頁導覽。',
-    href: '#resources-practical',
+    href: '#resources/practical/3',
     cta: '前往題組三教材',
     tone: '#3D6B58',
   },
@@ -349,7 +349,7 @@ const FOCUS_SLIDES = [
     badge: '題組四 · 17300-104304',
     title: '網路行銷購物網（商品彈窗與 0401.mp3 背景樂）',
     desc: '練習 3×3 商品排列、target="_blank" 視窗及表單結帳彈窗互動驗證。',
-    href: '#resources-practical',
+    href: '#resources/practical/4',
     cta: '前往題組四教材',
     tone: '#26343D',
   },
@@ -358,7 +358,7 @@ const FOCUS_SLIDES = [
     badge: '題組五 · 17300-104305',
     title: '書曼的旅遊相簿（縮圖切大圖與按鈕翻轉）',
     desc: '涵蓋 album5 相簿點擊換大圖 JavaScript 互動、0501.mp3 與外圍色票檢查。',
-    href: '#resources-practical',
+    href: '#resources/practical/5',
     cta: '前往題組五教材',
     tone: '#526B7B',
   },
@@ -752,7 +752,7 @@ const FLIP_CARDS: FlipCardSpec[] = [
     title: '五大術科深度步驟與檢核',
     subtitle: '35 項靜態規格快檢與獨立檢核清單',
     backDesc: '從建立目錄結構、跑馬燈 31 字查驗到表單互動與相對路徑核對，幫助考生掌握實際得分點。',
-    href: '#resources-checklist',
+    href: '#resources/practical/1/checklist',
     ctaLabel: '開啟術科檢核清單',
   },
   {
@@ -1213,7 +1213,7 @@ export const BentoLearningShowcaseSection: React.FC = () => {
             <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
             <div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>互動遊戲</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#7C663D' }}>4 款實作訓練</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#7C663D' }}>5 款實作訓練</div>
             </div>
           </div>
         </div>

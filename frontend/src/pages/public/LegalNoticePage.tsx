@@ -308,7 +308,7 @@ const PrivacyPolicyContent: React.FC = () => {
           <tbody>
             <tr>
               <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>HTTP Cookie</td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>c2k_session</code>, <code>c2k_csrf</code></td>
+              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>code_to_know_session</code>, <code>XSRF-TOKEN</code></td>
               <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>維持使用者登入狀態與 CSRF 資安跨站防護</td>
             </tr>
             <tr>
@@ -318,7 +318,7 @@ const PrivacyPolicyContent: React.FC = () => {
             </tr>
             <tr>
               <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>SessionStorage</td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>intended_route</code></td>
+              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>ctk_intended_route</code></td>
               <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>記錄登入前目標路由，於驗證後自動導回原頁面</td>
             </tr>
           </tbody>
