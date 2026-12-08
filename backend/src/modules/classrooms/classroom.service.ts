@@ -10,6 +10,11 @@ import { generateSecureJoinCode, normalizeJoinCode } from '../../utils/joinCode.
 import { hasAdminOverrideRole } from '../../utils/ownership.js';
 import { CreateClassroomInput, JoinClassroomInput } from './classroom.schema.js';
 
+const CERTIFICATION_CODE_ALIAS: Record<string, string> = {
+  'web-design-c': '17300',
+  'software-design-c': '11900',
+};
+
 export class ClassroomService {
   /**
    * 教師建立新班級並自動生成唯一 8 碼加入邀請碼
@@ -39,25 +44,44 @@ export class ClassroomService {
       throw new Error('無法生成唯一班級加入碼，請重試');
     }
 
-    let resolvedCertId = input.certificationId;
+    const normalizedCertKey = input.certificationId.trim();
+    const mappedCode = CERTIFICATION_CODE_ALIAS[normalizedCertKey] || normalizedCertKey;
+    let resolvedCertId = normalizedCertKey;
     if (typeof (prisma.certification as any)?.findFirst === 'function') {
       const cert = await prisma.certification.findFirst({
-        where: { OR: [{ id: input.certificationId }, { code: input.certificationId }] },
+        where: {
+          OR: [
+            { id: normalizedCertKey },
+            { code: normalizedCertKey },
+            { code: mappedCode },
+          ],
+        },
         select: { id: true },
       });
-      if (cert) {
-        resolvedCertId = cert.id;
+      if (!cert) {
+        throw new BadRequestError(
+          `找不到檢定科目「${normalizedCertKey}」，目前系統僅開放已匯入之檢定科目（如 17300 網頁設計丙級）。`
+        );
       }
+      resolvedCertId = cert.id;
     }
 
     const classroom = await prisma.class.create({
       data: {
-        name: input.name,
-        description: input.description || null,
+        name: input.name.trim(),
+        description: input.description?.trim() || null,
         certificationId: resolvedCertId,
         creatorId: teacherId,
         joinCode,
         status: 'ACTIVE',
+      },
+      include: {
+        certification: {
+          select: { id: true, name: true, code: true },
+        },
+        _count: {
+          select: { enrollments: true },
+        },
       },
     });
 
@@ -69,7 +93,112 @@ export class ClassroomService {
       userAgent,
     });
 
-    return classroom;
+    return {
+      ...classroom,
+      memberCount: classroom._count?.enrollments ?? 0,
+    };
+  }
+
+  /**
+   * 教師或管理員更新自己管理的班級名稱、說明或狀態
+   */
+  async updateClassroom(
+    actorId: string,
+    actorRoles: string[],
+    classId: string,
+    input: { name?: string; description?: string | null; status?: 'ACTIVE' | 'ARCHIVED' },
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const targetClass = await prisma.class.findUnique({ where: { id: classId } });
+    if (!targetClass) {
+      throw new NotFoundError('指定的班級不存在');
+    }
+    const isOwner = targetClass.creatorId === actorId;
+    const isAdmin = hasAdminOverrideRole(actorRoles);
+    if (!isOwner && !isAdmin) {
+      throw new ForbiddenError('權限不足：您僅能編輯自己建立的班級');
+    }
+
+    const updated = await prisma.class.update({
+      where: { id: classId },
+      data: {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+      include: {
+        certification: { select: { id: true, name: true, code: true } },
+        _count: { select: { enrollments: true } },
+      },
+    });
+
+    await logAuditEvent({
+      userId: actorId,
+      action: 'CLASSROOM_UPDATED',
+      details: { classId, updates: input },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      ...updated,
+      memberCount: updated._count?.enrollments ?? 0,
+    };
+  }
+
+  /**
+   * 停用／封存或刪除空班級（若有學員或作業紀錄則安全封存，不毀損歷史成績）
+   */
+  async deleteOrArchiveClassroom(
+    actorId: string,
+    actorRoles: string[],
+    classId: string,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const targetClass = await prisma.class.findUnique({
+      where: { id: classId },
+      include: { _count: { select: { enrollments: true, assignments: true } } },
+    });
+    if (!targetClass) {
+      throw new NotFoundError('指定的班級不存在');
+    }
+    const isOwner = targetClass.creatorId === actorId;
+    const isAdmin = hasAdminOverrideRole(actorRoles);
+    if (!isOwner && !isAdmin) {
+      throw new ForbiddenError('權限不足：您僅能停用或移除自己建立的班級');
+    }
+
+    if (targetClass._count.enrollments === 0 && targetClass._count.assignments === 0) {
+      await prisma.class.delete({ where: { id: classId } });
+      await logAuditEvent({
+        userId: actorId,
+        action: 'CLASSROOM_DELETED',
+        details: { classId, className: targetClass.name },
+        ipAddress,
+        userAgent,
+      });
+      return { action: 'DELETED' as const, id: classId, message: '空班級已永久刪除' };
+    }
+
+    const archived = await prisma.class.update({
+      where: { id: classId },
+      data: { status: 'ARCHIVED' },
+    });
+    await logAuditEvent({
+      userId: actorId,
+      action: 'CLASSROOM_ARCHIVED',
+      details: { classId, className: targetClass.name },
+      ipAddress,
+      userAgent,
+    });
+    return {
+      action: 'ARCHIVED' as const,
+      id: archived.id,
+      status: archived.status,
+      message: '此班級已有學員或作業紀錄，已安全切換為封存 (ARCHIVED) 狀態並保留歷史學習紀錄',
+    };
   }
 
   /**

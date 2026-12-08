@@ -20,6 +20,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const desktopNavCapsuleRef = useRef<HTMLElement>(null);
+  const hamburgerBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const prevMobileMenuOpenRef = useRef(false);
   const [navSliderStyle, setNavSliderStyle] = useState<{ left: number; width: number; opacity: number }>({
     left: 0,
     width: 0,
@@ -95,20 +98,49 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Accessibility: Close mobile menu on Escape key & Lock background scroll
+  // Accessibility: Close mobile menu on Escape key, Focus Trap, Focus Return & Lock background scroll
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) {
+      if (prevMobileMenuOpenRef.current) {
+        hamburgerBtnRef.current?.focus();
+      }
+      prevMobileMenuOpenRef.current = false;
+      return;
+    }
+    prevMobileMenuOpenRef.current = true;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      const firstLink = mobileDrawerRef.current?.querySelector<HTMLElement>('a, button');
+      firstLink?.focus();
+    }, 60);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         setMobileMenuOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && mobileDrawerRef.current) {
+        const focusables = mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = originalOverflow;
     };
@@ -223,13 +255,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   };
 
   const getRoleBadge = (roles: string[] = []) => {
-    if (roles.includes('PLATFORM_ADMIN') || roles.includes('ADMIN')) {
-      return <span className="badge badge-gold" style={{ fontSize: '11px', padding: '2px 8px' }}>管理員</span>;
+    const baseStyle: React.CSSProperties = {
+      fontSize: '10.5px',
+      padding: '2px 6px',
+      whiteSpace: 'nowrap',
+      flexShrink: 0,
+      lineHeight: 1.2,
+      display: 'inline-flex',
+      alignItems: 'center',
+    };
+    if (roles.includes('PLATFORM_ADMIN')) {
+      return <span className="badge badge-gold" data-testid="navbar-role-badge" style={baseStyle}>總管理員</span>;
+    }
+    if (roles.includes('ADMIN')) {
+      return <span className="badge badge-gold" data-testid="navbar-role-badge" style={baseStyle}>管理員</span>;
+    }
+    if (roles.includes('SYSTEM_OPERATOR')) {
+      return <span className="badge badge-gold" data-testid="navbar-role-badge" style={baseStyle}>系統維運</span>;
     }
     if (roles.includes('TEACHER')) {
-      return <span className="badge badge-slate" style={{ fontSize: '11px', padding: '2px 8px' }}>認證教師</span>;
+      return <span className="badge badge-slate" data-testid="navbar-role-badge" style={baseStyle}>認證教師</span>;
     }
-    return <span className="badge badge-subtle" style={{ fontSize: '11px', padding: '2px 8px' }}>學員</span>;
+    return <span className="badge badge-subtle" data-testid="navbar-role-badge" style={baseStyle}>學員</span>;
   };
 
   return (
@@ -241,12 +288,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             width: '100%',
             maxWidth: '1440px',
             margin: '0 auto',
-            padding: '0 clamp(14px, 2vw, 28px)',
+            padding: '0 clamp(12px, 1.4vw, 20px)',
             height: '100%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '16px',
+            gap: '8px',
           }}
         >
           {/* Brand Logo Lockup */}
@@ -444,20 +491,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
           </nav>
 
           {/* Action CTAs / User Auth Info */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} className="desktop-only-cta">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, minWidth: 0 }} className="desktop-only-cta">
             {/* In-App Notification Center Bell */}
             <button
               type="button"
               onClick={() => setIsNotificationOpen(true)}
               style={{
                 position: 'relative',
-                background: 'none',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '50%',
-                width: '44px',
-                height: '44px',
-                minWidth: '44px',
-                minHeight: '44px',
+                width: '38px',
+                height: '38px',
+                minWidth: '38px',
+                minHeight: '38px',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -468,7 +515,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
               aria-label={`站內通知中心 (${unreadCount} 則未讀)`}
               title={`站內通知中心 (${unreadCount} 則未讀)`}
             >
-              <Bell size={17} />
+              <Bell size={16} />
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -494,24 +541,40 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
               )}
             </button>
             {user ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, minWidth: 0 }}>
                 <button
                   type="button"
+                  data-testid="navbar-user-pill"
                   onClick={() => navigate('#student')}
                   style={{
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    padding: '6px 12px',
+                    gap: '5px',
+                    padding: '4px 8px',
+                    height: '34px',
+                    maxWidth: '170px',
+                    minWidth: 0,
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
                     backgroundColor: route.page === 'student-dashboard' ? '#EFECE3' : 'var(--surface-sunken)',
                     borderRadius: 'var(--radius-full)',
                     border: '1px solid var(--border-subtle)',
                     cursor: 'pointer',
                   }}
-                  title="進入學生中心"
+                  title={`${user.displayName} · 進入個人中心`}
                 >
-                  <UserIcon size={16} color="var(--color-brand-deep-slate)" />
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <UserIcon size={14} color="var(--color-brand-deep-slate)" style={{ flexShrink: 0 }} />
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      maxWidth: '72px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {user.displayName}
                   </span>
                   {getRoleBadge(user.roles)}
@@ -520,9 +583,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                 {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
                   <button
                     type="button"
+                    data-testid="navbar-teacher-entry"
                     className="btn btn-outline btn-sm"
                     onClick={() => navigate('#teacher')}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 10px', height: '30px' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 8px', height: '32px', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <School size={13} />
                     <span>教師中心</span>
@@ -535,7 +599,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                     data-testid="navbar-admin-entry"
                     className="btn btn-outline btn-sm"
                     onClick={() => navigate(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin')}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 10px', height: '30px', borderColor: 'var(--color-brand-gold)' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 8px', height: '32px', borderColor: 'var(--color-brand-gold)', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <ShieldAlert size={13} />
                     <span>{user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '維運監控' : '管理後台'}</span>
@@ -547,7 +611,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                     type="button"
                     className="btn btn-outline btn-sm"
                     onClick={onOpenTeacherApply}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 10px', height: '30px' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 10px', height: '34px', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <School size={13} />
                     <span>申請教師資格</span>
@@ -562,7 +626,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                       const nextRole = user.roles.includes('TEACHER') ? 'STUDENT' : 'TEACHER';
                       loginAsDemo(nextRole);
                     }}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '0 8px', height: '30px', color: 'var(--color-brand-deep-slate)' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '0 8px', height: '34px', color: 'var(--color-brand-deep-slate)', whiteSpace: 'nowrap', flexShrink: 0 }}
                     title="展示模式快速切換示範身分"
                   >
                     <span>⇄ 切換為{user.roles.includes('TEACHER') ? '示範學員' : '示範教師'}</span>
@@ -571,9 +635,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
 
                 <button
                   type="button"
+                  data-testid="navbar-logout-btn"
                   className="btn btn-ghost"
                   onClick={logout}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', padding: '0 8px', height: '34px', whiteSpace: 'nowrap', flexShrink: 0 }}
                 >
                   <LogOut size={14} />
                   <span>登出</span>
@@ -611,10 +676,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             )}
           </div>
 
-          {/* Mobile Hamburger Toggle Button (14｜3-line morph to X) */}
+          {/* Mobile/Tablet Morphing Pill Nav Toggle Button (3-line morph to X) */}
           <button
+            ref={hamburgerBtnRef}
             type="button"
-            className={`mobile-only-toggle hamburger-toggle-btn ctk-hamburger-btn ${mobileMenuOpen ? 'open' : ''}`}
+            data-testid="mobile-morph-pill-toggle"
+            className={`mobile-only-toggle hamburger-toggle-btn ctk-hamburger-btn ctk-pill-morph-btn ${mobileMenuOpen ? 'open' : ''}`}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? '關閉選單' : '開啟導覽選單'}
             aria-expanded={mobileMenuOpen}
@@ -640,6 +707,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
         onClick={() => setMobileMenuOpen(false)}
       >
         <div
+          ref={mobileDrawerRef}
           className="mobile-drawer-scrollable"
           style={{
             backgroundColor: 'var(--surface-base)',
@@ -903,7 +971,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             letter-spacing: 0.08em;
           }
         }
-        @media (max-width: 1023px) {
+        @media (max-width: 1220px) {
           .desktop-only-nav, .desktop-only-cta {
             display: none !important;
           }
@@ -911,29 +979,30 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             display: flex !important;
           }
         }
-        @media (min-width: 1024px) and (max-width: 1279px) {
+        @media (min-width: 1221px) and (max-width: 1460px) {
           .desktop-only-nav {
-            gap: 14px !important;
+            gap: 0px !important;
           }
-          .nav-link-item {
-            font-size: 13.5px !important;
-            padding: 6px 2px !important;
+          .ctk-nav-capsule-item {
+            font-size: 13px !important;
+            padding: 5px 7px !important;
+            white-space: nowrap !important;
+          }
+          .desktop-only-cta {
+            gap: 6px !important;
+          }
+        }
+        @media (min-width: 1461px) {
+          .desktop-only-nav {
+            gap: 4px !important;
+          }
+          .ctk-nav-capsule-item {
+            font-size: 14px !important;
+            padding: 6px 10px !important;
             white-space: nowrap !important;
           }
           .desktop-only-cta {
             gap: 8px !important;
-          }
-        }
-        @media (min-width: 1280px) {
-          .desktop-only-nav {
-            gap: 20px !important;
-          }
-          .nav-link-item {
-            font-size: 14px !important;
-            white-space: nowrap !important;
-          }
-          .desktop-only-cta {
-            gap: 12px !important;
           }
         }
         .nav-link-item:hover {

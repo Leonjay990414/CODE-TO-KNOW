@@ -17,6 +17,8 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Download,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   teacherExamApi,
@@ -24,6 +26,7 @@ import {
   TeacherQuestionBankResponse,
 } from '../../services/api';
 import { ConfirmDialog } from '../motion/ConfirmDialog';
+import { useToast } from '../common/ToastProvider';
 
 interface TeacherQuestionBankPanelProps {
   onSendSelectedToPaperBuilder: (questionIds: string[]) => void;
@@ -32,6 +35,7 @@ interface TeacherQuestionBankPanelProps {
 export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> = ({
   onSendSelectedToPaperBuilder,
 }) => {
+  const { showToast } = useToast();
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [bankData, setBankData] = useState<TeacherQuestionBankResponse | null>(null);
@@ -211,10 +215,50 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
               官方原始題幹與標準答案嚴格鎖定唯讀保護；教師可依教學需求設定分類標籤、排除題目、檢核解析品質並挑選入卷。
             </p>
           </div>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadBank()} disabled={loading}>
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>重新整理題庫</span>
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={async () => {
+                const res = await teacherExamApi.downloadQuestionBankExport(
+                  {
+                    certificationCode: '17300',
+                    questionType,
+                    unit: unit === 'ALL' ? undefined : unit,
+                    keyword: keyword.trim() || undefined,
+                  },
+                  'xlsx'
+                );
+                if (res.success) showToast({ type: 'success', title: '題庫 Excel 已匯出', message: res.fileName });
+                else showToast({ type: 'error', title: '題庫匯出失敗', message: res.error, persistent: true });
+              }}
+            >
+              <FileSpreadsheet size={14} /> <span>匯出 XLSX</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={async () => {
+                const res = await teacherExamApi.downloadQuestionBankExport(
+                  {
+                    certificationCode: '17300',
+                    questionType,
+                    unit: unit === 'ALL' ? undefined : unit,
+                    keyword: keyword.trim() || undefined,
+                  },
+                  'pdf'
+                );
+                if (res.success) showToast({ type: 'success', title: '題庫 PDF 已匯出', message: res.fileName });
+                else showToast({ type: 'error', title: '題庫匯出失敗', message: res.error, persistent: true });
+              }}
+            >
+              <Download size={14} /> <span>匯出 PDF</span>
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadBank()} disabled={loading}>
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>重新整理題庫</span>
+            </button>
+          </div>
         </div>
 
         {/* Summary Metrics */}

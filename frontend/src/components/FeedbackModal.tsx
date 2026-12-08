@@ -113,8 +113,13 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
         justifyContent: 'center',
         padding: '16px',
       }}
+      onMouseDown={(e) => {
+        (e.currentTarget as any).__downInside = e.target !== e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const downInside = Boolean((e.currentTarget as any).__downInside);
+        (e.currentTarget as any).__downInside = false;
+        if (e.target === e.currentTarget && !downInside) onClose();
       }}
     >
       <div

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { NavigationProvider, useNavigation } from '../context/NavigationContext';
+import { ToastProvider } from '../components/common/ToastProvider';
 import { HomePage } from '../pages/public/HomePage';
 import { AuthModal } from '../components/AuthModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
@@ -817,7 +818,9 @@ export const App: React.FC = () => {
     <ErrorBoundary level="global">
       <AuthProvider>
         <NavigationProvider>
-          <AppContent />
+          <ToastProvider>
+            <AppContent />
+          </ToastProvider>
         </NavigationProvider>
       </AuthProvider>
     </ErrorBoundary>

@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
+import { MAX_TEACHER_DOC_BYTES } from '../../services/teacher-document-storage.service.js';
 import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateQuery } from '../../middleware/validate.js';
 import { teacherExamController } from './teacher-exam.controller.js';
@@ -70,4 +71,48 @@ teacherExamRoutes.post(
 
 teacherExamRoutes.get('/exam-papers/:id/analytics', (req, res, next) =>
   teacherExamController.getPaperAnalytics(req, res, next),
+);
+
+// Exam Paper, Analytics & Question Bank Exports (DOCX / PDF / XLSX / CSV)
+teacherExamRoutes.get('/exam-papers/:id/export', (req, res, next) =>
+  teacherExamController.exportExamPaper(req, res, next),
+);
+
+teacherExamRoutes.get('/exam-papers/:id/analytics-export', (req, res, next) =>
+  teacherExamController.exportPaperAnalytics(req, res, next),
+);
+
+teacherExamRoutes.get('/question-bank/export', (req, res, next) =>
+  teacherExamController.exportQuestionBank(req, res, next),
+);
+
+// Teacher Drop-Upload Private Attachments (<= 5 MB)
+const rawAttachmentParser = express.raw({
+  type: [
+    'application/pdf',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'text/plain',
+    'text/csv',
+    'application/json',
+    'application/octet-stream',
+  ],
+  limit: MAX_TEACHER_DOC_BYTES + 1024,
+});
+
+teacherExamRoutes.get('/attachments', (req, res, next) =>
+  teacherExamController.listAttachments(req, res, next),
+);
+
+teacherExamRoutes.post('/attachments', rawAttachmentParser, (req, res, next) =>
+  teacherExamController.uploadAttachment(req, res, next),
+);
+
+teacherExamRoutes.get('/attachments/:id/download', (req, res, next) =>
+  teacherExamController.downloadAttachment(req, res, next),
+);
+
+teacherExamRoutes.delete('/attachments/:id', (req, res, next) =>
+  teacherExamController.deleteAttachment(req, res, next),
 );

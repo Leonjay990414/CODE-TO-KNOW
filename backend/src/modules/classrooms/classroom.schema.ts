@@ -7,6 +7,12 @@ export const createClassroomSchema = z.object({
   certificationId: z.string().min(1, '證照科目代碼不能為空'),
 });
 
+export const updateClassroomSchema = z.object({
+  name: z.string().min(1, '班級名稱不能為空').max(100, '班級名稱長度上限 100 字元').optional(),
+  description: z.string().max(500, '班級說明長度上限 500 字元').optional().nullable(),
+  status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
+});
+
 export const joinClassroomSchema = z.object({
   joinCode: z
     .string()

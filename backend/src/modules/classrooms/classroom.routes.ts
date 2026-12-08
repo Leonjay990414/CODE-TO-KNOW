@@ -5,6 +5,7 @@ import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import {
   createClassroomSchema,
+  updateClassroomSchema,
   joinClassroomSchema,
   classroomIdParamSchema,
   removeMemberParamSchema,
@@ -33,6 +34,24 @@ router.get(
   '/my-teaching',
   requireRoles(['TEACHER', 'ADMIN']),
   (req, res, next) => classroomController.getMyTeachingClassrooms(req, res, next)
+);
+
+// 2b. Teacher update classroom details / status
+router.patch(
+  '/:id',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  rejectForgedOwnerFields(['creatorId', 'id'], { resourceName: '班級更新' }),
+  validateBody(updateClassroomSchema),
+  (req, res, next) => classroomController.updateClassroom(req, res, next)
+);
+
+// 2c. Teacher delete empty classroom or archive classroom with records
+router.delete(
+  '/:id',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  (req, res, next) => classroomController.deleteOrArchiveClassroom(req, res, next)
 );
 
 // 3. Student query enrolled classrooms
@@ -122,6 +141,21 @@ router.get(
   requireRoles(['TEACHER', 'ADMIN']),
   validateParams(assignmentIdParamSchema),
   (req, res, next) => classroomController.getAssignmentSubmissions(req, res, next)
+);
+
+// 13. Teacher export classroom roster (XLSX / CSV) & learning analytics (XLSX / CSV / PDF)
+router.get(
+  '/:id/roster-export',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  (req, res, next) => classroomController.exportRoster(req, res, next)
+);
+
+router.get(
+  '/:id/analytics-export',
+  requireRoles(['TEACHER', 'ADMIN']),
+  validateParams(classroomIdParamSchema),
+  (req, res, next) => classroomController.exportClassroomAnalytics(req, res, next)
 );
 
 export const classroomRoutes = router;

@@ -81,6 +81,7 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
 
   // Accessibility Refs
   const modalRef = useRef<HTMLDivElement>(null);
+  const mouseDownOnBackdropRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const triggerElementRef = useRef<HTMLElement | null>(null);
 
@@ -372,7 +373,15 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         justifyContent: 'center',
         padding: '16px',
       }}
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        mouseDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && mouseDownOnBackdropRef.current) {
+          handleClose();
+        }
+        mouseDownOnBackdropRef.current = false;
+      }}
       aria-hidden="false"
     >
       <div
@@ -392,7 +401,6 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
           overflowY: 'auto',
           backgroundColor: '#FFFFFF',
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
         <button

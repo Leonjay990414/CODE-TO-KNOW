@@ -371,8 +371,13 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
       role="dialog"
       aria-modal="true"
       aria-labelledby="ctk-notification-modal-title"
+      onMouseDown={(e) => {
+        (e.currentTarget as any).__downInside = e.target !== e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const downInside = Boolean((e.currentTarget as any).__downInside);
+        (e.currentTarget as any).__downInside = false;
+        if (e.target === e.currentTarget && !downInside) onClose();
       }}
       style={{
         position: 'fixed',

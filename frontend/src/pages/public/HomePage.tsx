@@ -20,6 +20,9 @@ import {
   BentoGridExpandSection,
   GentleFadeUpGroup,
   SplitDoorsRevealSection,
+  HeroAuroraStage,
+  BrandMarqueeSection,
+  ImageFilledBannerSection,
 } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
@@ -84,8 +87,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
         <AnnouncementBanner audience="ALL" />
 
         <div className="fade-in-section is-visible">
-          <Hero />
+          <HeroAuroraStage>
+            <Hero />
+          </HeroAuroraStage>
         </div>
+
+        <BrandMarqueeSection />
 
         <StaggeredCoreModulesSection />
 
@@ -110,6 +117,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
         <LiquidGlassFlipSection />
 
         <SplitDoorsRevealSection />
+
+        <ImageFilledBannerSection />
 
         <div className="fade-in-section">
           <StudentTeacherDual

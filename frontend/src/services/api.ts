@@ -2731,6 +2731,34 @@ export const classroomApi = {
       method: 'GET',
     });
   },
+
+  updateClassroom: async (
+    classId: string,
+    data: { name?: string; description?: string | null; status?: 'ACTIVE' | 'ARCHIVED' }
+  ) => {
+    return request<{ classroom: ClassroomItem }>(`/classrooms/${classId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteOrArchiveClassroom: async (classId: string) => {
+    return request<{ action: 'DELETED' | 'ARCHIVED'; id: string; status?: string; message: string }>(
+      `/classrooms/${classId}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  downloadRosterExport: async (classId: string, format: 'xlsx' | 'csv') => {
+    return downloadAuthenticatedFile(`/classrooms/${classId}/roster-export?format=${format}`, `班級名單.${format}`);
+  },
+
+  downloadAnalyticsExport: async (classId: string, format: 'xlsx' | 'csv' | 'pdf') => {
+    return downloadAuthenticatedFile(
+      `/classrooms/${classId}/analytics-export?format=${format}`,
+      `班級學習統計.${format}`
+    );
+  },
 };
 
 export interface ClassAssignmentItem {
@@ -5295,6 +5323,117 @@ export interface TeacherPaperAnalyticsResponse {
   }>;
 }
 
+export interface TeacherAttachmentItem {
+  id: string;
+  resourceKey?: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  examPaperId?: string | null;
+  sha256?: string | null;
+  createdAt: string;
+}
+
+export async function downloadAuthenticatedFile(
+  apiRelativePath: string,
+  fallbackFileName: string
+): Promise<{ success: boolean; fileName?: string; error?: string }> {
+  if (isDemoMode || !API_BASE_URL) {
+    return { success: false, error: '目前處於靜態展示模式或無後端連線，請啟動後端 API 以匯出真實檔案' };
+  }
+  try {
+    const cleanPath = apiRelativePath.startsWith('/') ? apiRelativePath : `/${apiRelativePath}`;
+    const resp = await fetch(`${API_BASE_URL}${cleanPath}`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!resp.ok) {
+      const ct = resp.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const errBody = await resp.json().catch(() => null);
+        return { success: false, error: errBody?.error?.message || `匯出失敗 (HTTP ${resp.status})` };
+      }
+      return { success: false, error: `匯出失敗 (HTTP ${resp.status})` };
+    }
+    const blob = await resp.blob();
+    const disp = resp.headers.get('content-disposition') || '';
+    const utf8Match = disp.match(/filename\*=UTF-8''([^;]+)/i);
+    const resolvedName = utf8Match ? decodeURIComponent(utf8Match[1]) : fallbackFileName;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = resolvedName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return { success: true, fileName: resolvedName };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : '檔案下載連線失敗' };
+  }
+}
+
+export async function uploadTeacherAttachmentWithProgress(
+  file: File,
+  paperId?: string,
+  onProgress?: (pct: number) => void
+): Promise<ApiResponse<TeacherAttachmentItem>> {
+  if (isDemoMode || !API_BASE_URL) {
+    return {
+      success: false,
+      error: { code: 'DEMO_MODE_UNSUPPORTED', message: '靜態展示模式不提供檔案上傳儲存，請連接後端 API。' },
+    };
+  }
+  const csrf = await getCsrfToken();
+  const qs = paperId ? `?paperId=${encodeURIComponent(paperId)}` : '';
+  const targetUrl = `${API_BASE_URL}/teacher/attachments${qs}`;
+
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', targetUrl, true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('x-csrf-token', csrf);
+    xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300 && parsed.success) {
+          onProgress?.(100);
+          resolve(parsed);
+        } else {
+          resolve({
+            success: false,
+            error: parsed.error || { code: `HTTP_${xhr.status}`, message: `上傳失敗 (HTTP ${xhr.status})` },
+          });
+        }
+      } catch {
+        resolve({
+          success: false,
+          error: { code: `HTTP_${xhr.status}`, message: `伺服器回應異常 (HTTP ${xhr.status})` },
+        });
+      }
+    };
+
+    xhr.onerror = () => {
+      resolve({
+        success: false,
+        error: { code: 'NETWORK_ERROR', message: '檔案上傳網路連線失敗' },
+      });
+    };
+
+    xhr.send(file);
+  });
+}
+
 export const teacherExamApi = {
   getQuestionBank: async (params?: Record<string, string | number | undefined>) => {
     const qs = new URLSearchParams();
@@ -5423,5 +5562,48 @@ export const teacherExamApi = {
     return request<TeacherPaperAnalyticsResponse>(`/teacher/exam-papers/${paperId}/analytics`, {
       method: 'GET',
     });
+  },
+
+  downloadExamExport: async (
+    paperId: string,
+    format: 'docx' | 'pdf',
+    edition: 'student' | 'teacher'
+  ) => {
+    return downloadAuthenticatedFile(
+      `/teacher/exam-papers/${paperId}/export?format=${format}&edition=${edition}`,
+      `試卷_${edition}.${format}`
+    );
+  },
+
+  downloadAnalyticsExport: async (paperId: string, format: 'xlsx' | 'csv' | 'pdf') => {
+    return downloadAuthenticatedFile(
+      `/teacher/exam-papers/${paperId}/analytics-export?format=${format}`,
+      `成績分析報表.${format}`
+    );
+  },
+
+  downloadQuestionBankExport: async (
+    params: Record<string, string | number | undefined>,
+    format: 'xlsx' | 'csv' | 'pdf'
+  ) => {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    qs.set('format', format);
+    return downloadAuthenticatedFile(`/teacher/question-bank/export?${qs.toString()}`, `題庫清單.${format}`);
+  },
+
+  listAttachments: async (paperId?: string) => {
+    const qs = paperId ? `?paperId=${encodeURIComponent(paperId)}` : '';
+    return request<TeacherAttachmentItem[]>(`/teacher/attachments${qs}`, { method: 'GET' });
+  },
+
+  downloadAttachment: async (id: string, fileName: string) => {
+    return downloadAuthenticatedFile(`/teacher/attachments/${id}/download`, fileName);
+  },
+
+  deleteAttachment: async (id: string) => {
+    return request<{ id: string; deleted: boolean }>(`/teacher/attachments/${id}`, { method: 'DELETE' });
   },
 };

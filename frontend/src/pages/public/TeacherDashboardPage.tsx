@@ -37,6 +37,7 @@ import { TeacherExamPaperCenterPanel } from '../../components/teacher/TeacherExa
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
+import { useToast } from '../../components/common/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -90,6 +91,11 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     | 'announcements'
     | 'game-tasks'
   >('roster');
+  const { showToast } = useToast();
+  const [editingClassModalOpen, setEditingClassModalOpen] = useState(false);
+  const [editClassName, setEditClassName] = useState('');
+  const [editClassDesc, setEditClassDesc] = useState('');
+  const [updatingClass, setUpdatingClass] = useState(false);
   const [preselectedPaperQuestionIds, setPreselectedPaperQuestionIds] = useState<string[]>([]);
 
   // Real DB Class Assignments States (PostgreSQL 17 Sandbox)
@@ -184,7 +190,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   const [isCreateClassModalOpen, setIsCreateClassModalOpen] = useState(false);
   const [createClassName, setCreateClassName] = useState('');
   const [createClassDesc, setCreateClassDesc] = useState('');
-  const [createClassCertId, setCreateClassCertId] = useState('web-design-c');
+  const [createClassCertId, setCreateClassCertId] = useState('17300');
   const [creatingClass, setCreatingClass] = useState(false);
   const [createClassError, setCreateClassError] = useState<string | null>(null);
 
@@ -516,14 +522,19 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         setIsCreateClassModalOpen(false);
         setCreateClassName('');
         setCreateClassDesc('');
-        setFeedbackMessage(`✓ 班級「${created.name}」建立成功！班級代碼為 ${created.joinCode}`);
+        const okMsg = `✓ 班級「${created.name}」建立成功！班級代碼為 ${created.joinCode}`;
+        setFeedbackMessage(okMsg);
+        showToast({ type: 'success', title: '班級建立成功', message: `代碼：${created.joinCode}，已寫入 PostgreSQL。` });
         setTimeout(() => setFeedbackMessage(null), 4000);
       } else {
-        setCreateClassError(res.error?.message || '建立班級失敗，請重試');
+        const errText = res.error?.message || '建立班級失敗，請重試';
+        setCreateClassError(errText);
+        showToast({ type: 'error', title: '建立班級失敗', message: errText, persistent: true });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '建立班級發生錯誤';
       setCreateClassError(msg);
+      showToast({ type: 'error', title: '建立班級發生錯誤', message: msg, persistent: true });
     } finally {
       setCreatingClass(false);
     }
@@ -1323,13 +1334,72 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px', flexWrap: 'wrap' }}>
-                          <span>班級總人數：<strong>{members.length}</strong> 人</span>
-                          <span>建立時間：{new Date(currentClass.createdAt).toLocaleDateString()}</span>
-                          <span>狀態：<strong style={{ color: '#15803D' }}>進行中 (Active)</strong></span>
-                          {classroomAnalytics && (
-                            <span style={{ color: '#15803D', fontWeight: 600 }}>● PostgreSQL 17 班級分析已同步</span>
-                          )}
+                        <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span>班級總人數：<strong>{members.length}</strong> 人</span>
+                            <span>建立時間：{new Date(currentClass.createdAt).toLocaleDateString()}</span>
+                            <span>
+                              狀態：<strong style={{ color: currentClass.status === 'ARCHIVED' ? '#92400E' : '#15803D' }}>{currentClass.status === 'ARCHIVED' ? '已封存 (Archived)' : '進行中 (Active)'}</strong>
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              data-testid="teacher-edit-class-btn"
+                              onClick={() => {
+                                setEditClassName(currentClass.name);
+                                setEditClassDesc(currentClass.description || '');
+                                setEditingClassModalOpen(true);
+                              }}
+                            >
+                              <Edit3 size={12} /> <span>編輯班級</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              data-testid="teacher-toggle-archive-class-btn"
+                              onClick={async () => {
+                                if (currentClass.status === 'ARCHIVED') {
+                                  const r = await classroomApi.updateClassroom(currentClass.id, { status: 'ACTIVE' });
+                                  if (r.success && r.data?.classroom) {
+                                    setClassrooms((prev) => prev.map((c) => (c.id === currentClass.id ? r.data!.classroom : c)));
+                                    showToast({ type: 'success', title: '班級已重新啟用', message: currentClass.name });
+                                  }
+                                } else {
+                                  const r = await classroomApi.deleteOrArchiveClassroom(currentClass.id);
+                                  if (r.success && r.data) {
+                                    showToast({ type: 'info', title: '班級狀態更新', message: r.data.message });
+                                    await fetchTeachingClassrooms();
+                                  }
+                                }
+                              }}
+                            >
+                              <span>{currentClass.status === 'ARCHIVED' ? '恢復啟用' : '停用／封存'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              onClick={async () => {
+                                const r = await classroomApi.downloadAnalyticsExport(currentClass.id, 'xlsx');
+                                if (r.success) showToast({ type: 'success', title: '統計報表已匯出', message: r.fileName });
+                                else showToast({ type: 'error', title: '匯出失敗', message: r.error, persistent: true });
+                              }}
+                            >
+                              <Download size={12} /> <span>統計 XLSX</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              onClick={async () => {
+                                const r = await classroomApi.downloadAnalyticsExport(currentClass.id, 'pdf');
+                                if (r.success) showToast({ type: 'success', title: '統計 PDF 已匯出', message: r.fileName });
+                                else showToast({ type: 'error', title: '匯出失敗', message: r.error, persistent: true });
+                              }}
+                            >
+                              <Download size={12} /> <span>統計 PDF</span>
+                            </button>
+                          </div>
                         </div>
 
                         {/* Real Database Classroom Analytics (INT-004) */}
@@ -1409,22 +1479,46 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                             <span>班級學員名冊 ({filteredMembers.length} 人)</span>
                           </h3>
 
-                          {/* Member Search */}
-                          <div style={{ position: 'relative', width: '220px' }}>
-                            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input
-                              type="text"
-                              placeholder="搜尋學員姓名、座號..."
-                              value={memberSearch}
-                              onChange={(e) => setMemberSearch(e.target.value)}
-                              style={{
-                                width: '100%',
-                                padding: '6px 10px 6px 30px',
-                                fontSize: '12px',
-                                borderRadius: '4px',
-                                border: '1px solid var(--border-default)',
+                          {/* Member Search & Roster Export */}
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              onClick={async () => {
+                                const r = await classroomApi.downloadRosterExport(currentClass.id, 'xlsx');
+                                if (r.success) showToast({ type: 'success', title: '班級名單 Excel 已匯出', message: r.fileName });
+                                else showToast({ type: 'error', title: '匯出失敗', message: r.error, persistent: true });
                               }}
-                            />
+                            >
+                              <Download size={12} /> <span>名單 XLSX</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-xs"
+                              onClick={async () => {
+                                const r = await classroomApi.downloadRosterExport(currentClass.id, 'csv');
+                                if (r.success) showToast({ type: 'success', title: '班級名單 CSV 已匯出', message: r.fileName });
+                                else showToast({ type: 'error', title: '匯出失敗', message: r.error, persistent: true });
+                              }}
+                            >
+                              <Download size={12} /> <span>名單 CSV</span>
+                            </button>
+                            <div style={{ position: 'relative', width: '210px' }}>
+                              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                              <input
+                                type="text"
+                                placeholder="搜尋學員姓名、座號..."
+                                value={memberSearch}
+                                onChange={(e) => setMemberSearch(e.target.value)}
+                                style={{
+                                  width: '100%',
+                                  padding: '6px 10px 6px 30px',
+                                  fontSize: '12px',
+                                  borderRadius: '4px',
+                                  border: '1px solid var(--border-default)',
+                                }}
+                              />
+                            </div>
                           </div>
                         </div>
 
@@ -2683,7 +2777,14 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               zIndex: 1000,
               padding: '16px',
             }}
-            onClick={() => setIsCreateClassModalOpen(false)}
+            onMouseDown={(e) => {
+              (e.currentTarget as any).__downInside = e.target !== e.currentTarget;
+            }}
+            onClick={(e) => {
+              const downInside = Boolean((e.currentTarget as any).__downInside);
+              (e.currentTarget as any).__downInside = false;
+              if (e.target === e.currentTarget && !downInside) setIsCreateClassModalOpen(false);
+            }}
           >
             <div
               className="card"
@@ -2695,7 +2796,6 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 borderRadius: 'var(--radius-lg)',
                 boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
               }}
-              onClick={(e) => e.stopPropagation()}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-brand-charcoal)' }}>
@@ -2741,8 +2841,8 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     onChange={(e) => setCreateClassCertId(e.target.value)}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
                   >
-                    <option value="web-design-c">17300 網頁設計丙級技術士</option>
-                    <option value="software-design-c">11900 軟體設計丙級技術士</option>
+                    <option value="17300">17300 網頁設計丙級技術士（已匯入完整題庫與實作）</option>
+                    <option value="software-design-c" disabled>11900 軟體設計丙級技術士（尚未匯入題庫）</option>
                   </select>
                 </div>
 
@@ -2771,11 +2871,75 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  data-testid="create-classroom-confirm-btn"
+                  className="ctk-btn-rotate-border"
                   onClick={handleCreateClassroom}
                   disabled={creatingClass}
                 >
                   {creatingClass ? '建立中...' : '確認建立班級'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Classroom Modal */}
+        {editingClassModalOpen && currentClass && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.48)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 1000,
+              padding: '16px',
+            }}
+            onMouseDown={(e) => {
+              (e.currentTarget as any).__downInside = e.target !== e.currentTarget;
+            }}
+            onClick={(e) => {
+              const downInside = Boolean((e.currentTarget as any).__downInside);
+              (e.currentTarget as any).__downInside = false;
+              if (e.target === e.currentTarget && !downInside) setEditingClassModalOpen(false);
+            }}
+          >
+            <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '26px', backgroundColor: '#FFFFFF' }}>
+              <h3 style={{ margin: '0 0 14px 0', fontSize: '18px', fontWeight: 700 }}>編輯教學班級設定</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '4px' }}>班級名稱</label>
+                  <input className="input" style={{ minHeight: '42px' }} value={editClassName} onChange={(e) => setEditClassName(e.target.value)} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '4px' }}>班級說明</label>
+                  <textarea className="input" rows={3} value={editClassDesc} onChange={(e) => setEditClassDesc(e.target.value)} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingClassModalOpen(false)}>取消</button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={updatingClass || !editClassName.trim()}
+                  onClick={async () => {
+                    setUpdatingClass(true);
+                    const r = await classroomApi.updateClassroom(currentClass.id, {
+                      name: editClassName.trim(),
+                      description: editClassDesc.trim() || null,
+                    });
+                    setUpdatingClass(false);
+                    if (r.success && r.data?.classroom) {
+                      setClassrooms((prev) => prev.map((c) => (c.id === currentClass.id ? r.data!.classroom : c)));
+                      setEditingClassModalOpen(false);
+                      showToast({ type: 'success', title: '班級資料已更新', message: r.data.classroom.name });
+                    } else {
+                      showToast({ type: 'error', title: '更新失敗', message: r.error?.message || '請稍後再試', persistent: true });
+                    }
+                  }}
+                >
+                  {updatingClass ? '儲存中...' : '儲存修改'}
                 </button>
               </div>
             </div>

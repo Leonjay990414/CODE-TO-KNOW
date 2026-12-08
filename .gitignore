@@ -30,6 +30,7 @@ test-results/
 scratch/
 tmp/
 work/
+backend/storage/
 graphify-out/
 docs/development/
 

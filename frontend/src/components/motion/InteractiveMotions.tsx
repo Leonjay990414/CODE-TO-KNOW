@@ -298,7 +298,7 @@ export const StepProgressBar: React.FC<{
       <div className="ctk-step-track" aria-hidden="true">
         <div className="ctk-step-track-fill" style={{ width: `${pct}%` }} />
       </div>
-      <div className="ctk-step-list">
+      <div className="ctk-step-list" style={{ ['--step-count' as any]: steps.length }}>
         {steps.map((s, idx) => {
           const isCompleted = idx < currentStepIndex;
           const isActive = idx === currentStepIndex;
@@ -308,7 +308,7 @@ export const StepProgressBar: React.FC<{
               type="button"
               disabled={!onSelectStep}
               onClick={() => onSelectStep?.(idx)}
-              className={`ctk-step-node ${isCompleted ? 'is-completed' : ''} ${isActive ? 'is-active' : ''}`}
+              className={`ctk-step-node ${isCompleted ? 'is-completed done' : ''} ${isActive ? 'is-active on' : ''}`}
               aria-current={isActive ? 'step' : undefined}
               data-testid={`step-progress-node-${idx}`}
             >

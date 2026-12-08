@@ -10,6 +10,13 @@ import {
 } from '../exams/exam-randomizer.js';
 import { auditExplanationSet } from '../questions/explanation-quality.js';
 import {
+  buildExamDocxBuffer,
+  buildExamPdfBuffer,
+  buildTableCsvBuffer,
+  buildTablePdfBuffer,
+  buildTableXlsxBuffer,
+} from './exam-export.service.js';
+import {
   BatchQuestionActionInput,
   CreatePaperVersionInput,
   CreateTeacherExamPaperInput,
@@ -17,6 +24,16 @@ import {
   TeacherQuestionBankQuery,
   UpdateTeacherExamPaperInput,
 } from './teacher-exam.schema.js';
+
+function sanitizePaperTitle(title: string | null | undefined, paperMode?: string): string {
+  const raw = (title || '').trim();
+  if (!raw || /\uFFFD|\?\?|蝬|摮貊|閰血|\?/.test(raw)) {
+    return paperMode === 'OFFICIAL_MOCK'
+      ? '勞動部 17300 網頁設計丙級 全真學科模擬試卷'
+      : '教師自訂測驗試卷';
+  }
+  return raw;
+}
 
 function assertPaperOwnership(
   actor: OwnershipActor,
@@ -423,7 +440,7 @@ export class TeacherExamService {
 
     return papers.map((p) => ({
       id: p.id,
-      title: p.title,
+      title: sanitizePaperTitle(p.title, p.paperMode),
       description: p.description,
       paperMode: p.paperMode,
       drawStrategy: p.drawStrategy,
@@ -769,7 +786,7 @@ export class TeacherExamService {
     return {
       paper: {
         id: paper.id,
-        title: paper.title,
+        title: sanitizePaperTitle(paper.title, paper.paperMode),
         description: paper.description,
         paperMode: paper.paperMode,
         drawStrategy: paper.drawStrategy,
@@ -1241,6 +1258,193 @@ export class TeacherExamService {
         className: a.assignment?.class?.name || null,
         submittedAt: a.submittedAt?.toISOString() || null,
       })),
+    };
+  }
+
+  /**
+   * Export Exam Paper as DOCX or PDF (Student Edition vs Teacher Answer Edition)
+   */
+  async exportExamPaper(
+    actor: OwnershipActor,
+    paperId: string,
+    format: 'docx' | 'pdf',
+    edition: 'student' | 'teacher'
+  ) {
+    const detail = await this.getExamPaperDetail(actor, paperId);
+    const paperTitle = sanitizePaperTitle(detail.paper.title, detail.paper.paperMode);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const teacherUser = await prisma.user
+      .findUnique({ where: { id: actor.id }, select: { displayName: true } })
+      .catch(() => null);
+    const payload = {
+      title: paperTitle,
+      subjectLabel: detail.paper.certification?.name || '17300 網頁設計丙級',
+      description: detail.paper.description,
+      timeLimitMinutes: detail.paper.timeLimitMinutes,
+      maxTotalScore: detail.summary.maxTotalScore,
+      passingScore: detail.paper.passingScore,
+      teacherName: teacherUser?.displayName || '碼上學認證教師',
+      createdDateText: today,
+      edition,
+      items: await (async () => {
+        if (detail.items.length > 0) {
+          return detail.items.map((it: any) => ({
+            displayOrder: it.displayOrder,
+            officialNumber: it.officialNumber,
+            points: it.points,
+            questionType: it.questionType,
+            questionText: it.questionText,
+            options: it.options.map((o: any) => ({
+              key: o.key,
+              text: o.text,
+              isCorrect: edition === 'teacher' ? o.isCorrect : undefined,
+            })),
+            correctAnswer: edition === 'teacher' ? it.correctAnswer : undefined,
+            explanation: edition === 'teacher' ? it.explanationText : undefined,
+          }));
+        }
+        const fallbackQs = await prisma.question.findMany({
+          where: {
+            status: 'ACTIVE',
+            subject: { certificationId: detail.paper.certification.id },
+          },
+          include: { options: { orderBy: { displayOrder: 'asc' } } },
+          orderBy: { officialNumber: 'asc' },
+          take: detail.paper.totalQuestions || 80,
+        });
+        return fallbackQs.map((q, idx) => ({
+          displayOrder: idx + 1,
+          officialNumber: q.officialNumber,
+          points: detail.paper.pointsPerQuestion || 1.25,
+          questionType: q.questionType,
+          questionText: q.questionText,
+          options: q.options.map((o) => ({
+            key: o.key,
+            text: o.text,
+            isCorrect: edition === 'teacher' ? q.correctAnswer.split(',').includes(o.key) : undefined,
+          })),
+          correctAnswer: edition === 'teacher' ? q.correctAnswer : undefined,
+          explanation: edition === 'teacher' ? q.explanation : undefined,
+        }));
+      })(),
+    };
+
+    const suffix = edition === 'teacher' ? '教師解答版' : '學生作答卷';
+    const baseName = `${paperTitle}_${suffix}_${today}`.replace(/[\\/:*?"<>|]/g, '_');
+
+    if (format === 'docx') {
+      return {
+        buffer: buildExamDocxBuffer(payload),
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        fileName: `${baseName}.docx`,
+      };
+    }
+
+    return {
+      buffer: buildExamPdfBuffer(payload),
+      mimeType: 'application/pdf',
+      fileName: `${baseName}.pdf`,
+    };
+  }
+
+  /**
+   * Export Paper Analytics / Student Grades as XLSX, CSV, or PDF
+   */
+  async exportPaperAnalytics(
+    actor: OwnershipActor,
+    paperId: string,
+    format: 'xlsx' | 'csv' | 'pdf'
+  ) {
+    const analytics = await this.getPaperAnalytics(actor, paperId);
+    const paperTitle = sanitizePaperTitle(analytics.paperTitle);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const table = {
+      title: `${paperTitle} — 學生成績分析報表`,
+      subtitle: `已繳卷 ${analytics.submittedCount} 人次 · 平均 ${analytics.averageScore} 分 · 及格率 ${analytics.passRatePct}% · 匯出日期 ${today}`,
+      sheetName: '學生成績報表',
+      headers: ['學生姓名', '所屬班級', '作答版本', '得分', '答對題數', '答錯題數', '作答秒數', '及格狀態', '交卷時間'],
+      rows: analytics.attempts.map((a) => [
+        a.studentName,
+        a.className || '個人自測',
+        a.versionLabel || '-',
+        a.score ?? 0,
+        a.correctCount ?? 0,
+        a.wrongCount ?? 0,
+        a.durationSeconds ?? 0,
+        a.isPassed ? '及格' : '待加強',
+        a.submittedAt || '-',
+      ]),
+    };
+
+    const baseName = `${paperTitle}_成績報表_${today}`.replace(/[\\/:*?"<>|]/g, '_');
+    if (format === 'xlsx') {
+      return {
+        buffer: buildTableXlsxBuffer(table),
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        fileName: `${baseName}.xlsx`,
+      };
+    }
+    if (format === 'pdf') {
+      return {
+        buffer: buildTablePdfBuffer(table),
+        mimeType: 'application/pdf',
+        fileName: `${baseName}.pdf`,
+      };
+    }
+    return {
+      buffer: buildTableCsvBuffer(table),
+      mimeType: 'text/csv; charset=utf-8',
+      fileName: `${baseName}.csv`,
+    };
+  }
+
+  /**
+   * Export Filtered Question Bank List as XLSX, CSV, or PDF
+   */
+  async exportQuestionBank(
+    actor: OwnershipActor,
+    query: TeacherQuestionBankQuery,
+    format: 'xlsx' | 'csv' | 'pdf'
+  ) {
+    const res = await this.getQuestionBank(actor, { ...query, page: 1, limit: 650 });
+    const today = new Date().toISOString().slice(0, 10);
+    const table = {
+      title: `17300 網頁設計丙級題庫清單匯出`,
+      subtitle: `共 ${res.items.length} 題 · 匯出日期 ${today}`,
+      sheetName: '題庫清單',
+      headers: ['官方題號', '單元代碼', '題型', '難度', '題幹內容', '標準答案', '解析狀態'],
+      rows: res.items.map((q: any) => [
+        q.officialNumber ?? '-',
+        q.subjectCode || '-',
+        q.questionType,
+        q.difficulty,
+        q.questionText,
+        q.correctAnswer,
+        q.explanationStatus,
+      ]),
+    };
+
+    const baseName = `題庫清單_17300_${today}`;
+    if (format === 'xlsx') {
+      return {
+        buffer: buildTableXlsxBuffer(table),
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        fileName: `${baseName}.xlsx`,
+      };
+    }
+    if (format === 'pdf') {
+      return {
+        buffer: buildTablePdfBuffer(table),
+        mimeType: 'application/pdf',
+        fileName: `${baseName}.pdf`,
+      };
+    }
+    return {
+      buffer: buildTableCsvBuffer(table),
+      mimeType: 'text/csv; charset=utf-8',
+      fileName: `${baseName}.csv`,
     };
   }
 }

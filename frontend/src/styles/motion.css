@@ -634,8 +634,18 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--step-count, 3), minmax(0, 1fr));
   gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .ctk-step-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .ctk-step-track {
+    display: none;
+  }
 }
 
 .ctk-step-node {
@@ -1032,6 +1042,352 @@
   background-color: #BDA77E;
 }
 
+/* --- 26. Global Toast Stack (max 3, bottom-right, 3.4s exit slide-right) --- */
+.ctk-toast-stack {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(370px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+@keyframes ctkToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ctk-toast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-default, #D9D2C4);
+  box-shadow: 0 14px 30px rgba(38, 52, 61, 0.16);
+  animation: ctkToastEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.ctk-toast-item.is-success {
+  border-left: 4px solid #3D6B58;
+  background-color: #F6FBF8;
+}
+
+.ctk-toast-item.is-warning {
+  border-left: 4px solid #BDA77E;
+  background-color: #FFFDF6;
+}
+
+.ctk-toast-item.is-error {
+  border-left: 4px solid #A24B46;
+  background-color: #FEF5F5;
+}
+
+.ctk-toast-item.is-info {
+  border-left: 4px solid #526B7B;
+}
+
+.ctk-toast-item.is-exiting {
+  opacity: 0;
+  transform: translateX(36px);
+}
+
+.ctk-toast-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #26343D;
+  line-height: 1.35;
+}
+
+.ctk-toast-msg {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.5;
+}
+
+.ctk-toast-close {
+  border: none;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 6px;
+}
+
+/* --- 27. File Drop Upload Zone --- */
+.ctk-dropzone {
+  border: 2px dashed #CBD5E1;
+  border-radius: 14px;
+  background-color: #FAF8F2;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ctk-dropzone:hover,
+.ctk-dropzone:focus-visible {
+  border-color: #526B7B;
+  background-color: #F2F6F9;
+}
+
+.ctk-dropzone.is-dragging {
+  border-style: solid;
+  border-color: #BDA77E;
+  background-color: #FDF9EE;
+  box-shadow: 0 0 0 4px rgba(189, 167, 126, 0.18);
+}
+
+.ctk-dropzone.is-dragging .ctk-dropzone-icon {
+  transform: translateY(-6px);
+}
+
+.ctk-dropzone.is-dropped {
+  transform: scale(0.985);
+}
+
+.ctk-dropzone-icon {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ctk-drop-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  animation: ctkEmptyTextFade 0.3s ease;
+}
+
+/* --- 28. Rotating Gradient Border Key Action Button --- */
+@property --ctk-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes ctkRotateBorder {
+  to {
+    --ctk-border-angle: 360deg;
+  }
+}
+
+.ctk-btn-rotate-border {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 2px solid #BDA77E;
+  background-color: #26343D;
+  color: #FFFFFF !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -10px rgba(189, 167, 126, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+@supports (background: conic-gradient(from 0deg, #fff, #000)) {
+  .ctk-btn-rotate-border {
+    border: 2px solid transparent;
+    background-image:
+      linear-gradient(#26343D, #26343D),
+      conic-gradient(from var(--ctk-border-angle, 0deg), #526B7B, #BDA77E, #D9E2EA, #8FA9B8, #BDA77E, #526B7B);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    animation: ctkRotateBorder 3s linear infinite;
+  }
+  .ctk-btn-rotate-border:hover {
+    animation-duration: 1.6s;
+    box-shadow: 0 10px 26px -8px rgba(189, 167, 126, 0.65);
+  }
+}
+
+/* --- 29. Aurora Gradient Hero Backdrop --- */
+.ctk-hero-aurora-stage {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-primary, #F5F2EA);
+}
+
+.ctk-aurora-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+@keyframes ctkAuroraDriftA {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(40px, -28px) scale(1.12); }
+}
+
+@keyframes ctkAuroraDriftB {
+  0% { transform: translate(0, 0) scale(1.04); }
+  100% { transform: translate(-36px, 26px) scale(0.94); }
+}
+
+.ctk-aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.42;
+}
+
+.ctk-aurora-orb-1 {
+  width: 460px;
+  height: 460px;
+  top: -120px;
+  left: -80px;
+  background: radial-gradient(circle, #D9E2EA 0%, transparent 72%);
+  animation: ctkAuroraDriftA 12s ease-in-out infinite alternate;
+}
+
+.ctk-aurora-orb-2 {
+  width: 420px;
+  height: 420px;
+  top: 40px;
+  right: -90px;
+  background: radial-gradient(circle, rgba(189, 167, 126, 0.55) 0%, transparent 72%);
+  animation: ctkAuroraDriftB 15s 1.5s ease-in-out infinite alternate;
+}
+
+.ctk-aurora-orb-3 {
+  width: 360px;
+  height: 360px;
+  bottom: -100px;
+  left: 35%;
+  background: radial-gradient(circle, rgba(232, 220, 216, 0.72) 0%, transparent 72%);
+  animation: ctkAuroraDriftA 14s 3s ease-in-out infinite alternate;
+}
+
+.ctk-aurora-orb-4 {
+  width: 320px;
+  height: 320px;
+  bottom: 20px;
+  right: 22%;
+  background: radial-gradient(circle, rgba(143, 169, 184, 0.48) 0%, transparent 72%);
+  animation: ctkAuroraDriftB 10s 2s ease-in-out infinite alternate;
+}
+
+@media (max-width: 767px) {
+  .ctk-aurora-orb-3,
+  .ctk-aurora-orb-4 {
+    display: none;
+  }
+  .ctk-aurora-orb {
+    filter: blur(48px);
+    opacity: 0.34;
+  }
+}
+
+/* --- 30. 4-Layer Horizontal Brand Marquee --- */
+.ctk-marquee-section {
+  background-color: #FAF8F2;
+  border-top: 1px solid #E2DDD0;
+  border-bottom: 1px solid #E2DDD0;
+  overflow: hidden;
+  padding: 6px 0;
+}
+
+.ctk-marquee-row {
+  overflow: hidden;
+  border-bottom: 1px solid rgba(217, 210, 196, 0.55);
+  padding: 10px 0;
+}
+
+.ctk-marquee-row:last-child {
+  border-bottom: none;
+}
+
+@keyframes ctkMarqueeScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ctk-marquee-track {
+  display: flex;
+  width: max-content;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  animation: ctkMarqueeScroll var(--marquee-duration, 24s) linear infinite;
+}
+
+.ctk-marquee-track.is-reverse {
+  animation-direction: reverse;
+}
+
+.ctk-marquee-chunk {
+  padding-right: 16px;
+}
+
+/* --- 31. Image Filled Text Banner (LEARN BEYOND LIMITS) --- */
+.ctk-img-filled-section {
+  padding: clamp(36px, 5vw, 64px) 0;
+  background-color: #FFFFFF;
+  border-top: 1px solid #EAE5D9;
+  border-bottom: 1px solid #EAE5D9;
+}
+
+@keyframes ctkImgTextPan {
+  0% { background-position: 20% 40%; background-size: 112%; }
+  100% { background-position: 80% 60%; background-size: 132%; }
+}
+
+.ctk-img-filled-text {
+  margin: 0 auto;
+  font-family: var(--font-sans-en, 'Inter', sans-serif);
+  font-weight: 900;
+  font-size: clamp(32px, 8vw, 88px);
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.ctk-img-filled-text.has-bg-image {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 1px rgba(82, 107, 123, 0.28);
+  background-size: 120%;
+  background-position: 50% 50%;
+  animation: ctkImgTextPan 9s ease-in-out infinite alternate;
+}
+
+.ctk-img-filled-text.is-fallback-gradient {
+  background: linear-gradient(120deg, #26343D 0%, #526B7B 50%, #BDA77E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 /* --- Reduced Motion Global Respect --- */
 @media (prefers-reduced-motion: reduce) {
   .ctk-spotlight-card,
@@ -1057,7 +1413,10 @@
   .ctk-modal-dialog,
   .ctk-hamburger-line,
   .ctk-mobile-drawer-overlay,
-  .ctk-drawer-stagger-item {
+  .ctk-drawer-stagger-item,
+  .ctk-toast-item,
+  .ctk-dropzone,
+  .ctk-dropzone-icon {
     transition: none !important;
     animation: none !important;
   }
@@ -1065,14 +1424,19 @@
   .ctk-empty-lid-anim,
   .ctk-empty-qmark-anim,
   .ctk-empty-text-fade,
-  .ctk-sticker-breathing {
+  .ctk-sticker-breathing,
+  .ctk-btn-rotate-border,
+  .ctk-aurora-orb,
+  .ctk-marquee-track,
+  .ctk-img-filled-text.has-bg-image {
     animation: none !important;
   }
   .ctk-modal-backdrop-enter,
   .ctk-modal-panel-enter {
     animation: none !important;
   }
-  .ctk-split-door {
+  .ctk-split-door,
+  .ctk-aurora-layer {
     display: none !important;
   }
 }
