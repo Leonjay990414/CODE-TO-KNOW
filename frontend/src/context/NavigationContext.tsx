@@ -160,8 +160,8 @@ export function parseHash(rawHash: string): RouteState {
     return { page: 'theory-practice', certId: 'web-design-c', hash: rawHash };
   }
 
-  // Route: mock exam
-  if (hash === 'mock-exam' || hash.includes('/mock-exam')) {
+  // Route: mock exam (supports #mock-exam?assignmentId=...&paperVersionId=...)
+  if (hash === 'mock-exam' || hash.includes('/mock-exam') || hash.startsWith('mock-exam?')) {
     return { page: 'mock-exam', certId: 'web-design-c', hash: rawHash };
   }
 

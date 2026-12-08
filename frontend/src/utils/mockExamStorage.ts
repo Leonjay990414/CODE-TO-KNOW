@@ -15,10 +15,25 @@ export interface SectionBreakdownItem {
   percentage: number;
 }
 
+export interface ExamPresentedOption {
+  optionId: string;
+  displayLabel: string;
+  key: string;
+  originalKey?: string;
+  text: string;
+}
+
 export interface MockExamSession {
   schemaVersion: number;
   sessionId: string;
   attemptId?: string;
+  randomSeed?: string;
+  paperTitle?: string;
+  paperVersionId?: string | null;
+  sourceVersionLabel?: string | null;
+  assignmentId?: string | null;
+  pointsPerQuestion?: number;
+  passingScore?: number;
   isLiveDatabase?: boolean;
   userId: string;
   mode: 'official_100' | 'practice_60';
@@ -26,8 +41,15 @@ export interface MockExamSession {
   durationMinutes: number;
   startedAt: string; // ISO String
   expiresAt: string; // ISO String
-  questions: TheoryQuestionModel[];
-  answers: Record<string, 'A' | 'B' | 'C' | 'D'>;
+  questions: Array<
+    TheoryQuestionModel & {
+      questionType?: string;
+      presentedOptions?: ExamPresentedOption[];
+      correctOptionIds?: string[];
+      selectedOptionIds?: string[];
+    }
+  >;
+  answers: Record<string, string>;
   markedForReview: Record<string, boolean>;
   isSubmitted: boolean;
   submittedAt?: string;
@@ -42,7 +64,7 @@ export interface MockExamSession {
 
 const STORAGE_ACTIVE_PREFIX = 'ctk_mock_exam_active';
 const STORAGE_HISTORY_PREFIX = 'ctk_mock_exam_history';
-const CURRENT_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 
 export function getActiveMockExamKey(userId: string): string {
   const safeUserId = userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous';
@@ -126,11 +148,35 @@ export function createMockExamSession(
   const durationMinutes = mode === 'official_100' ? 100 : 60;
   const now = new Date();
   const expires = new Date(now.getTime() + durationMinutes * 60 * 1000);
-  const questions = drawMockExamQuestions(strategy);
+  const randomSeed = `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  const rawQuestions = drawMockExamQuestions(strategy);
+  const LABELS = ['A', 'B', 'C', 'D'];
+
+  const questions = rawQuestions.map((q) => {
+    const shuffledOpts = shuffleArray(q.options);
+    const presentedOptions: ExamPresentedOption[] = shuffledOpts.map((opt, idx) => ({
+      optionId: `${q.id}::opt::${opt.key}`,
+      displayLabel: LABELS[idx] || String(idx + 1),
+      key: opt.key,
+      originalKey: opt.key,
+      text: opt.text,
+    }));
+    const correctOptionIds = [`${q.id}::opt::${q.correctAnswer}`];
+    return {
+      ...q,
+      questionType: 'SINGLE_CHOICE',
+      presentedOptions,
+      correctOptionIds,
+    };
+  });
 
   const session: MockExamSession = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     sessionId: `exam_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+    randomSeed,
+    paperTitle: '勞動部 17300 網頁設計丙級學科模擬試卷（本機隨機抽題版）',
+    pointsPerQuestion: 1.25,
+    passingScore: 60,
     userId: userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous',
     mode,
     strategy,
@@ -232,10 +278,29 @@ export function evaluateMockExam(session: MockExamSession): MockExamSession {
       sectionStats[sec].total += 1;
     }
 
-    const userAns = answers[q.id];
-    if (!userAns) {
+    const rawAns = answers[q.id];
+    const selectedTokens = rawAns
+      ? rawAns.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    const presented = q.presentedOptions || [];
+    const optById = new Map(presented.map((o) => [o.optionId, o]));
+
+    const resolvedCanonicalKeys = selectedTokens
+      .map((tok) => optById.get(tok)?.originalKey || tok.toUpperCase())
+      .filter(Boolean)
+      .sort()
+      .join(',');
+
+    const expectedCanonical = String(q.correctAnswer || '')
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .sort()
+      .join(',');
+
+    if (!rawAns || selectedTokens.length === 0) {
       unansweredCount += 1;
-    } else if (userAns === q.correctAnswer) {
+    } else if (resolvedCanonicalKeys === expectedCanonical) {
       correctCount += 1;
       if (sectionStats[sec]) {
         sectionStats[sec].correct += 1;
@@ -245,9 +310,10 @@ export function evaluateMockExam(session: MockExamSession): MockExamSession {
     }
   });
 
-  // 80 題，每題 1.25 分
-  const score = Math.round(correctCount * 1.25 * 100) / 100;
-  const isPassed = score >= 60;
+  const pts = session.pointsPerQuestion ?? 1.25;
+  const passScore = session.passingScore ?? 60;
+  const score = Math.round(correctCount * pts * 100) / 100;
+  const isPassed = score >= passScore;
 
   const sectionBreakdown: Record<string, SectionBreakdownItem> = {};
   Object.keys(sectionStats).forEach((key) => {
@@ -329,9 +395,26 @@ export function syncMockExamWrongQuestions(userId: string, session: MockExamSess
   const answers = session.answers;
 
   questions.forEach((q) => {
-    const userAns = answers[q.id];
+    const rawAns = answers[q.id];
+    const selectedTokens = rawAns
+      ? rawAns.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    const presented = q.presentedOptions || [];
+    const optById = new Map(presented.map((o) => [o.optionId, o]));
+    const resolvedCanonical = selectedTokens
+      .map((tok) => optById.get(tok)?.originalKey || optById.get(tok)?.key || tok.toUpperCase())
+      .filter(Boolean)
+      .sort()
+      .join(',');
+    const expectedCanonical = String(q.correctAnswer || '')
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .sort()
+      .join(',');
+
     // 使用者有作答且答錯，或者未作答，皆視為需要複習之錯題
-    if (!userAns || userAns !== q.correctAnswer) {
+    if (!rawAns || resolvedCanonical !== expectedCanonical) {
       const optMap = {
         A: q.options.find((o) => o.key === 'A')?.text || '',
         B: q.options.find((o) => o.key === 'B')?.text || '',
@@ -349,13 +432,13 @@ export function syncMockExamWrongQuestions(userId: string, session: MockExamSess
         topic: q.sectionName,
         question: q.question,
         options: optMap,
-        userSelectedAnswer: userAns || '未作答',
+        userSelectedAnswer: resolvedCanonical || '未作答',
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
         source: 'mock_exam',
       });
       newlySyncedCount += 1;
-    } else if (userAns === q.correctAnswer) {
+    } else if (resolvedCanonical === expectedCanonical) {
       // 若曾答錯但在模擬考答對，增加連續答對並判定是否掌握
       recordCorrectAttempt(userId, q.id);
     }

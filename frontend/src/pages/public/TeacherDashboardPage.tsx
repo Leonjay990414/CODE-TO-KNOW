@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { TeacherResourcesAdminPanel } from '../../components/resources/TeacherResourcesAdminPanel';
+import { TeacherQuestionBankPanel } from '../../components/teacher/TeacherQuestionBankPanel';
+import { TeacherExamPaperCenterPanel } from '../../components/teacher/TeacherExamPaperCenterPanel';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
@@ -76,8 +78,19 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
   const userId = user?.id || 'demo-teacher';
 
-  // Active view tab ('roster' | 'assignments' | 'benchmark' | 'curriculum' | 'resources' | 'announcements' | 'game-tasks')
-  const [activeTab, setActiveTab] = useState<'roster' | 'assignments' | 'benchmark' | 'curriculum' | 'resources' | 'announcements' | 'game-tasks'>('roster');
+  // Active view tab ('roster' | 'question-bank' | 'paper-builder' | 'assignments' | 'benchmark' | 'curriculum' | 'resources' | 'announcements' | 'game-tasks')
+  const [activeTab, setActiveTab] = useState<
+    | 'roster'
+    | 'question-bank'
+    | 'paper-builder'
+    | 'assignments'
+    | 'benchmark'
+    | 'curriculum'
+    | 'resources'
+    | 'announcements'
+    | 'game-tasks'
+  >('roster');
+  const [preselectedPaperQuestionIds, setPreselectedPaperQuestionIds] = useState<string[]>([]);
 
   // Real DB Class Assignments States (PostgreSQL 17 Sandbox)
   const [assignments, setAssignments] = useState<ClassAssignmentItem[]>([]);
@@ -1082,6 +1095,26 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             >
               <Users size={14} />
               <span>教學班級與學生名冊 ({classrooms.length} 班)</span>
+            </button>
+            <button
+              type="button"
+              data-testid="teacher-tab-question-bank"
+              className={`btn btn-sm ${activeTab === 'question-bank' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('question-bank')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Search size={14} />
+              <span>教師題庫管理中心</span>
+            </button>
+            <button
+              type="button"
+              data-testid="teacher-tab-paper-builder"
+              className={`btn btn-sm ${activeTab === 'paper-builder' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('paper-builder')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <FileCheck2 size={14} />
+              <span>教師組卷與試卷版本中心</span>
             </button>
             <button
               type="button"
@@ -2201,6 +2234,29 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         {activeTab === 'resources' && (
           <div className="container" style={{ marginTop: '24px' }}>
             <TeacherResourcesAdminPanel />
+          </div>
+        )}
+
+        {/* Teacher Question Bank Management Center */}
+        {activeTab === 'question-bank' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <TeacherQuestionBankPanel
+              onSendSelectedToPaperBuilder={(ids) => {
+                setPreselectedPaperQuestionIds(ids);
+                setActiveTab('paper-builder');
+              }}
+            />
+          </div>
+        )}
+
+        {/* Teacher Exam Paper Builder, Versioning & Class Dispatch Center */}
+        {activeTab === 'paper-builder' && (
+          <div className="container" style={{ marginTop: '24px' }}>
+            <TeacherExamPaperCenterPanel
+              classrooms={classrooms}
+              preselectedQuestionIds={preselectedPaperQuestionIds}
+              onClearPreselected={() => setPreselectedPaperQuestionIds([])}
+            />
           </div>
         )}
 

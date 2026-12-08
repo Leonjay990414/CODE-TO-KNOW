@@ -381,6 +381,34 @@ export const DeepExplanationAiPanel: React.FC<DeepExplanationAiPanelProps> = ({
           </div>
         </div>
 
+        {/* 7. 官方資料來源與教材依據 */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: '10px',
+            backgroundColor: '#F1F5F9',
+            border: '1px solid #CBD5E1',
+            fontSize: '12px',
+            color: '#334155',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <div>
+            <strong>7. 官方資料來源／教材依據：</strong>
+            <span>
+              {explanation.officialSource ||
+                `勞動部技能檢定中心 17300 網頁設計丙級測試參考資料 (173003A17.pdf) · 工作項目 ${explanation.officialSection} · 第 ${explanation.officialPage} 頁 · 題號 #${explanation.officialNumber}`}
+            </span>
+          </div>
+          <span style={{ fontWeight: 700, color: explanation.status === 'NEEDS_REVIEW' ? '#92400E' : '#1E3A2F' }}>
+            8. 核實狀態：{explanation.status === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW（待複核）' : explanation.status === 'DRAFT' ? 'DRAFT（草稿）' : 'VERIFIED（已核實）'}
+          </span>
+        </div>
+
         {/* Recommended Related Questions */}
         {analysisData?.recommendedQuestions && analysisData.recommendedQuestions.length > 0 && (
           <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>

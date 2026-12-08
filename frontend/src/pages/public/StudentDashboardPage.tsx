@@ -34,7 +34,7 @@ interface StudentDashboardPageProps {
 
 export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOpenTeacherApply }) => {
   const { user, openAuth, refreshUser, isDemoMode } = useAuth();
-  const { goToHome, goToTheoryPractice, goToStudentPractical, goToMockExam, goToLearningProgress, goToGameCenter } = useNavigation();
+  const { goToHome, goToTheoryPractice, goToStudentPractical, goToMockExam, goToLearningProgress, goToGameCenter, navigate } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
   const [dashboardData, setDashboardData] = useState<StudentDashboardResponse | null>(null);
@@ -684,7 +684,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                               className={`btn ${a.submission?.isCompleted ? 'btn-outline' : 'btn-primary'} btn-xs`}
                               onClick={() => {
                                 if (a.type === 'MOCK_EXAM') {
-                                  goToMockExam('web-design-c');
+                                  navigate(`#mock-exam?assignmentId=${encodeURIComponent(a.id)}`);
                                 } else {
                                   goToStudentPractical(1, 'home');
                                 }

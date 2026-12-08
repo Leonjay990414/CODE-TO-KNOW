@@ -34,6 +34,10 @@ export interface QuestionDeepExplanationDto {
   officialNumber: number;
   officialSection: '01' | '02' | '03' | '04';
   officialPage: number;
+  officialSource?: string;
+  chapter?: string;
+  correctAnswer?: string;
+  correctAnswerText?: string;
   conceptTag: string;
   examPoint: string;
   correctAnalysis: string;
@@ -112,6 +116,7 @@ function mergeExplanationWithDbRecord(
     practicalApplication: string;
     memoryTip: string;
     relatedConceptsJson: unknown;
+    officialSource?: string | null;
     status: string;
     reviewReason: string | null;
     source: string;
@@ -133,6 +138,7 @@ function mergeExplanationWithDbRecord(
     relatedConcepts: Array.isArray(dbRec.relatedConceptsJson)
       ? (dbRec.relatedConceptsJson as string[])
       : base.relatedConcepts,
+    officialSource: dbRec.officialSource || base.officialSource,
     status: (dbRec.status as QuestionDeepExplanationDto['status']) || base.status,
     reviewReason: dbRec.reviewReason,
     source: dbRec.source,

@@ -39,11 +39,22 @@ export class ClassroomService {
       throw new Error('無法生成唯一班級加入碼，請重試');
     }
 
+    let resolvedCertId = input.certificationId;
+    if (typeof (prisma.certification as any)?.findFirst === 'function') {
+      const cert = await prisma.certification.findFirst({
+        where: { OR: [{ id: input.certificationId }, { code: input.certificationId }] },
+        select: { id: true },
+      });
+      if (cert) {
+        resolvedCertId = cert.id;
+      }
+    }
+
     const classroom = await prisma.class.create({
       data: {
         name: input.name,
         description: input.description || null,
-        certificationId: input.certificationId,
+        certificationId: resolvedCertId,
         creatorId: teacherId,
         joinCode,
         status: 'ACTIVE',

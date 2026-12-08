@@ -24,6 +24,10 @@ export interface QuestionDeepExplanation {
   officialNumber: number;
   officialSection: '01' | '02' | '03' | '04';
   officialPage: number;
+  officialSource?: string;
+  chapter?: string;
+  correctAnswer?: string;
+  correctAnswerText?: string;
   conceptTag: string;
   examPoint: string;
   correctAnalysis: string;

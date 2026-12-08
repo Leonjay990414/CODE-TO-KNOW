@@ -131,6 +131,11 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'GamePlaySession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId (optional)', adminOverride: 'ADMIN read aggregated play stats via /api/admin/game-configs', apiStatus: 'IMPLEMENTED', notes: 'Educational game session logs & participation telemetry' },
   { model: 'BackupRecord', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'createdById', adminOverride: 'PLATFORM_ADMIN / SYSTEM_OPERATOR trigger metadata snapshots; ADMIN / SYSTEM_OPERATOR read via /api/admin/system/backups', apiStatus: 'IMPLEMENTED', notes: 'Metadata & SHA-256 snapshot verification records (zero raw secrets or bulk PII download)' },
   { model: 'DeploymentLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'recordedById', adminOverride: 'PLATFORM_ADMIN / SYSTEM_OPERATOR record deployments; ADMIN / SYSTEM_OPERATOR read via /api/admin/system/deployments', apiStatus: 'IMPLEMENTED', notes: 'Tracks local/staging/production deployment metadata safely' },
+
+  // 16. CTK-EXAM-ANALYSIS-02 Teacher Question Bank, Exam Paper Builder & Paper Versioning (3 Models)
+  { model: 'ExamPaperItem', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'examPaper.creatorId', adminOverride: 'ADMIN override; Teacher manages own custom paper question selections', apiStatus: 'IMPLEMENTED', notes: 'Ordered questions attached to custom teacher ExamPapers with optional per-question weight' },
+  { model: 'ExamPaperVersion', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'examPaper.creatorId / createdById', adminOverride: 'ADMIN override; Teacher creates fixed/random/class-scoped immutable paper versions', apiStatus: 'IMPLEMENTED', notes: 'Stores frozen questionOrderJson, optionOrderMapJson, randomSeed, and class targeting' },
+  { model: 'TeacherQuestionCuration', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'teacherId', adminOverride: 'ADMIN read/override; Teacher stores non-destructive custom categories & exclusion preferences without mutating official Question records', apiStatus: 'IMPLEMENTED', notes: 'Preserves official Question immutability while enabling per-teacher curation and exclusion' },
 ] as const;
 
 /**

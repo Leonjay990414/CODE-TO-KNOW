@@ -1324,3 +1324,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 900px) {
+  .ctk-paper-grid,
+  .exam-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

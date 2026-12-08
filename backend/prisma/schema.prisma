@@ -83,6 +83,9 @@ model User {
   backupRecords                 BackupRecord[]
   deploymentLogs                DeploymentLog[]
   questionRevisions             QuestionRevision[]
+  createdExamPapers             ExamPaper[]                   @relation("ExamPaperCreator")
+  createdPaperVersions          ExamPaperVersion[]            @relation("ExamPaperVersionCreator")
+  questionCurations             TeacherQuestionCuration[]
 
   @@index([email])
   @@index([status])
@@ -365,19 +368,24 @@ model Question {
   sourceUrl      String?
   sourceVersion  String // e.g. "113/114年版"
   sourceOrigin   String   @default("OFFICIAL_SOURCE") // OFFICIAL_SOURCE | PLATFORM_SUPPLEMENT
-  reviewStatus   String   @default("APPROVED") // DRAFT | PENDING_REVIEW | APPROVED
-  version        Int      @default(1)
-  status         String   @default("ACTIVE") // ACTIVE, DEPRECATED
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  reviewStatus      String   @default("APPROVED") // DRAFT | PENDING_REVIEW | APPROVED
+  version           Int      @default(1)
+  status            String   @default("ACTIVE") // ACTIVE, DEPRECATED
+  chapter           String?
+  categoryTag       String?
+  explanationStatus String   @default("VERIFIED") // VERIFIED | NEEDS_REVIEW | MISSING | DRAFT
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  subject         Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  options         QuestionOption[]
-  tagRelations    QuestionTagRelation[]
-  wrongRecords    WrongQuestionRecord[]
-  bookmarks       QuestionBookmark[]
-  answerSnapshots ExamAnswerSnapshot[]
-  revisions       QuestionRevision[]
+  subject          Subject                   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  options          QuestionOption[]
+  tagRelations     QuestionTagRelation[]
+  wrongRecords     WrongQuestionRecord[]
+  bookmarks        QuestionBookmark[]
+  answerSnapshots  ExamAnswerSnapshot[]
+  revisions        QuestionRevision[]
+  paperItems       ExamPaperItem[]
+  teacherCurations TeacherQuestionCuration[]
 
   @@index([subjectId, status])
   @@index([difficulty])
@@ -560,11 +568,12 @@ model Class {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  creator       User              @relation("ClassTeacher", fields: [creatorId], references: [id], onDelete: Restrict)
-  certification Certification     @relation(fields: [certificationId], references: [id], onDelete: Restrict)
-  enrollments   ClassEnrollment[]
-  assignments   ClassAssignment[]
-  announcements Announcement[]
+  creator           User              @relation("ClassTeacher", fields: [creatorId], references: [id], onDelete: Restrict)
+  certification     Certification     @relation(fields: [certificationId], references: [id], onDelete: Restrict)
+  enrollments       ClassEnrollment[]
+  assignments       ClassAssignment[]
+  announcements     Announcement[]
+  examPaperVersions ExamPaperVersion[]
 
   @@index([creatorId])
   @@index([certificationId])
@@ -588,23 +597,27 @@ model ClassEnrollment {
 }
 
 model ClassAssignment {
-  id              String   @id @default(uuid())
-  classId         String
-  title           String
-  type            String // MOCK_EXAM, PRACTICAL_TASK
-  examPaperId     String? // FK to ExamPaper.id
-  practicalTaskId String? // FK to PracticalTask.id
-  deadline        DateTime
-  passingScore    Int      @default(60)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  classId            String
+  title              String
+  type               String // MOCK_EXAM, PRACTICAL_TASK
+  examPaperId        String? // FK to ExamPaper.id
+  examPaperVersionId String? // FK to ExamPaperVersion.id
+  practicalTaskId    String? // FK to PracticalTask.id
+  deadline           DateTime
+  passingScore       Int      @default(60)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  class         Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
-  examPaper     ExamPaper?     @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
-  practicalTask PracticalTask? @relation(fields: [practicalTaskId], references: [id], onDelete: Restrict)
+  class            Class             @relation(fields: [classId], references: [id], onDelete: Cascade)
+  examPaper        ExamPaper?        @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
+  examPaperVersion ExamPaperVersion? @relation(fields: [examPaperVersionId], references: [id], onDelete: SetNull)
+  practicalTask    PracticalTask?    @relation(fields: [practicalTaskId], references: [id], onDelete: Restrict)
+  attempts         ExamAttempt[]
 
   @@index([classId])
   @@index([examPaperId])
+  @@index([examPaperVersionId])
   @@index([practicalTaskId])
   @@index([deadline])
 }
@@ -703,22 +716,43 @@ model PracticalStepProgress {
 // ==========================================
 
 model ExamPaper {
-  id               String   @id @default(uuid())
-  title            String
-  certificationId  String
-  timeLimitMinutes Int      @default(60)
-  totalQuestions   Int      @default(80)
-  passingScore     Int      @default(60)
-  version          String   @default("1.0")
-  status           String   @default("ACTIVE") // ACTIVE, ARCHIVED
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                 String    @id @default(uuid())
+  title              String
+  description        String?   @db.Text
+  certificationId    String
+  creatorId          String?
+  paperMode          String    @default("OFFICIAL_MOCK") // OFFICIAL_MOCK | TEACHER_CUSTOM | FIXED_SNAPSHOT
+  drawStrategy       String    @default("STRATIFIED") // STRATIFIED | RANDOM | MANUAL
+  questionOrderMode  String    @default("RANDOM") // OFFICIAL_ORDER | NUMBER_ASC | NUMBER_DESC | RANDOM | CUSTOM
+  optionOrderMode    String    @default("RANDOM") // ORIGINAL_ORDER | RANDOM
+  sectionRatioJson   Json?
+  typeRatioJson      Json?
+  pointsPerQuestion  Float     @default(1.25)
+  timeLimitMinutes   Int       @default(60)
+  totalQuestions     Int       @default(80)
+  passingScore       Int       @default(60)
+  randomizeDraw      Boolean   @default(true)
+  randomizeQuestions Boolean   @default(true)
+  randomizeOptions   Boolean   @default(true)
+  showCorrectAnswer  Boolean   @default(true)
+  showExplanation    Boolean   @default(true)
+  allowRetry         Boolean   @default(true)
+  availableFrom      DateTime?
+  availableUntil     DateTime?
+  version            String    @default("1.0")
+  status             String    @default("ACTIVE") // ACTIVE, ARCHIVED
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  certification Certification     @relation(fields: [certificationId], references: [id], onDelete: Restrict)
+  certification Certification      @relation(fields: [certificationId], references: [id], onDelete: Restrict)
+  creator       User?              @relation("ExamPaperCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  items         ExamPaperItem[]
+  versions      ExamPaperVersion[]
   attempts      ExamAttempt[]
   assignments   ClassAssignment[]
 
   @@index([certificationId])
+  @@index([creatorId])
   @@index([status])
 }
 
@@ -726,7 +760,15 @@ model ExamAttempt {
   id                  String    @id @default(uuid())
   userId              String
   examPaperId         String
+  paperVersionId      String?
+  assignmentId        String?
+  randomSeed          String?
+  questionOrderMode   String    @default("RANDOM")
+  optionOrderMode     String    @default("RANDOM")
   assignedQuestionIds String?   @db.Text
+  optionOrderMapJson  String?   @db.Text
+  draftAnswersJson    String?   @db.Text
+  draftMarkedJson     String?   @db.Text
   startedAt           DateTime  @default(now())
   submittedAt         DateTime?
   durationSeconds     Int?
@@ -740,10 +782,14 @@ model ExamAttempt {
 
   user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   examPaper       ExamPaper            @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
+  paperVersion    ExamPaperVersion?    @relation(fields: [paperVersionId], references: [id], onDelete: SetNull)
+  assignment      ClassAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   answerSnapshots ExamAnswerSnapshot[]
 
   @@index([userId, startedAt])
   @@index([examPaperId])
+  @@index([paperVersionId])
+  @@index([assignmentId])
   @@index([status])
 }
 
@@ -754,10 +800,12 @@ model ExamAnswerSnapshot {
   questionOrder         Int // 考卷內題號 (1 ~ 80)
   questionTypeSnapshot  String   @default("SINGLE_CHOICE")
   questionTextSnapshot  String   @db.Text // 交卷當下的題幹完整文字
-  optionsSnapshot       String   @db.Text // 交卷當下的選項集合快照 (JSON 字串)
-  correctAnswerSnapshot String // 交卷當下的正確答案代碼 (如 'B')
+  optionsSnapshot       String   @db.Text // 交卷當下的選項集合快照 (JSON 字串，保留 optionId, originalKey, displayLabel, text)
+  correctAnswerSnapshot String // 交卷當下的正確答案代碼 (如 'B' 或 'A,C')
+  correctOptionIds      String? // 交卷當下的正確原始選項 ID 集合 (逗號分隔)
   explanationSnapshot   String?  @db.Text // 交卷當下的解析文字
-  userAnswer            String? // 學生選填之答案 (未答為 NULL)
+  userAnswer            String? // 學生選填之標準代碼 (未答為 NULL)
+  selectedOptionIds     String? // 學生實際點選之原始選項 ID 集合 (逗號分隔)
   isCorrect             Boolean // 系統核算之是否答對
   scoreWeight           Float    @default(1.25) // 單題配分
   scoreObtained         Float    @default(0.0) // 實得分數
@@ -769,6 +817,67 @@ model ExamAnswerSnapshot {
 
   @@unique([attemptId, questionOrder])
   @@index([attemptId, isCorrect])
+  @@index([questionId])
+}
+
+model ExamPaperItem {
+  id           String   @id @default(uuid())
+  examPaperId  String
+  questionId   String
+  displayOrder Int
+  points       Float?
+  customNote   String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  examPaper ExamPaper @relation(fields: [examPaperId], references: [id], onDelete: Cascade)
+  question  Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([examPaperId, questionId])
+  @@index([examPaperId, displayOrder])
+  @@index([questionId])
+}
+
+model ExamPaperVersion {
+  id                 String   @id @default(uuid())
+  examPaperId        String
+  versionNumber      Int
+  versionLabel       String
+  versionType        String   @default("FIXED_ORDER") // FIXED_ORDER | RANDOM_QUESTION_ORDER | RANDOM_OPTION_ORDER | CLASS_SCOPED
+  randomSeed         String
+  questionOrderJson  Json
+  optionOrderMapJson Json
+  configSnapshotJson Json
+  targetClassId      String?
+  createdById        String?
+  createdAt          DateTime @default(now())
+
+  examPaper   ExamPaper         @relation(fields: [examPaperId], references: [id], onDelete: Cascade)
+  targetClass Class?            @relation(fields: [targetClassId], references: [id], onDelete: SetNull)
+  createdBy   User?             @relation("ExamPaperVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attempts    ExamAttempt[]
+  assignments ClassAssignment[]
+
+  @@unique([examPaperId, versionNumber])
+  @@index([examPaperId])
+  @@index([targetClassId])
+}
+
+model TeacherQuestionCuration {
+  id               String   @id @default(uuid())
+  teacherId        String
+  questionId       String
+  isExcluded       Boolean  @default(false)
+  customCategory   String?
+  customDifficulty String?
+  teacherNote      String?  @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  teacher  User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, questionId])
+  @@index([teacherId, isExcluded])
   @@index([questionId])
 }
 
@@ -1258,6 +1367,7 @@ model QuestionExplanationRecord {
   practicalApplication     String    @db.Text
   memoryTip                String    @db.Text
   relatedConceptsJson      Json      @default("[]")
+  officialSource           String?   @db.Text
   status                   String    @default("VERIFIED") // VERIFIED | NEEDS_REVIEW | DRAFT
   reviewReason             String?   @db.Text
   source                   String    @default("CURATED_KNOWLEDGE_BASE") // CURATED_KNOWLEDGE_BASE | ADMIN_EDITED | AI_DRAFT

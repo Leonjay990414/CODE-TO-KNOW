@@ -22,7 +22,7 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { examApi } from '../../services/api';
+import { examApi, GeneratedExamResponse } from '../../services/api';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
 import {
   MockExamSession,
@@ -34,15 +34,81 @@ import {
   syncMockExamWrongQuestions,
   clearActiveMockExam,
   getMockExamHistory,
+  saveMockExamToHistory,
 } from '../../utils/mockExamStorage';
 
 interface MockExamPageProps {
   onOpenTeacherApply?: () => void;
 }
 
+function mapApiExamToSession(
+  data: GeneratedExamResponse,
+  userId: string,
+  mode: 'official_100' | 'practice_60',
+  strategy: 'stratified' | 'random',
+): MockExamSession {
+  const startedAt = new Date(data.startedAt);
+  const durationMins = data.timeLimitMinutes || (mode === 'official_100' ? 100 : 60);
+  const expires = data.expiresAt
+    ? new Date(data.expiresAt)
+    : new Date(startedAt.getTime() + durationMins * 60 * 1000);
+
+  const mappedQuestions = data.questions.map((q) => {
+    const secCode = (q.subject.code.split('-')[1] || '01') as '01' | '02' | '03' | '04';
+    const presentedOptions = q.options.map((opt, idx) => ({
+      optionId: opt.optionId || `${q.id}::opt::${opt.key}`,
+      displayLabel: opt.displayLabel || opt.key || String.fromCharCode(65 + idx),
+      key: opt.displayLabel || opt.key || String.fromCharCode(65 + idx),
+      text: opt.text,
+    }));
+    return {
+      id: q.id,
+      officialNumber: q.officialNumber,
+      officialSection: secCode,
+      sectionName: q.subject.title,
+      category: q.subject.title,
+      question: q.questionText,
+      codeSnippet: q.codeSnippet || undefined,
+      questionType: q.questionType || 'SINGLE_CHOICE',
+      difficulty: (q.difficulty.toLowerCase() as any) || 'medium',
+      options: presentedOptions.map((o) => ({ key: o.displayLabel as any, text: o.text })),
+      presentedOptions,
+      correctAnswer: 'A' as const, // Hidden until server submission
+      explanation: '',
+      officialPage: 1,
+      isVerified: true,
+      hasDetailedExplanation: true,
+    };
+  });
+
+  return {
+    schemaVersion: 2,
+    sessionId: `exam_${data.attemptId}`,
+    attemptId: data.attemptId,
+    randomSeed: data.randomSeed,
+    paperTitle: data.paperTitle,
+    paperVersionId: data.paperVersionId ?? null,
+    sourceVersionLabel: data.sourceVersionLabel ?? null,
+    assignmentId: data.assignmentId ?? null,
+    pointsPerQuestion: data.pointsPerQuestion ?? 1.25,
+    passingScore: data.passingScore ?? 60,
+    isLiveDatabase: true,
+    userId: userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous',
+    mode,
+    strategy,
+    durationMinutes: durationMins,
+    startedAt: startedAt.toISOString(),
+    expiresAt: expires.toISOString(),
+    questions: mappedQuestions,
+    answers: data.draftAnswers || {},
+    markedForReview: data.draftMarked || {},
+    isSubmitted: false,
+  };
+}
+
 export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }) => {
   const { user, openAuth } = useAuth();
-  const { goToHome, goToCertifications, goToTheoryPractice, goToStudentDashboard, goToLearningProgress } = useNavigation();
+  const { goToHome, goToCertifications, goToTheoryPractice, goToStudentDashboard, goToLearningProgress, route } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
 
@@ -62,20 +128,92 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const [syncedWrongCount, setSyncedWrongCount] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [examErrorMsg, setExamErrorMsg] = useState<string | null>(null);
 
-  // Initialize or restore active session on mount or userId change
+  // Initialize or restore active session on mount, refresh, or assignment launch
   useEffect(() => {
-    const active = getActiveMockExam(userId);
-    if (active) {
-      setSession(active);
-      if (!active.isSubmitted) {
-        const remaining = calculateRemainingSeconds(active);
-        setSecondsRemaining(remaining);
+    let cancelled = false;
+
+    async function initOrRestore() {
+      setExamErrorMsg(null);
+      const rawHash = route.hash || window.location.hash || '';
+      const qIdx = rawHash.indexOf('?');
+      const params = qIdx >= 0 ? new URLSearchParams(rawHash.slice(qIdx + 1)) : null;
+      const assignmentId = params?.get('assignmentId') || undefined;
+      const paperVersionId = params?.get('paperVersionId') || undefined;
+      const examPaperId = params?.get('examPaperId') || undefined;
+
+      if (user?.id && (assignmentId || paperVersionId || examPaperId)) {
+        setIsGenerating(true);
+        try {
+          const genRes = await examApi.generateExam({
+            mode: selectedDuration,
+            strategy: selectedStrategy,
+            assignmentId,
+            paperVersionId,
+            examPaperId,
+          });
+          if (!cancelled && genRes.success && genRes.data) {
+            const restored = mapApiExamToSession(genRes.data, userId, selectedDuration, selectedStrategy);
+            saveActiveMockExam(restored);
+            setSession(restored);
+            setSecondsRemaining(calculateRemainingSeconds(restored));
+            setIsGenerating(false);
+            return;
+          }
+        } catch (err: any) {
+          if (!cancelled) {
+            setExamErrorMsg(err?.message || '無法開啟指定測驗試卷');
+          }
+        } finally {
+          if (!cancelled) setIsGenerating(false);
+        }
       }
-    } else {
-      setSession(null);
+
+      // Restore active server session if logged in so browser refresh keeps exact question & option order!
+      if (user?.id) {
+        try {
+          const activeRes = await examApi.getActiveAttempt();
+          if (!cancelled && activeRes.success && activeRes.data) {
+            const localCached = getActiveMockExam(userId);
+            const restored = mapApiExamToSession(activeRes.data, userId, selectedDuration, selectedStrategy);
+            // Merge any newer local selections cleanly if local matches same attemptId
+            if (localCached && localCached.attemptId === restored.attemptId && !localCached.isSubmitted) {
+              restored.answers = { ...restored.answers, ...localCached.answers };
+              restored.markedForReview = { ...restored.markedForReview, ...localCached.markedForReview };
+            }
+            saveActiveMockExam(restored);
+            setSession(restored);
+            setSecondsRemaining(
+              typeof activeRes.data.remainingSeconds === 'number'
+                ? activeRes.data.remainingSeconds
+                : calculateRemainingSeconds(restored)
+            );
+            return;
+          }
+        } catch {
+          // Graceful fallback to local cache if API unavailable
+        }
+      }
+
+      if (!cancelled) {
+        const active = getActiveMockExam(userId);
+        if (active) {
+          setSession(active);
+          if (!active.isSubmitted) {
+            setSecondsRemaining(calculateRemainingSeconds(active));
+          }
+        } else {
+          setSession(null);
+        }
+      }
     }
-  }, [userId]);
+
+    void initOrRestore();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, user?.id, route.hash]);
 
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600);
@@ -89,54 +227,15 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
   const handleStartExam = async () => {
     setIsGenerating(true);
+    setExamErrorMsg(null);
     try {
       const res = await examApi.generateExam({
         mode: selectedDuration,
         strategy: selectedStrategy,
       });
 
-      if (res.success && res.data?.questions && res.data.questions.length === 80) {
-        const now = new Date();
-        const durationMins = res.data.timeLimitMinutes || (selectedDuration === 'official_100' ? 100 : 60);
-        const expires = new Date(now.getTime() + durationMins * 60 * 1000);
-
-        const mappedQuestions = res.data.questions.map((q) => {
-          const secCode = (q.subject.code.split('-')[1] || '01') as '01' | '02' | '03' | '04';
-          return {
-            id: q.id,
-            officialNumber: q.officialNumber,
-            officialSection: secCode,
-            sectionName: q.subject.title,
-            category: q.subject.title,
-            question: q.questionText,
-            codeSnippet: q.codeSnippet || undefined,
-            difficulty: (q.difficulty.toLowerCase() as any) || 'medium',
-            options: q.options.map((opt) => ({ key: opt.key as 'A' | 'B' | 'C' | 'D', text: opt.text })),
-            correctAnswer: 'A' as const, // Placeholder until server submission
-            explanation: '',
-            officialPage: 1,
-            isVerified: true,
-            hasDetailedExplanation: true,
-          };
-        });
-
-        const newSession: MockExamSession = {
-          schemaVersion: 1,
-          sessionId: `exam_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-          attemptId: res.data.attemptId,
-          isLiveDatabase: true,
-          userId: userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous',
-          mode: selectedDuration,
-          strategy: selectedStrategy,
-          durationMinutes: durationMins,
-          startedAt: now.toISOString(),
-          expiresAt: expires.toISOString(),
-          questions: mappedQuestions,
-          answers: {},
-          markedForReview: {},
-          isSubmitted: false,
-        };
-
+      if (res.success && res.data?.questions && res.data.questions.length > 0) {
+        const newSession = mapApiExamToSession(res.data, userId, selectedDuration, selectedStrategy);
         saveActiveMockExam(newSession);
         setSession(newSession);
         setActiveQuestionIdx(0);
@@ -152,7 +251,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       setIsGenerating(false);
     }
 
-    // Fallback offline session
+    // Fallback offline session (still randomizes both question & option order with optionId tracking)
     const newSession = createMockExamSession(userId, selectedDuration, selectedStrategy);
     setSession(newSession);
     setActiveQuestionIdx(0);
@@ -161,27 +260,60 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     setSyncedWrongCount(null);
   };
 
-  const handleSelectOption = (questionId: string, option: 'A' | 'B' | 'C' | 'D') => {
+  const handleSelectOption = (questionId: string, optionId: string, questionType = 'SINGLE_CHOICE') => {
     if (!session || session.isSubmitted) return;
-    const updatedAnswers = { ...session.answers, [questionId]: option };
+
+    let nextValue = optionId;
+    if (questionType === 'MULTIPLE_CHOICE') {
+      const currentTokens = (session.answers[questionId] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const exists = currentTokens.includes(optionId);
+      const updated = exists
+        ? currentTokens.filter((id) => id !== optionId)
+        : [...currentTokens, optionId];
+      nextValue = updated.sort().join(',');
+    }
+
+    const updatedAnswers = { ...session.answers };
+    if (nextValue) {
+      updatedAnswers[questionId] = nextValue;
+    } else {
+      delete updatedAnswers[questionId];
+    }
+
     const updatedSession: MockExamSession = {
       ...session,
       answers: updatedAnswers,
     };
     setSession(updatedSession);
     saveActiveMockExam(updatedSession);
+
+    if (session.attemptId && session.isLiveDatabase && user?.id) {
+      void examApi.saveDraftProgress(session.attemptId, {
+        answers: { [questionId]: nextValue },
+      }).catch(() => {});
+    }
   };
 
   const handleToggleMarkReview = (questionId: string) => {
     if (!session || session.isSubmitted) return;
     const currentMarked = !!session.markedForReview[questionId];
-    const updatedMarked = { ...session.markedForReview, [questionId]: !currentMarked };
+    const nextMarkedVal = !currentMarked;
+    const updatedMarked = { ...session.markedForReview, [questionId]: nextMarkedVal };
     const updatedSession: MockExamSession = {
       ...session,
       markedForReview: updatedMarked,
     };
     setSession(updatedSession);
     saveActiveMockExam(updatedSession);
+
+    if (session.attemptId && session.isLiveDatabase && user?.id) {
+      void examApi.saveDraftProgress(session.attemptId, {
+        markedForReview: { [questionId]: nextMarkedVal },
+      }).catch(() => {});
+    }
   };
 
   const handleSubmitExam = useCallback(async () => {
@@ -205,7 +337,17 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
             if (snap) {
               return {
                 ...q,
-                correctAnswer: snap.correctAnswer as any,
+                questionType: snap.questionType || q.questionType,
+                presentedOptions: snap.options.map((opt, idx) => ({
+                  optionId: opt.optionId || `${q.id}::opt::${opt.key}`,
+                  displayLabel: opt.displayLabel || String.fromCharCode(65 + idx),
+                  key: opt.key,
+                  originalKey: opt.originalKey || opt.key,
+                  text: opt.text,
+                })),
+                correctOptionIds: snap.correctOptionIds || [],
+                selectedOptionIds: snap.selectedOptionIds || [],
+                correctAnswer: (snap.correctAnswer || 'A') as any,
                 explanation: snap.explanation || '',
               };
             }
@@ -239,6 +381,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
           setSession(evaluated);
           saveActiveMockExam(evaluated);
+          saveMockExamToHistory(evaluated);
           const synced = syncMockExamWrongQuestions(userId, evaluated);
           setSyncedWrongCount(synced);
           setIsSubmitting(false);
@@ -293,8 +436,23 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     if (!session || !session.isSubmitted) return [];
     return session.questions.filter((q) => {
       const userAns = session.answers[q.id];
+      const presented = q.presentedOptions || [];
+      const optById = new Map(presented.map((o) => [o.optionId, o]));
+      const tokens = userAns ? userAns.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const resolvedCanonical = tokens
+        .map((t) => optById.get(t)?.originalKey || t.toUpperCase())
+        .sort()
+        .join(',');
+      const expectedCanonical = String(q.correctAnswer || '')
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean)
+        .sort()
+        .join(',');
+      const isRight = Boolean(userAns && resolvedCanonical === expectedCanonical);
+
       if (reviewFilter === 'wrong') {
-        return userAns && userAns !== q.correctAnswer;
+        return Boolean(userAns) && !isRight;
       }
       if (reviewFilter === 'unanswered') {
         return !userAns;
@@ -423,6 +581,12 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   <div>• 倒扣規則：<strong>答錯不倒扣</strong></div>
                 </div>
               </div>
+
+              {examErrorMsg && (
+                <div style={{ marginBottom: '18px', padding: '12px 16px', borderRadius: '8px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', fontSize: '13px' }}>
+                  <strong>無法開啟指派試卷：</strong>{examErrorMsg}
+                </div>
+              )}
 
               {/* Mode & Strategy Selection */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
@@ -568,8 +732,14 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     <span className="badge badge-slate" style={{ fontSize: '13px', fontWeight: 700 }}>
                       第 {activeQuestionIdx + 1} 題 / 共 {totalQuestions} 題
                     </span>
+                    {currentQ.questionType === 'MULTIPLE_CHOICE' && (
+                      <span className="badge badge-gold" style={{ fontSize: '11px' }}>多選題</span>
+                    )}
+                    {currentQ.questionType === 'TRUE_FALSE' && (
+                      <span className="badge badge-neutral" style={{ fontSize: '11px' }}>是非題</span>
+                    )}
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      【{currentQ.sectionName}】(官方第 {currentQ.officialPage} 頁)
+                      【{currentQ.sectionName}】{session.randomSeed ? `· 種子 ${session.randomSeed.slice(0, 8)}` : ''}
                     </span>
                     {session.isLiveDatabase && (
                       <span className="badge badge-success" style={{ fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -621,15 +791,26 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   </pre>
                 )}
 
-                {/* Answer Options */}
+                {/* Answer Options (Shuffled order with original Option IDs preserved) */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '28px' }}>
-                  {currentQ.options.map((opt) => {
-                    const isSelected = session.answers[currentQ.id] === opt.key;
+                  {(currentQ.presentedOptions ||
+                    currentQ.options.map((o) => ({
+                      optionId: `${currentQ.id}::opt::${o.key}`,
+                      displayLabel: o.key,
+                      key: o.key,
+                      text: o.text,
+                    }))
+                  ).map((opt) => {
+                    const currentAnswerRaw = session.answers[currentQ.id] || '';
+                    const selectedSet = new Set(currentAnswerRaw.split(',').map((s) => s.trim()).filter(Boolean));
+                    const isSelected = selectedSet.has(opt.optionId) || selectedSet.has(opt.key);
                     return (
                       <button
-                        key={opt.key}
+                        key={opt.optionId}
                         type="button"
-                        onClick={() => handleSelectOption(currentQ.id, opt.key)}
+                        data-testid={`mock-option-${opt.displayLabel}`}
+                        data-option-id={opt.optionId}
+                        onClick={() => handleSelectOption(currentQ.id, opt.optionId, currentQ.questionType || 'SINGLE_CHOICE')}
                         style={{
                           display: 'flex',
                           alignItems: 'flex-start',
@@ -647,7 +828,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                           style={{
                             width: '24px',
                             height: '24px',
-                            borderRadius: '50%',
+                            borderRadius: currentQ.questionType === 'MULTIPLE_CHOICE' ? '5px' : '50%',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -658,7 +839,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                             flexShrink: 0,
                           }}
                         >
-                          {opt.key}
+                          {opt.displayLabel}
                         </span>
                         <span style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
                           {opt.text}
@@ -961,8 +1142,39 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               {/* Question By Question List */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '32px' }}>
                 {filteredReviewQuestions.map((q, idx) => {
-                  const userAnswer = session.answers[q.id];
-                  const isCorrect = userAnswer === q.correctAnswer;
+                  const userAnswerRaw = session.answers[q.id] || '';
+                  const presented =
+                    q.presentedOptions ||
+                    q.options.map((o) => ({
+                      optionId: `${q.id}::opt::${o.key}`,
+                      displayLabel: o.key,
+                      key: o.key,
+                      originalKey: o.key,
+                      text: o.text,
+                    }));
+                  const userTokens = new Set(userAnswerRaw.split(',').map((s) => s.trim()).filter(Boolean));
+                  const correctOptIds = new Set(q.correctOptionIds || []);
+                  const canonicalCorrectSet = new Set(
+                    String(q.correctAnswer || '')
+                      .split(',')
+                      .map((s) => s.trim().toUpperCase())
+                      .filter(Boolean)
+                  );
+                  const userDisplayLabels = presented
+                    .filter((o) => userTokens.has(o.optionId) || userTokens.has(o.originalKey || o.key))
+                    .map((o) => o.displayLabel);
+                  const stdDisplayLabels = presented
+                    .filter((o) => correctOptIds.has(o.optionId) || canonicalCorrectSet.has((o.originalKey || o.key).toUpperCase()))
+                    .map((o) => `${o.displayLabel}(原${o.originalKey || o.key})`);
+
+                  const resolvedUserCanonical = presented
+                    .filter((o) => userTokens.has(o.optionId) || userTokens.has(o.originalKey || o.key))
+                    .map((o) => (o.originalKey || o.key).toUpperCase())
+                    .sort()
+                    .join(',');
+                  const expectedCanonical = Array.from(canonicalCorrectSet).sort().join(',');
+                  const isCorrect = Boolean(userAnswerRaw && resolvedUserCanonical === expectedCanonical);
+
                   return (
                     <div
                       key={q.id}
@@ -978,7 +1190,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                           #{idx + 1} 官方題號 {q.officialNumber} ｜ {isCorrect ? <span style={{ color: '#2E7D32' }}>✓ 答對</span> : <span style={{ color: '#C62828' }}>✗ 答錯/未答</span>}
                         </span>
                         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          您的選擇：<strong style={{ color: isCorrect ? '#2E7D32' : '#C62828' }}>{userAnswer || '未作答'}</strong> ｜ 標準答案：<strong style={{ color: '#2E7D32' }}>{q.correctAnswer}</strong>
+                          您的選擇：<strong style={{ color: isCorrect ? '#2E7D32' : '#C62828' }}>{userDisplayLabels.length ? userDisplayLabels.join(', ') : '未作答'}</strong> ｜ 標準答案：<strong style={{ color: '#2E7D32' }}>{stdDisplayLabels.length ? stdDisplayLabels.join(', ') : q.correctAnswer}</strong>
                         </span>
                       </div>
 
@@ -986,14 +1198,15 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         {q.question}
                       </p>
 
-                      {/* Options preview */}
+                      {/* Options preview in the exact presented shuffled order */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '6px', marginBottom: '10px', fontSize: '12px' }}>
-                        {q.options.map((opt) => {
-                          const isStd = opt.key === q.correctAnswer;
-                          const isUser = opt.key === userAnswer;
+                        {presented.map((opt) => {
+                          const origK = (opt.originalKey || opt.key).toUpperCase();
+                          const isStd = correctOptIds.has(opt.optionId) || canonicalCorrectSet.has(origK);
+                          const isUser = userTokens.has(opt.optionId) || userTokens.has(origK);
                           return (
                             <div
-                              key={opt.key}
+                              key={opt.optionId}
                               style={{
                                 padding: '6px 10px',
                                 borderRadius: '4px',
@@ -1002,15 +1215,18 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                                 color: isStd ? '#2E7D32' : isUser ? '#C62828' : 'var(--text-primary)',
                               }}
                             >
-                              <strong>({opt.key})</strong> {opt.text}
+                              <strong>({opt.displayLabel})</strong> {opt.text}
+                              {opt.originalKey && opt.originalKey !== opt.displayLabel && (
+                                <span style={{ fontSize: '10px', opacity: 0.7, marginLeft: '4px' }}>[原{opt.originalKey}]</span>
+                              )}
                             </div>
                           );
                         })}
                       </div>
 
-                      {/* Explanation */}
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', backgroundColor: 'var(--surface-sunken)', padding: '10px 12px', borderRadius: '4px', lineHeight: 1.6 }}>
-                        <strong>核實解析：</strong>{q.explanation}
+                      {/* Full 8-part Pedagogical Explanation */}
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', backgroundColor: 'var(--surface-sunken)', padding: '10px 12px', borderRadius: '4px', lineHeight: 1.65, whiteSpace: 'pre-line' }}>
+                        <strong>完整教學解析：</strong>{'\n'}{q.explanation}
                       </div>
                     </div>
                   );

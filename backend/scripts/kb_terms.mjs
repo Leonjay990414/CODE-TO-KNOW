@@ -3,7 +3,10 @@
  * 用於支撐 605 題深度教學解析與 2,420 個選項之精確語意對比，嚴禁「此選項錯誤」等空泛說明。
  */
 
+import { TERM_KB_EXTENDED } from './kb_terms_extended.mjs';
+
 export const TERM_KB = [
+  ...TERM_KB_EXTENDED,
   // === 網路協定與通訊埠 ===
   {
     match: /^(http|超文字傳輸協定)$/i,

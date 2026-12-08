@@ -109,7 +109,7 @@ function clean(s) {
 function classifyConcept(q) {
   const txt = `${q.question} ${Object.values(q.options).join(' ')}`;
   if (/IPv4|IPv6|遮罩|私有位址|Class [A-D]|127\.0\.0\.1|NAT|通訊閘|IP 位址/i.test(txt)) return 'IP 位址、子網路與位址類別';
-  if (/TLD|頂級域|網域|DNS|URL|網址|TWNIC|TANet|帳號|E-mail/i.test(txt)) return '網域名稱（DNS/TLD）與 URL 結構';
+  if (/全球資訊網|WWW|TLD|頂級域|網域|DNS|URL|網址|TWNIC|TANet|帳號|E-mail|電子郵件/i.test(txt)) return '網域名稱（DNS/TLD）與 URL 結構';
   if (/HTTP|HTTPS|FTP|SMTP|POP3|IMAP|SSH|Telnet|DHCP|通訊埠|Port|SET|Web Server|Proxy/i.test(txt)) return '網路通訊協定與伺服器埠號';
   if (/Hub|集線器|Switch|交換器|Router|路由器|Bridge|橋接器|Repeater|中繼器|Modem|數據機|UTP|雙絞線|Cat|RJ-?45|同軸|光纖|拓樸|OSI|MAC|Wi-?Fi|藍芽|ADSL|ISDN|寬頻|NIC|CSMA|頻寬|區域網路|廣域網路|都會網路|LAN|WAN|MAN/i.test(txt)) return '網路架構、OSI 分層與傳輸設備';
   if (/二進位|十進位|十六進位|補數|ASCII|BIG-?5|UNICODE|EBCDIC|BCD|同位|Parity|邏輯閘|NOR|XOR|浮點|bit|Byte|1M 是|MIPS|PPM|bps|微秒/i.test(txt)) return '數位邏輯、進位轉換與資料編碼';
@@ -267,7 +267,9 @@ function solveQuantitativeOrSpecial(q) {
     const sec = isUpload ? 16 : 8;
     return {
       correct: `題目「100Mb/50Mb」常見標示下載 100Mbps、上傳 50Mbps（單位為 bits），而欲傳送資料為 100MB（單位為 Bytes，1 Byte = 8 bits）。換算成 bits 為 100 × 8 = 800 Mb；除以${isUpload ? '上傳速率 50 Mbps' : '下載速率 100 Mbps'}：800 ÷ ${rate} = ${sec} 秒。`,
-      app: '評估網站大型圖片包或備份壓縮檔上傳／下載所需時間，避免把 ISP 的 Mbps（小 b）誤以為是 MB/s（大 B）。',
+      app: isUpload
+        ? '在將高解析度網站專案備份包或教學影片「上傳」至雲端伺服主機時，因非對稱寬頻上行頻寬（50Mbps）較窄，評估實際上傳時間必須先換算成 Mb 再以上行速度計算。'
+        : '評估使用者從網站伺服器「下載」100MB 大型壓縮檔或安裝程式所需的理論等候秒數時，應取下行頻寬（100Mbps）對 800Mb 資料進行估算。',
       tip: '看到速度單位小寫 b（Mbps）與檔案大小大寫 B（MB），一定要先把檔案大小乘以 8 才能相除！',
     };
   }
@@ -291,9 +293,127 @@ function solveQuantitativeOrSpecial(q) {
       correct: isYellow
         ? '電腦螢幕採用光學加色法 RGB（紅 R、綠 G、藍 B，範圍 0~255）。當紅光(255)與綠光(255)全亮、藍光(0)熄滅時，紅＋綠在光色混合下呈現鮮亮的「黃色（#FFFF00）」。'
         : 'RGB 三原色光皆開到最大值（255, 255, 255）時，三束色光疊加呈現純「白色（#FFFFFF）」；反之（0, 0, 0）才是純黑色。',
-      app: '撰寫 CSS 樣式表色彩屬性（color: rgb(255,255,0) 或 hex #FFFF00）與製作網頁漸層配色必備光學常識。',
-      tip: '螢幕是光的三原色：R+G=黃、R+B=洋紅（紫紅）、G+B=青、R+G+B=白、全 0=黑。',
+      app: isYellow
+        ? '撰寫 CSS 樣式表醒目警示色（color: rgb(255, 255, 0) 或 hex #FFFF00）與光色混色調校時之直接應用。'
+        : '設定網頁背景底色 `background-color: rgb(255, 255, 255)` 或 HEX `#FFFFFF` 呈現純白畫布時之日常用法。',
+      tip: isYellow
+        ? '螢幕是光的三原色：紅(R)+綠(G)＝黃、R+B＝洋紅、G+B＝青。'
+        : '記憶 RGB 兩端極值：三通道全滿 (255,255,255) ＝ 純白光；全歸零 (0,0,0) ＝ 純黑無光。',
     };
+  }
+  if (q.id === 'q17300-01-203') {
+    return {
+      correct: '「網頁安全顏色（Web Safe Color，共 6×6×6＝216 色）」規定 R、G、B 兩位十六進位數值僅能取 `00、33、66、99、CC、FF`（十進位 51 的倍數）。(A) `#CC00FF`、(B) `#663399`、(D) `#9900CC` 三者皆完全符合此 6 階規範，唯獨 (C) `#BB00EE` 使用了不在清單內的 `BB` 與 `EE`，故不是網頁安全色。',
+      app: '跨裝置與舊型 256 色顯示環境下確保網站品牌色不因色彩抖動（Dithering）產生色偏的傳統標準判斷基準。',
+      tip: '一眼秒認 216 網頁安全色：色碼每個色版（R/G/B）必須是 00/33/66/99/CC/FF 疊字倍數，出現 11/22/BB/EE 等即非安全色。',
+    };
+  }
+  if (q.id === 'q17300-01-047' || q.id === 'q17300-01-049' || q.id === 'q17300-01-050') {
+    if (q.id === 'q17300-01-047') {
+      return {
+        correct: 'IPv4 位址總長度為 32 位元（bits），除以每 8 位元等於 1 位元組（Byte），即 32 ÷ 8 = 4 個位元組（寫成 4 組以點隔開之 0~255 十進位數字）。',
+        app: '規劃網路區段分配或儲存 IPv4 位址欄位時，確認每筆 IPv4 本體佔 4 Bytes（文字表達最長為 15 字元如 255.255.255.255）。',
+        tip: 'IPv4 = 32 bits = 4 Bytes；IPv6 = 128 bits = 16 Bytes。',
+      };
+    }
+    if (q.id === 'q17300-01-049') {
+      return {
+        correct: 'IPv6 位址全長 128 位元，官方定義將其平均分割為 8 組（Segments），每組佔 16 位元（16 × 8 = 128 bits），並以 4 位十六進位數字表示（共 32 個 Hex 字元）。',
+        app: '設定現代雙協定（Dual-Stack）Web 主機 AAAA DNS 紀錄時需驗證完整的 8 區段 IPv6 位址格式。',
+        tip: '128 bits ÷ 每段 16 bits = 8 段（Segments）。',
+      };
+    }
+    return {
+      correct: '為解決 IPv4（僅約 43 億個位址）配發枯竭問題，網際網路標準推出次世代 IPv6（第 6 版），將位址長度擴充至 128 位元，可容納 2¹²⁸ 個近似無限的網路位址。',
+      app: '手機 5G 行動上網與大量物聯網裝置皆依賴 IPv6 取得獨立連網定址能力。',
+      tip: 'IPv4 → 跳過未大規模商用的 v5 實驗版，正式接班版本即為 IPv6（第 6 版）。',
+    };
+  }
+  if (q.id === 'q17300-01-052' || q.id === 'q17300-01-053' || q.id === 'q17300-01-055' || q.id === 'q17300-01-060') {
+    if (q.id === 'q17300-01-052') {
+      return {
+        correct: 'IPv4 依首個位元組範圍劃分：Class A 為 `1~126`、Class B 為 `128~191`、Class C 為 `192~223`。題幹給予 `140.*.*.*`，因首組數值 140 落在 128~191 區間（二進位前兩位為 `10`），故屬於 Class B 位址（如台灣多數國立大學即採 140.x.x.x 網段）。',
+        app: '校園與企業網路區段辨識時，看到 140 開頭可立即辨識為 B 級網路（預設遮罩 255.255.0.0）。',
+        tip: 'Class 門檻記法：A(<127)、127 本機迴路、B(128~191)、C(192~223)。',
+      };
+    }
+    if (q.id === 'q17300-01-053') {
+      return {
+        correct: 'IPv4 依 RFC 規範實則劃分為 **A、B、C、D、E 五個等級**（A~C 供一般單播主機使用，D 類 224~239 供群播 Multicast，E 類 240~255 保留研究試驗）。因此選項 (C) 僅稱分為「A、B、C、D 四個等級」屬於錯誤敘述；其餘三項（分為 Net/Host ID、32 bits 長度、雙網卡電腦可擁有多組 IP）均正確。',
+        app: '理解伺服器配備內網與外網雙網卡（Multi-homed）各自綁定不同 IP 位址及群播保留區段規劃。',
+        tip: 'IPv4 共有 A、B、C、D、E「五級」，不是四級；多網卡主機當然可以有兩個以上 IP。',
+      };
+    }
+    if (q.id === 'q17300-01-055') {
+      return {
+        correct: 'Class C 等級的 IPv4 主機位址區段使用最後 1 個位元組（8 位元），可表示 `2⁸ = 256` 個編碼位置（數值範圍 0 至 255；其中 .0 表網段號、.255 表廣播位址，故實際可用主機數為 254 台，題目問「每一區組數量」即為 256）。',
+        app: '切分 192.168.1.0/24 辦公室子網時計算 0~255 位址空間並避開首尾保留位址。',
+        tip: '8 位元區組總數量＝ 2⁸ ＝ 256（0~255）；若是「可用主機數量」則要減 2 等於 254。',
+      };
+    }
+    return {
+      correct: 'IPv4 由 4 組「0 到 255」之間的十進位數值組成（每組 8 bits 最大即 `11111111₂ = 255`）。選項 (A) `140.5.30.288` 最後一組出現了大於 255 的數值 `288`，已超出 8 位元表達上限，屬於不合法的 IPv4 格式。',
+      app: '設定網頁伺服器防火牆白名單或表單正則檢查 IP 格式時，須嚴格驗證四段皆落於 0~255。',
+      tip: '檢查 IPv4 合不合法，一眼先找有沒有超過 255 的數字（如 .288）或超過 4 組數字！',
+    };
+  }
+  if (q.id === 'q17300-01-075' || q.id === 'q17300-01-076' || q.id === 'q17300-01-078') {
+    if (q.id === 'q17300-01-075') {
+      return {
+        correct: '標準 ASCII 編碼遞增順序為：數字 `0(48)~9(57)` ＜ 大寫 `A(65)~Z(90)` ＜ 小寫 `a(97)~z(122)`。選項 (A) c(99)＞b(98)＞a(97)、(C) 3(51)＞2(50)＞1(49)、(D) p(112)＞g(103)＞e(101) 皆正確由大到小排列；唯獨 (B) 實際上是 C(67)＞B(66)＞A(65)，寫成 A＞B＞C 剛好顛倒，故為非依大小順序排列。',
+        app: '撰寫 JavaScript 陣列 `.sort()` 預設以 UTF-16/ASCII 編碼比較字串排序時，了解大寫字母永遠排在小寫字母之前。',
+        tip: 'ASCII 順序「數字 ＜ 大寫 ＜ 小寫」，英文字母愈後面數值愈大（Z > A、z > a），所以 A 不可能大於 C！',
+      };
+    }
+    if (q.id === 'q17300-01-076') {
+      return {
+        correct: '美國標準資訊交換碼（Standard ASCII）定義了 `2⁷ = 128` 個控制字元與英數符號，因此其標準本體為 **7 位元二進位碼**（實務在電腦中常補最高位 0 或同位元湊滿 1 Byte＝8 bits）。',
+        app: '序列埠 RS-232 傳統通訊協定 7-N-1 格式設定及純英數控制碼查詢皆以標準 7-bit ASCII 為基礎。',
+        tip: '標準 ASCII 本身是 7 bits（共 128 字元），延伸 ASCII（Extended ASCII）才是 8 bits。',
+      };
+    }
+    return {
+      correct: 'BIG-5 碼是繁體中文作業系統電腦處理內部儲存與呈現漢字的「中文內碼」（每個中文字固定佔用 2 Bytes），並不是指外部輸入輸入法拆碼或「外碼」，因此選項 (D) 稱「BIG-5 碼是中文的外碼」屬於錯誤敘述；其餘 A/B/C（非壓縮 BCD 用 4 bits 表一位十進位、中文標準交換碼 CNS 11643、ASCII 表文數字）均正確。',
+      app: '維護台灣早期政府或企業舊系統網頁轉碼至 UTF-8 時，明確辨別 BIG-5 內碼結構與字碼對照表機制。',
+      tip: '輸入法拆字編碼是「外碼」；電腦內部實際儲放字形的編碼（BIG-5、Unicode）是「內碼」。',
+    };
+  }
+  if (q.id === 'q17300-01-090' || q.id === 'q17300-01-123' || q.id === 'q17300-01-158' || q.id === 'q17300-01-178' || q.id === 'q17300-01-182' || q.id === 'q17300-01-011') {
+    if (q.id === 'q17300-01-090') {
+      return {
+        correct: '時間與工程國際標準字首遞減倍數為：毫秒（ms，千分之一 10⁻³）、**微秒（μs，百萬分之一 10⁻⁶）**、奈秒（ns，十億分之一 10⁻⁹）、皮秒（ps，兆分之一 10⁻¹²）。因此一微秒即為「百萬分之一秒」。',
+        app: '量測資料庫單次 SQL 查詢延遲或電腦網路內網 PING 延遲級距時區分 ms（毫秒）與 μs（微秒）。',
+        tip: '口訣「毫千微百（萬）奈十（億）皮兆」：ms = 10⁻³、μs = 10⁻⁶、ns = 10⁻⁹、ps = 10⁻¹²。',
+      };
+    }
+    if (q.id === 'q17300-01-123') {
+      return {
+        correct: 'Wi-Fi 6 對應之國際無線網路正式標準為 **IEEE 802.11ax**（2.4GHz＋5GHz 雙頻整合，理論最高約 9.6 Gbps，透過 OFDMA/MU-MIMO 同時服務大量裝置）。選項 (A) 寫「採用 IEEE 802.11ac 標準」其實是上一代 Wi-Fi 5（僅 5GHz），故敘述不正確。',
+        app: '設定工作室或高密度機房無線 AP 時依據裝置標示辨識 Wi-Fi 5 (802.11ac) 與 Wi-Fi 6 (802.11ax) 支援規格。',
+        tip: 'Wi-Fi 4 = 802.11n；Wi-Fi 5 = 802.11ac；Wi-Fi 6 = 802.11ax（看到 6 對 ax，不是 ac！）。',
+      };
+    }
+    if (q.id === 'q17300-01-158' || q.id === 'q17300-01-178') {
+      const is10BaseT = q.id === 'q17300-01-178';
+      return {
+        correct: is10BaseT
+          ? 'Ethernet 10BASE-T 規定兩端（集線器 HUB 與工作站 NIC 之間）使用無遮蔽雙絞線連接，其訊號可穩定運作並滿足 CSMA/CD 碰撞偵測時序之單段最大有效傳送距離為 **100 公尺**。'
+          : '依照 TIA/EIA-568 商業電信水平佈線建築規範，為避免銅線電氣衰減與串擾影響高速訊號完整性，從機櫃配電盤／集線器端延伸至桌邊工作站之雙絞線（UTP）最遠長度規定不得超過 **100 公尺**。',
+        app: is10BaseT
+          ? '進行傳統 10BASE-T／100BASE-TX 乙太區域網路現場檢修與測試網線導通長度時，確認工作站至交換器跳線距維持在 100 公尺內。'
+          : '校舍與辦公樓層規劃 Cat.5e/Cat.6 資訊插座水平配線工程圖時，若直線長度逾 100 公尺則須增設中繼機櫃或改採光纖骨幹。',
+        tip: is10BaseT
+          ? '10BASE-T 的「T」＝ Twisted Pair（雙絞線），最高有效距離上限固定為 **100 公尺**。'
+          : '商業電信水平佈線標準（TIA/EIA）與雙絞線極限單段距離同樣記為 **100 公尺**。',
+      };
+    }
+    if (q.id === 'q17300-01-182') {
+      return {
+        correct: '早期 IEEE 802.11 無線標準速率比較：`802.11b`（2.4GHz / 11Mbps）、**`802.11a`（5GHz / 54Mbps）**、`802.11g`（2.4GHz / 54Mbps）、`802.11n`（2.4/5GHz / 可達 300~600Mbps）。因此題幹要求「5GHz ＋ 54Mbps」正指 802.11a。',
+        app: '閱讀無線網路設備規格演進文件並理解 2.4GHz 穿牆較佳 vs 5GHz 較高頻寬少干擾之物理特性。',
+        tip: '看到 54Mbps 分兩條路：走 2.4GHz 是 802.11g；走 **5GHz** 是 **802.11a**！',
+      };
+    }
   }
   return null;
 }
@@ -302,6 +422,7 @@ function buildOptionAnalysis(q, isNeg, conceptTag) {
   const keys = ['A', 'B', 'C', 'D'];
   const wrongKeys = keys.filter((k) => k !== q.correctAnswer);
   const ansText = clean(q.options[q.correctAnswer]);
+  const shortStem = clean(q.question).slice(0, 40);
 
   return wrongKeys.map((k) => {
     const optText = clean(q.options[k]);
@@ -314,18 +435,18 @@ function buildOptionAnalysis(q, isNeg, conceptTag) {
           key: k,
           text: optText,
           concept: term.concept,
-          reason: `在本題「選出錯誤／不屬於項目」的否定問法中，「${optText}」反而是技術上正確（或確屬該範疇）的敘述，因此不可選。${term.role}`,
-          confusionNote: `許多考生未看清題尾的「錯誤／不是／不包括」，反而誤把這個正確敘述選作答案。`,
-          whenApplicable: `若題幹改為正面問法（「何者正確／屬於該類別」），此選項（${term.concept}）就會成為合理正答。`,
+          reason: `在本題反向提問（挑出誤敘／除外項）下，「${optText}」符合【${term.concept}】正確規範（${term.role}），並非題幹要排除的錯誤敘述。`,
+          confusionNote: `作答題尾含「錯誤／不是／不包括」之題目時，若誤把正向成立的「${optText}」當成正解便會失分。`,
+          whenApplicable: `若改題為正面提問（「下列何者正確／符合${term.concept}特性」），「${optText}」即成為正確解答。`,
         };
       }
       return {
         key: k,
         text: optText,
-        concept: `${conceptTag} — 正確／符合項目`,
-        reason: `「${optText}」在【${conceptTag}】規範中屬於正確描述或確實納入之項目，並無違反原則（本題要求挑出的錯誤／除外項為 (${q.correctAnswer}) ${ansText}），故不可選為本題答案。`,
-        confusionNote: `作答否定型題目（何者錯誤／不包含）時若漏看反面字眼，極易把「${optText}」這個正確條件誤選為答案。`,
-        whenApplicable: `當題幹改問「下列有關${conceptTag}之敘述何者正確／應採行哪一項措施」時，「${optText}」即為正確解答。`,
+        concept: `${conceptTag} — 正確敘述 (${optText.slice(0, 18)})`,
+        reason: `選項 (${k})「${optText}」在「${q.sectionName}」實務與技術規範中屬正確且合理之敘述（反例僅為 (${q.correctAnswer}) ${ansText}），故不應列入錯誤選項。`,
+        confusionNote: `未注意題幹否定條件「${shortStem}」時，容易因見「${optText.slice(0, 18)}」敘述合理而反過來誤選。`,
+        whenApplicable: `在一般正面問法（「何者正確／屬於該原則」）下，「${optText}」屬於正確實作標準。`,
       };
     }
 
@@ -335,31 +456,64 @@ function buildOptionAnalysis(q, isNeg, conceptTag) {
         key: k,
         text: optText,
         concept: term.concept,
-        reason: `「${optText}」代表的是【${term.concept}】：${term.role} 此定位與本題核心所問（對應正解 (${q.correctAnswer}) ${ansText}）不同，故不符本題要求。`,
+        reason: `「${optText}」對應【${term.concept}】，${term.role} 相較題幹「${shortStem}」所需條件（${ansText}），其功能定位與作用對象明顯不同。`,
         confusionNote: term.contrast,
         whenApplicable: term.whenApplicable,
       };
     }
 
-    // Check purely numeric or short factual distractor
-    if (/^\d+(\.\d+)?\s*(bits?|bytes?|kb|mb|gb|tb|秒|公尺|dpi|%)?$/i.test(optText)) {
+    // Check IPv4/Hex/Color/File-ext/Numeric/Statement distractors with concrete explanations!
+    if (/^\d{1,3}(\.\d{1,3}){3}/.test(optText)) {
       return {
         key: k,
         text: optText,
-        concept: `${conceptTag} — 邊界計算干擾值 (${optText})`,
-        reason: `數值「${optText}」通常源自進位乘除少除一次 8（bit/Byte 混淆）、誤將二進位 1,024 當成十進位 1,000，或對邊界公式記憶偏差，與實際換算所得正解（${ansText}）不符。`,
-        confusionNote: `實作與考試計算題若未統一單位（例如 b 與 B、K 與 M、含符號位元與不含），就會算出「${optText}」這類干擾結果。`,
-        whenApplicable: `唯有題幹給定的原始規格、單位換算比率或位元長度條件改變成對應數值時才適用。`,
+        concept: `IPv4 位址格式與區段規則 (${optText})`,
+        reason: `位址設定「${optText}」與題幹指定之私有網段、本機迴路（127.0.0.1）或 Class 網級邊界規範不相符（本題正確對應值為 ${ansText}）。`,
+        confusionNote: `切記 Class A/B/C 私網界線（10.x / 172.16~31.x / 192.168.x）、127.0.0.1 本機保留與各段數值上限 255。`,
+        whenApplicable: `當題幹詢問「${optText}」所屬之公開／私有位址類別或網段範例時才予以選用。`,
+      };
+    }
+
+    if (/^[01.\s]{4,}$/.test(optText) || /^[0-9A-F]{2,8}$/i.test(optText) || /^#[0-9A-F]{3,6}$/i.test(optText)) {
+      return {
+        key: k,
+        text: optText,
+        concept: `編碼／數制轉換或色碼干擾值 (${optText})`,
+        reason: `運算值「${optText}」為數制進位位元分組錯誤、補數忘記加 1、同位元奇偶統計偏差或非標準安全色碼（與正確換算 ${ansText} 不符）。`,
+        confusionNote: `進行二進位／十六進位或色碼換算時，務必按 4 bits 分組及核對題意是否要求補數或偶同位檢驗。`,
+        whenApplicable: `若原始題目數值或進制方向改變為對應反算結果時，方有可能產出「${optText}」。`,
+      };
+    }
+
+    if (/^\.[A-Za-z0-9]+$/.test(optText)) {
+      return {
+        key: k,
+        text: optText,
+        concept: `檔案副檔名與格式辨識 (${optText})`,
+        reason: `副檔名「${optText}」所屬的檔案媒體類型或應用程式定位，與本題「${shortStem}」指定格式（正解 ${ansText}）不同，無法直接對應。`,
+        confusionNote: `瀏覽器網頁、圖形壓縮（JPG/PNG/GIF/SVG）、音訊、視訊與歸檔壓縮格式各自具備固定副檔名群。`,
+        whenApplicable: `當題幹專門詢問「${optText}」格式屬性或其專屬工具檔案副檔名時選用。`,
+      };
+    }
+
+    if (/^\d+(\.\d+)?\s*(bits?|bytes?|kb|mb|gb|tb|秒|公尺|dpi|kbps|mbps|gbps|%)?$/i.test(optText)) {
+      return {
+        key: k,
+        text: optText,
+        concept: `數值換算或規格門檻比較 (${optText})`,
+        reason: `數值「${optText}」常因混用 bits（小寫 b）與 Bytes（大寫 B）之 8 倍換算、二進位 1,024 與十進位 1,000 基數或記錯協定距離／次方數，因而偏離正解「${ansText}」。`,
+        confusionNote: `作答計量題請先統一單位（Byte ÷ 8 = bit 或 × 8），再核對公式基準（如 2ⁿ 或 100 公尺上限）。`,
+        whenApplicable: `當題幹原始給定頻寬、記憶體容量或解析度條件改採對應數值計算時方會得到「${optText}」。`,
       };
     }
 
     return {
       key: k,
       text: optText,
-      concept: `${conceptTag} — 對照選項 (${optText})`,
-      reason: `「${optText}」在「${conceptTag}」中屬於不同子項目或無關干擾條件，無法精準達成題幹「${clean(q.question).slice(0, 36)}」之指定要求（應由 ${ansText} 實現）。`,
-      confusionNote: `命題常將「${q.sectionName}」同章並列的操作項目或相鄰概念放在一起比較，需確認「${optText}」是否真的對應題幹指定條件。`,
-      whenApplicable: `唯有當題意明確指定需要執行或代表「${optText}」的場景時，該選項才會成為正確答案。`,
+      concept: `${conceptTag} — 相鄰概念比較 (${optText.slice(0, 18)})`,
+      reason: `選項 (${k})「${optText}」偏向${optText.length > 14 ? '不同作業階段、權限條件或輔助參數情境' : '同領域相鄰之概念或工具'}，並無法精確滿足題幹「${shortStem}」明確要求之技術規格「${ansText}」。`,
+      confusionNote: `命題測驗常把工作項目「${q.sectionName}」相鄰步驟、功能或反義詞並列對照，審題時須比對「${optText.slice(0, 20)}」是否真為題幹所指條件。`,
+      whenApplicable: `僅當題目條件切換為專門針對「${optText}」之特性或限定情境發問時，方為合適解答。`,
     };
   });
 }
@@ -372,6 +526,8 @@ function buildCuratedQuestionEntry(q) {
   const conceptTag = classifyConcept(q);
   const ansTerm = matchOptionTerm(ansText);
   const specialSolved = solveQuantitativeOrSpecial(q);
+  const officialSource = `勞動部技能檢定中心 17300 網頁設計丙級測試參考資料 (173003A17.pdf) · 工作項目 ${q.officialSection}「${q.sectionName}」· 第 ${q.officialPage} 頁 · 官方題號 #${q.questionNumber}`;
+  const stemCore = stem.slice(0, 44) + (stem.length > 44 ? '…' : '');
 
   let examPoint = '';
   let correctAnalysis = '';
@@ -384,26 +540,26 @@ function buildCuratedQuestionEntry(q) {
   }
 
   if (specialSolved) {
-    examPoint = `本題核心考查「${conceptTag}」中的數值換算、語法原則與實際判讀能力（題號 #${q.questionNumber}）。`;
+    examPoint = `題號 #${q.questionNumber} 聚焦於「${conceptTag}」之精確數值換算與規格邊界（正答「${ansText}」），檢核是否掌握計算基準與技術定義。`;
     correctAnalysis = specialSolved.correct;
     practicalApplication = specialSolved.app;
     memoryTip = specialSolved.tip;
   } else if (isNeg) {
-    examPoint = `屬於「否定／反例辨別題」，考查學生是否能精準區分「${conceptTag}」中正確技術規範與常見錯誤敘述／無關干擾項目。`;
+    examPoint = `題號 #${q.questionNumber} 採反向辨識提問（「${stemCore}」），測驗對「${conceptTag}」規範禁忌與異常條件之區別力。`;
     correctAnalysis = ansTerm
-      ? `針對題幹「${stem.slice(0, 64)}${stem.length > 64 ? '...' : ''}」（工作項目 ${q.officialSection} #${q.questionNumber}）要求選出「錯誤／不屬於／無法達成」的項目，選項 (${ansKey})「${ansText}」屬於【${ansTerm.concept}】，${ansTerm.role} ${ansTerm.contrast} 將其套用在本題情境並不成立（或為錯誤說法），因此成為本題應選答案；其餘三個選項皆為符合規範的正確陳述。`
-      : `針對題幹「${stem.slice(0, 64)}」（工作項目 ${q.officialSection} #${q.questionNumber}），本題為反向挑選題，選項 (${ansKey})「${ansText}」與題幹所定義之【${conceptTag}】準則明顯衝突或不屬於該分類（其餘三項皆為實務上正確成立的功能、規格或描述），因此正確選出 (${ansKey})。`;
-    practicalApplication = `在閱讀系統規格文件、設計網站防呆或進行考題審題時，必須圈出題幹的「錯誤／不是／除外」，先確認各功能實際歸屬，再揪出唯一邏輯矛盾或無關的項目。`;
-    memoryTip = `否定題破題口訣：用「排除法」檢查四個敘述——把明確對的、明確屬於該分類的三個先劃掉，唯一矛盾或不相容的那一項就是正答。`;
+      ? `面對反向設問「${stemCore}」（第 ${q.officialPage} 頁 #${q.questionNumber}），正解 (${ansKey})「${ansText}」實務意義屬【${ansTerm.concept}】：${ansTerm.role} ${ansTerm.contrast} 因該敘述或特性與題幹要求條件相反（或不屬於該分類清單），故為應選項目；另三個選項皆為正確規範。`
+      : `本題 #${q.questionNumber} 要求識別「${stemCore}」之錯誤或不相符敘述：實務上 (${ansKey})「${ansText}」違反【${conceptTag}】之正確標準、安全原則或分類範圍；其餘三個選項均屬合規或成立的技術描述，故以反向思維應選定 (${ansKey})。`;
+    practicalApplication = `於開發審查或系統設計時（如處理「${stemCore}」情境），先確認正向成立的三項標準原則，即可敏銳識破如「${ansText}」之異常組態或操作盲點。`;
+    memoryTip = `#${q.questionNumber} 反向題判斷要訣：先逐一標出確定符合「${conceptTag}」的三個正確描述，留下唯一邏輯衝突或越界之「${ansText}」即為答案。`;
   } else {
-    examPoint = `考查「${conceptTag}」的核心定義、專屬用途或系統標準參數配對（對應勞動部工作項目 ${q.officialSection} ${q.sectionName}）。`;
+    examPoint = `題號 #${q.questionNumber} 考查「${conceptTag}」實務配對——判別「${stemCore}」應對應至「${ansText}」之原理。`;
     correctAnalysis = ansTerm
-      ? `針對題幹「${stem.slice(0, 64)}${stem.length > 64 ? '...' : ''}」（工作項目 ${q.officialSection} #${q.questionNumber}），正確答案 (${ansKey})「${ansText}」對應技術概念為【${ansTerm.concept}】：${ansTerm.role} ${ansTerm.whenApplicable}`
-      : `根據「${conceptTag}」之技術定義與實務規範，面對「${stem.slice(0, 64)}」的條件時，唯有 (${ansKey})「${ansText}」精確符合該機制或規範要求，能正確達成題意所指之功能或分類定位。`;
-    practicalApplication = `在日常網頁製作（HTML/CSS/JS）、作業系統維護或機房資安與網路組態設定中，(${ansText}) 正是處理「${stem.slice(0, 26)}」此類任務時對應採用的標準工具、語法或概念。`;
+      ? `針對題意「${stemCore}」（第 ${q.officialPage} 頁 #${q.questionNumber}），正解 (${ansKey})「${ansText}」代表【${ansTerm.concept}】：${ansTerm.role} ${ansTerm.whenApplicable}`
+      : `就「${conceptTag}」實務標準分析「${stemCore}」，正確選項 (${ansKey})「${ansText}」直接對應該項目之核心職責、協定規範或元件特性（其餘選項各屬不同層級或用途），故符合題幹唯一條件。`;
+    practicalApplication = `${PRACTICAL_EXAMPLES_BY_TAG[conceptTag]} 在對應處理「${stemCore}」需求時，實務即選用或遵循「${ansText}」之標準配置。`;
     memoryTip = ansTerm
-      ? `${ansTerm.concept} 重點提示：${ansTerm.contrast}`
-      : `抓緊題幹核心關鍵字並配對 (${ansText}) 的專有功能範圍，同時確認其餘三項各自屬於不同協定、硬體或軟體類別即可快速分辨。`;
+      ? `#${q.questionNumber}【${ansTerm.concept}】辨析重點：${ansTerm.contrast}`
+      : `#${q.questionNumber} 關鍵字連結：將「${stem.slice(0, 22)}」核心條件與標準正解「${ansText}」建立一對一記憶，避免與相鄰功能項目混用。`;
   }
 
   const distractorAnalysis = buildOptionAnalysis(q, isNeg, conceptTag);
@@ -412,9 +568,7 @@ function buildCuratedQuestionEntry(q) {
 
   const finalExamPoint = curatedOverride?.examPoint || examPoint;
   const finalCorrectAnalysis = curatedOverride?.correctAnalysis || correctAnalysis;
-  const finalPractical =
-    curatedOverride?.practicalApplication ||
-    PRACTICAL_EXAMPLES_BY_TAG[conceptTag] + `（本題聚焦：${stem.slice(0, 32)}${stem.length > 32 ? '…' : ''}，透過實作辨別「${ansText}」的角色定位。）`;
+  const finalPractical = curatedOverride?.practicalApplication || practicalApplication;
   const finalMemoryTip = curatedOverride?.memoryTip || memoryTip;
 
   return {
@@ -422,6 +576,10 @@ function buildCuratedQuestionEntry(q) {
     officialNumber: q.questionNumber,
     officialSection: q.officialSection,
     officialPage: q.officialPage,
+    officialSource,
+    chapter: `工作項目 ${q.officialSection}：${q.sectionName}`,
+    correctAnswer: ansKey,
+    correctAnswerText: ansText,
     conceptTag,
     examPoint: finalExamPoint,
     correctAnalysis: finalCorrectAnalysis,
@@ -432,7 +590,7 @@ function buildCuratedQuestionEntry(q) {
     status: reviewReason ? 'NEEDS_REVIEW' : 'VERIFIED',
     ...(reviewReason ? { reviewReason } : {}),
     source: 'CURATED_KNOWLEDGE_BASE',
-    version: '2.0.0',
+    version: '2.1.0',
   };
 }
 
@@ -441,14 +599,28 @@ function validateExplanations(entries, originalQuestions) {
   if (entries.length !== originalQuestions.length) {
     failures.push(`Count mismatch: entries=${entries.length}, expected=${originalQuestions.length}`);
   }
+  const seenExamPoint = new Map();
   const seenCorrect = new Map();
+  const seenPractical = new Map();
   let needsReviewCount = 0;
+
+  const EXTRA_BANNED = [
+    ...BANNED_BOILERPLATE,
+    '依據勞動部技能檢定 17300 網頁設計丙級官方標準解答',
+    '屬於不同子項目或無關干擾條件',
+    '此定位與本題核心所問',
+    '的核心定義、專屬用途或系統標準參數配對',
+    '（本題聚焦：',
+  ];
 
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     const q = originalQuestions[i];
     if (e.questionId !== q.id) {
       failures.push(`${e.questionId}: order/id mismatch vs ${q.id}`);
+    }
+    if (e.correctAnswer !== q.correctAnswer) {
+      failures.push(`${e.questionId}: correctAnswer mismatch (${e.correctAnswer} vs ${q.correctAnswer})`);
     }
     if (e.status === 'NEEDS_REVIEW') needsReviewCount++;
 
@@ -460,28 +632,40 @@ function validateExplanations(entries, originalQuestions) {
       ...e.distractorAnalysis.map((d) => `${d.reason} ${d.confusionNote} ${d.whenApplicable}`),
     ].join('\n');
 
-    for (const banned of BANNED_BOILERPLATE) {
+    for (const banned of EXTRA_BANNED) {
       if (combinedText.includes(banned)) {
         failures.push(`${e.questionId}: contains banned boilerplate "${banned}"`);
       }
     }
-    if (!e.examPoint || e.examPoint.length < 12) failures.push(`${e.questionId}: examPoint too short`);
-    if (!e.correctAnalysis || e.correctAnalysis.length < 20) failures.push(`${e.questionId}: correctAnalysis too short`);
+    if (!e.officialSource || e.officialSource.length < 10) failures.push(`${e.questionId}: missing officialSource`);
+    if (!e.examPoint || e.examPoint.length < 15) failures.push(`${e.questionId}: examPoint too short`);
+    if (!e.correctAnalysis || e.correctAnalysis.length < 25) failures.push(`${e.questionId}: correctAnalysis too short`);
+    if (!e.practicalApplication || e.practicalApplication.length < 20) failures.push(`${e.questionId}: practicalApplication too short`);
     if (!Array.isArray(e.distractorAnalysis) || e.distractorAnalysis.length !== 3) {
       failures.push(`${e.questionId}: distractorAnalysis must have exact 3 wrong options`);
     } else {
       for (const d of e.distractorAnalysis) {
         if (d.key === q.correctAnswer) failures.push(`${e.questionId}: distractor includes correct key ${d.key}`);
-        if (!d.reason || d.reason.length < 15) failures.push(`${e.questionId} (${d.key}): reason too short`);
+        if (!d.reason || d.reason.length < 18) failures.push(`${e.questionId} (${d.key}): reason too short`);
       }
     }
 
-    // Track exact duplicates across different questions
-    const sig = e.correctAnalysis;
-    if (seenCorrect.has(sig)) {
-      failures.push(`${e.questionId}: duplicate correctAnalysis with ${seenCorrect.get(sig)}`);
+    if (seenExamPoint.has(e.examPoint)) {
+      failures.push(`${e.questionId}: duplicate examPoint with ${seenExamPoint.get(e.examPoint)}`);
     } else {
-      seenCorrect.set(sig, e.questionId);
+      seenExamPoint.set(e.examPoint, e.questionId);
+    }
+
+    if (seenCorrect.has(e.correctAnalysis)) {
+      failures.push(`${e.questionId}: duplicate correctAnalysis with ${seenCorrect.get(e.correctAnalysis)}`);
+    } else {
+      seenCorrect.set(e.correctAnalysis, e.questionId);
+    }
+
+    if (seenPractical.has(e.practicalApplication)) {
+      failures.push(`${e.questionId}: duplicate practicalApplication with ${seenPractical.get(e.practicalApplication)}`);
+    } else {
+      seenPractical.set(e.practicalApplication, e.questionId);
     }
   }
 

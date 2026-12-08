@@ -2959,6 +2959,10 @@ export interface QuestionDeepExplanationDto {
   officialNumber: number;
   officialSection: '01' | '02' | '03' | '04';
   officialPage: number;
+  officialSource?: string;
+  chapter?: string;
+  correctAnswer?: string;
+  correctAnswerText?: string;
   conceptTag: string;
   examPoint: string;
   correctAnalysis: string;
@@ -3044,6 +3048,8 @@ export interface ApiExamQuestionItem {
     title: string;
   };
   options: Array<{
+    optionId?: string;
+    displayLabel?: string;
     key: string;
     text: string;
   }>;
@@ -3052,20 +3058,43 @@ export interface ApiExamQuestionItem {
 export interface GeneratedExamResponse {
   attemptId: string;
   examPaperId: string;
+  paperVersionId?: string | null;
+  sourceVersionLabel?: string | null;
+  assignmentId?: string | null;
   paperTitle: string;
+  randomSeed?: string;
+  questionOrderMode?: string;
+  optionOrderMode?: string;
+  pointsPerQuestion?: number;
+  passingScore?: number;
+  showCorrectAnswer?: boolean;
+  showExplanation?: boolean;
   timeLimitMinutes: number;
   totalQuestions: number;
   startedAt: string;
+  expiresAt?: string;
+  remainingSeconds?: number;
+  draftAnswers?: Record<string, string>;
+  draftMarked?: Record<string, boolean>;
   questions: ApiExamQuestionItem[];
 }
 
 export interface ExamSnapshotItem {
   order: number;
   questionId: string;
+  questionType?: string;
   questionText: string;
-  options: Array<{ key: string; text: string }>;
-  correctAnswer: string;
+  options: Array<{
+    optionId?: string;
+    displayLabel?: string;
+    originalKey?: string;
+    key: string;
+    text: string;
+  }>;
+  correctAnswer: string | null;
+  correctOptionIds?: string[];
   userAnswer?: string | null;
+  selectedOptionIds?: string[];
   isCorrect: boolean;
   explanation?: string | null;
   scoreObtained: number;
@@ -3082,7 +3111,11 @@ export interface ExamSectionBreakdown {
 export interface ExamSubmitResponse {
   attemptId: string;
   status: string;
+  randomSeed?: string | null;
+  paperVersionId?: string | null;
+  sourceVersionLabel?: string | null;
   score: number;
+  passingScore?: number;
   isPassed: boolean;
   correctCount: number;
   wrongCount: number;
@@ -3151,10 +3184,31 @@ export const examApi = {
     mode?: 'official_100' | 'practice_60';
     strategy?: 'stratified' | 'random';
     certificationCode?: string;
+    examPaperId?: string;
+    paperVersionId?: string;
+    assignmentId?: string;
   }) => {
     return request<GeneratedExamResponse>('/exams/generate', {
       method: 'POST',
       body: JSON.stringify(data || {}),
+    });
+  },
+
+  getActiveAttempt: async () => {
+    return request<GeneratedExamResponse | null>('/exams/active', { method: 'GET' });
+  },
+
+  getAttemptById: async (attemptId: string) => {
+    return request<GeneratedExamResponse>(`/exams/${attemptId}`, { method: 'GET' });
+  },
+
+  saveDraftProgress: async (
+    attemptId: string,
+    data: { answers?: Record<string, string>; markedForReview?: Record<string, boolean> }
+  ) => {
+    return request<{ attemptId: string; answeredCount: number }>(`/exams/${attemptId}/draft`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
     });
   },
 
@@ -3179,6 +3233,10 @@ export const examApi = {
       Array<{
         id: string;
         paperTitle: string;
+        paperVersionId?: string | null;
+        paperVersionLabel?: string | null;
+        assignmentId?: string | null;
+        assignmentTitle?: string | null;
         score: number;
         isPassed: boolean;
         correctCount: number;
@@ -5052,6 +5110,309 @@ export const aiApi = {
     }>(`/ai/sessions/${encodeURIComponent(sessionId)}/messages`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+};
+
+// ============================================================================
+// CTK-EXAM-ANALYSIS-02 Teacher Question Bank & Exam Paper Builder API
+// ============================================================================
+
+export interface TeacherBankOptionItem {
+  optionId: string;
+  displayLabel: string;
+  originalKey: string;
+  text: string;
+}
+
+export interface TeacherBankQuestionItem {
+  id: string;
+  questionKey: string;
+  officialNumber: number | null;
+  officialSection: string;
+  subjectCode: string;
+  subjectTitle: string;
+  chapter: string;
+  categoryTag: string;
+  officialCategoryTag: string | null;
+  customCategory: string | null;
+  questionType: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | string;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD' | string;
+  questionText: string;
+  codeSnippet?: string | null;
+  correctAnswer: string;
+  explanation: string;
+  explanationStatus: 'VERIFIED' | 'NEEDS_REVIEW' | 'MISSING' | 'DRAFT' | string;
+  reviewReason?: string | null;
+  officialSource: string;
+  isExcluded: boolean;
+  usedInPapersCount: number;
+  sourceOrigin: string;
+  options: TeacherBankOptionItem[];
+}
+
+export interface TeacherQuestionBankResponse {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  sortMode: string;
+  optionSortMode: string;
+  randomSeed: string;
+  stats: {
+    totalInBank: number;
+    filteredCount: number;
+    byType: { SINGLE_CHOICE: number; MULTIPLE_CHOICE: number; TRUE_FALSE: number };
+    byExplanationStatus: { VERIFIED: number; NEEDS_REVIEW: number; MISSING: number };
+    excludedCount: number;
+    usedInPapersCount: number;
+  };
+  facets: {
+    categories: string[];
+    chapters: string[];
+  };
+  items: TeacherBankQuestionItem[];
+}
+
+export interface TeacherExamPaperSummary {
+  id: string;
+  title: string;
+  description?: string | null;
+  paperMode: string;
+  drawStrategy: string;
+  questionOrderMode: string;
+  optionOrderMode: string;
+  totalQuestions: number;
+  pointsPerQuestion: number;
+  passingScore: number;
+  timeLimitMinutes: number;
+  randomizeDraw: boolean;
+  randomizeQuestions: boolean;
+  randomizeOptions: boolean;
+  showCorrectAnswer: boolean;
+  showExplanation: boolean;
+  allowRetry: boolean;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  status: string;
+  isEditable: boolean;
+  creatorName: string;
+  counts: { items: number; versions: number; assignments: number; attempts: number };
+  latestVersion?: {
+    id: string;
+    versionNumber: number;
+    versionLabel: string;
+    versionType: string;
+    createdAt: string;
+  } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeacherExamPaperDetailResponse {
+  paper: TeacherExamPaperSummary & { certification: { id: string; code: string; name: string } };
+  summary: {
+    totalItems: number;
+    maxTotalScore: number;
+    typeDistribution: Record<string, number>;
+    sectionDistribution: Array<{ code: string; title: string; count: number }>;
+  };
+  items: Array<{
+    itemId: string;
+    displayOrder: number;
+    points: number;
+    questionId: string;
+    officialNumber: number | null;
+    questionType: string;
+    difficulty: string;
+    subjectCode: string;
+    subjectTitle: string;
+    chapter: string;
+    categoryTag: string | null;
+    questionText: string;
+    correctAnswer: string;
+    explanationStatus: string;
+    options: Array<{ optionId: string; key: string; text: string; isCorrect: boolean }>;
+  }>;
+  versions: Array<{
+    id: string;
+    versionNumber: number;
+    versionLabel: string;
+    versionType: string;
+    randomSeed: string;
+    targetClass?: { id: string; name: string; joinCode: string } | null;
+    questionCount: number;
+    createdAt: string;
+  }>;
+  assignments: Array<{
+    id: string;
+    title: string;
+    class: { id: string; name: string; joinCode: string };
+    version?: { id: string; versionNumber: number; versionLabel: string } | null;
+    deadline: string;
+    passingScore: number;
+  }>;
+}
+
+export interface TeacherPaperAnalyticsResponse {
+  paperId: string;
+  paperTitle: string;
+  submittedCount: number;
+  passedCount: number;
+  passRatePct: number;
+  averageScore: number;
+  highestScore: number;
+  lowestScore: number;
+  questionErrorRates: Array<{
+    questionId: string;
+    questionText: string;
+    totalAttempts: number;
+    wrongCount: number;
+    errorRatePct: number;
+  }>;
+  attempts: Array<{
+    attemptId: string;
+    studentName: string;
+    studentEmail: string;
+    score: number | null;
+    isPassed: boolean | null;
+    correctCount: number | null;
+    wrongCount: number | null;
+    durationSeconds: number | null;
+    versionLabel: string | null;
+    versionType: string | null;
+    className: string | null;
+    submittedAt: string | null;
+  }>;
+}
+
+export const teacherExamApi = {
+  getQuestionBank: async (params?: Record<string, string | number | undefined>) => {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        qs.set(k, String(v));
+      }
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<TeacherQuestionBankResponse>(`/teacher/question-bank${suffix}`, {
+      method: 'GET',
+    });
+  },
+
+  batchOperateQuestions: async (payload: {
+    action: 'EXCLUDE' | 'INCLUDE' | 'SET_CATEGORY' | 'SET_DIFFICULTY' | 'CHECK_EXPLANATION_STATUS';
+    questionIds: string[];
+    customCategory?: string | null;
+    customDifficulty?: 'EASY' | 'MEDIUM' | 'HARD' | null;
+  }) => {
+    return request<{
+      action: string;
+      affectedCount: number;
+      customCategory?: string | null;
+      auditReport?: {
+        totalQuestions: number;
+        completeVerifiedCount: number;
+        improvedCount: number;
+        needsReviewCount: number;
+        missingCount: number;
+        duplicateOrTemplateCount: number;
+        inconsistentAnswerCount: number;
+        issues: Array<{ questionId: string; issueType: string; detail: string }>;
+      };
+    }>('/teacher/question-bank/batch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listExamPapers: async () => {
+    return request<TeacherExamPaperSummary[]>('/teacher/exam-papers', { method: 'GET' });
+  },
+
+  createExamPaper: async (payload: {
+    title: string;
+    description?: string | null;
+    certificationCode?: string;
+    totalQuestions: number;
+    pointsPerQuestion?: number;
+    passingScore?: number;
+    timeLimitMinutes?: number;
+    drawStrategy?: 'STRATIFIED' | 'RANDOM' | 'MANUAL';
+    questionOrderMode?: 'OFFICIAL_ORDER' | 'NUMBER_ASC' | 'NUMBER_DESC' | 'RANDOM' | 'CUSTOM';
+    optionOrderMode?: 'ORIGINAL_ORDER' | 'RANDOM';
+    typeRatio?: Record<string, number>;
+    sectionRatio?: Record<string, number>;
+    chapters?: string[];
+    questionIds?: string[];
+    randomizeDraw?: boolean;
+    randomizeQuestions?: boolean;
+    randomizeOptions?: boolean;
+    showCorrectAnswer?: boolean;
+    showExplanation?: boolean;
+    allowRetry?: boolean;
+    availableFrom?: string | null;
+    availableUntil?: string | null;
+    versionLabel?: string;
+  }) => {
+    return request<TeacherExamPaperDetailResponse>('/teacher/exam-papers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getExamPaperDetail: async (paperId: string) => {
+    return request<TeacherExamPaperDetailResponse>(`/teacher/exam-papers/${paperId}`, {
+      method: 'GET',
+    });
+  },
+
+  updateExamPaper: async (paperId: string, payload: Record<string, any>) => {
+    return request<TeacherExamPaperDetailResponse>(`/teacher/exam-papers/${paperId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  cloneExamPaper: async (paperId: string) => {
+    return request<TeacherExamPaperDetailResponse>(`/teacher/exam-papers/${paperId}/clone`, {
+      method: 'POST',
+    });
+  },
+
+  createPaperVersion: async (
+    paperId: string,
+    payload: {
+      versionType: 'FIXED_ORDER' | 'RANDOM_QUESTION_ORDER' | 'RANDOM_OPTION_ORDER' | 'CLASS_SCOPED';
+      versionLabel: string;
+      targetClassId?: string | null;
+    }
+  ) => {
+    return request<any>(`/teacher/exam-papers/${paperId}/versions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  dispatchPaperToClasses: async (
+    paperId: string,
+    payload: {
+      classIds: string[];
+      versionId?: string | null;
+      title?: string;
+      deadline: string;
+      passingScore?: number;
+    }
+  ) => {
+    return request<any[]>(`/teacher/exam-papers/${paperId}/dispatch`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getPaperAnalytics: async (paperId: string) => {
+    return request<TeacherPaperAnalyticsResponse>(`/teacher/exam-papers/${paperId}/analytics`, {
+      method: 'GET',
     });
   },
 };

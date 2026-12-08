@@ -21,6 +21,7 @@ import { announcementRoutes } from './modules/announcements/announcement.routes.
 import { notificationRoutes, adminEmailRoutes } from './modules/notifications/notification.routes.js';
 import { resourceRoutes } from './modules/resources/resource.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import { teacherExamRoutes } from './modules/teacher-exams/teacher-exam.routes.js';
 import { prisma } from './config/database.js';
 import { NotFoundError } from './utils/errors.js';
 
@@ -117,6 +118,7 @@ export function createApp(): Express {
   app.use('/api/admin/email', adminEmailRoutes);
   app.use('/api/resources', resourceRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/teacher', teacherExamRoutes);
 
   // 404 Handler
   app.use((_req: Request, _res: Response, next) => {

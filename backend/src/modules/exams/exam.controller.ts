@@ -52,6 +52,47 @@ export class ExamController {
     }
   }
 
+  async getActiveAttempt(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = resolveExamActor(req);
+      const result = await examService.getActiveAttempt(actor);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getAttemptById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = resolveExamActor(req);
+      const { id } = req.params;
+      const result = await examService.getAttemptById(actor, id);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async saveDraftProgress(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = resolveExamActor(req);
+      const { id } = req.params;
+      const result = await examService.saveDraftProgress(actor, id, req.body);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async submitExam(req: Request, res: Response, next: NextFunction) {
     try {
       const actor = resolveExamActor(req);

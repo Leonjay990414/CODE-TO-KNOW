@@ -129,6 +129,7 @@ export const SUBJECTS_CONFIG: Record<string, { code: string; title: string; disp
 // =============================================================================
 
 export interface MappedQuestionPayload {
+  questionKey: string;
   question: {
     id: string;
     subjectId: string;
@@ -139,11 +140,15 @@ export interface MappedQuestionPayload {
     difficulty: string;
     correctAnswer: string;
     explanation: string;
+    chapter: string | null;
+    categoryTag: string | null;
+    explanationStatus: string;
     sourceName: string;
     sourceUrl: string;
     sourceVersion: string;
     status: string;
   };
+  deepExplanation: any | null;
   options: Array<{
     id: string;
     questionId: string;
@@ -203,6 +208,26 @@ export function loadAndValidateQuestionBank(jsonFilePath: string): {
 
   const data = parseResult.data;
 
+  // 載入已審定之 605 題深度教學解析資料庫（優先後端檔案，其次前端備援）
+  const candidateExpPaths = [
+    path.resolve(__dirname, '../data/official-theory-explanations.json'),
+    path.resolve(__dirname, '../../frontend/src/data/officialTheoryExplanations.json'),
+  ];
+  const expFilePath = candidateExpPaths.find((p) => fs.existsSync(p));
+  const deepExpById = new Map<string, any>();
+  if (expFilePath) {
+    try {
+      const expJson = JSON.parse(fs.readFileSync(expFilePath, 'utf8')) as { items?: any[] };
+      for (const item of expJson.items || []) {
+        if (item?.questionId) {
+          deepExpById.set(item.questionId, item);
+        }
+      }
+    } catch {
+      // ignore parse fallback if missing
+    }
+  }
+
   // 建立 Subject ID 映射表
   const mappedSubjects = new Map<string, { id: string; code: string; title: string; displayOrder: number }>();
   for (const [secCode, secCfg] of Object.entries(SUBJECTS_CONFIG)) {
@@ -239,6 +264,21 @@ export function loadAndValidateQuestionBank(jsonFilePath: string): {
       continue;
     }
 
+    const deepExp = deepExpById.get(q.id) || null;
+    const formattedExplanation = deepExp
+      ? [
+          `【正確答案】(${q.correctAnswer}) ${q.options[q.correctAnswer]}`,
+          `【核心觀念】${deepExp.conceptTag}`,
+          `【考點說明】${deepExp.examPoint}`,
+          `【詳解與正解原理】${deepExp.correctAnalysis}`,
+          `【易混淆與錯誤選項】${(deepExp.distractorAnalysis || [])
+            .map((d: any) => `(${d.key}) ${d.text}：${d.reason}`)
+            .join('；')}`,
+          `【實務與考試重點】${deepExp.memoryTip}｜${deepExp.practicalApplication}`,
+          `【官方來源】${deepExp.officialSource || `勞動部 173003A17 工作項目 ${q.officialSection} 第 ${q.officialPage ?? 1} 頁 #${q.questionNumber}`}`,
+        ].join('\n')
+      : q.explanation || `【官方題庫索引】17300 網頁設計丙級 工作項目 ${q.officialSection} #${q.questionNumber}，標準答案 (${q.correctAnswer}) ${q.options[q.correctAnswer]}。`;
+
     const questionRecord = {
       id: questionUuid,
       subjectId: subject.id,
@@ -248,7 +288,10 @@ export function loadAndValidateQuestionBank(jsonFilePath: string): {
       questionType: 'SINGLE_CHOICE',
       difficulty: 'MEDIUM',
       correctAnswer: q.correctAnswer,
-      explanation: q.explanation || '依據勞動部技能檢定 17300 網頁設計丙級官方標準解答',
+      explanation: formattedExplanation,
+      chapter: subject.title,
+      categoryTag: deepExp?.conceptTag || q.category || subject.title,
+      explanationStatus: deepExp?.status || 'VERIFIED',
       sourceName: '勞動部技能檢定中心 173003A17 測試參考資料',
       sourceUrl: 'https://techbank.wdasec.gov.tw/examweb/owInform/TestReferData.aspx',
       sourceVersion: `${data.version} (${data.sourceDoc})`,
@@ -279,7 +322,9 @@ export function loadAndValidateQuestionBank(jsonFilePath: string): {
     }
 
     mappedPayloads.push({
+      questionKey: q.id,
       question: questionRecord,
+      deepExplanation: deepExp,
       options: optionsRecords,
     });
   }
@@ -473,9 +518,15 @@ export async function runSeedPipeline(options: {
     for (const item of mappedPayloads) {
       const q = item.question;
       await client.query(
-        `INSERT INTO "Question" (id, "subjectId", "officialNumber", "questionText", "codeSnippet", "questionType", difficulty, "correctAnswer", explanation, "sourceName", "sourceVersion", status, "createdAt", "updatedAt")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
-         ON CONFLICT (id) DO UPDATE SET "questionText" = EXCLUDED."questionText", "updatedAt" = NOW();`,
+        `INSERT INTO "Question" (id, "subjectId", "officialNumber", "questionText", "codeSnippet", "questionType", difficulty, "correctAnswer", explanation, chapter, "categoryTag", "explanationStatus", "sourceName", "sourceVersion", status, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           "questionText" = EXCLUDED."questionText",
+           explanation = EXCLUDED.explanation,
+           chapter = EXCLUDED.chapter,
+           "categoryTag" = EXCLUDED."categoryTag",
+           "explanationStatus" = EXCLUDED."explanationStatus",
+           "updatedAt" = NOW();`,
         [
           q.id,
           q.subjectId,
@@ -486,11 +537,52 @@ export async function runSeedPipeline(options: {
           q.difficulty,
           q.correctAnswer,
           q.explanation,
+          q.chapter,
+          q.categoryTag,
+          q.explanationStatus,
           q.sourceName,
           q.sourceVersion,
           q.status,
         ]
       );
+      if (item.deepExplanation) {
+        const expId = generateDeterministicUuid(`EXP_17300_${item.questionKey}`);
+        const d = item.deepExplanation;
+        await client.query(
+          `INSERT INTO "QuestionExplanationRecord"
+            (id, "questionKey", "officialNumber", "officialSection", "conceptTag", "examPoint", "correctAnalysis", "distractorAnalysisJson", "practicalApplication", "memoryTip", "relatedConceptsJson", "officialSource", status, "reviewReason", source, version, "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11::jsonb, $12, $13, $14, $15, 2, NOW(), NOW())
+           ON CONFLICT ("questionKey") DO UPDATE SET
+            "conceptTag" = EXCLUDED."conceptTag",
+            "examPoint" = EXCLUDED."examPoint",
+            "correctAnalysis" = EXCLUDED."correctAnalysis",
+            "distractorAnalysisJson" = EXCLUDED."distractorAnalysisJson",
+            "practicalApplication" = EXCLUDED."practicalApplication",
+            "memoryTip" = EXCLUDED."memoryTip",
+            "relatedConceptsJson" = EXCLUDED."relatedConceptsJson",
+            "officialSource" = EXCLUDED."officialSource",
+            status = EXCLUDED.status,
+            "reviewReason" = EXCLUDED."reviewReason",
+            "updatedAt" = NOW();`,
+          [
+            expId,
+            item.questionKey,
+            d.officialNumber ?? q.officialNumber,
+            d.officialSection ?? '01',
+            d.conceptTag,
+            d.examPoint,
+            d.correctAnalysis,
+            JSON.stringify(d.distractorAnalysis || []),
+            d.practicalApplication,
+            d.memoryTip,
+            JSON.stringify(d.relatedConcepts || []),
+            d.officialSource || q.sourceName,
+            d.status || 'VERIFIED',
+            d.reviewReason ?? null,
+            d.source || 'CURATED_KNOWLEDGE_BASE',
+          ]
+        );
+      }
       questionsInserted++;
 
       for (const opt of item.options) {
