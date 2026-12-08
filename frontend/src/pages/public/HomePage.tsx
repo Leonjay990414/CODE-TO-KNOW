@@ -17,6 +17,9 @@ import {
   BorderSpotlightSection,
   LiquidGlassFlipSection,
   BentoLearningShowcaseSection,
+  BentoGridExpandSection,
+  GentleFadeUpGroup,
+  SplitDoorsRevealSection,
 } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
@@ -96,6 +99,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
           <LearningExperience />
         </div>
 
+        <BentoGridExpandSection />
+
         <BorderSpotlightSection />
 
         <div className="fade-in-section">
@@ -104,21 +109,27 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
 
         <LiquidGlassFlipSection />
 
+        <SplitDoorsRevealSection />
+
         <div className="fade-in-section">
           <StudentTeacherDual
             onOpenTeacherApply={handleTeacherApplyClick}
           />
         </div>
 
-        <BentoLearningShowcaseSection />
+        <GentleFadeUpGroup>
+          <div data-gentle-item="">
+            <BentoLearningShowcaseSection />
+          </div>
 
-        <div className="fade-in-section">
-          <MembershipComparison onOpenAuth={openAuth} />
-        </div>
+          <div className="fade-in-section" data-gentle-item="">
+            <MembershipComparison onOpenAuth={openAuth} />
+          </div>
 
-        <div className="fade-in-section">
-          <FinalCTA />
-        </div>
+          <div className="fade-in-section" data-gentle-item="">
+            <FinalCTA />
+          </div>
+        </GentleFadeUpGroup>
       </main>
 
       <Footer />

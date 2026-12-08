@@ -5,6 +5,7 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { adminApi, AdminHtmlMaterialItem } from '../../services/api';
+import { HTML_PREVIEW_SANDBOX_ATTR } from '../../utils/htmlPreviewUtils';
 
 interface HtmlMaterialViewerPageProps {
   slug: string;
@@ -105,7 +106,7 @@ export const HtmlMaterialViewerPage: React.FC<HtmlMaterialViewerPageProps> = ({
           <iframe
             title={meta.title}
             src={meta.isolatedRenderUrl}
-            sandbox="allow-scripts allow-forms allow-modals allow-popups"
+            sandbox={HTML_PREVIEW_SANDBOX_ATTR}
             style={{
               width: '100%',
               minHeight: '76vh',

@@ -54,7 +54,7 @@ export class ResourceController {
       // preview assets so opaque `null`-origin preview documents can load their own CSS/images/sub-iframes.
       res.setHeader(
         'Content-Security-Policy',
-        'sandbox allow-scripts allow-forms allow-modals allow-popups'
+        'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads'
       );
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.removeHeader('X-Frame-Options');

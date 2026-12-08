@@ -8,6 +8,7 @@ import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
 import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { CurtainTransitionOverlay } from '../components/motion';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { authApi } from '../services/api';
 
@@ -694,6 +695,9 @@ export const AppContent: React.FC = () => {
 
   return (
     <>
+      {/* Top-level Non-blocking Curtain Page Transition (#25) */}
+      <CurtainTransitionOverlay routeKey={route.page} />
+
       {/* Route-level Error Boundary: Isolates page render crashes and auto-resets on route change */}
       <ErrorBoundary level="route" resetKey={route.page}>
         {renderCurrentPage()}

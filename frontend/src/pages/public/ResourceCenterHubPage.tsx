@@ -19,6 +19,7 @@ import { getChecklistItemsForTask } from '../../data/practicalChecklistCatalog';
 import { resourceApi, ResourceCatalogResponse } from '../../services/api';
 import { listGuestChecklistItems } from '../../utils/resourceLearningIdb';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
+import { ListRowFillGroup } from '../../components/motion';
 
 interface ResourceCenterHubPageProps {
   onOpenTeacherApply?: () => void;
@@ -276,33 +277,22 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   全站統一命名「<strong>題組一～題組五</strong>」（17300-104301 ～ 17300-104305），整合分步互動教學、圖示縮放、單檔／完整 ZIP 素材下載與獨立檢核頁：
                 </p>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px', marginBottom: '16px' }}>
-                  {PRACTICAL_GROUP_METAS.map((g) => {
-                    const items = getChecklistItemsForTask(g.taskNumber);
-                    const done = Math.min(items.length, checkedCountByTask[g.taskNumber] || 0);
-                    return (
-                      <button
-                        key={g.taskNumber}
-                        type="button"
-                        onClick={() => navigate(`#resources/practical/${g.taskNumber}`)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '10px 12px',
-                          borderRadius: '10px',
-                          border: '1px solid #E2E8F0',
-                          backgroundColor: '#FFFFFF',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ fontSize: '12px', fontWeight: 800, color: '#26343D' }}>
-                          {g.groupLabel} · {g.title}
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                          {g.taskCode} · 檢核 {done}/{items.length}
-                        </div>
-                      </button>
-                    );
-                  })}
+                <div style={{ marginBottom: '16px' }}>
+                  <ListRowFillGroup
+                    ariaLabel="五大術科題組快速索引"
+                    items={PRACTICAL_GROUP_METAS.map((g, idx) => {
+                      const items = getChecklistItemsForTask(g.taskNumber);
+                      const done = Math.min(items.length, checkedCountByTask[g.taskNumber] || 0);
+                      return {
+                        id: `practical-${g.taskNumber}`,
+                        num: String(idx + 1).padStart(2, '0'),
+                        title: `${g.groupLabel} · ${g.title}`,
+                        subtitle: `${g.taskCode} · 官方解答預覽與步驟教學`,
+                        tag: `檢核 ${done}/${items.length}`,
+                        onClick: () => navigate(`#resources/practical/${g.taskNumber}`),
+                      };
+                    })}
+                  />
                 </div>
               </div>
 

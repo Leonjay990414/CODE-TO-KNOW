@@ -19,7 +19,7 @@ import {
   resourceApi,
 } from '../../services/api';
 import { formatBytes } from '../../data/ctkResourceCatalog';
-import { isHtmlFilePath } from '../../utils/htmlPreviewUtils';
+import { HTML_PREVIEW_SANDBOX_ATTR, isHtmlFilePath } from '../../utils/htmlPreviewUtils';
 
 interface PracticalCodeExplorerPanelProps {
   taskNumber: number;
@@ -134,14 +134,60 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
   const [selectedFilePath, setSelectedFilePath] = useState<string>(spec.entryFile);
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [sideBySidePreview, setSideBySidePreview] = useState<boolean>(false);
+  const [usingStaticMirror, setUsingStaticMirror] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setErrorMsg('');
+    setUsingStaticMirror(false);
+
+    const loadStaticMirrorBundle = async (): Promise<PracticalCodeBundleResponse | null> => {
+      const candidateSet = new Set<string>([
+        spec.entryFile,
+        ...spec.subPages.map((p) => p.relPath),
+        ...Object.keys(spec.codeAnnotations || {}),
+      ]);
+      const files: PracticalCodeBundleResponse['files'] = [];
+      const base = spec.staticMirrorBasePath.replace(/^\/+/, '');
+      for (const rel of candidateSet) {
+        try {
+          const resp = await fetch(`./${base}/${rel}`, { method: 'GET', cache: 'no-store' });
+          if (!resp.ok) continue;
+          const text = await resp.text();
+          if (text.includes('<div id="root">')) continue;
+          const ext = rel.includes('.') ? `.${rel.split('.').pop()!.toLowerCase()}` : '.html';
+          files.push({
+            path: rel,
+            sizeBytes: new Blob([text]).size,
+            sha256: 'static-mirror',
+            extension: ext,
+            isCode: true,
+            isOverriddenInTeaching: false,
+            content: text,
+            previewUrl: `./${base}/${rel}`,
+          });
+        } catch {
+          // ignore individual fetch error
+        }
+      }
+      if (files.length === 0) return null;
+      return {
+        taskNumber,
+        groupLabel: spec.groupLabel,
+        title: spec.title,
+        edition: 'answer',
+        entryPreviewUrl: `./${base}/${spec.entryFile}`,
+        fileCount: files.length,
+        codeFileCount: files.length,
+        editionChanges: [],
+        files,
+      };
+    };
+
     resourceApi
       .getPublicPracticalCode(taskNumber, edition)
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         if (res.success && res.data) {
           setBundle(res.data);
@@ -153,11 +199,25 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
             setSelectedFilePath(firstCode?.path || res.data.files[0]?.path || spec.entryFile);
           }
         } else {
-          setErrorMsg(res.error?.message || '無法讀取參考解答程式碼清單');
+          const fallback = await loadStaticMirrorBundle();
+          if (!active) return;
+          if (fallback) {
+            setBundle(fallback);
+            setUsingStaticMirror(true);
+            setSelectedFilePath(fallback.files[0]?.path || spec.entryFile);
+          } else {
+            setErrorMsg(res.error?.message || '無法讀取參考解答程式碼清單');
+          }
         }
       })
-      .catch((err) => {
-        if (active) {
+      .catch(async (err) => {
+        const fallback = await loadStaticMirrorBundle();
+        if (!active) return;
+        if (fallback) {
+          setBundle(fallback);
+          setUsingStaticMirror(true);
+          setSelectedFilePath(fallback.files[0]?.path || spec.entryFile);
+        } else {
           setErrorMsg(err instanceof Error ? err.message : '程式碼讀取失敗');
         }
       })
@@ -167,7 +227,7 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
     return () => {
       active = false;
     };
-  }, [taskNumber, edition, spec.entryFile]);
+  }, [taskNumber, edition, spec]);
 
   const activeFile = useMemo(
     () => bundle?.files.find((f) => f.path === selectedFilePath) || null,
@@ -180,13 +240,11 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
     [activeFile]
   );
 
-  const livePreviewUrl = resolveResourceUrl(
-    `/api/resources/preview/${edition}/${taskNumber}/${
-      activeFile && isHtmlFilePath(activeFile.path)
-        ? activeFile.path
-        : spec.entryFile
-    }`
-  );
+  const previewTargetFile =
+    activeFile && isHtmlFilePath(activeFile.path) ? activeFile.path : spec.entryFile;
+  const livePreviewUrl = usingStaticMirror
+    ? `./${spec.staticMirrorBasePath.replace(/^\/+/, '')}/${previewTargetFile}`
+    : resolveResourceUrl(`/api/resources/preview/${edition}/${taskNumber}/${previewTargetFile}`);
 
   const handleCopy = async (content: string, path: string) => {
     try {
@@ -584,10 +642,10 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
               </div>
             </div>
             <iframe
-              key={`split-${edition}-${taskNumber}-${livePreviewUrl}`}
+              key={`split-${usingStaticMirror ? 'static' : 'api'}-${edition}-${taskNumber}-${livePreviewUrl}`}
               title={`${spec.groupLabel} 程式碼並排預覽`}
               src={livePreviewUrl}
-              sandbox="allow-scripts allow-forms allow-modals allow-popups"
+              sandbox={HTML_PREVIEW_SANDBOX_ATTR}
               style={{
                 width: '100%',
                 height: 'clamp(560px, 68vh, 800px)',

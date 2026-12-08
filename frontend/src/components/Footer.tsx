@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { FeedbackModal } from './FeedbackModal';
 
 export const Footer: React.FC = () => {
+  const { user } = useAuth();
   const { goToLegalNotice } = useNavigation();
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const canAccessTeacherConsole = Boolean(
+    user?.roles?.some((r) => r === 'TEACHER' || r === 'ADMIN')
+  );
 
   return (
     <footer style={{ backgroundColor: 'var(--color-brand-charcoal)', color: 'var(--color-brand-sand)', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-12)', borderTop: '1px solid rgba(82, 107, 123, 0.2)' }}>
@@ -59,17 +64,19 @@ export const Footer: React.FC = () => {
               學習與教學服務
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-              <li><a href="#resources" className="footer-link">數位教材中心（學科／術科整合）</a></li>
+              <li><a href="#resources" className="footer-link">數位教材中心（總覽與官方 PDF／影音）</a></li>
               <li><a href="#resources/theory" className="footer-link">學科資源中心（173003／90011／90006–90009）</a></li>
-              <li><a href="#resources/practical" className="footer-link">術科資源中心與獨立檢核清單</a></li>
-              <li><a href="#theory" className="footer-link">學科題庫與即時測驗</a></li>
+              <li><a href="#resources/practical" className="footer-link">術科資源與標準答案預覽（唯讀沙盒）</a></li>
+              <li><a href="#theory" className="footer-link">學科題庫與即時解析練習</a></li>
               <li><a href="#mock-exam" className="footer-link">官方全真模擬考</a></li>
-              <li><a href="#practical" className="footer-link">網頁設計術科實作 (五大題組)</a></li>
-              <li><a href="#code-editor" className="footer-link">線上程式實戰工作區</a></li>
-              <li><a href="#games" className="footer-link">互動教育遊戲中心</a></li>
-              <li><a href="#ai-coach" className="footer-link">AI 鷹架教學教練 (展示版)</a></li>
+              <li><a href="#practical" className="footer-link">術科分步驟教學與實作沙盒</a></li>
+              <li><a href="#games" className="footer-link">互動教育遊戲與 AI 鷹架練習</a></li>
               <li><a href="#progress" className="footer-link">個人學習歷程與弱點分析</a></li>
-              <li><a href="#teacher" className="footer-link">教師班級教學後台</a></li>
+              {canAccessTeacherConsole ? (
+                <li><a href="#teacher" className="footer-link">教師班級教學後台</a></li>
+              ) : (
+                <li><a href="#dual-audience" className="footer-link">師生雙端與教師申請說明</a></li>
+              )}
             </ul>
           </div>
 
@@ -96,7 +103,7 @@ export const Footer: React.FC = () => {
           <div>
             © {new Date().getFullYear()} 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW). All rights reserved.
           </div>
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '14px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
             <a
               href="#privacy"
               onClick={(e) => {

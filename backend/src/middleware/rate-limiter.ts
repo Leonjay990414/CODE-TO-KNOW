@@ -43,7 +43,7 @@ export const authRateLimiter = rateLimit({
 
 export const generalRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: env.NODE_ENV === 'test' ? 1000 : 120, // 120 requests per minute
+  max: env.NODE_ENV === 'test' ? 1000 : 120, // 120 API requests per minute
   standardHeaders: true,
   legacyHeaders: false,
   handler: createRateLimitHandler(
@@ -51,7 +51,12 @@ export const generalRateLimiter = rateLimit({
     'TOO_MANY_REQUESTS',
     '伺服器流量限制，請稍後再試'
   ),
-  skip: () => env.NODE_ENV === 'test',
+  skip: (req) =>
+    env.NODE_ENV === 'test' ||
+    ((req.method === 'GET' || req.method === 'HEAD') &&
+      (req.path.startsWith('/api/resources/preview/') ||
+        req.path.startsWith('/api/resources/assets/') ||
+        req.path === '/api/health')),
 });
 
 export const emailResendRateLimiter = rateLimit({

@@ -3,7 +3,7 @@
  * Supports both .html and .htm extensions and strict null-origin iframe isolation.
  */
 
-export const HTML_PREVIEW_SANDBOX_ATTR = 'allow-scripts allow-forms allow-modals allow-popups';
+export const HTML_PREVIEW_SANDBOX_ATTR = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads';
 
 export function isHtmlFilePath(filePath: string | null | undefined): boolean {
   if (!filePath) return false;

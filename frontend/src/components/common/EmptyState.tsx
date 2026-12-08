@@ -13,7 +13,7 @@ export interface EmptyStateProps {
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
-  icon: Icon = Search,
+  icon: _Icon = Search,
   title,
   description,
   actionLabel,
@@ -38,35 +38,74 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       aria-live="polite"
     >
       <div
+        className="ctk-empty-box-anim"
         style={{
-          width: '52px',
-          height: '52px',
-          borderRadius: '50%',
-          backgroundColor: 'var(--surface-sunken)',
+          width: '78px',
+          height: '72px',
+          margin: '0 auto 14px auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          margin: '0 auto 16px auto',
-          color: 'var(--text-muted)',
         }}
         aria-hidden="true"
+        data-testid="empty-state-illustration"
       >
-        <Icon size={24} />
+        <svg viewBox="0 0 88 80" width="78" height="72" fill="none">
+          {/* Floating Question Mark */}
+          <g className="ctk-empty-qmark-anim">
+            <circle cx="44" cy="14" r="10" fill="#F3EFE4" stroke="#BDA77E" strokeWidth="1.8" />
+            <text
+              x="44"
+              y="18"
+              textAnchor="middle"
+              fontSize="12"
+              fontWeight="800"
+              fill="#7C663D"
+            >
+              ?
+            </text>
+          </g>
+          {/* Animated Box Lid */}
+          <path
+            className="ctk-empty-lid-anim"
+            d="M18 30 L44 22 L70 30 L44 38 Z"
+            fill="#E8DCD8"
+            stroke="#526B7B"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Box Body */}
+          <path
+            d="M20 33 L44 41 L44 68 L20 58 Z"
+            fill="#F5F2EA"
+            stroke="#526B7B"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M68 33 L44 41 L44 68 L68 58 Z"
+            fill="#D9E2EA"
+            stroke="#526B7B"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
       </div>
 
-      <h3 className="text-h3" style={{ fontSize: '18px', marginBottom: '8px', color: 'var(--color-brand-charcoal)' }}>
+      <h3 className="text-h3 ctk-empty-text-fade" style={{ fontSize: '18px', marginBottom: '8px', color: 'var(--color-brand-charcoal)' }}>
         {title}
       </h3>
 
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: actionLabel ? '20px' : '0', lineHeight: 1.6 }}>
+      <p className="ctk-empty-text-fade" style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: actionLabel ? '20px' : '0', lineHeight: 1.6 }}>
         {description}
       </p>
 
       {actionLabel && onAction && (
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary btn-sm ctk-empty-text-fade"
           onClick={onAction}
+          data-testid="empty-state-cta"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
           {ActionIcon && <ActionIcon size={14} />}

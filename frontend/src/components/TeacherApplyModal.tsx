@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { teacherApi, TeacherApplication } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { StepProgressBar } from './motion';
 
 interface TeacherApplyModalProps {
   isOpen: boolean;
@@ -778,6 +779,25 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         {/* CASE 4: Fresh Application Form or Revision Resubmit Form */}
         {user && !isTeacherOrAdmin && (!existingApp || showFormAnyway) && (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <StepProgressBar
+              steps={[
+                { key: 'bg', label: '01 基本教學背景' },
+                { key: 'plan', label: '02 教學計畫與佐證' },
+                { key: 'review', label: '03 確認送審資格' },
+              ]}
+              currentStepIndex={
+                schoolName.trim().length > 0 && subject.trim().length > 0
+                  ? reason.trim().length >= 10
+                    ? 2
+                    : 1
+                  : 0
+              }
+              onSelectStep={(idx) => {
+                const targetId =
+                  idx === 0 ? 'teacher-school-name' : idx === 1 ? 'teacher-reason' : 'teacher-proof-url';
+                document.getElementById(targetId)?.focus();
+              }}
+            />
             {isRevisionResubmitMode && existingApp?.reviewNote && (
               <div
                 style={{

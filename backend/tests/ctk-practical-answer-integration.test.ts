@@ -93,7 +93,7 @@ describe('CTK-PRACTICAL-ANSWER-INTEGRATION-01: 5-Group Answer Mirror, Isolation 
         const res = await request(app).get(`/api/resources/preview/answer/${task}/${subPath}`);
         expect(res.status).toBe(200);
         expect(res.headers['content-security-policy']).toBe(
-          'sandbox allow-scripts allow-forms allow-modals allow-popups'
+          'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads'
         );
         expect(res.headers['content-security-policy']).not.toContain('allow-same-origin');
         expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');

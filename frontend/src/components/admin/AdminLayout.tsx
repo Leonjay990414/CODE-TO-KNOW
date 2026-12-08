@@ -23,6 +23,8 @@ import {
   ArrowLeft,
   LogOut,
   FileCode2,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
 
@@ -82,6 +84,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const visibleItems = ADMIN_NAV_ITEMS.filter((item) =>
     item.allowedRoles.some((r) => userRoles.includes(r))
@@ -99,42 +102,63 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     ? 'SYSTEM_OPERATOR'
     : 'UNAUTHORIZED';
 
-  const renderSidebarContent = () => (
+  const renderSidebarContent = (isCollapsedDesktop = false) => (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Isolated Admin Brand Lockup */}
       <div
         style={{
-          padding: '18px 16px',
+          padding: isCollapsedDesktop ? '14px 10px' : '18px 16px',
           borderBottom: '1px solid #E5DFD2',
           backgroundColor: '#FAF8F2',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: isCollapsedDesktop ? 'center' : 'space-between',
+          gap: '8px',
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1.4px', color: '#7C663D' }}>
-          ISOLATED ADMIN CONSOLE
-        </div>
-        <div style={{ fontSize: '16px', fontWeight: 800, color: '#26343D', marginTop: '2px' }}>
-          碼上學 中央管理後台
-        </div>
-        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-          CODE TO KNOW · 與前台 Index 隔離
-        </div>
+        {!isCollapsedDesktop && (
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1.4px', color: '#7C663D' }}>
+              ISOLATED ADMIN CONSOLE
+            </div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: '#26343D', marginTop: '2px' }}>
+              碼上學 中央管理後台
+            </div>
+            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+              CODE TO KNOW · 與前台 Index 隔離
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          data-testid="admin-sidebar-collapse-toggle"
+          aria-label={isCollapsedDesktop ? '展開管理後台側邊欄' : '收合管理後台側邊欄'}
+          title={isCollapsedDesktop ? '展開側邊欄' : '收合為純圖示側邊欄'}
+          onClick={() => setSidebarCollapsed((c) => !c)}
+          style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px' }}
+        >
+          {isCollapsedDesktop ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
 
       {/* Grouped Menu Items */}
-      <nav aria-label="管理後台側邊導覽" style={{ flex: 1, overflowY: 'auto', padding: '12px 10px' }}>
+      <nav aria-label="管理後台側邊導覽" style={{ flex: 1, overflowY: 'auto', padding: isCollapsedDesktop ? '12px 8px' : '12px 10px' }}>
         {groups.map((grp) => (
           <div key={grp} style={{ marginBottom: '14px' }}>
-            <div
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: '#64748B',
-                padding: '4px 10px',
-                textTransform: 'uppercase',
-              }}
-            >
-              {grp}
-            </div>
+            {!isCollapsedDesktop && (
+              <div
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  padding: '4px 10px',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {grp}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
               {visibleItems
                 .filter((it) => it.group === grp)
@@ -145,7 +169,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                     <button
                       key={item.key}
                       type="button"
+                      className="ctk-admin-nav-btn"
                       data-testid={`admin-nav-${item.key}`}
+                      title={item.label}
+                      aria-label={item.label}
                       onClick={() => {
                         setMobileDrawerOpen(false);
                         onSelectSection(item.key);
@@ -153,9 +180,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                       style={{
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: isCollapsedDesktop ? 'center' : 'flex-start',
                         gap: '9px',
                         width: '100%',
-                        padding: '8px 10px',
+                        padding: isCollapsedDesktop ? '10px 8px' : '8px 10px',
                         borderRadius: '8px',
                         border: active ? '1px solid #BDA77E' : '1px solid transparent',
                         backgroundColor: active ? '#F3EFE4' : 'transparent',
@@ -166,10 +194,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <Icon size={15} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.label}
-                      </span>
+                      <Icon size={16} />
+                      {!isCollapsedDesktop && (
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {item.label}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -179,24 +209,28 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </nav>
 
       {/* Bottom Return / Logout */}
-      <div style={{ padding: '12px', borderTop: '1px solid #E5DFD2', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ padding: isCollapsedDesktop ? '10px 8px' : '12px', borderTop: '1px solid #E5DFD2', display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <button
           type="button"
           className="btn btn-outline btn-sm"
+          title="返回一般前台 Index"
+          aria-label="返回一般前台 Index"
           onClick={onExitToFront}
-          style={{ width: '100%', justifyContent: 'center' }}
+          style={{ width: '100%', justifyContent: 'center', padding: isCollapsedDesktop ? '8px' : undefined }}
         >
           <ArrowLeft size={14} />
-          <span style={{ marginLeft: '5px' }}>返回一般前台 Index</span>
+          {!isCollapsedDesktop && <span style={{ marginLeft: '5px' }}>返回一般前台 Index</span>}
         </button>
         <button
           type="button"
           className="btn btn-ghost btn-sm"
+          title="登出管理工作階段"
+          aria-label="登出管理工作階段"
           onClick={onLogout}
-          style={{ width: '100%', justifyContent: 'center', color: '#991B1B' }}
+          style={{ width: '100%', justifyContent: 'center', color: '#991B1B', padding: isCollapsedDesktop ? '8px' : undefined }}
         >
           <LogOut size={14} />
-          <span style={{ marginLeft: '5px' }}>登出管理工作階段</span>
+          {!isCollapsedDesktop && <span style={{ marginLeft: '5px' }}>登出管理工作階段</span>}
         </button>
       </div>
     </div>
@@ -212,11 +246,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         color: '#26343D',
       }}
     >
-      {/* Desktop Fixed Sidebar */}
+      {/* Desktop Fixed & Collapsible Sidebar */}
       <aside
-        className="admin-desktop-sidebar"
+        className={`admin-desktop-sidebar ctk-admin-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`}
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         style={{
-          width: '256px',
           flexShrink: 0,
           backgroundColor: '#FFFFFF',
           borderRight: '1px solid #E2DDD0',
@@ -225,7 +259,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           height: '100vh',
         }}
       >
-        {renderSidebarContent()}
+        {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Drawer Overlay */}

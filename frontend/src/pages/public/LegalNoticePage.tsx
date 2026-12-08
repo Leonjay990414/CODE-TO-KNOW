@@ -10,6 +10,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useNavigation } from '../../context/NavigationContext';
+import { AccordionFaq } from '../../components/motion';
 
 export type LegalTab = 'privacy' | 'terms' | 'ethics' | 'faq';
 
@@ -490,26 +491,7 @@ const PlatformFaqContent: React.FC = () => {
           以下整理學生、教師與首次訪客最常詢問的題庫範圍、帳號同步、教師審核與 AI 引導機制說明。
         </p>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {FAQ_ITEMS.map((item) => (
-          <div
-            key={item.q}
-            style={{
-              padding: '18px 20px',
-              borderRadius: '12px',
-              backgroundColor: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-            }}
-          >
-            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0F172A', margin: '0 0 8px 0' }}>
-              {item.q}
-            </h3>
-            <p style={{ fontSize: '14px', color: '#475569', margin: 0, lineHeight: 1.7 }}>
-              {item.a}
-            </p>
-          </div>
-        ))}
-      </div>
+      <AccordionFaq items={FAQ_ITEMS} defaultOpenIndex={0} />
     </div>
   );
 };
