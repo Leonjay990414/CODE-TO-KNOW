@@ -40,7 +40,7 @@ export const OFFICIAL_BRAND_METADATA: BrandMetadata = {
     facebook: 'CodeToKnowTaiwan',
     github: 'Leonjay990414/CODE-TO-KNOW',
   },
-  contactEmail: 'codetoknow.notification@gmail.com',
+  contactEmail: 'contact@codetoknow.edu',
 };
 
 /**

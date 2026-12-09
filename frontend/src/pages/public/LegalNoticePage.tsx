@@ -10,6 +10,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useNavigation } from '../../context/NavigationContext';
+import { isDemoMode } from '../../services/api';
 import { AccordionFaq } from '../../components/motion';
 
 export type LegalTab = 'privacy' | 'terms' | 'ethics' | 'faq';
@@ -53,7 +54,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
 
       <main style={{ flex: 1, paddingTop: 'calc(var(--navbar-height, 72px) + 24px)', paddingBottom: '64px' }}>
         <div className="container">
-          
+
           {/* Back & Breadcrumb */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', fontSize: '14px', color: 'var(--color-text-muted, #526B7B)' }}>
             <button
@@ -290,7 +291,10 @@ const PrivacyPolicyContent: React.FC = () => {
         </h2>
         <div style={{ backgroundColor: '#F8FAFC', padding: '16px 20px', borderRadius: '10px', borderLeft: '4px solid #8FA9B8', marginBottom: '12px' }}>
           <p style={{ margin: 0, fontSize: '14px', color: '#334155' }}>
-            <strong>【現況誠實揭露】</strong>：本平台目前公開預覽站（GitHub Pages）主要採用本地展示模式（Demo Mode），示範角色與題庫進度僅儲存於您的瀏覽器本地（LocalStorage/SessionStorage），關閉瀏覽器即可清除。正式後端 API 與雲端資料庫（Supabase/Render）尚處於隔離測試階段，未對外開放大規模生產寫入。
+            <strong>【資料儲存模式說明】</strong>：
+            {isDemoMode
+              ? '目前執行於前端靜態展示模式（Demo Mode），示範角色與題庫進度僅暫存於您的瀏覽器本機，不會傳送至遠端資料庫。'
+              : '未登入訪客的筆記與練習暫存於本裝置瀏覽器 IndexedDB / LocalStorage；登入帳號後，學習紀錄與題庫作答將安全同步至平台後端資料庫。'}
           </p>
         </div>
         <p>
@@ -303,32 +307,32 @@ const PrivacyPolicyContent: React.FC = () => {
           四、Cookie 與本地儲存技術之用途
         </h2>
         <div style={{ overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch', borderRadius: '8px' }}>
-        <table style={{ width: '100%', minWidth: '460px', borderCollapse: 'collapse', marginTop: '12px', fontSize: '14px' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#F1F5F9', textAlign: 'left' }}>
-              <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>技術名稱</th>
-              <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>代表鍵值</th>
-              <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>實際用途</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>HTTP Cookie</td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>code_to_know_session</code>, <code>XSRF-TOKEN</code></td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>維持使用者登入狀態與 CSRF 資安跨站防護</td>
-            </tr>
-            <tr>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>LocalStorage</td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>ctk_demo_user</code></td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>於靜態預覽站中暫存示範學員／教師切換狀態</td>
-            </tr>
-            <tr>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>SessionStorage</td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>ctk_intended_route</code></td>
-              <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>記錄登入前目標路由，於驗證後自動導回原頁面</td>
-            </tr>
-          </tbody>
-        </table>
+          <table style={{ width: '100%', minWidth: '460px', borderCollapse: 'collapse', marginTop: '12px', fontSize: '14px' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#F1F5F9', textAlign: 'left' }}>
+                <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>技術名稱</th>
+                <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>代表鍵值</th>
+                <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>實際用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>HTTP Cookie</td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>code_to_know_session</code>, <code>XSRF-TOKEN</code></td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>維持使用者登入狀態與 CSRF 資安跨站防護</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>LocalStorage</td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>ctk_demo_user</code></td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>於靜態預覽站中暫存示範學員／教師切換狀態</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>SessionStorage</td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}><code>ctk_intended_route</code></td>
+                <td style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>記錄登入前目標路由，於驗證後自動導回原頁面</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -345,7 +349,7 @@ const PrivacyPolicyContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        聯絡窗口：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>（CODE TO KNOW 官方信箱）｜詳細完整條款請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
+        網站聯絡窗口：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>（CODE TO KNOW 公開聯絡信箱；系統通知信箱為 <code>codetoknow.notification@gmail.com</code>）｜詳細完整條款請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
       </div>
     </div>
   );
@@ -399,7 +403,7 @@ const TermsOfServiceContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        網站聯絡信箱：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
+        網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
       </div>
     </div>
   );
@@ -483,7 +487,7 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Q5. 忘記密碼、收不到系統信件或遇到系統錯誤怎麼辦？',
-    a: '若於註冊驗證、教師申請通知或重設密碼時未收到由官方專用信箱 codetoknow.notification@gmail.com 寄出的通知信，請先檢查垃圾信件匣；有任何帳戶、建議或平台問題，也可透過頁尾「問題回報」或寄信至 codetoknow.notification@gmail.com 與我們聯繫。',
+    a: '若於註冊驗證、教師申請通知或重設密碼時未收到由系統自動通知信箱 codetoknow.notification@gmail.com 寄出的信件，請先檢查垃圾信件匣；有任何帳戶、建議或平台問題，歡迎透過頁尾「意見回饋」或來信至網站公開聯絡信箱 contact@codetoknow.edu 與我們聯繫。',
   },
 ];
 

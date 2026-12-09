@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Code2, Compass, Gamepad2, GraduationCap, Plus, ShieldCheck } from 'lucide-react';
 import {
   gsap,
+  ScrollTrigger,
   ensureGsapRegistered,
   useIsCoarsePointer,
   usePrefersReducedMotion,
@@ -227,6 +228,7 @@ export const GentleFadeUpGroup: React.FC<{
 }> = ({ children, className = '', stagger = 0.14 }) => {
   const groupRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
+  const isCoarse = useIsCoarsePointer();
 
   useEffect(() => {
     const el = groupRef.current;
@@ -244,14 +246,14 @@ export const GentleFadeUpGroup: React.FC<{
       const targets = items.length > 0 ? items : [el];
       gsap.fromTo(
         targets,
-        { opacity: 0, y: 18 },
+        { opacity: 0, y: isCoarse ? 12 : 18 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.9,
-          stagger,
+          duration: isCoarse ? 0.55 : 0.9,
+          stagger: isCoarse ? Math.min(stagger, 0.08) : stagger,
           ease: 'power2.out',
-          clearProps: 'transform',
+          clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: el,
             start: 'top 88%',
@@ -262,7 +264,7 @@ export const GentleFadeUpGroup: React.FC<{
     }, groupRef);
 
     return () => ctx.revert();
-  }, [reducedMotion, stagger]);
+  }, [reducedMotion, isCoarse, stagger]);
 
   return (
     <div ref={groupRef} className={className}>
@@ -382,6 +384,17 @@ export const AccordionFaq: React.FC<{
 }> = ({ items, defaultOpenIndex = 0 }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(defaultOpenIndex);
   const baseId = useId();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        ScrollTrigger.refresh();
+      } catch {
+        // Ignore if ScrollTrigger unavailable in test env
+      }
+    }, 480);
+    return () => window.clearTimeout(timer);
+  }, [openIndex]);
 
   return (
     <div className="ctk-faq-list" data-testid="accordion-faq-list">

@@ -90,7 +90,10 @@ export const Footer: React.FC = () => {
               歡迎學校、培訓單位或教育合作夥伴洽詢教學解決方案。
             </p>
             <div style={{ fontSize: '13px', color: 'var(--color-brand-sand)', marginBottom: '8px' }}>
-              聯絡與官方通知信箱：<a href="mailto:codetoknow.notification@gmail.com" className="footer-link" style={{ textDecoration: 'underline' }}>codetoknow.notification@gmail.com</a>
+              網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" className="footer-link" style={{ textDecoration: 'underline' }}>contact@codetoknow.edu</a>
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'var(--color-brand-slate)', marginBottom: '8px' }}>
+              系統通知寄件帳號：codetoknow.notification@gmail.com
             </div>
             <div style={{ fontSize: '12px', color: 'var(--color-brand-slate)', marginTop: '16px' }}>
               符合 WCAG 2.1 AA 無障礙標準

@@ -484,7 +484,7 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: sideBySidePreview ? 'repeat(auto-fit, minmax(320px, 1fr))' : 'minmax(0, 1fr)',
+          gridTemplateColumns: sideBySidePreview ? 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' : 'minmax(0, 1fr)',
           gap: '14px',
           alignItems: 'stretch',
         }}

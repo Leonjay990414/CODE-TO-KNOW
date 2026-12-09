@@ -405,7 +405,7 @@ export const AdminUsersAndStudentsPanel: React.FC<AdminUsersAndStudentsPanelProp
           <div className="card" style={{ maxWidth: '820px', width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: '22px', backgroundColor: '#FFFFFF' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>
-                {studentLearningDetail ? '學生全方位學習歷程與紀錄詳情' : '使用者帳號與安全詳情'}
+                {studentLearningDetail ? '學生學習歷程與紀錄詳情' : '使用者帳號與安全詳情'}
               </h3>
               <button
                 type="button"

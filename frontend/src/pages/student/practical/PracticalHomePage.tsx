@@ -134,7 +134,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
           className="task-cards-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
             gap: '20px',
           }}
         >

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Award } from 'lucide-react';
 import {
   gsap,
@@ -31,6 +31,7 @@ export const StickerPeelBadge: React.FC<StickerPeelBadgeProps> = ({
   const wrapRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const flapRef = useRef<HTMLDivElement>(null);
+  const peelTlRef = useRef<gsap.core.Timeline | null>(null);
   const [themeIndex, setThemeIndex] = useState(0);
   const [peelDepth, setPeelDepth] = useState(14);
   const [hovered, setHovered] = useState(false);
@@ -60,6 +61,13 @@ export const StickerPeelBadge: React.FC<StickerPeelBadgeProps> = ({
     setPeelDepth(14);
   };
 
+  useEffect(() => {
+    return () => {
+      peelTlRef.current?.kill();
+      peelTlRef.current = null;
+    };
+  }, []);
+
   const handlePeelClick = () => {
     if (!isUnlocked || !frontRef.current) return;
     ensureGsapRegistered();
@@ -69,8 +77,9 @@ export const StickerPeelBadge: React.FC<StickerPeelBadgeProps> = ({
       return;
     }
 
+    peelTlRef.current?.kill();
     const el = frontRef.current;
-    gsap
+    peelTlRef.current = gsap
       .timeline()
       .to(el, {
         x: -28,

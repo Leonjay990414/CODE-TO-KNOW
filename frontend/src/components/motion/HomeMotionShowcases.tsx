@@ -109,6 +109,8 @@ export const StaggeredCoreModulesSection: React.FC = () => {
   const { navigate } = useNavigation();
   const [replaySeed, setReplaySeed] = useState(0);
 
+  const isCoarse = useIsCoarsePointer();
+
   useGsapContext(
     scopeRef,
     () => {
@@ -118,20 +120,19 @@ export const StaggeredCoreModulesSection: React.FC = () => {
       const anim = () => {
         gsap.fromTo(
           cards,
-          { y: 30, scale: 0.95, opacity: 0, filter: 'blur(8px)' },
+          { y: isCoarse ? 14 : 24, scale: isCoarse ? 0.98 : 0.96, opacity: 0 },
           {
             y: 0,
             scale: 1,
             opacity: 1,
-            filter: 'blur(0px)',
-            duration: 0.65,
+            duration: isCoarse ? 0.45 : 0.62,
             ease: 'power3.out',
             stagger: {
               grid: [2, 3],
               from: 'start',
-              amount: 0.6,
+              amount: isCoarse ? 0.32 : 0.55,
             },
-            clearProps: 'filter,transform',
+            clearProps: 'transform,opacity',
           }
         );
 
@@ -164,7 +165,7 @@ export const StaggeredCoreModulesSection: React.FC = () => {
         });
       }
     },
-    [replaySeed]
+    [replaySeed, isCoarse]
   );
 
   return (

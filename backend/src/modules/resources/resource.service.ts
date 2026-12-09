@@ -290,7 +290,7 @@ function buildCuratedAssetMap(manifest: ResourceManifest): Map<string, CuratedDo
     let fileSizeBytes = f.fileSizeBytes;
     let mimeType = f.mimeType;
 
-    const subjectMatch = f.originalRelPath.match(/\b(90006|90007|90008|90009|90011|17300|11900)\b/);
+    const subjectMatch = f.originalRelPath.match(/(90006|90007|90008|90009|90011|17300|11900)/);
     let subjectCode = subjectMatch ? subjectMatch[1] : null;
     if (f.taskNumber) {
       subjectCode = `17300-10430${f.taskNumber}`;
@@ -305,7 +305,7 @@ function buildCuratedAssetMap(manifest: ResourceManifest): Map<string, CuratedDo
       title = `${f.taskGroup}｜${f.originalFileName}`;
     } else if (f.publishedRelPath.startsWith('audio/theory/')) {
       category = 'THEORY_AUDIO';
-      title = `${subjectCode} 共同科目有聲朗讀 (${f.originalFileName} 轉標準 MP3)`;
+      title = `${subjectCode ? `${subjectCode} ` : ''}共同科目有聲朗讀 (${f.originalFileName} 轉標準 MP3)`;
       mimeType = 'audio/mpeg';
       if (pairingMatch?.audioMeta?.publishedBytes) {
         fileSizeBytes = pairingMatch.audioMeta.publishedBytes;

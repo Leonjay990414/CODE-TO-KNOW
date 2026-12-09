@@ -177,11 +177,12 @@
    ========================================================================== */
 .text-display {
   font-family: var(--font-sans-en), var(--font-sans-tc);
-  font-size: var(--font-size-display);
+  font-size: clamp(1.75rem, 6.2vw, var(--font-size-display));
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
   letter-spacing: var(--letter-spacing-tight);
   color: var(--text-primary);
+  overflow-wrap: break-word;
 }
 
 .text-h1 {
@@ -260,6 +261,27 @@
   height: 48px;
   padding: 0 var(--space-6);
   font-size: var(--font-size-base);
+}
+
+@media (max-width: 480px) {
+  .btn,
+  .btn-sm,
+  .btn-lg {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .btn-sm {
+    min-height: 32px;
+  }
+  .btn-lg {
+    min-height: 44px;
+  }
 }
 
 /* 觸控與行動端無障礙點擊區強化 (Touch Target 44x44px Compliance) */
@@ -433,13 +455,23 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 22px;
-  padding: 0 var(--space-2);
+  min-height: 22px;
+  padding: 2px var(--space-2);
   border-radius: var(--radius-full);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.04em;
   white-space: nowrap;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .badge {
+    white-space: normal;
+    height: auto;
+    line-height: 1.35;
+    text-align: left;
+  }
 }
 
 .badge-gold {

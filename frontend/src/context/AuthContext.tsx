@@ -80,9 +80,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return freshUser;
       }
 
-      if (!silent || (res.error?.code && res.error.code !== 'NETWORK_ERROR')) {
+      const isTransientSyncFailure =
+        res.error?.code === 'NETWORK_ERROR' ||
+        res.error?.code === 'TIMEOUT' ||
+        res.error?.code === 'TOO_MANY_REQUESTS' ||
+        res.error?.code === 'RATE_LIMITED' ||
+        res.error?.code === 'SERVICE_UNAVAILABLE' ||
+        res.error?.code === 'INTERNAL_ERROR';
+
+      if (!silent || !isTransientSyncFailure) {
         setUser(null);
-        if (res.error?.code === 'NETWORK_ERROR') {
+        if (res.error?.code === 'NETWORK_ERROR' || res.error?.code === 'TIMEOUT') {
           setAuthStatus('error');
           setAuthError(res.error.message || '連線至伺服器失敗，請確認網路或後端狀態');
         } else {
