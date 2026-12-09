@@ -257,8 +257,8 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
             </nav>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+              <div style={{ minWidth: 0, maxWidth: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
                   <Bug size={28} color="#E11D48" />
                   <h1 style={{ fontSize: '26px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
                     Bug Hunter｜程式除錯獵人
@@ -343,6 +343,8 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
                     fontWeight: isSelected ? 700 : 500,
                     color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
                     transition: 'all 0.2s ease',
+                    maxWidth: '100%',
+                    textAlign: 'left',
                   }}
                 >
                   <span
@@ -357,6 +359,7 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
                       justifyContent: 'center',
                       fontSize: '12px',
                       fontWeight: 700,
+                      flexShrink: 0,
                     }}
                   >
                     {level.levelId}
@@ -383,8 +386,8 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+              <div style={{ minWidth: 0, maxWidth: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 10px', marginBottom: '6px' }}>
                   <span className="badge badge-gold">第 {currentLevel.levelId} 關</span>
                   <span className="badge badge-neutral">{currentLevel.category}</span>
                   <span className="badge badge-neutral">難度：{currentLevel.difficulty}</span>
@@ -462,8 +465,8 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
           </div>
 
           {/* Interactive Mode Switcher */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', maxWidth: '100%' }}>
               <button
                 type="button"
                 className={`btn btn-sm ${interactiveMode === 'line-select' ? 'btn-primary' : 'btn-outline'}`}
@@ -514,9 +517,11 @@ export const BugHunterPage: React.FC<BugHunterPageProps> = ({ onOpenTeacherApply
             <div
               style={{
                 backgroundColor: 'var(--surface-sunken)',
-                padding: '20px',
+                padding: 'clamp(12px, 3vw, 20px)',
                 borderRadius: 'var(--radius-md)',
                 border: '1px solid var(--border-default)',
+                minWidth: 0,
+                maxWidth: '100%',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>

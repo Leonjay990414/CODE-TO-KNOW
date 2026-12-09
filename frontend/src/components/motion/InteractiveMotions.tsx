@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Check, Code2, Compass, Gamepad2, GraduationCap, P
 import {
   gsap,
   ensureGsapRegistered,
+  useIsCoarsePointer,
   usePrefersReducedMotion,
 } from '../../utils/motion';
 import { useNavigation } from '../../context/NavigationContext';
@@ -553,6 +554,7 @@ export const CurtainTransitionOverlay: React.FC<{ routeKey: string }> = ({ route
   const prevKeyRef = useRef<string>(routeKey);
   const activeTlRef = useRef<gsap.core.Timeline | null>(null);
   const reducedMotion = usePrefersReducedMotion();
+  const isCoarsePointer = useIsCoarsePointer();
 
   useEffect(() => {
     // Skip initial mount and reduced-motion preference
@@ -570,13 +572,19 @@ export const CurtainTransitionOverlay: React.FC<{ routeKey: string }> = ({ route
 
     const overlay = overlayRef.current;
     overlay.style.display = 'flex';
+    overlay.style.pointerEvents = 'none';
     overlay.dataset.active = 'true';
+
+    // Mobile/coarse touch uses shorter, non-blocking timing (~0.56s vs 1.19s desktop)
+    const enterDur = isCoarsePointer ? 0.2 : 0.42;
+    const exitDur = isCoarsePointer ? 0.22 : 0.45;
+    const staggerDur = isCoarsePointer ? 0.04 : 0.08;
 
     // Non-blocking fail-safe timer: never leave overlay locked above UI
     const safetyTimer = window.setTimeout(() => {
       overlay.style.display = 'none';
       overlay.dataset.active = 'false';
-    }, 1500);
+    }, isCoarsePointer ? 800 : 1500);
 
     const tl = gsap.timeline({
       onComplete: () => {
@@ -590,12 +598,12 @@ export const CurtainTransitionOverlay: React.FC<{ routeKey: string }> = ({ route
     tl.fromTo(
       strips,
       { scaleY: 0, transformOrigin: 'bottom center' },
-      { scaleY: 1, duration: 0.42, stagger: 0.08, ease: 'power3.inOut' }
+      { scaleY: 1, duration: enterDur, stagger: staggerDur, ease: 'power3.inOut' }
     ).to(strips, {
       scaleY: 0,
       transformOrigin: 'top center',
-      duration: 0.45,
-      stagger: 0.08,
+      duration: exitDur,
+      stagger: staggerDur,
       ease: 'power3.inOut',
     });
 
@@ -609,7 +617,7 @@ export const CurtainTransitionOverlay: React.FC<{ routeKey: string }> = ({ route
         overlayRef.current.dataset.active = 'false';
       }
     };
-  }, [routeKey, reducedMotion]);
+  }, [routeKey, reducedMotion, isCoarsePointer]);
 
   if (reducedMotion) return null;
 

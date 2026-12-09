@@ -86,8 +86,8 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: '16px',
-              padding: '36px 32px',
-              marginBottom: '32px',
+              padding: 'clamp(20px, 4vw, 36px) clamp(16px, 4vw, 32px)',
+              marginBottom: '28px',
               boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
               border: '1px solid rgba(143, 169, 184, 0.25)',
               display: 'flex',
@@ -116,11 +116,12 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
             role="tablist"
             style={{
               display: 'flex',
+              flexWrap: 'wrap',
               gap: '8px',
               marginBottom: '28px',
               borderBottom: '2px solid rgba(143, 169, 184, 0.2)',
-              paddingBottom: '2px',
-              overflowX: 'auto',
+              paddingBottom: '6px',
+              maxWidth: '100%',
             }}
           >
             <button
@@ -128,11 +129,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               aria-selected={activeTab === 'privacy'}
               onClick={() => handleTabChange('privacy')}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '12px 20px',
-                fontSize: '15px',
+                padding: '10px 14px',
+                fontSize: '14px',
                 fontWeight: 600,
                 border: 'none',
                 borderRadius: '8px 8px 0 0',
@@ -141,10 +142,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
                 color: activeTab === 'privacy' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
                 borderBottom: activeTab === 'privacy' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
                 transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                textAlign: 'left',
               }}
             >
-              <ShieldCheck size={18} color={activeTab === 'privacy' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              <ShieldCheck size={18} style={{ flexShrink: 0 }} color={activeTab === 'privacy' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
               隱私權保護政策 (Privacy Policy)
             </button>
 
@@ -153,11 +155,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               aria-selected={activeTab === 'terms'}
               onClick={() => handleTabChange('terms')}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '12px 20px',
-                fontSize: '15px',
+                padding: '10px 14px',
+                fontSize: '14px',
                 fontWeight: 600,
                 border: 'none',
                 borderRadius: '8px 8px 0 0',
@@ -166,10 +168,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
                 color: activeTab === 'terms' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
                 borderBottom: activeTab === 'terms' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
                 transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                textAlign: 'left',
               }}
             >
-              <FileText size={18} color={activeTab === 'terms' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              <FileText size={18} style={{ flexShrink: 0 }} color={activeTab === 'terms' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
               使用者服務條款 (Terms of Service)
             </button>
 
@@ -178,11 +181,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               aria-selected={activeTab === 'ethics'}
               onClick={() => handleTabChange('ethics')}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '12px 20px',
-                fontSize: '15px',
+                padding: '10px 14px',
+                fontSize: '14px',
                 fontWeight: 600,
                 border: 'none',
                 borderRadius: '8px 8px 0 0',
@@ -191,10 +194,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
                 color: activeTab === 'ethics' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
                 borderBottom: activeTab === 'ethics' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
                 transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                textAlign: 'left',
               }}
             >
-              <Sparkles size={18} color={activeTab === 'ethics' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              <Sparkles size={18} style={{ flexShrink: 0 }} color={activeTab === 'ethics' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
               AI 使用倫理聲明 (AI Ethics)
             </button>
 
@@ -203,11 +207,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               aria-selected={activeTab === 'faq'}
               onClick={() => handleTabChange('faq')}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '12px 20px',
-                fontSize: '15px',
+                padding: '10px 14px',
+                fontSize: '14px',
                 fontWeight: 600,
                 border: 'none',
                 borderRadius: '8px 8px 0 0',
@@ -216,10 +220,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
                 color: activeTab === 'faq' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
                 borderBottom: activeTab === 'faq' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
                 transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                textAlign: 'left',
               }}
             >
-              <HelpCircle size={18} color={activeTab === 'faq' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              <HelpCircle size={18} style={{ flexShrink: 0 }} color={activeTab === 'faq' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
               常見問題 (FAQ)
             </button>
           </div>
@@ -229,7 +234,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: '16px',
-              padding: '40px 36px',
+              padding: 'clamp(20px, 4vw, 40px) clamp(16px, 4vw, 36px)',
               boxShadow: '0 4px 24px rgba(0, 0, 0, 0.03)',
               border: '1px solid rgba(143, 169, 184, 0.2)',
               fontSize: '15px',
@@ -297,7 +302,8 @@ const PrivacyPolicyContent: React.FC = () => {
         <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#1E293B', marginBottom: '12px' }}>
           四、Cookie 與本地儲存技術之用途
         </h2>
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '12px', fontSize: '14px' }}>
+        <div style={{ overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch', borderRadius: '8px' }}>
+        <table style={{ width: '100%', minWidth: '460px', borderCollapse: 'collapse', marginTop: '12px', fontSize: '14px' }}>
           <thead>
             <tr style={{ backgroundColor: '#F1F5F9', textAlign: 'left' }}>
               <th style={{ padding: '10px 14px', border: '1px solid #E2E8F0' }}>技術名稱</th>
@@ -323,6 +329,7 @@ const PrivacyPolicyContent: React.FC = () => {
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
 
       <div>

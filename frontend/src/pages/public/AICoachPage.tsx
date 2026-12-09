@@ -652,9 +652,20 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                   type="button"
                   className="btn btn-outline btn-sm"
                   onClick={() => setShowCodeCheck((v) => !v)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '12px',
+                    whiteSpace: 'normal',
+                    textAlign: 'left',
+                    height: 'auto',
+                    minHeight: '36px',
+                    padding: '7px 12px',
+                    maxWidth: '100%',
+                  }}
                 >
-                  <Code2 size={14} />
+                  <Code2 size={14} style={{ flexShrink: 0 }} />
                   <span>{showCodeCheck ? '收合程式碼規則預檢欄位' : '附加 HTML/CSS 片段進行規則預檢（OFFLINE_RULES）'}</span>
                 </button>
               </div>
@@ -702,14 +713,16 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               )}
 
               {/* Input Form for custom question */}
-              <form onSubmit={handleSendCustomQuery} style={{ display: 'flex', gap: '10px' }}>
+              <form onSubmit={handleSendCustomQuery} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   value={customQuery}
                   onChange={(e) => setCustomQuery(e.target.value)}
                   placeholder="輸入你在網頁設計檢定遇到的疑問（如：表格邊框、超連結 target、float 塌陷...）"
                   style={{
-                    flex: 1,
+                    flex: '1 1 200px',
+                    minWidth: 0,
+                    width: '100%',
                     padding: '12px 16px',
                     borderRadius: 'var(--radius-sm)',
                     border: '1px solid var(--border-default)',
@@ -719,8 +732,8 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 />
                 <button
                   type="submit"
-                  className="btn btn-primary"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  className="btn btn-primary btn-mobile-full"
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                 >
                   <Send size={15} />
                   <span>向 AI 教練提問</span>

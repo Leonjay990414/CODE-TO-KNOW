@@ -12,6 +12,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { CurtainTransitionOverlay } from '../components/motion';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { authApi } from '../services/api';
+import { VersionUpdateToast } from '../components/common/VersionUpdateToast';
 
 // ============================================================================
 // Dynamic Route Code-Splitting with Resilient Single-Retry Chunk Loading
@@ -826,6 +827,9 @@ export const AppContent: React.FC = () => {
 
       {/* Enforced Initial Password Rotation Modal */}
       <MustChangePasswordModal />
+
+      {/* Non-destructive Stale-Version Update Prompt (checks ./version.json cleanly on focus) */}
+      <VersionUpdateToast />
     </>
   );
 };

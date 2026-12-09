@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { FeedbackModal } from './FeedbackModal';
+import { CTK_BUILD_INFO } from '../utils/buildVersion';
 
 export const Footer: React.FC = () => {
   const { user } = useAuth();
@@ -102,6 +103,19 @@ export const Footer: React.FC = () => {
         <div style={{ paddingTop: 'var(--space-8)', borderTop: '1px solid rgba(82, 107, 123, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', fontSize: '12px', color: 'var(--color-brand-slate)' }}>
           <div>
             © {new Date().getFullYear()} 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW). All rights reserved.
+            <span
+              data-testid="ctk-build-version"
+              title={CTK_BUILD_INFO.builtAt ? `建置時間：${CTK_BUILD_INFO.builtAt}` : undefined}
+              style={{
+                marginLeft: '10px',
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono, monospace)',
+                color: 'var(--color-brand-gold, #BDA77E)',
+                opacity: 0.85,
+              }}
+            >
+              v.{CTK_BUILD_INFO.sha}
+            </span>
           </div>
           <div style={{ display: 'flex', gap: '14px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
             <a
