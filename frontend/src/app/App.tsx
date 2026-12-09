@@ -11,7 +11,7 @@ import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { CurtainTransitionOverlay } from '../components/motion';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { authApi } from '../services/api';
+import { authApi, systemApi, isDemoMode, isProductionApiMissing } from '../services/api';
 import { VersionUpdateToast } from '../components/common/VersionUpdateToast';
 
 // ============================================================================
@@ -366,8 +366,45 @@ export const PageLoadingFallback = GameLoadingFallback;
 
 export const AppContent: React.FC = () => {
   const { route, navigate } = useNavigation();
-  const { authModalOpen, authModalMode, openAuth, closeAuth, refreshUser } = useAuth();
+  const { user, authModalOpen, authModalMode, openAuth, closeAuth, refreshUser } = useAuth();
+  const [maintenanceState, setMaintenanceState] = useState<{ enabled: boolean; message: string }>({
+    enabled: false,
+    message: '',
+  });
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isDemoMode || isProductionApiMissing) return;
+    let active = true;
+    const fetchStatus = () => {
+      void systemApi
+        .getStatus()
+        .then((res) => {
+          if (!active || !res.success || !res.data) return;
+          setMaintenanceState({
+            enabled: Boolean(res.data.maintenanceMode),
+            message: res.data.message || '',
+          });
+        })
+        .catch(() => {});
+    };
+    fetchStatus();
+    window.addEventListener('ctk:maintenance-updated', fetchStatus);
+    return () => {
+      active = false;
+      window.removeEventListener('ctk:maintenance-updated', fetchStatus);
+    };
+  }, [route.page]);
+
+  const isPrivilegedMaintBypass = Boolean(
+    user?.roles?.some((r) => ['PLATFORM_ADMIN', 'ADMIN', 'SYSTEM_OPERATOR'].includes(r))
+  );
+  const isMaintenanceBlockedRoute =
+    maintenanceState.enabled &&
+    !isPrivilegedMaintBypass &&
+    route.page !== 'home' &&
+    route.page !== 'legal' &&
+    route.page !== 'user-guide';
   const [initialResetToken, setInitialResetToken] = useState<string | undefined>(undefined);
   const [emailVerifyModal, setEmailVerifyModal] = useState<{
     open: boolean;
@@ -717,9 +754,89 @@ export const AppContent: React.FC = () => {
       {/* Top-level Non-blocking Curtain Page Transition (#25) */}
       <CurtainTransitionOverlay routeKey={route.page} />
 
+      {/* Global Platform Maintenance Banner (driven by real SystemSetting 'maintenance_notice') */}
+      {maintenanceState.enabled && (
+        <div
+          role="status"
+          data-testid="platform-maintenance-banner"
+          style={{
+            backgroundColor: '#78350F',
+            color: '#FFFBEB',
+            padding: '10px 16px',
+            fontSize: '13px',
+            fontWeight: 600,
+            textAlign: 'center',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '10px',
+            flexWrap: 'wrap',
+            zIndex: 1100,
+            position: 'relative',
+          }}
+        >
+          <span>
+            系統維護模式啟用中：{maintenanceState.message || '平台正在進行系統維護，一般學習與測驗功能暫時停用，請稍後再試。'}
+          </span>
+          {isPrivilegedMaintBypass ? (
+            <span style={{ fontSize: '11px', backgroundColor: 'rgba(255,255,255,0.16)', padding: '2px 8px', borderRadius: '999px' }}>
+              管理員／維運人員旁路通行中
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuth('login')}
+              style={{
+                backgroundColor: '#FEF3C7',
+                color: '#78350F',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '3px 10px',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              管理員登入
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Route-level Error Boundary: Isolates page render crashes and auto-resets on route change */}
       <ErrorBoundary level="route" resetKey={route.page}>
-        {renderCurrentPage()}
+        {isMaintenanceBlockedRoute ? (
+          <div
+            data-testid="platform-maintenance-gate"
+            style={{
+              minHeight: '72vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '32px 16px',
+              backgroundColor: 'var(--surface-base)',
+            }}
+          >
+            <div className="card" style={{ maxWidth: '540px', width: '100%', padding: '32px', textAlign: 'center' }}>
+              <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '12px', color: 'var(--color-brand-charcoal)' }}>
+                平台系統維護中
+              </h1>
+              <p style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: '20px' }}>
+                {maintenanceState.message || '目前系統正進行例行維護或升級作業，學科、模擬考、教材與儀表板功能暫時停用，敬請稍後再試。'}
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('home')}>
+                  返回首頁公告
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth('login')}>
+                  管理員身份登入
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          renderCurrentPage()
+        )}
       </ErrorBoundary>
 
       {/* Global Central Authentication Modal (Login / Register / Forgot Password / Reset Password) */}

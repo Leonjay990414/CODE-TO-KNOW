@@ -4,6 +4,7 @@ import { GasEmailProvider } from '../../services/gas-email.provider.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { recordSecurityEventSafely, resolveRequestId } from '../../utils/security-events.js';
+import { invalidateMaintenanceCache } from '../../middleware/maintenance.js';
 import { getApmSnapshot } from '../../utils/apm-metrics.js';
 import type { Request } from 'express';
 
@@ -1291,6 +1292,10 @@ export class AdminGovernanceService {
       req,
       details: { action: 'SYSTEM_SETTING_UPDATED', settingKey: key },
     });
+
+    if (key === 'maintenance_notice') {
+      invalidateMaintenanceCache();
+    }
 
     return saved;
   }

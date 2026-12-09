@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { generalRateLimiter } from './middleware/rate-limiter.js';
 import { csrfProtection } from './middleware/csrf.js';
+import { getPublicMaintenanceStatus, maintenanceModeGuard } from './middleware/maintenance.js';
 import { resolveRequestId } from './utils/security-events.js';
 import { apmMetricsMiddleware } from './utils/apm-metrics.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
@@ -98,9 +99,24 @@ export function createApp(): Express {
     });
   });
 
+  // Public platform status / maintenance check (never cached, always reachable)
+  app.get('/api/system/status', async (_req: Request, res: Response) => {
+    const maintenance = await getPublicMaintenanceStatus(true);
+    return res.status(200).json({
+      success: true,
+      data: {
+        maintenanceMode: maintenance.enabled,
+        message: maintenance.message,
+      },
+    });
+  });
+
   // Global CSRF Protection for mutating API routes
   // Automatically exempts safe methods (GET, HEAD, OPTIONS) and applies double-submit cookie checks
   app.use('/api', csrfProtection);
+  app.use('/api', (req, res, next) => {
+    void maintenanceModeGuard(req, res, next);
+  });
 
   // Mount API modules
   app.use('/api/auth', authRoutes);

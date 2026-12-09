@@ -190,10 +190,10 @@ export function validateTestDatabaseUrl(rawUrl: string | undefined): string {
     );
   }
 
-  // 3. 連線埠驗證 (預設 5432 或顯式 5432)
-  if (parsed.port && parsed.port !== '5432') {
+  // 3. 連線埠驗證 (預設 5432 或顯式 5432 / 5434 隔離測試埠；嚴禁 5433 還原庫與 6543 Pooler)
+  if (parsed.port && parsed.port !== '5432' && parsed.port !== '5434') {
     throw new Error(
-      `[TEST DB CONFIG ERROR] Port '${parsed.port}' is not an approved test database port (allowed: 5432).`
+      `[TEST DB CONFIG ERROR] Port '${parsed.port}' is not an approved test database port (allowed: 5432, 5434).`
     );
   }
 

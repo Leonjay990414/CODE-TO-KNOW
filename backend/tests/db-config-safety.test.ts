@@ -122,6 +122,14 @@ describe('Database Configuration & Connection Safety Gate (Phase 3.3)', () => {
       const url = 'postgresql://test_user:test_secret@localhost:5432/code_to_know_test';
       expect(validateTestDatabaseUrl(url)).toBe(url);
     });
+
+    it('[3.5.16] PASS/BLOCK: 允許隔離 PG17 測試埠 5434，仍封鎖 5433 還原庫埠', () => {
+      const url5434 = 'postgresql://c2k_test_app_runtime:dummy@127.0.0.1:5434/code_to_know_test';
+      expect(validateTestDatabaseUrl(url5434)).toBe(url5434);
+      expect(() =>
+        validateTestDatabaseUrl('postgresql://test_user:dummy@127.0.0.1:5433/code_to_know_test')
+      ).toThrowError(/not an approved test database port/);
+    });
   });
 
   // =========================================================================

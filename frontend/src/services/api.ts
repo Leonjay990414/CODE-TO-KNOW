@@ -6012,3 +6012,9 @@ export const teacherExamApi = {
     return request<{ id: string; deleted: boolean }>(`/teacher/attachments/${id}`, { method: 'DELETE' });
   },
 };
+
+export const systemApi = {
+  getStatus: async () => {
+    return request<{ maintenanceMode: boolean; message: string }>('/system/status', { method: 'GET' });
+  },
+};

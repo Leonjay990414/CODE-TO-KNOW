@@ -480,6 +480,7 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [maintenanceDraftMsg, setMaintenanceDraftMsg] = useState<string>('');
 
   const isPlatformAdmin = userRoles.includes('PLATFORM_ADMIN');
 
@@ -492,7 +493,12 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
       else setErr(r.error?.message || '權限矩陣讀取失敗');
     } else {
       const s = await adminApi.getSystemSettings();
-      if (s.success && s.data) setSettings(s.data.settings);
+      if (s.success && s.data) {
+        setSettings(s.data.settings);
+        const maint = s.data.settings.find((item) => item.key === 'maintenance_notice');
+        const mVal = maint?.valueJson as { enabled?: boolean; message?: string } | undefined;
+        setMaintenanceDraftMsg(typeof mVal?.message === 'string' ? mVal.message : '');
+      }
       else setErr(s.error?.message || '設定讀取失敗');
     }
     setLoading(false);
@@ -510,6 +516,24 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
       await load();
     } else {
       setErr(r.error?.message || '更新失敗');
+    }
+  };
+
+  const updateMaintenanceSetting = async (enabled: boolean, message: string) => {
+    setErr(null);
+    setMsg(null);
+    const r = await adminApi.updateSystemSetting('maintenance_notice', {
+      enabled,
+      message: message.trim() || '平台例行系統維護作業中，部分功能暫停服務，請稍後再試。',
+    });
+    if (r.success) {
+      setMsg(`已${enabled ? '啟用' : '關閉'}全站維護模式並記錄至 AuditLog`);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ctk:maintenance-updated'));
+      }
+      await load();
+    } else {
+      setErr(r.error?.message || '更新維護模式失敗');
     }
   };
 
@@ -563,6 +587,35 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
                   切換 OFFLINE_RULES / DISABLED
                 </button>
               )}
+              {st.key === 'maintenance_notice' && isPlatformAdmin && (() => {
+                const isMaintEnabled = Boolean((st.valueJson as { enabled?: boolean })?.enabled);
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      value={maintenanceDraftMsg}
+                      onChange={(e) => setMaintenanceDraftMsg(e.target.value)}
+                      placeholder="輸入維護公告說明..."
+                      data-testid="admin-maintenance-message-input"
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid #CBD5E1',
+                        fontSize: '12px',
+                        minWidth: '220px',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      data-testid="admin-maintenance-toggle-btn"
+                      className={`btn btn-sm ${isMaintEnabled ? 'btn-primary' : 'btn-outline'}`}
+                      onClick={() => void updateMaintenanceSetting(!isMaintEnabled, maintenanceDraftMsg)}
+                    >
+                      {isMaintEnabled ? '關閉維護模式' : '啟用維護模式'}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>
