@@ -1,0 +1,4 @@
+# CODE TO KNOW PDF Print Fonts Notice
+
+- `LXGWWenKaiTC-Regular.ttf`: Open-source Traditional Chinese Kai typeface licensed under **SIL Open Font License 1.1 (OFL-1.1)** (`https://github.com/lxgw/LxgwWenkaiTC`). Bundled as a reliable cross-platform Linux / Render cloud CJK Kai fallback when proprietary Windows `DFKai-SB` (`kaiu.ttf`) is absent on the server.
+- Commercial system fonts (`kaiu.ttf` / `DFKai-SB` and `times.ttf` / `timesbd.ttf` / `Times New Roman`) are intentionally NOT committed to the repository; the PDF engine resolves them automatically from the host OS (`C:\Windows\Fonts\`) or explicit env overrides `CTK_PDF_CJK_FONT_PATH`, `CTK_PDF_LATIN_FONT_PATH`, and `CTK_PDF_LATIN_BOLD_FONT_PATH`, falling back cleanly to `LXGWWenKaiTC-Regular.ttf` + PDF Standard `Times-Roman` / `Times-Bold`.

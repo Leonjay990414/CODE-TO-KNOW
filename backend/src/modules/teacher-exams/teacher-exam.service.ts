@@ -54,12 +54,14 @@ export class TeacherExamService {
   async getQuestionBank(actor: OwnershipActor, query: TeacherQuestionBankQuery) {
     const certCode = query.certificationCode || '17300';
     const seed = query.randomSeed || `teacher-${actor.id}`;
+    const certCodesFilter =
+      certCode === 'COMMON_ALL' ? ['90006', '90007', '90008', '90009', '90011'] : [certCode];
 
     const questions = await prisma.question.findMany({
       where: {
         status: 'ACTIVE',
         subject: {
-          certification: { code: certCode },
+          certification: { code: { in: certCodesFilter } },
         },
       },
       include: {
@@ -110,10 +112,11 @@ export class TeacherExamService {
     const chaptersSet = new Set<string>();
 
     const enriched = questions.map((q) => {
-      const secCode = q.subject.code.split('-')[1] || '01';
+      const [certPrefix, secCode = '01'] = q.subject.code.split('-');
+      const knownPrefixes = new Set(['17300', '90006', '90007', '90008', '90009', '90011']);
       const qKey =
-        q.officialNumber && q.subject.code.startsWith('17300-')
-          ? `q17300-${secCode}-${String(q.officialNumber).padStart(3, '0')}`
+        q.officialNumber && knownPrefixes.has(certPrefix)
+          ? `q${certPrefix}-${secCode}-${String(q.officialNumber).padStart(3, '0')}`
           : q.id;
       const expRec = expByKey.get(qKey);
       const curation = q.teacherCurations[0] || null;
@@ -171,7 +174,15 @@ export class TeacherExamService {
     const filtered = enriched.filter((q) => {
       if (query.questionType !== 'ALL' && q.questionType !== query.questionType) return false;
       if (query.subjectCode && q.subjectCode !== query.subjectCode) return false;
-      if (query.unit && query.unit !== 'ALL' && q.officialSection !== query.unit) return false;
+      if (
+        query.unit &&
+        query.unit !== 'ALL' &&
+        q.officialSection !== query.unit &&
+        !q.subjectCode.startsWith(`${query.unit}-`) &&
+        q.subjectCode !== query.unit
+      ) {
+        return false;
+      }
       if (query.chapter && query.chapter !== 'ALL' && q.chapter !== query.chapter) return false;
       if (query.categoryTag && query.categoryTag !== 'ALL' && q.categoryTag !== query.categoryTag) return false;
       if (query.difficulty !== 'ALL' && q.difficulty !== query.difficulty) return false;
@@ -273,9 +284,10 @@ export class TeacherExamService {
 
     if (input.action === 'CHECK_EXPLANATION_STATUS') {
       const keys = existingQuestions.map((q) => {
-        const secCode = q.subject.code.split('-')[1] || '01';
-        return q.officialNumber && q.subject.code.startsWith('17300-')
-          ? `q17300-${secCode}-${String(q.officialNumber).padStart(3, '0')}`
+        const [certPrefix, secCode = '01'] = q.subject.code.split('-');
+        const knownPrefixes = new Set(['17300', '90006', '90007', '90008', '90009', '90011']);
+        return q.officialNumber && knownPrefixes.has(certPrefix)
+          ? `q${certPrefix}-${secCode}-${String(q.officialNumber).padStart(3, '0')}`
           : q.id;
       });
       const expRecs = await prisma.questionExplanationRecord.findMany({
@@ -478,12 +490,20 @@ export class TeacherExamService {
     ipAddress?: string,
     userAgent?: string,
   ) {
-    const certification = await prisma.certification.findUnique({
-      where: { code: input.certificationCode || '17300' },
+    const requestedCode = input.certificationCode || '17300';
+    const isCommonAll = requestedCode === 'COMMON_ALL';
+    const targetCertCodes = isCommonAll ? ['90006', '90007', '90008', '90009', '90011'] : [requestedCode];
+
+    const matchingCerts = await prisma.certification.findMany({
+      where: { code: { in: targetCertCodes } },
       include: { subjects: true },
     });
+    const certification =
+      matchingCerts.find((c) => c.code === requestedCode) ||
+      matchingCerts.find((c) => c.code === '90011') ||
+      matchingCerts[0];
     if (!certification) {
-      throw new NotFoundError(`找不到證照代碼 ${input.certificationCode || '17300'}`);
+      throw new NotFoundError(`找不到證照／科目代碼 ${requestedCode}`);
     }
 
     const seed = generateExamRandomSeed();
@@ -511,7 +531,7 @@ export class TeacherExamService {
       const poolRaw = await prisma.question.findMany({
         where: {
           status: 'ACTIVE',
-          subject: { certificationId: certification.id },
+          subject: { certificationId: { in: matchingCerts.map((c) => c.id) } },
           ...(input.chapters && input.chapters.length > 0 ? { chapter: { in: input.chapters } } : {}),
         },
         include: { subject: true, options: { orderBy: { displayOrder: 'asc' } } },
@@ -538,7 +558,11 @@ export class TeacherExamService {
         for (const [sec, quota] of Object.entries(input.sectionRatio)) {
           if (quota <= 0) continue;
           const subPool = seededShuffle(
-            pool.filter((q) => !selectedSet.has(q.id) && (q.subject.code.endsWith(`-${sec}`) || q.subject.code === sec)),
+            pool.filter(
+              (q) =>
+                !selectedSet.has(q.id) &&
+                (q.subject.code.endsWith(`-${sec}`) || q.subject.code === sec || q.subject.code.startsWith(`${sec}-`)),
+            ),
             seed,
             `sec:${sec}`,
           );
@@ -773,6 +797,7 @@ export class TeacherExamService {
         categoryTag: q.categoryTag || null,
         questionText: q.questionText,
         correctAnswer: q.correctAnswer,
+        explanationText: q.explanation,
         explanationStatus: q.explanationStatus,
         options: q.options.map((o) => ({
           optionId: o.id,
@@ -1268,7 +1293,8 @@ export class TeacherExamService {
     actor: OwnershipActor,
     paperId: string,
     format: 'docx' | 'pdf',
-    edition: 'student' | 'teacher'
+    edition: 'student' | 'teacher',
+    options: { includeOfficialNumber?: boolean } = {},
   ) {
     const detail = await this.getExamPaperDetail(actor, paperId);
     const paperTitle = sanitizePaperTitle(detail.paper.title, detail.paper.paperMode);
@@ -1287,6 +1313,9 @@ export class TeacherExamService {
       teacherName: teacherUser?.displayName || '碼上學認證教師',
       createdDateText: today,
       edition,
+      includeOfficialNumber: options.includeOfficialNumber === true,
+      hideMetadataHeader: true,
+      includeStudentInfoFields: true,
       items: await (async () => {
         if (detail.items.length > 0) {
           return detail.items.map((it: any) => ({
@@ -1342,7 +1371,7 @@ export class TeacherExamService {
     }
 
     return {
-      buffer: buildExamPdfBuffer(payload),
+      buffer: await buildExamPdfBuffer(payload),
       mimeType: 'application/pdf',
       fileName: `${baseName}.pdf`,
     };
@@ -1388,7 +1417,7 @@ export class TeacherExamService {
     }
     if (format === 'pdf') {
       return {
-        buffer: buildTablePdfBuffer(table),
+        buffer: await buildTablePdfBuffer(table),
         mimeType: 'application/pdf',
         fileName: `${baseName}.pdf`,
       };
@@ -1410,8 +1439,12 @@ export class TeacherExamService {
   ) {
     const res = await this.getQuestionBank(actor, { ...query, page: 1, limit: 650 });
     const today = new Date().toISOString().slice(0, 10);
+    const codeLabel =
+      query.certificationCode === 'COMMON_ALL'
+        ? '共同科目 90006–90011'
+        : query.certificationCode || '17300';
     const table = {
-      title: `17300 網頁設計丙級題庫清單匯出`,
+      title: `${codeLabel} 題庫清單匯出`,
       subtitle: `共 ${res.items.length} 題 · 匯出日期 ${today}`,
       sheetName: '題庫清單',
       headers: ['官方題號', '單元代碼', '題型', '難度', '題幹內容', '標準答案', '解析狀態'],
@@ -1426,7 +1459,7 @@ export class TeacherExamService {
       ]),
     };
 
-    const baseName = `題庫清單_17300_${today}`;
+    const baseName = `題庫清單_${codeLabel}_${today}`.replace(/[\\/:*?"<>|]/g, '_');
     if (format === 'xlsx') {
       return {
         buffer: buildTableXlsxBuffer(table),
@@ -1436,7 +1469,7 @@ export class TeacherExamService {
     }
     if (format === 'pdf') {
       return {
-        buffer: buildTablePdfBuffer(table),
+        buffer: await buildTablePdfBuffer(table),
         mimeType: 'application/pdf',
         fileName: `${baseName}.pdf`,
       };

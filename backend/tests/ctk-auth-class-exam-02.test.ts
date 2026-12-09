@@ -110,7 +110,7 @@ describe('CTK-UI-AUTH-CLASS-REPAIR-01 & CTK-TEACHER-EXAM-02: Classroom Alias Fix
     expect(archiveRes.body.action).toBe('ARCHIVED');
   });
 
-  it('generates genuine openable DOCX, XLSX, CJK PDF & UTF-8 BOM CSV buffers', () => {
+  it('generates genuine openable DOCX, XLSX, CJK PDF & UTF-8 BOM CSV buffers', async () => {
     const examPayload = {
       title: '17300 階段評量測試卷',
       subjectLabel: '17300 網頁設計丙級',
@@ -144,10 +144,11 @@ describe('CTK-UI-AUTH-CLASS-REPAIR-01 & CTK-TEACHER-EXAM-02: Classroom Alias Fix
     // Inflate check: student version must NOT embed teacher answer section
     expect(docxStudent.length).toBeLessThan(docxTeacher.length);
 
-    const pdfTeacher = buildExamPdfBuffer({ ...examPayload, edition: 'teacher' });
-    expect(pdfTeacher.subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+    const pdfTeacher = await buildExamPdfBuffer({ ...examPayload, edition: 'teacher' });
+    expect(pdfTeacher.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect(pdfTeacher.toString('latin1')).toContain('%%EOF');
-    expect(pdfTeacher.toString('latin1')).toContain('UniCNS-UTF16-H');
+    expect(pdfTeacher.toString('latin1')).toContain('/FontFile2');
+    expect(pdfTeacher.toString('latin1')).toContain('/ToUnicode');
 
     const table = {
       title: '成績測試報表',
@@ -157,8 +158,9 @@ describe('CTK-UI-AUTH-CLASS-REPAIR-01 & CTK-TEACHER-EXAM-02: Classroom Alias Fix
     };
     const xlsxBuf = buildTableXlsxBuffer(table);
     expect(xlsxBuf.subarray(0, 4).toString('binary')).toBe('PK\x03\x04');
-    const pdfTbl = buildTablePdfBuffer(table);
+    const pdfTbl = await buildTablePdfBuffer(table);
     expect(pdfTbl.toString('latin1')).toContain('%%EOF');
+    expect(pdfTbl.toString('latin1')).toContain('/ToUnicode');
     const csvBuf = buildTableCsvBuffer(table);
     expect(csvBuf.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))).toBe(true);
     // CSV formula-injection defense prefixes '=cmd()' with leading single quote

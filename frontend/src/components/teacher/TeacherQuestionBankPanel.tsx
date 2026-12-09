@@ -41,6 +41,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
   const [bankData, setBankData] = useState<TeacherQuestionBankResponse | null>(null);
 
   // 12-dimension Filters
+  const [certificationCode, setCertificationCode] = useState<string>('17300');
   const [questionType, setQuestionType] = useState<string>('ALL');
   const [unit, setUnit] = useState<string>('ALL');
   const [chapter, setChapter] = useState<string>('ALL');
@@ -72,7 +73,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
     setError(null);
     try {
       const res = await teacherExamApi.getQuestionBank({
-        certificationCode: '17300',
+        certificationCode,
         questionType,
         unit: unit === 'ALL' ? undefined : unit,
         chapter: chapter === 'ALL' ? undefined : chapter,
@@ -100,6 +101,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
       setLoading(false);
     }
   }, [
+    certificationCode,
     questionType,
     unit,
     chapter,
@@ -189,6 +191,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
   };
 
   const resetAllFilters = () => {
+    setCertificationCode('17300');
     setQuestionType('ALL');
     setUnit('ALL');
     setChapter('ALL');
@@ -209,7 +212,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
           <div>
             <span className="badge badge-gold" style={{ marginBottom: '6px' }}>教師題庫管理與解析稽核中心</span>
             <h2 style={{ fontSize: '20px', fontWeight: 700, margin: 0 }}>
-              17300 網頁設計丙級教師專業題庫（支援多維篩選・獨立題序/選項排序・批次管理）
+              教師專業與共同科目題庫中心（支援多維篩選・獨立題序/選項排序・批次管理）
             </h2>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px', marginBottom: 0 }}>
               官方原始題幹與標準答案嚴格鎖定唯讀保護；教師可依教學需求設定分類標籤、排除題目、檢核解析品質並挑選入卷。
@@ -222,7 +225,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
               onClick={async () => {
                 const res = await teacherExamApi.downloadQuestionBankExport(
                   {
-                    certificationCode: '17300',
+                    certificationCode,
                     questionType,
                     unit: unit === 'ALL' ? undefined : unit,
                     keyword: keyword.trim() || undefined,
@@ -241,7 +244,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
               onClick={async () => {
                 const res = await teacherExamApi.downloadQuestionBankExport(
                   {
-                    certificationCode: '17300',
+                    certificationCode,
                     questionType,
                     unit: unit === 'ALL' ? undefined : unit,
                     keyword: keyword.trim() || undefined,
@@ -302,6 +305,29 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
             <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>題庫科目來源</label>
+              <select
+                className="input"
+                data-testid="teacher-qb-cert-select"
+                value={certificationCode}
+                onChange={(e) => {
+                  setCertificationCode(e.target.value);
+                  setUnit('ALL');
+                  setChapter('ALL');
+                  setCategoryTag('ALL');
+                  setPage(1);
+                }}
+              >
+                <option value="17300">17300 網頁設計丙級（605 題）</option>
+                <option value="COMMON_ALL">共同／共用科目全部（519 題）</option>
+                <option value="90006">90006 職業安全衛生共同科目（99 題）</option>
+                <option value="90007">90007 工作倫理與職業道德（100 題）</option>
+                <option value="90008">90008 環境保護共同科目（100 題）</option>
+                <option value="90009">90009 節能減碳共同科目（100 題）</option>
+                <option value="90011">90011 資訊相關職類共用（120 題）</option>
+              </select>
+            </div>
+            <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>題型</label>
               <select className="input" value={questionType} onChange={(e) => { setQuestionType(e.target.value); setPage(1); }}>
                 <option value="ALL">全部題型</option>
@@ -311,13 +337,36 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
               </select>
             </div>
             <div>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>單元（工作項目）</label>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>單元／題組（工作項目）</label>
               <select className="input" value={unit} onChange={(e) => { setUnit(e.target.value); setPage(1); }}>
-                <option value="ALL">全部工作項目</option>
-                <option value="01">01：作業準備</option>
-                <option value="02">02：應用軟體安裝及使用</option>
-                <option value="03">03：系統軟體安裝及使用</option>
-                <option value="04">04：資訊及安全</option>
+                <option value="ALL">全部單元</option>
+                {certificationCode === '17300' && (
+                  <>
+                    <option value="01">01：作業準備</option>
+                    <option value="02">02：應用軟體安裝及使用</option>
+                    <option value="03">03：系統軟體安裝及使用</option>
+                    <option value="04">04：資訊及安全</option>
+                  </>
+                )}
+                {certificationCode === '90011' && (
+                  <>
+                    <option value="01">01：電腦硬體架構</option>
+                    <option value="02">02：網路概論應用</option>
+                    <option value="03">03：作業系統處理</option>
+                    <option value="04">04：資訊運算</option>
+                    <option value="05">05：人工智慧應用</option>
+                    <option value="06">06：資訊安全防護</option>
+                  </>
+                )}
+                {certificationCode === 'COMMON_ALL' && (
+                  <>
+                    <option value="90006">90006 職業安全衛生</option>
+                    <option value="90007">90007 工作倫理與職業道德</option>
+                    <option value="90008">90008 環境保護</option>
+                    <option value="90009">90009 節能減碳</option>
+                    <option value="90011">90011 資訊相關職類共用</option>
+                  </>
+                )}
               </select>
             </div>
             <div>

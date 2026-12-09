@@ -142,7 +142,11 @@ export class TeacherExamController {
       const actor = requireActor(req);
       const format = req.query.format === 'pdf' ? 'pdf' : 'docx';
       const edition = req.query.edition === 'teacher' ? 'teacher' : 'student';
-      const file = await teacherExamService.exportExamPaper(actor, req.params.id, format, edition);
+      const includeOfficialNumber =
+        req.query.includeOfficialNumber === 'true' || req.query.includeOfficialNumber === '1';
+      const file = await teacherExamService.exportExamPaper(actor, req.params.id, format, edition, {
+        includeOfficialNumber,
+      });
       res.setHeader('Content-Type', file.mimeType);
       res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);
       res.setHeader('X-Content-Type-Options', 'nosniff');

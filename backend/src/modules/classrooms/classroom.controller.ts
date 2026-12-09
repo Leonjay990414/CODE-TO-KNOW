@@ -341,7 +341,7 @@ export class ClassroomController {
         format === 'csv'
           ? buildTableCsvBuffer(table)
           : format === 'pdf'
-            ? buildTablePdfBuffer(table)
+            ? await buildTablePdfBuffer(table)
             : buildTableXlsxBuffer(table);
       const mime =
         format === 'csv'

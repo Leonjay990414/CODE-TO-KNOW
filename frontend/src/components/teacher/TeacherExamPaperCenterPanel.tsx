@@ -70,6 +70,18 @@ interface ExportLogEntry {
   at: string;
 }
 
+type ExamCertSource = '17300' | 'COMMON_ALL' | '90006' | '90007' | '90008' | '90009' | '90011';
+
+const CERT_SOURCE_OPTIONS: Array<{ value: ExamCertSource; label: string }> = [
+  { value: '17300', label: '17300 網頁設計丙級學科（已入庫 605 題）' },
+  { value: 'COMMON_ALL', label: '共同／共用科目 90006–90011 綜合（已入庫 519 題）' },
+  { value: '90006', label: '90006 職業安全衛生共同科目（已入庫 99 題）' },
+  { value: '90007', label: '90007 工作倫理與職業道德共同科目（已入庫 100 題）' },
+  { value: '90008', label: '90008 環境保護共同科目（已入庫 100 題）' },
+  { value: '90009', label: '90009 節能減碳共同科目（已入庫 100 題）' },
+  { value: '90011', label: '90011 資訊相關職類共用工作項目（已入庫 120 題）' },
+];
+
 export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelProps> = ({
   classrooms,
   preselectedQuestionIds,
@@ -91,9 +103,9 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
   // Builder Form States (Step 1 - 4)
   const [title, setTitle] = useState<string>('網頁設計丙級 階段測驗卷');
   const [paperCodeTag, setPaperCodeTag] = useState<string>(() => `CTK-17300-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`);
-  const [certSource, setCertSource] = useState<'17300' | '90011'>('17300');
+  const [certSource, setCertSource] = useState<ExamCertSource>('17300');
   const [examCategory, setExamCategory] = useState<'QUIZ' | 'MIDTERM' | 'MOCK'>('MOCK');
-  const [description, setDescription] = useState<string>('含工作項目配比與隨機選項對應檢核');
+  const [description, setDescription] = useState<string>('');
   const [drawStrategy, setDrawStrategy] = useState<'STRATIFIED' | 'RANDOM' | 'MANUAL'>(
     preselectedQuestionIds.length > 0 ? 'MANUAL' : 'STRATIFIED'
   );
@@ -108,6 +120,12 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
   const [sec02, setSec02] = useState<number>(15);
   const [sec03, setSec03] = useState<number>(5);
   const [sec04, setSec04] = useState<number>(5);
+  const [c90006, setC90006] = useState<number>(8);
+  const [c90007, setC90007] = useState<number>(8);
+  const [c90008, setC90008] = useState<number>(8);
+  const [c90009, setC90009] = useState<number>(8);
+  const [c90011, setC90011] = useState<number>(8);
+  const [includeOfficialNumber, setIncludeOfficialNumber] = useState<boolean>(false);
   const [singleRatio, setSingleRatio] = useState<number>(40);
   const [multiRatio, setMultiRatio] = useState<number>(0);
   const [tfRatio, setTfRatio] = useState<number>(0);
@@ -204,10 +222,13 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
 
   const effectiveTotalQuestions = useMemo(() => {
     if (drawStrategy === 'MANUAL' && manualIds.length > 0) return manualIds.length;
-    if (drawStrategy === 'STRATIFIED' && !useTypeRatio) return sec01 + sec02 + sec03 + sec04;
+    if (drawStrategy === 'STRATIFIED' && !useTypeRatio) {
+      if (certSource === 'COMMON_ALL') return c90006 + c90007 + c90008 + c90009 + c90011;
+      if (certSource === '17300') return sec01 + sec02 + sec03 + sec04;
+    }
     if (drawStrategy === 'RANDOM' && useTypeRatio) return singleRatio + multiRatio + tfRatio;
     return totalQuestions;
-  }, [drawStrategy, manualIds.length, useTypeRatio, sec01, sec02, sec03, sec04, singleRatio, multiRatio, tfRatio, totalQuestions]);
+  }, [drawStrategy, manualIds.length, useTypeRatio, certSource, sec01, sec02, sec03, sec04, c90006, c90007, c90008, c90009, c90011, singleRatio, multiRatio, tfRatio, totalQuestions]);
 
   const calculatedMaxScore = useMemo(
     () => Math.round(effectiveTotalQuestions * pointsPerQuestion * 100) / 100,
@@ -266,7 +287,6 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
   const validateWizardStep = (targetStep: number): string | null => {
     if (targetStep >= 1) {
       if (!title.trim()) return '請先填寫「試卷名稱」再繼續下一步';
-      if (certSource !== '17300') return '目前資料庫僅已匯入 17300 網頁設計丙級題庫，共同科目尚未建立完整匯入';
     }
     if (targetStep >= 3) {
       if (effectiveTotalQuestions <= 0) return '試卷總題數必須至少大於 0 題';
@@ -350,20 +370,29 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
     setError(null);
     setMessage(null);
     try {
-      const sectionRatio =
+      const sectionRatio: Record<string, number> | undefined =
         drawStrategy === 'STRATIFIED' && !useTypeRatio
-          ? { '01': sec01, '02': sec02, '03': sec03, '04': sec04 }
+          ? certSource === '17300'
+            ? { '01': sec01, '02': sec02, '03': sec03, '04': sec04 }
+            : certSource === 'COMMON_ALL'
+              ? { '90006': c90006, '90007': c90007, '90008': c90008, '90009': c90009, '90011': c90011 }
+              : undefined
           : undefined;
+
+      const resolvedDrawStrategy =
+        drawStrategy === 'STRATIFIED' && certSource !== '17300' && certSource !== 'COMMON_ALL'
+          ? 'RANDOM'
+          : drawStrategy;
 
       const res = await teacherExamApi.createExamPaper({
         title: title.trim(),
-        description: `${paperCodeTag ? `[${paperCodeTag} · ${examCategory}] ` : ''}${description.trim()}`.trim() || null,
-        certificationCode: '17300',
+        description: description.trim() || null,
+        certificationCode: certSource,
         totalQuestions: effectiveTotalQuestions,
         pointsPerQuestion,
         passingScore,
         timeLimitMinutes,
-        drawStrategy,
+        drawStrategy: resolvedDrawStrategy,
         questionOrderMode,
         optionOrderMode,
         sectionRatio,
@@ -502,7 +531,7 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
     if (!detail) return;
     const key = `${format}-${edition}`;
     setExportingKey(key);
-    const res = await teacherExamApi.downloadExamExport(detail.paper.id, format, edition);
+    const res = await teacherExamApi.downloadExamExport(detail.paper.id, format, edition, includeOfficialNumber);
     setExportingKey(null);
     if (res.success && res.fileName) {
       setExportLogs((prev) => [{ fileName: res.fileName!, format: format.toUpperCase(), at: new Date().toLocaleTimeString() }, ...prev].slice(0, 8));
@@ -619,9 +648,22 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                 </div>
                 <div>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>題庫科目來源</label>
-                  <select className="input" style={inputStyle} value={certSource} onChange={(e) => setCertSource(e.target.value as any)}>
-                    <option value="17300">17300 網頁設計丙級學科（已匯入 605 題）</option>
-                    <option value="90011">共同科目 90006–90011（尚未獨立入庫）</option>
+                  <select
+                    className="input"
+                    data-testid="exam-cert-source-select"
+                    style={inputStyle}
+                    value={certSource}
+                    onChange={(e) => {
+                      const next = e.target.value as ExamCertSource;
+                      setCertSource(next);
+                      if (next !== '17300' && next !== 'COMMON_ALL' && drawStrategy === 'STRATIFIED') {
+                        setDrawStrategy('RANDOM');
+                      }
+                    }}
+                  >
+                    {CERT_SOURCE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
@@ -637,13 +679,14 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                 <div>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>抽題與選題策略</label>
                   <select className="input" style={inputStyle} value={drawStrategy} onChange={(e) => setDrawStrategy(e.target.value as any)}>
-                    <option value="STRATIFIED">依 17300 四大工作項目配比自動抽題</option>
+                    {certSource === '17300' && <option value="STRATIFIED">依 17300 四大工作項目配比自動抽題</option>}
+                    {certSource === 'COMMON_ALL' && <option value="STRATIFIED">依共同科目各科配比自動抽題（90006–90011）</option>}
                     <option value="RANDOM">全庫不重複隨機抽題（可依題型配比）</option>
                     <option value="MANUAL">僅使用從教師題庫挑選入卷之指定題目 ({manualIds.length} 題)</option>
                   </select>
                 </div>
 
-                {drawStrategy === 'STRATIFIED' && (
+                {drawStrategy === 'STRATIFIED' && certSource === '17300' && (
                   <div style={{ padding: '16px', borderRadius: '12px', backgroundColor: 'var(--surface-sunken)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px' }}>
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>工作項目 01（作業準備 / 236 題）</label>
@@ -660,6 +703,31 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>工作項目 04（資訊安全 / 65 題）</label>
                       <input type="number" min="0" max="65" className="input" style={inputStyle} value={sec04} onChange={(e) => setSec04(Number(e.target.value))} />
+                    </div>
+                  </div>
+                )}
+
+                {drawStrategy === 'STRATIFIED' && certSource === 'COMMON_ALL' && (
+                  <div style={{ padding: '16px', borderRadius: '12px', backgroundColor: 'var(--surface-sunken)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px' }}>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>90006 職業安全衛生（99 題）</label>
+                      <input type="number" min="0" max="99" className="input" style={inputStyle} value={c90006} onChange={(e) => setC90006(Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>90007 工作倫理道德（100 題）</label>
+                      <input type="number" min="0" max="100" className="input" style={inputStyle} value={c90007} onChange={(e) => setC90007(Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>90008 環境保護（100 題）</label>
+                      <input type="number" min="0" max="100" className="input" style={inputStyle} value={c90008} onChange={(e) => setC90008(Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>90009 節能減碳（100 題）</label>
+                      <input type="number" min="0" max="100" className="input" style={inputStyle} value={c90009} onChange={(e) => setC90009(Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>90011 資訊共用（120 題）</label>
+                      <input type="number" min="0" max="120" className="input" style={inputStyle} value={c90011} onChange={(e) => setC90011(Number(e.target.value))} />
                     </div>
                   </div>
                 )}
@@ -769,6 +837,15 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}><input type="checkbox" checked={showCorrectAnswer} onChange={(e) => setShowCorrectAnswer(e.target.checked)} /> 交卷顯示標準答案</label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}><input type="checkbox" checked={showExplanation} onChange={(e) => setShowExplanation(e.target.checked)} /> 交卷顯示完整解析</label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}><input type="checkbox" checked={allowRetry} onChange={(e) => setAllowRetry(e.target.checked)} /> 允許學生重複作答</label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      data-testid="wizard-include-official-number"
+                      checked={includeOfficialNumber}
+                      onChange={(e) => setIncludeOfficialNumber(e.target.checked)}
+                    />{' '}
+                    Word／PDF 列印顯示官方題號（預設關閉）
+                  </label>
                 </div>
               </div>
             )}
@@ -783,10 +860,16 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                   </span>
                 </div>
                 <div style={{ padding: '16px', borderRadius: '10px', backgroundColor: '#FAF8F2', border: '1px dashed #BDA77E', fontSize: '13.5px', lineHeight: 1.8 }}>
-                  <div style={{ fontWeight: 800, fontSize: '16px', textAlign: 'center', marginBottom: '6px' }}>碼上學 CODE TO KNOW · {title}</div>
-                  <div>試卷代碼：<code>{paperCodeTag}</code> ｜ 類型：{examCategory} ｜ 科目：17300 網頁設計丙級</div>
-                  <div>總題數：<strong>{effectiveTotalQuestions} 題</strong> ｜ 滿分：<strong>{calculatedMaxScore} 分</strong> ｜ 及格：<strong>{passingScore} 分</strong> ｜ 時限：<strong>{timeLimitMinutes} 分鐘</strong></div>
-                  <div>排列政策：題序 <code>{questionOrderMode}</code> / 選項 <code>{optionOrderMode}</code> / 重考：{allowRetry ? '允許' : '單次'}</div>
+                  <div style={{ fontWeight: 800, fontSize: '16px', textAlign: 'center', marginBottom: '6px' }}>{title}</div>
+                  <div style={{ textAlign: 'center', fontWeight: 700, marginBottom: '6px' }}>
+                    班級：__________________　座號：________　姓名：__________________　得分：________
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    系統摘要（不列入列印正文）：來源 {CERT_SOURCE_OPTIONS.find((o) => o.value === certSource)?.label || certSource} ｜ 總題數 <strong>{effectiveTotalQuestions} 題</strong> ｜ 滿分 <strong>{calculatedMaxScore} 分</strong> ｜ 及格 <strong>{passingScore} 分</strong> ｜ 時限 <strong>{timeLimitMinutes} 分鐘</strong>
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    排版政策：中文標楷體（DFKai-SB）／英數 Times New Roman ｜ 選項橫向優先排列 ｜ 官方題號：{includeOfficialNumber ? '顯示' : '隱藏（預設）'}
+                  </div>
                 </div>
               </div>
             )}
@@ -966,9 +1049,20 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
               }}
               data-testid="paper-export-toolbar"
             >
-              <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#26343D', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Printer size={14} color="#7C663D" /> 正式試卷匯出（受教師權限保護）：
-              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#26343D', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Printer size={14} color="#7C663D" /> 正式試卷匯出（中文標楷體／英數 Times New Roman・受教師權限保護）：
+                </span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#475569', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-include-official-number"
+                    checked={includeOfficialNumber}
+                    onChange={(e) => setIncludeOfficialNumber(e.target.checked)}
+                  />
+                  <span>顯示官方題庫題號（預設關閉）</span>
+                </label>
+              </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -1052,14 +1146,16 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                   {detail.items.map((it) => (
                     <div key={it.itemId} style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '13.5px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', gap: '6px' }}>
-                        <strong>第 {it.displayOrder} 題（官方 #{it.officialNumber ?? '-'} · {it.points} 分）</strong>
+                        <strong>
+                          第 {it.displayOrder} 題（{it.points} 分{includeOfficialNumber && it.officialNumber ? `・官方第 ${it.officialNumber} 題` : ''}）
+                        </strong>
                         <span style={{ color: '#2E7D32', fontWeight: 700 }}>正解：{it.correctAnswer}</span>
                       </div>
                       <div style={{ marginBottom: '6px' }}>{it.questionText}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                         {it.options.map((o) => (
                           <span key={o.optionId} style={{ fontWeight: o.isCorrect ? 700 : 400, color: o.isCorrect ? '#2E7D32' : 'inherit' }}>
-                            ({o.key}) {o.text}
+                            （{o.key}）{o.text}
                           </span>
                         ))}
                       </div>

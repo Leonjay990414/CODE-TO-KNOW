@@ -5972,10 +5972,11 @@ export const teacherExamApi = {
   downloadExamExport: async (
     paperId: string,
     format: 'docx' | 'pdf',
-    edition: 'student' | 'teacher'
+    edition: 'student' | 'teacher',
+    includeOfficialNumber: boolean = false
   ) => {
     return downloadAuthenticatedFile(
-      `/teacher/exam-papers/${paperId}/export?format=${format}&edition=${edition}`,
+      `/teacher/exam-papers/${paperId}/export?format=${format}&edition=${edition}&includeOfficialNumber=${includeOfficialNumber ? 'true' : 'false'}`,
       `試卷_${edition}.${format}`
     );
   },
