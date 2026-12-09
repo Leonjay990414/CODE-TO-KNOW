@@ -349,10 +349,10 @@ export function parseHash(rawHash: string): RouteState {
 
 export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [route, setRoute] = useState<RouteState>(() => {
-    if (window.location.hash) {
+    if (typeof window !== 'undefined' && window.location?.hash) {
       return parseHash(window.location.hash);
     }
-    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    if (typeof window !== 'undefined' && window.location?.pathname?.startsWith('/admin')) {
       return parseHash(`#${window.location.pathname.replace(/^\/+/, '')}`);
     }
     return parseHash('');

@@ -626,7 +626,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                   <strong style={{ color: 'var(--color-brand-deep-slate, #526B7B)', display: 'block', marginBottom: '2px' }}>
                     先試著整理自己的想法，再讓 AI 陪你找出解題方向。
                   </strong>
-                  <span>AI 會協助你釐清觀念、分析問題與探索解法；理解與判斷仍由你自己完成。</span>
+                  <span>AI 會協助你釐清觀念、分析問題與推導解法；理解與判斷仍由你自己完成。</span>
                 </div>
               </div>
 

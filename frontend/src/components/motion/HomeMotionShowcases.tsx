@@ -698,7 +698,7 @@ export const BorderSpotlightSection: React.FC = () => {
             每一項細節皆為穩定的學習與考試體驗而設
           </h2>
           <p className="text-body" style={{ margin: 0 }}>
-            移動游標探索跨卡片邊框的柔和聚光效果（觸控螢幕維持靜態細緻邊框）。
+            移動游標檢視跨卡片邊框的柔和聚光效果（觸控螢幕維持靜態細緻邊框）。
           </p>
         </div>
 

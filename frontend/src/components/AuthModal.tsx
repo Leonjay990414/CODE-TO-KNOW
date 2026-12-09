@@ -540,7 +540,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 style={{ margin: '0 auto 4px auto' }}
               />
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是學習者</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>探索題庫與 AI 助教</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>練習題庫與思考引導</div>
             </button>
 
             <button

@@ -146,8 +146,8 @@ export async function getCsrfToken(): Promise<string> {
       };
       return '';
     }
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
+    const contentType = res.headers?.get?.('content-type') || '';
+    if (contentType.includes('application/json') || (!contentType && typeof res.json === 'function')) {
       const data: ApiResponse<{ csrfToken: string }> = await res.json();
       if (data.success && data.data?.csrfToken) {
         cachedCsrfToken = data.data.csrfToken;
@@ -265,8 +265,8 @@ async function request<T = unknown>(
       if (timeoutId) clearTimeout(timeoutId);
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (contentType.includes('application/json') || (!contentType && typeof response.json === 'function')) {
       try {
         const body: ApiResponse<T> = await response.json();
 
@@ -293,7 +293,7 @@ async function request<T = unknown>(
       }
     } else {
       // Non-JSON response received (e.g. 404 HTML, 502 Bad Gateway HTML, 503 Render wakeup splash, SPA index.html fallback)
-      const text = await response.text();
+      const text = typeof response.text === 'function' ? await response.text() : '';
       const isRenderWakingSplash =
         response.status === 503 ||
         /INCOMING HTTP REQUEST DETECTED|SERVICE WAKING UP/i.test(text);
@@ -749,7 +749,7 @@ export const teacherApi = {
         credentials: 'include',
       });
 
-      const contentType = response.headers.get('content-type') || '';
+      const contentType = response.headers?.get?.('content-type') || '';
       if (contentType.includes('application/json')) {
         const body = (await response.json()) as ApiResponse<{
           document: TeacherVerificationDocumentItem;

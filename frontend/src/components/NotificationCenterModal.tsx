@@ -454,8 +454,10 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
             onClick={onClose}
             aria-label="關閉通知中心"
             style={{
-              width: '34px',
-              height: '34px',
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
+              minHeight: '44px',
               borderRadius: '8px',
               border: '1px solid #D9D2C4',
               backgroundColor: '#FFFFFF',

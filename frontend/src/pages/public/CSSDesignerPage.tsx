@@ -223,7 +223,7 @@ export const CSSDesignerPage: React.FC<CSSDesignerPageProps> = ({ onOpenTeacherA
     if (currentLevel.levelId === 1) {
       return (
         <button type="button" style={styles}>
-          立即探索課程
+          立即開始設計練習
         </button>
       );
     }

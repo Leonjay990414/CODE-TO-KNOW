@@ -269,7 +269,7 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
                 <div>
                   <strong>自由瀏覽全站公開內容</strong>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    完整探索證照中心、各科考試大綱與官方規範
+                    完整瀏覽證照中心、各科考試大綱與官方規範
                   </div>
                 </div>
               </li>

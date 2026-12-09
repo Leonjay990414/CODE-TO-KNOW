@@ -336,7 +336,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                       <ArrowRight size={14} />
                     </button>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('#resources')}>
-                      <span>探索數位教材中心</span>
+                      <span>開啟數位教材中心</span>
                     </button>
                   </div>
                 </article>

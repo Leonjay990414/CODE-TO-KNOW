@@ -127,7 +127,7 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
           >
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-10)', alignItems: 'stretch' }} className="dual-grid">
               <div>
-                <span className="badge badge-gold" style={{ marginBottom: 'var(--space-2)' }}>自主探索 × 個性化</span>
+                <span className="badge badge-gold" style={{ marginBottom: 'var(--space-2)' }}>自主學習 × 個人化</span>
                 <h3 className="text-h3" style={{ marginBottom: 'var(--space-4)' }}>
                   陪伴每一步思考的個人專屬智慧導師
                 </h3>
@@ -166,7 +166,7 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
                     className="btn btn-primary btn-mobile-full"
                     onClick={() => openAuth('register')}
                   >
-                    <span>以學生身分開始探索</span>
+                    <span>以學生身分開始學習</span>
                     <ArrowRight size={14} />
                   </button>
                   <a
