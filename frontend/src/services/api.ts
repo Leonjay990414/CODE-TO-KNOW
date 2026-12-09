@@ -3159,6 +3159,13 @@ export interface GeneratedExamResponse {
 export interface ExamSnapshotItem {
   order: number;
   questionId: string;
+  officialNumber?: number | null;
+  subjectCode?: string | null;
+  subjectTitle?: string | null;
+  chapter?: string | null;
+  categoryTag?: string | null;
+  sourceName?: string | null;
+  explanationStatus?: string | null;
   questionType?: string;
   questionText: string;
   options: Array<{
@@ -3174,6 +3181,29 @@ export interface ExamSnapshotItem {
   selectedOptionIds?: string[];
   isCorrect: boolean;
   explanation?: string | null;
+  structuredExplanation?: {
+    questionId: string;
+    officialNumber?: number;
+    officialSection?: string;
+    officialSource?: string;
+    conceptTag?: string;
+    examPoint?: string;
+    correctAnalysis?: string;
+    distractorAnalysis?: Array<{
+      key: string;
+      text: string;
+      concept?: string;
+      reason: string;
+      confusionNote?: string;
+      whenApplicable?: string;
+    }>;
+    practicalApplication?: string;
+    memoryTip?: string;
+    relatedConcepts?: string[];
+    status?: string;
+    reviewReason?: string | null;
+    source?: string;
+  } | null;
   scoreObtained: number;
 }
 
@@ -3264,6 +3294,7 @@ export const examApi = {
     examPaperId?: string;
     paperVersionId?: string;
     assignmentId?: string;
+    excludeFirstQuestionId?: string;
   }) => {
     return request<GeneratedExamResponse>('/exams/generate', {
       method: 'POST',

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sparkles, Target, Compass, BookOpen, Award, ArrowRight } from 'lucide-react';
 import { ActionType, WeaknessStatus, SuggestedActionPayload } from '../../services/api';
+import { usePrefersReducedMotion } from '../../utils/motion';
 
 interface AdaptiveActionCardProps {
   primaryFocus: {
@@ -18,6 +19,7 @@ export const AdaptiveActionCard: React.FC<AdaptiveActionCardProps> = ({
   primaryFocus,
   onActionClick,
 }) => {
+  const prefersReducedMotion = usePrefersReducedMotion();
   if (!primaryFocus || !primaryFocus.suggestedAction) {
     return (
       <div
@@ -92,7 +94,9 @@ export const AdaptiveActionCard: React.FC<AdaptiveActionCardProps> = ({
 
   return (
     <div
+      key={primaryFocus.id}
       className="card"
+      data-testid="weakness-adaptive-action-card"
       style={{
         padding: '24px',
         backgroundColor: '#FFFFFF',
@@ -102,13 +106,23 @@ export const AdaptiveActionCard: React.FC<AdaptiveActionCardProps> = ({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        animation: prefersReducedMotion ? 'none' : 'ctkFadeReveal 0.28s ease-out both',
       }}
     >
       <div>
         {/* Header: Title and Type Pill */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sparkles size={18} color="var(--color-brand-gold)" />
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px 10px',
+            marginBottom: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <Sparkles size={18} color="var(--color-brand-gold)" style={{ flexShrink: 0 }} />
             <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
               AI 智慧推薦攻克閉環
             </h3>
@@ -123,13 +137,16 @@ export const AdaptiveActionCard: React.FC<AdaptiveActionCardProps> = ({
               borderRadius: '999px',
               fontSize: '11px',
               fontWeight: 700,
+              lineHeight: 1.25,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               backgroundColor: badge.bg,
               color: badge.text,
               border: `1px solid ${badge.border}`,
             }}
           >
-            <ActionIcon size={12} />
-            <span>{badge.label}</span>
+            <ActionIcon size={12} style={{ flexShrink: 0 }} />
+            <span style={{ whiteSpace: 'nowrap' }}>{badge.label}</span>
           </span>
         </div>
 

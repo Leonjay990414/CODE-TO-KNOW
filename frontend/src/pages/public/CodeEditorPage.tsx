@@ -306,7 +306,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
 
         {editorMode === 'multipage' ? (
           <div className="container" style={{ marginTop: '12px' }}>
-            <PracticalSandboxPage initialTaskId={selectedTaskId} />
+            <PracticalSandboxPage initialTaskId={selectedTaskId} onTaskChange={setSelectedTaskId} />
           </div>
         ) : (
           /* Dual-Pane Code Sandbox Workspace */

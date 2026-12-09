@@ -13,7 +13,18 @@ import {
   Plus,
   Trash2,
   Image as ImageIcon,
+  Lock,
+  Pencil,
+  ZoomIn,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
+import {
+  loadAuthenticOriginalBundle,
+  type AuthenticOriginalBundle,
+  type OriginalImageAsset,
+} from '../../../utils/originalTaskLoader';
 import {
   VirtualProject,
   VirtualFile,
@@ -46,6 +57,7 @@ import { practicalApi, resourceApi, resolveResourceUrl, isDemoMode } from '../..
 
 interface PracticalSandboxPageProps {
   initialTaskId?: number;
+  onTaskChange?: (taskId: number) => void;
   onBackToHome?: () => void;
   onBackToDetail?: (taskId: number) => void;
 }
@@ -88,6 +100,7 @@ function stripSharedTopFolder(relPaths: string[]): string[] {
 
 export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   initialTaskId = 1,
+  onTaskChange,
   onBackToHome,
   onBackToDetail,
 }) => {
@@ -100,7 +113,32 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedTaskId, setSelectedTaskId] = useState<number>(initialTaskId);
-  const [project, setProject] = useState<VirtualProject>(() => getStudentProject(selectedTaskId));
+  const [sandboxMode, setSandboxMode] = useState<'readonly-original' | 'practice-copy'>('readonly-original');
+  const [originalBundle, setOriginalBundle] = useState<AuthenticOriginalBundle | null>(null);
+  const [isLoadingOriginal, setIsLoadingOriginal] = useState<boolean>(true);
+  const [originalLoadError, setOriginalLoadError] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxDims, setLightboxDims] = useState<{ width: number; height: number } | null>(null);
+  const [project, setProject] = useState<VirtualProject>(() => ({
+    taskId: selectedTaskId,
+    taskTitle: `題組 ${selectedTaskId} (10430${selectedTaskId})`,
+    defaultEntryPath: 'index.html',
+    files: {
+      'index.html': {
+        name: 'index.html',
+        path: 'index.html',
+        type: 'html',
+        encoding: 'utf8',
+        isEntry: true,
+        readOnly: true,
+        content: '<!-- 正在載入官方原始程式碼與素材檔案，請稍候... -->',
+      },
+    },
+  }));
+
+  useEffect(() => {
+    setSelectedTaskId(initialTaskId);
+  }, [initialTaskId]);
 
   // Current active file in Editor & currently previewed HTML/HTM file
   const [activeFilePath, setActiveFilePath] = useState<string>(() => project.defaultEntryPath);
@@ -178,19 +216,54 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     }
   };
 
-  // Switch task & hydrate saved code from PostgreSQL when authenticated
+  // Load authentic original official files by default; only hydrate editable student workspace in practice-copy mode
   useEffect(() => {
+    let isMounted = true;
+    setSandboxError(null);
+    setSandboxNotice(null);
+    setLightboxIndex(null);
+
+    if (sandboxMode === 'readonly-original') {
+      setIsLoadingOriginal(true);
+      setOriginalLoadError(null);
+      loadAuthenticOriginalBundle(selectedTaskId)
+        .then((bundle) => {
+          if (!isMounted) return;
+          setOriginalBundle(bundle);
+          setProject(bundle.project);
+          const entry = findEntryHtmlPath(Object.keys(bundle.project.files), bundle.project.defaultEntryPath);
+          setActiveFilePath(entry);
+          setPreviewPath(entry);
+          setRefreshKey((k) => k + 1);
+          setIsLoadingOriginal(false);
+        })
+        .catch((err) => {
+          if (!isMounted) return;
+          const msg = err instanceof Error ? err.message : '無法載入題組原始 HTML 與素材檔案';
+          setOriginalLoadError(msg);
+          setSandboxError(msg);
+          setIsLoadingOriginal(false);
+        });
+
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    // Practice-copy mode (student editable copy isolated from original official files)
     const loaded = getStudentProject(selectedTaskId);
     const entry = findEntryHtmlPath(Object.keys(loaded.files), loaded.defaultEntryPath);
     setProject(loaded);
     setActiveFilePath(entry);
     setPreviewPath(entry);
-    setSandboxError(null);
-    setSandboxNotice(null);
     setRefreshKey((k) => k + 1);
 
-    if (!isAuthenticatedUser) return;
-    let isMounted = true;
+    if (!isAuthenticatedUser) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
     practicalApi
       .getSavedCode(selectedTaskId, 'VERSION_A')
       .then((res) => {
@@ -225,7 +298,33 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [selectedTaskId, isAuthenticatedUser]);
+  }, [selectedTaskId, sandboxMode, isAuthenticatedUser]);
+
+  // Close image lightbox cleanly on Escape key
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => {
+          const count = originalBundle?.imageAssets.length || 0;
+          if (prev === null || count <= 1) return prev;
+          setLightboxDims(null);
+          return (prev + 1) % count;
+        });
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) => {
+          const count = originalBundle?.imageAssets.length || 0;
+          if (prev === null || count <= 1) return prev;
+          setLightboxDims(null);
+          return (prev - 1 + count) % count;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, originalBundle]);
 
   // Handle postMessage navigation from sandboxed iframe
   useEffect(() => {
@@ -265,7 +364,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   };
 
   const handleCodeChange = (newContent: string) => {
-    if (!activeFile) return;
+    if (!activeFile || sandboxMode === 'readonly-original') return;
     const updatedFiles = {
       ...project.files,
       [activeFile.path]: {
@@ -448,12 +547,24 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
 
   const handleOpenFullPageInNewTab = async () => {
     setSandboxError(null);
+    const htmlTarget = isHtmlFilePath(previewPath) ? previewPath : resolvedEntryHtmlPath;
+
+    if (sandboxMode === 'readonly-original' && originalBundle) {
+      const targetUrl = originalBundle.buildPreviewUrl(htmlTarget);
+      const sep = targetUrl.includes('?') ? '&' : '?';
+      const fullUrl = refreshKey > 0 ? `${targetUrl}${sep}v=${refreshKey}` : targetUrl;
+      const opened = window.open(fullUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        setSandboxError(`瀏覽器封鎖了彈出分頁，請手動開啟：${fullUrl}`);
+      }
+      return;
+    }
+
     if (isDemoMode) {
       setSandboxError('純靜態展示模式無後端隔離伺服器，無法透過獨立安全來源開啟新分頁；請切換本機／正式 API 環境。');
       return;
     }
 
-    const htmlTarget = isHtmlFilePath(previewPath) ? previewPath : resolvedEntryHtmlPath;
     setOpeningFullPage(true);
     try {
       const payloadFiles = Object.values(project.files).map((f) => ({
@@ -481,9 +592,47 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     }
   };
 
+  const isReadOnlyOriginal = sandboxMode === 'readonly-original';
+
+  const originalPreviewSrc = useMemo(() => {
+    if (!isReadOnlyOriginal || !originalBundle) return '';
+    const htmlTarget = isHtmlFilePath(previewPath) ? previewPath : resolvedEntryHtmlPath;
+    const base = originalBundle.buildPreviewUrl(htmlTarget);
+    return refreshKey > 0 ? `${base}${base.includes('?') ? '&' : '?'}v=${refreshKey}` : base;
+  }, [isReadOnlyOriginal, originalBundle, previewPath, resolvedEntryHtmlPath, refreshKey]);
+
   const compiledSrcDoc = useMemo(() => {
+    if (isReadOnlyOriginal) return undefined;
     return compileMultiPagePreview(project, previewPath);
-  }, [project, previewPath, refreshKey]);
+  }, [isReadOnlyOriginal, project, previewPath, refreshKey]);
+
+  const imageAssetsList: OriginalImageAsset[] = useMemo(() => {
+    if (originalBundle?.imageAssets?.length) {
+      return originalBundle.imageAssets;
+    }
+    return Object.values(project.files)
+      .filter((f) => isImageFilePath(f.path))
+      .map((f) => ({
+        path: f.path,
+        name: f.name,
+        url: f.content.startsWith('data:') || f.content.startsWith('/') || f.content.startsWith('./') || f.content.startsWith('http')
+          ? f.content
+          : f.path.toLowerCase().endsWith('.svg')
+            ? `data:image/svg+xml;utf8,${encodeURIComponent(f.content)}`
+            : `data:image/png;base64,${f.content}`,
+      }));
+  }, [originalBundle, project.files]);
+
+  const activeLightboxAsset =
+    lightboxIndex !== null && lightboxIndex >= 0 && lightboxIndex < imageAssetsList.length
+      ? imageAssetsList[lightboxIndex]
+      : null;
+
+  const openImageInLightbox = (imgPath: string) => {
+    const idx = imageAssetsList.findIndex((item) => item.path.toLowerCase() === imgPath.toLowerCase());
+    setLightboxDims(null);
+    setLightboxIndex(idx >= 0 ? idx : 0);
+  };
 
   const fileList = Object.keys(project.files);
   const htmlFilesList = fileList.filter((f) => isHtmlFilePath(f));
@@ -535,7 +684,11 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             <span style={{ fontSize: '13px', fontWeight: 700, color: '#5A7D6C', whiteSpace: 'nowrap' }}>題組切換：</span>
             <select
               value={selectedTaskId}
-              onChange={(e) => setSelectedTaskId(Number(e.target.value))}
+              onChange={(e) => {
+                const nextId = Number(e.target.value);
+                setSelectedTaskId(nextId);
+                onTaskChange?.(nextId);
+              }}
               style={{
                 padding: '6px 10px',
                 borderRadius: '6px',
@@ -582,47 +735,106 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
           </div>
         </div>
 
-        {/* 匯入與安全隔離標示 */}
+        {/* 檢視模式切換、匯入與安全隔離標示 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <input
-            ref={filesInputRef}
-            type="file"
-            multiple
-            accept=".html,.htm,.css,.js,.txt,.json,.svg,.png,.jpg,.jpeg,.gif,.webp,.bmp,.ico"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void handleImportFiles(e.target.files, false);
-              e.target.value = '';
+          <div
+            style={{
+              display: 'inline-flex',
+              backgroundColor: '#E2E8F0',
+              padding: '3px',
+              borderRadius: '8px',
+              gap: '3px',
             }}
-          />
-          <input
-            ref={folderInputRef}
-            type="file"
-            {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void handleImportFiles(e.target.files, true);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => filesInputRef.current?.click()}
-            data-testid="sandbox-import-files-btn"
           >
-            <Upload size={14} />
-            <span style={{ marginLeft: '4px' }}>匯入 .html / .htm / 素材</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => folderInputRef.current?.click()}
-            data-testid="sandbox-import-folder-btn"
-          >
-            <FolderOpen size={14} />
-            <span style={{ marginLeft: '4px' }}>匯入整組網站資料夾</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSandboxMode('readonly-original')}
+              data-testid="sandbox-mode-readonly-btn"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
+                border: 'none',
+                borderRadius: '6px',
+                backgroundColor: isReadOnlyOriginal ? '#FFFFFF' : 'transparent',
+                color: isReadOnlyOriginal ? '#26343D' : '#526B7B',
+                fontSize: '12px',
+                fontWeight: isReadOnlyOriginal ? 700 : 500,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Lock size={12} />
+              <span>原始作品唯讀檢視</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSandboxMode('practice-copy')}
+              data-testid="sandbox-mode-practice-btn"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
+                border: 'none',
+                borderRadius: '6px',
+                backgroundColor: !isReadOnlyOriginal ? '#FFFFFF' : 'transparent',
+                color: !isReadOnlyOriginal ? '#5A7D6C' : '#526B7B',
+                fontSize: '12px',
+                fontWeight: !isReadOnlyOriginal ? 700 : 500,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Pencil size={12} />
+              <span>開啟個人練習副本</span>
+            </button>
+          </div>
+
+          {!isReadOnlyOriginal && (
+            <>
+              <input
+                ref={filesInputRef}
+                type="file"
+                multiple
+                accept=".html,.htm,.css,.js,.txt,.json,.svg,.png,.jpg,.jpeg,.gif,.webp,.bmp,.ico"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  void handleImportFiles(e.target.files, false);
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={folderInputRef}
+                type="file"
+                {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  void handleImportFiles(e.target.files, true);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => filesInputRef.current?.click()}
+                data-testid="sandbox-import-files-btn"
+              >
+                <Upload size={14} />
+                <span style={{ marginLeft: '4px' }}>匯入 .html / .htm / 素材</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => folderInputRef.current?.click()}
+                data-testid="sandbox-import-folder-btn"
+              >
+                <FolderOpen size={14} />
+                <span style={{ marginLeft: '4px' }}>匯入整組網站資料夾</span>
+              </button>
+            </>
+          )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#2E7D32', backgroundColor: '#EBF2EE', padding: '5px 10px', borderRadius: '12px', border: '1px solid #C6E0D0', whiteSpace: 'nowrap' }}>
             <ShieldCheck size={14} />
@@ -683,7 +895,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               cursor: 'pointer',
             }}
           >
-            檔案樹與原始碼
+            {isReadOnlyOriginal ? '原始程式碼｜唯讀' : '檔案樹與原始碼'}
           </button>
           <button
             type="button"
@@ -699,7 +911,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               cursor: 'pointer',
             }}
           >
-            即時網頁渲染
+            {isReadOnlyOriginal ? '網站預覽｜原始作品 · 圖片檢視' : '即時網頁渲染'}
           </button>
         </div>
       </div>
@@ -780,7 +992,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
                     )}
                     <span>{fPath}</span>
                   </button>
-                  {fileList.length > 1 && (
+                  {!isReadOnlyOriginal && fileList.length > 1 && (
                     <button
                       type="button"
                       aria-label={`移除 ${fPath}`}
@@ -800,30 +1012,32 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               );
             })}
 
-            <button
-              type="button"
-              onClick={() => setShowNewFileInput((v) => !v)}
-              title="新增檔案 (.html / .htm / .css / .js)"
-              data-testid="sandbox-new-file-toggle"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '8px 12px',
-                backgroundColor: 'transparent',
-                color: '#7DD3FC',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '12px',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Plus size={13} />
-              <span>新增檔案</span>
-            </button>
+            {!isReadOnlyOriginal && (
+              <button
+                type="button"
+                onClick={() => setShowNewFileInput((v) => !v)}
+                title="新增檔案 (.html / .htm / .css / .js)"
+                data-testid="sandbox-new-file-toggle"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '8px 12px',
+                  backgroundColor: 'transparent',
+                  color: '#7DD3FC',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Plus size={13} />
+                <span>新增檔案</span>
+              </button>
+            )}
           </div>
 
-          {showNewFileInput && (
+          {!isReadOnlyOriginal && showNewFileInput && (
             <form
               onSubmit={handleAddCustomFile}
               style={{
@@ -869,7 +1083,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             </form>
           )}
 
-          {/* 編輯器工具條 */}
+          {/* 編輯器 / 唯讀工具條 */}
           <div
             style={{
               padding: '8px 14px',
@@ -882,8 +1096,29 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               gap: '8px',
             }}
           >
-            <div style={{ fontSize: '12px', color: '#94A3B8', fontFamily: 'monospace' }}>
-              編輯中：<strong style={{ color: '#BDA77E' }}>{activeFile?.path || activeFilePath}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: '#94A3B8', fontFamily: 'monospace' }}>
+              <span
+                data-testid="sandbox-readonly-label"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  backgroundColor: isReadOnlyOriginal ? 'rgba(189, 167, 126, 0.2)' : 'rgba(90, 125, 108, 0.25)',
+                  color: isReadOnlyOriginal ? '#FDE68A' : '#A7F3D0',
+                  border: isReadOnlyOriginal ? '1px solid rgba(189, 167, 126, 0.45)' : '1px solid rgba(167, 243, 208, 0.4)',
+                  fontFamily: 'var(--font-sans, sans-serif)',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isReadOnlyOriginal && <Lock size={11} />}
+                <span>{isReadOnlyOriginal ? '原始程式碼｜唯讀' : '個人練習副本｜可編輯'}</span>
+              </span>
+              <span>
+                檔案：<strong style={{ color: '#BDA77E' }}>10430{selectedTaskId}/{activeFile?.path || activeFilePath}</strong>
+              </span>
             </div>
 
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -908,26 +1143,28 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
                 <span>{copied ? '已複製' : '複製'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleResetToStandard}
-                title="重設回官方標準骨架"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 10px',
-                  backgroundColor: '#334155',
-                  color: '#F8FAFC',
-                  border: 'none',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                <RotateCcw size={13} />
-                <span>重設</span>
-              </button>
+              {!isReadOnlyOriginal && (
+                <button
+                  type="button"
+                  onClick={handleResetToStandard}
+                  title="重設回官方標準骨架"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '4px 10px',
+                    backgroundColor: '#334155',
+                    color: '#F8FAFC',
+                    border: 'none',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>重設</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -948,38 +1185,63 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
                 }}
               >
                 <Play size={13} />
-                <span>執行渲染</span>
+                <span>{isReadOnlyOriginal ? '重新載入預覽' : '執行渲染'}</span>
               </button>
             </div>
           </div>
 
-          {/* 程式碼輸入或圖片素材預覽區 */}
+          {/* 程式碼檢視或圖片素材預覽區 */}
           <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column' }}>
             {activeFile && isImageFilePath(activeFile.path) && (
               <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', color: '#E2E8F0', borderBottom: activeFile.path.toLowerCase().endsWith('.svg') ? '1px solid #334155' : 'none', flex: activeFile.path.toLowerCase().endsWith('.svg') ? undefined : 1 }}>
                 <img
                   src={
-                    activeFile.content.startsWith('data:')
+                    activeFile.content.startsWith('data:') ||
+                    activeFile.content.startsWith('./') ||
+                    activeFile.content.startsWith('/') ||
+                    activeFile.content.startsWith('http')
                       ? activeFile.content
                       : activeFile.path.toLowerCase().endsWith('.svg')
                       ? `data:image/svg+xml;utf8,${encodeURIComponent(activeFile.content)}`
                       : `data:image/png;base64,${activeFile.content}`
                   }
                   alt={activeFile.path}
-                  style={{ maxWidth: '100%', maxHeight: activeFile.path.toLowerCase().endsWith('.svg') ? '160px' : '360px', borderRadius: '8px', backgroundColor: '#FFFFFF', padding: '6px' }}
+                  onClick={() => openImageInLightbox(activeFile.path)}
+                  style={{ maxWidth: '100%', maxHeight: activeFile.path.toLowerCase().endsWith('.svg') ? '160px' : '360px', borderRadius: '8px', backgroundColor: '#FFFFFF', padding: '6px', cursor: 'zoom-in' }}
                 />
-                <div style={{ fontSize: '12px', color: '#94A3B8', fontFamily: 'monospace' }}>
+                <div style={{ fontSize: '12px', color: '#94A3B8', fontFamily: 'monospace', textAlign: 'center' }}>
                   圖片素材：{activeFile.path}（可供 HTML / CSS 相對路徑直接載入）
                 </div>
+                <button
+                  type="button"
+                  onClick={() => openImageInLightbox(activeFile.path)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #64748B',
+                    backgroundColor: '#0F172A',
+                    color: '#F8FAFC',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ZoomIn size={13} />
+                  <span>在圖片檢視燈箱放大檢查</span>
+                </button>
               </div>
             )}
             {(!activeFile || !isImageFilePath(activeFile.path) || activeFile.path.toLowerCase().endsWith('.svg')) && (
               <textarea
                 value={activeFile?.content || ''}
+                readOnly={isReadOnlyOriginal}
                 onChange={(e) => handleCodeChange(e.target.value)}
                 spellCheck={false}
                 data-testid="sandbox-code-textarea"
-                aria-label={`${activeFile?.path || activeFilePath} 程式碼編輯區`}
+                aria-label={`${isReadOnlyOriginal ? '原始程式碼｜唯讀：' : ''}${activeFile?.path || activeFilePath}`}
                 style={{
                   flex: 1,
                   width: '100%',
@@ -1001,7 +1263,7 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
           </div>
         </div>
 
-        {/* ================= 右欄：統一隔離網頁即時渲染視窗 ================= */}
+        {/* ================= 右欄：網站預覽｜原始作品 & 圖片檢視 ================= */}
         <div
           className={`sandbox-preview-panel ${mobilePane === 'editor' ? 'mobile-hidden' : ''}`}
           style={{
@@ -1011,17 +1273,66 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             padding: '12px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '10px',
+            gap: '12px',
             boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
             minWidth: 0,
             width: '100%',
             boxSizing: 'border-box',
           }}
         >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
+              padding: '4px 6px',
+              backgroundColor: '#FAF8F3',
+              border: '1px solid #E5DFD2',
+              borderRadius: '8px',
+            }}
+          >
+            <span
+              data-testid="sandbox-original-preview-label"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#26343D',
+                padding: '2px 8px',
+                borderRadius: '6px',
+                backgroundColor: isReadOnlyOriginal ? '#EBF2EE' : '#EFF6FF',
+                border: isReadOnlyOriginal ? '1px solid #C6E0D0' : '1px solid #BFDBFE',
+              }}
+            >
+              <ShieldCheck size={13} color={isReadOnlyOriginal ? '#2E7D32' : '#1D4ED8'} />
+              <span>{isReadOnlyOriginal ? '網站預覽｜原始作品' : '網站預覽｜個人練習副本'}</span>
+            </span>
+            <span style={{ fontSize: '11px', color: '#526B7B' }}>
+              {isReadOnlyOriginal
+                ? `來源：10430${selectedTaskId} 官方原始網站（${originalBundle?.previewOriginMode === 'api' ? '後端 CSP 隔離預覽' : '靜態原始鏡像'} · 相對路徑與子頁完整保留）`
+                : '於本機個人沙盒副本編譯執行，不改動官方原始檔案'}
+            </span>
+          </div>
+
           <IsolatedHtmlPreviewPane
-            title="CODE TO KNOW 網頁實作隔離即時預覽"
-            srcDoc={compiledSrcDoc}
-            frameKey={`${selectedTaskId}-${previewPath}-${refreshKey}`}
+            title={isReadOnlyOriginal ? '網站預覽｜原始作品' : '網站預覽｜個人練習副本'}
+            src={isReadOnlyOriginal ? originalPreviewSrc : undefined}
+            srcDoc={isReadOnlyOriginal ? undefined : compiledSrcDoc}
+            loadStatus={
+              isReadOnlyOriginal
+                ? isLoadingOriginal
+                  ? 'loading'
+                  : originalLoadError
+                    ? 'error'
+                    : 'ready'
+                : 'ready'
+            }
+            errorMessage={isReadOnlyOriginal ? originalLoadError : null}
+            frameKey={`${sandboxMode}-${selectedTaskId}-${previewPath}-${refreshKey}`}
             viewportMode={viewportMode}
             onViewportChange={setViewportMode}
             onReload={() => setRefreshKey((k) => k + 1)}
@@ -1029,9 +1340,13 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             openingFullPage={openingFullPage}
             openFullPageTestId="sandbox-open-full-page"
             iframeTestId="sandbox-preview-iframe"
-            minHeight="clamp(600px, 72vh, 880px)"
+            minHeight="clamp(520px, 64vh, 780px)"
             modalTitle={`${project.taskTitle} — ${previewPath}`}
-            modalSubtitle="以完整網頁渲染並支援 CSS / JavaScript / 相對路徑圖片；已套用 null-origin CSP 隔離"
+            modalSubtitle={
+              isReadOnlyOriginal
+                ? '真實原始作品網站預覽（含原汁原味 HTML / CSS / JS / 圖片與子頁面）；已套用 null-origin CSP 隔離'
+                : '個人練習副本預覽（支援 CSS / JavaScript / 相對路徑圖片）；已套用 null-origin CSP 隔離'
+            }
             toolbarExtra={
               <select
                 value={previewPath}
@@ -1062,8 +1377,258 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
               </select>
             }
           />
+
+          {/* 圖片檢視：可點擊放大檢查所有題組原始圖片素材 */}
+          <div
+            data-testid="sandbox-image-gallery"
+            style={{
+              borderRadius: '10px',
+              border: '1px solid #D9E2EA',
+              backgroundColor: '#FAF8F3',
+              padding: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ImageIcon size={15} color="#526B7B" />
+                <span
+                  data-testid="sandbox-image-inspector-label"
+                  style={{ fontSize: '13px', fontWeight: 700, color: '#26343D' }}
+                >
+                  圖片檢視
+                </span>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>
+                  （共 {imageAssetsList.length} 張真實原始圖檔，點擊任一張可開啟燈箱放大檢視）
+                </span>
+              </div>
+            </div>
+
+            {imageAssetsList.length > 0 ? (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
+                  gap: '8px',
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                  paddingRight: '4px',
+                }}
+              >
+                {imageAssetsList.map((img, idx) => (
+                  <button
+                    key={img.path}
+                    type="button"
+                    data-testid={`sandbox-image-thumb-${idx}`}
+                    onClick={() => {
+                      setLightboxDims(null);
+                      setLightboxIndex(idx);
+                    }}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '8px 6px',
+                      borderRadius: '8px',
+                      border: '1px solid #D9E2EA',
+                      backgroundColor: '#FFFFFF',
+                      cursor: 'zoom-in',
+                      textAlign: 'center',
+                    }}
+                    title={`點擊放大檢視：${img.path}`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.path}
+                      style={{
+                        width: '100%',
+                        height: '58px',
+                        objectFit: 'contain',
+                        borderRadius: '4px',
+                        backgroundColor: '#F8FAFC',
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'monospace',
+                        color: '#26343D',
+                        wordBreak: 'break-all',
+                        lineHeight: 1.25,
+                      }}
+                    >
+                      {img.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: '12px', color: '#64748B', padding: '8px 0' }}>
+                此工作區目前無可檢視的圖片檔案。
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* 圖片檢視放大燈箱 (Image Lightbox Modal) */}
+      {activeLightboxAsset && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`圖片檢視：${activeLightboxAsset.path}`}
+          data-testid="sandbox-image-lightbox"
+          onClick={() => setLightboxIndex(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '920px',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                padding: '12px 18px',
+                backgroundColor: '#FAF8F3',
+                borderBottom: '1px solid #D9E2EA',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="badge badge-slate" style={{ fontSize: '11px', fontWeight: 700 }}>
+                  圖片檢視
+                </span>
+                <strong style={{ fontSize: '14px', color: '#26343D', fontFamily: 'monospace' }}>
+                  10430{selectedTaskId}/{activeLightboxAsset.path}
+                </strong>
+                {lightboxDims && (
+                  <span style={{ fontSize: '12px', color: '#526B7B' }}>
+                    ({lightboxDims.width} × {lightboxDims.height} px)
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="關閉圖片檢視"
+                data-testid="sandbox-image-lightbox-close"
+                onClick={() => setLightboxIndex(null)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  backgroundColor: '#FFFFFF',
+                  color: '#26343D',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                padding: '24px',
+                backgroundColor: '#F8FAFC',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '320px',
+                maxHeight: '72vh',
+                overflow: 'auto',
+              }}
+            >
+              <img
+                src={activeLightboxAsset.url}
+                alt={activeLightboxAsset.path}
+                onLoad={(e) => {
+                  const target = e.currentTarget;
+                  setLightboxDims({ width: target.naturalWidth, height: target.naturalHeight });
+                }}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '64vh',
+                  objectFit: 'contain',
+                  borderRadius: '6px',
+                  border: '1px solid #E2E8F0',
+                  backgroundColor: '#FFFFFF',
+                  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                padding: '10px 18px',
+                borderTop: '1px solid #E2E8F0',
+                backgroundColor: '#FFFFFF',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <span style={{ fontSize: '12px', color: '#64748B' }}>
+                第 {(lightboxIndex ?? 0) + 1} / {imageAssetsList.length} 張原始圖檔
+              </span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={imageAssetsList.length <= 1}
+                  onClick={() => {
+                    setLightboxDims(null);
+                    setLightboxIndex((prev) =>
+                      prev === null ? 0 : (prev - 1 + imageAssetsList.length) % imageAssetsList.length
+                    );
+                  }}
+                >
+                  <ChevronLeft size={14} />
+                  <span>上一張</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={imageAssetsList.length <= 1}
+                  onClick={() => {
+                    setLightboxDims(null);
+                    setLightboxIndex((prev) =>
+                      prev === null ? 0 : (prev + 1) % imageAssetsList.length
+                    );
+                  }}
+                >
+                  <span>下一張</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 專用響應式樣式 */}
       <style>{`

@@ -7,6 +7,7 @@ export const GenerateExamInputSchema = z.object({
   examPaperId: z.string().min(1).optional(),
   paperVersionId: z.string().min(1).optional(),
   assignmentId: z.string().min(1).optional(),
+  excludeFirstQuestionId: z.string().min(1).optional(),
 });
 
 export type GenerateExamInput = z.infer<typeof GenerateExamInputSchema>;

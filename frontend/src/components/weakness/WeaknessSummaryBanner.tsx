@@ -1,6 +1,7 @@
 import React from 'react';
 import { RefreshCw, Activity, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { StudentWeaknessSummaryDto } from '../../services/api';
+import { usePrefersReducedMotion } from '../../utils/motion';
 
 interface WeaknessSummaryBannerProps {
   summary: StudentWeaknessSummaryDto;
@@ -19,6 +20,7 @@ export const WeaknessSummaryBanner: React.FC<WeaknessSummaryBannerProps> = ({
   cooldownSeconds,
   onRecalculate,
 }) => {
+  const prefersReducedMotion = usePrefersReducedMotion();
   const formatTime = (isoString?: string) => {
     if (!isoString) return '--';
     try {
@@ -32,12 +34,14 @@ export const WeaknessSummaryBanner: React.FC<WeaknessSummaryBannerProps> = ({
   return (
     <div
       className="card"
+      data-testid="weakness-summary-banner"
       style={{
         padding: '24px',
         marginBottom: '24px',
         backgroundColor: '#FFFFFF',
         borderRadius: 'var(--radius-sm)',
         border: '1px solid var(--border-default)',
+        animation: prefersReducedMotion ? 'none' : 'ctkFadeReveal 0.3s ease-out both',
       }}
     >
       {/* Degraded Alert Banner */}
@@ -128,11 +132,12 @@ export const WeaknessSummaryBanner: React.FC<WeaknessSummaryBannerProps> = ({
         {/* Right: Macro Badges & Recalculate Button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
           {/* Status Metric Badges */}
-          <div style={{ display: 'flex', gap: '6px', fontSize: '11px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' }}>
             {summary.criticalCount > 0 && (
               <span
+                data-testid="weakness-summary-critical-badge"
                 style={{
-                  padding: '4px 8px',
+                  padding: '4px 9px',
                   borderRadius: '4px',
                   backgroundColor: '#FEF2F2',
                   color: '#991B1B',
@@ -141,30 +146,41 @@ export const WeaknessSummaryBanner: React.FC<WeaknessSummaryBannerProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  lineHeight: 1.25,
                 }}
               >
-                <AlertTriangle size={11} />
-                {summary.criticalCount} 重大弱點
+                <AlertTriangle size={11} style={{ flexShrink: 0 }} />
+                <span style={{ whiteSpace: 'nowrap' }}>{summary.criticalCount} 重大弱點</span>
               </span>
             )}
             {summary.moderateCount > 0 && (
               <span
+                data-testid="weakness-summary-moderate-badge"
                 style={{
-                  padding: '4px 8px',
+                  padding: '4px 9px',
                   borderRadius: '4px',
                   backgroundColor: '#FFFBEB',
                   color: '#92400E',
                   border: '1px solid #FBBF24',
                   fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  lineHeight: 1.25,
                 }}
               >
-                {summary.moderateCount} 中度弱點
+                <span style={{ whiteSpace: 'nowrap' }}>{summary.moderateCount} 中度弱點</span>
               </span>
             )}
             {summary.masteryCount > 0 && (
               <span
+                data-testid="weakness-summary-mastered-badge"
                 style={{
-                  padding: '4px 8px',
+                  padding: '4px 9px',
                   borderRadius: '4px',
                   backgroundColor: '#ECFDF5',
                   color: '#065F46',
@@ -173,10 +189,13 @@ export const WeaknessSummaryBanner: React.FC<WeaknessSummaryBannerProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  lineHeight: 1.25,
                 }}
               >
-                <CheckCircle2 size={11} />
-                {summary.masteryCount} 精通
+                <CheckCircle2 size={11} style={{ flexShrink: 0 }} />
+                <span style={{ whiteSpace: 'nowrap' }}>{summary.masteryCount} 精通</span>
               </span>
             )}
           </div>

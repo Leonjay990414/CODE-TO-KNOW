@@ -19,7 +19,60 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
+function deriveQuestionKey(sectionCode: string | undefined, officialNumber: number | null | undefined): string | null {
+  if (!sectionCode || !officialNumber) return null;
+  const parts = sectionCode.split('-');
+  const cert = parts[0] || '17300';
+  const sec = (parts[1] || parts[0] || '01').padStart(2, '0');
+  return `q${cert}-${sec}-${String(officialNumber).padStart(3, '0')}`;
+}
+
 export class ExamService {
+  private async loadStructuredExplanationMap(questions: any[]): Promise<Map<string, any>> {
+    const map = new Map<string, any>();
+    const repo = (prisma as any)?.questionExplanationRecord;
+    if (!repo || typeof repo.findMany !== 'function') {
+      return map;
+    }
+
+    const keys = questions
+      .map((q) => deriveQuestionKey(q?.subject?.code, q?.officialNumber))
+      .filter((k): k is string => Boolean(k));
+    if (keys.length === 0) {
+      return map;
+    }
+
+    try {
+      const records = await repo.findMany({
+        where: { questionKey: { in: Array.from(new Set(keys)) } },
+      });
+      for (const rec of records || []) {
+        map.set(rec.questionKey, {
+          questionId: rec.questionKey,
+          officialNumber: rec.officialNumber ?? undefined,
+          officialSection: rec.officialSection ?? undefined,
+          officialSource: rec.officialSource ?? undefined,
+          conceptTag: rec.conceptTag,
+          examPoint: rec.examPoint,
+          correctAnalysis: rec.correctAnalysis,
+          distractorAnalysis: Array.isArray(rec.distractorAnalysisJson)
+            ? rec.distractorAnalysisJson
+            : safeJsonParse(rec.distractorAnalysisJson, []),
+          practicalApplication: rec.practicalApplication,
+          memoryTip: rec.memoryTip,
+          relatedConcepts: Array.isArray(rec.relatedConceptsJson)
+            ? rec.relatedConceptsJson
+            : safeJsonParse(rec.relatedConceptsJson, []),
+          status: rec.status || 'VERIFIED',
+          reviewReason: rec.reviewReason ?? null,
+          source: rec.source || 'CURATED_KNOWLEDGE_BASE',
+        });
+      }
+    } catch {
+      // Optional enrichment: do not fail grading/report if explanation table lookup is unavailable
+    }
+    return map;
+  }
   /**
    * Generates a randomized (or fixed teacher paper version) exam attempt.
    * Assigns an independent attemptId and randomSeed, shuffles BOTH question order
@@ -296,6 +349,30 @@ export class ExamService {
 
         selectedQuestions = seededShuffle(allActive, randomSeed, 'questions').slice(0, 80);
       }
+
+      // Avoid repeating the previous attempt's very first question when reloading/restarting
+      let avoidedFirstId = input.excludeFirstQuestionId || '';
+      if (!avoidedFirstId && typeof (prisma.examAttempt as any).findFirst === 'function') {
+        try {
+          const prevAttempt = await prisma.examAttempt.findFirst({
+            where: { userId: actor.id, examPaperId: resolvedPaper.id },
+            orderBy: { startedAt: 'desc' },
+            select: { assignedQuestionIds: true },
+          });
+          const prevIds = safeJsonParse<string[]>(prevAttempt?.assignedQuestionIds, []);
+          if (prevIds.length > 0) avoidedFirstId = prevIds[0];
+        } catch {
+          // Ignore optional lookup error in constrained/mocked environments
+        }
+      }
+
+      if (avoidedFirstId && selectedQuestions.length > 1 && selectedQuestions[0].id === avoidedFirstId) {
+        const swapSeedHash = randomSeed.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+        const swapIdx = 1 + (swapSeedHash % (selectedQuestions.length - 1));
+        const firstItem = selectedQuestions[0];
+        selectedQuestions[0] = selectedQuestions[swapIdx];
+        selectedQuestions[swapIdx] = firstItem;
+      }
     }
 
     const assignedIds = selectedQuestions.map((q) => q.id);
@@ -570,6 +647,7 @@ export class ExamService {
     });
 
     const questionMap = new Map(questions.map((q) => [q.id, q]));
+    const structuredExplanationMap = await this.loadStructuredExplanationMap(questions);
     const defaultWeight = attempt.examPaper?.pointsPerQuestion ?? 1.25;
     const passingThreshold = attempt.examPaper?.passingScore ?? 60;
     const showCorrect = attempt.examPaper?.showCorrectAnswer ?? true;
@@ -740,20 +818,33 @@ export class ExamService {
       durationSeconds,
       submittedAt: submittedAt.toISOString(),
       sectionBreakdown: Object.values(sectionStatsMap),
-      snapshots: snapshotsToCreate.map((s) => ({
-        order: s.questionOrder,
-        questionId: s.questionId,
-        questionType: s.questionTypeSnapshot,
-        questionText: s.questionTextSnapshot,
-        options: safeJsonParse(s.optionsSnapshot, []),
-        correctAnswer: showCorrect || isPrivileged ? s.correctAnswerSnapshot : null,
-        correctOptionIds: showCorrect || isPrivileged ? (s.correctOptionIds ? String(s.correctOptionIds).split(',').filter(Boolean) : []) : [],
-        userAnswer: s.userAnswer,
-        selectedOptionIds: s.selectedOptionIds ? String(s.selectedOptionIds).split(',').filter(Boolean) : [],
-        isCorrect: s.isCorrect,
-        explanation: showExpl || isPrivileged ? s.explanationSnapshot : '教師設定本試卷於繳卷後不公開詳解。',
-        scoreObtained: s.scoreObtained,
-      })),
+      snapshots: snapshotsToCreate.map((s) => {
+        const q = questionMap.get(s.questionId);
+        const expKey = q ? deriveQuestionKey(q.subject?.code, q.officialNumber) : null;
+        const structured = expKey ? structuredExplanationMap.get(expKey) || null : null;
+        return {
+          order: s.questionOrder,
+          questionId: s.questionId,
+          officialNumber: q?.officialNumber ?? null,
+          subjectCode: q?.subject?.code ?? null,
+          subjectTitle: q?.subject?.title ?? null,
+          chapter: q?.chapter ?? null,
+          categoryTag: q?.categoryTag ?? null,
+          sourceName: q?.sourceName ?? null,
+          explanationStatus: q?.explanationStatus ?? structured?.status ?? null,
+          questionType: s.questionTypeSnapshot,
+          questionText: s.questionTextSnapshot,
+          options: safeJsonParse(s.optionsSnapshot, []),
+          correctAnswer: showCorrect || isPrivileged ? s.correctAnswerSnapshot : null,
+          correctOptionIds: showCorrect || isPrivileged ? (s.correctOptionIds ? String(s.correctOptionIds).split(',').filter(Boolean) : []) : [],
+          userAnswer: s.userAnswer,
+          selectedOptionIds: s.selectedOptionIds ? String(s.selectedOptionIds).split(',').filter(Boolean) : [],
+          isCorrect: s.isCorrect,
+          explanation: showExpl || isPrivileged ? s.explanationSnapshot : '教師設定本試卷於繳卷後不公開詳解。',
+          structuredExplanation: showExpl || isPrivileged ? structured : null,
+          scoreObtained: s.scoreObtained,
+        };
+      }),
     };
   }
 
@@ -819,6 +910,9 @@ export class ExamService {
     const isPrivileged = hasAdminOverrideRole(actor.roles) || actor.roles.includes('TEACHER');
     const showCorrect = attempt.examPaper?.showCorrectAnswer ?? true;
     const showExpl = attempt.examPaper?.showExplanation ?? true;
+    const reportQuestions = attempt.answerSnapshots.map((s) => s.question).filter(Boolean);
+    const structuredExplanationMap =
+      showExpl || isPrivileged ? await this.loadStructuredExplanationMap(reportQuestions) : new Map();
 
     return {
       attemptId: attempt.id,
@@ -835,25 +929,37 @@ export class ExamService {
       durationSeconds: attempt.durationSeconds,
       submittedAt: attempt.submittedAt?.toISOString(),
       sectionBreakdown: Object.values(sectionStatsMap),
-      snapshots: attempt.answerSnapshots.map((s) => ({
-        order: s.questionOrder,
-        questionId: s.questionId,
-        questionType: s.questionTypeSnapshot,
-        questionText: s.questionTextSnapshot,
-        options: safeJsonParse(s.optionsSnapshot, []),
-        correctAnswer: showCorrect || isPrivileged ? s.correctAnswerSnapshot : null,
-        correctOptionIds:
-          showCorrect || isPrivileged
-            ? s.correctOptionIds
-              ? String(s.correctOptionIds).split(',').filter(Boolean)
-              : []
-            : [],
-        userAnswer: s.userAnswer,
-        selectedOptionIds: s.selectedOptionIds ? String(s.selectedOptionIds).split(',').filter(Boolean) : [],
-        isCorrect: s.isCorrect,
-        explanation: showExpl || isPrivileged ? s.explanationSnapshot : '教師設定本試卷於繳卷後不公開詳解。',
-        scoreObtained: s.scoreObtained,
-      })),
+      snapshots: attempt.answerSnapshots.map((s) => {
+        const expKey = s.question ? deriveQuestionKey(s.question.subject?.code, s.question.officialNumber) : null;
+        const structured = expKey ? structuredExplanationMap.get(expKey) || null : null;
+        return {
+          order: s.questionOrder,
+          questionId: s.questionId,
+          officialNumber: s.question?.officialNumber ?? null,
+          subjectCode: s.question?.subject?.code ?? null,
+          subjectTitle: s.question?.subject?.title ?? null,
+          chapter: s.question?.chapter ?? null,
+          categoryTag: s.question?.categoryTag ?? null,
+          sourceName: s.question?.sourceName ?? null,
+          explanationStatus: s.question?.explanationStatus ?? structured?.status ?? null,
+          questionType: s.questionTypeSnapshot,
+          questionText: s.questionTextSnapshot,
+          options: safeJsonParse(s.optionsSnapshot, []),
+          correctAnswer: showCorrect || isPrivileged ? s.correctAnswerSnapshot : null,
+          correctOptionIds:
+            showCorrect || isPrivileged
+              ? s.correctOptionIds
+                ? String(s.correctOptionIds).split(',').filter(Boolean)
+                : []
+              : [],
+          userAnswer: s.userAnswer,
+          selectedOptionIds: s.selectedOptionIds ? String(s.selectedOptionIds).split(',').filter(Boolean) : [],
+          isCorrect: s.isCorrect,
+          explanation: showExpl || isPrivileged ? s.explanationSnapshot : '教師設定本試卷於繳卷後不公開詳解。',
+          structuredExplanation: showExpl || isPrivileged ? structured : null,
+          scoreObtained: s.scoreObtained,
+        };
+      }),
     };
   }
 

@@ -44,6 +44,13 @@ export interface MockExamSession {
   questions: Array<
     TheoryQuestionModel & {
       questionType?: string;
+      subjectCode?: string | null;
+      subjectTitle?: string | null;
+      chapter?: string | null;
+      categoryTag?: string | null;
+      sourceName?: string | null;
+      explanationStatus?: string | null;
+      structuredExplanation?: any;
       presentedOptions?: ExamPresentedOption[];
       correctOptionIds?: string[];
       selectedOptionIds?: string[];
@@ -64,7 +71,29 @@ export interface MockExamSession {
 
 const STORAGE_ACTIVE_PREFIX = 'ctk_mock_exam_active';
 const STORAGE_HISTORY_PREFIX = 'ctk_mock_exam_history';
+const STORAGE_LAST_FIRST_PREFIX = 'ctk_mock_last_first_qid';
 const CURRENT_SCHEMA_VERSION = 2;
+
+export function getLastFirstQuestionId(userId: string): string | undefined {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return undefined;
+    const safeUserId = userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous';
+    const val = window.localStorage.getItem(`${STORAGE_LAST_FIRST_PREFIX}:${safeUserId}`);
+    return val && val.trim() ? val.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveLastFirstQuestionId(userId: string, questionId: string | undefined): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !questionId) return;
+    const safeUserId = userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous';
+    window.localStorage.setItem(`${STORAGE_LAST_FIRST_PREFIX}:${safeUserId}`, questionId);
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function getActiveMockExamKey(userId: string): string {
   const safeUserId = userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous';
@@ -94,36 +123,46 @@ function shuffleArray<T>(array: readonly T[]): T[] {
  * 依策略抽取 80 題不重複之官方試題
  * @param strategy 'stratified' (依 4 大工作項目比例 31/31/9/9 抽題) | 'random' (全庫隨機抽取 80 題)
  */
-export function drawMockExamQuestions(strategy: 'stratified' | 'random' = 'stratified'): TheoryQuestionModel[] {
+export function drawMockExamQuestions(
+  strategy: 'stratified' | 'random' = 'stratified',
+  excludeFirstQuestionId?: string
+): TheoryQuestionModel[] {
   const totalAvailable = ALL_OFFICIAL_THEORY_QUESTIONS.length;
   if (totalAvailable < 80) {
     throw new Error(`題庫總題數不足 80 題 (目前僅 ${totalAvailable} 題)，無法建立正式模擬測驗`);
   }
 
+  let result: TheoryQuestionModel[];
+
   if (strategy === 'random') {
-    const shuffled = shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS);
-    return shuffled.slice(0, 80);
+    result = shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS).slice(0, 80);
+  } else {
+    // 分層抽題 (工作項目 01: 31題, 02: 31題, 03: 9題, 04: 9題 = 共 80 題)
+    const sec01 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '01');
+    const sec02 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '02');
+    const sec03 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '03');
+    const sec04 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '04');
+
+    if (sec01.length < 31 || sec02.length < 31 || sec03.length < 9 || sec04.length < 9) {
+      result = shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS).slice(0, 80);
+    } else {
+      const picked01 = shuffleArray(sec01).slice(0, 31);
+      const picked02 = shuffleArray(sec02).slice(0, 31);
+      const picked03 = shuffleArray(sec03).slice(0, 9);
+      const picked04 = shuffleArray(sec04).slice(0, 9);
+      result = shuffleArray([...picked01, ...picked02, ...picked03, ...picked04]);
+    }
   }
 
-  // 分層抽題 (工作項目 01: 31題, 02: 31題, 03: 9題, 04: 9題 = 共 80 題)
-  const sec01 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '01');
-  const sec02 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '02');
-  const sec03 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '03');
-  const sec04 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '04');
-
-  if (sec01.length < 31 || sec02.length < 31 || sec03.length < 9 || sec04.length < 9) {
-    // 若特定章節題數異常，降級為安全全庫隨機
-    return shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS).slice(0, 80);
+  // Ensure consecutive draws do not start with the exact same first question
+  if (excludeFirstQuestionId && result.length > 1 && result[0].id === excludeFirstQuestionId) {
+    const swapIdx = 1 + Math.floor(Math.random() * (result.length - 1));
+    const first = result[0];
+    result[0] = result[swapIdx];
+    result[swapIdx] = first;
   }
 
-  const picked01 = shuffleArray(sec01).slice(0, 31);
-  const picked02 = shuffleArray(sec02).slice(0, 31);
-  const picked03 = shuffleArray(sec03).slice(0, 9);
-  const picked04 = shuffleArray(sec04).slice(0, 9);
-
-  // 合併後再次打散順序，符合全真考場隨機出題體驗
-  const combined = [...picked01, ...picked02, ...picked03, ...picked04];
-  return shuffleArray(combined);
+  return result;
 }
 
 /**
@@ -143,13 +182,14 @@ export function calculateRemainingSeconds(session: MockExamSession): number {
 export function createMockExamSession(
   userId: string,
   mode: 'official_100' | 'practice_60' = 'official_100',
-  strategy: 'stratified' | 'random' = 'stratified'
+  strategy: 'stratified' | 'random' = 'stratified',
+  excludeFirstQuestionId?: string
 ): MockExamSession {
   const durationMinutes = mode === 'official_100' ? 100 : 60;
   const now = new Date();
   const expires = new Date(now.getTime() + durationMinutes * 60 * 1000);
   const randomSeed = `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  const rawQuestions = drawMockExamQuestions(strategy);
+  const rawQuestions = drawMockExamQuestions(strategy, excludeFirstQuestionId);
   const LABELS = ['A', 'B', 'C', 'D'];
 
   const questions = rawQuestions.map((q) => {
@@ -190,6 +230,7 @@ export function createMockExamSession(
   };
 
   saveActiveMockExam(session);
+  saveLastFirstQuestionId(session.userId, session.questions[0]?.id);
   return session;
 }
 

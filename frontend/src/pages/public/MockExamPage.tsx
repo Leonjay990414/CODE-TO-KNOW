@@ -24,6 +24,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { examApi, GeneratedExamResponse } from '../../services/api';
 import { useStudyTimer } from '../../hooks/useStudyTimer';
+import { usePrefersReducedMotion } from '../../utils/motion';
+import { StructuredExplanationCard } from '../../components/exam/StructuredExplanationCard';
+import { buildNinePartExplanation } from '../../utils/structuredExplanation';
 import {
   MockExamSession,
   createMockExamSession,
@@ -35,7 +38,33 @@ import {
   clearActiveMockExam,
   getMockExamHistory,
   saveMockExamToHistory,
+  getLastFirstQuestionId,
+  saveLastFirstQuestionId,
 } from '../../utils/mockExamStorage';
+
+const SESSION_EXAM_VIEW_KEY = 'ctk_mock_in_exam_view';
+
+function setExamRoomActiveFlag(active: boolean) {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (active) {
+      window.sessionStorage.setItem(SESSION_EXAM_VIEW_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(SESSION_EXAM_VIEW_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
+
+function wasInExamRoomBeforeRefresh(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    return window.sessionStorage.getItem(SESSION_EXAM_VIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 interface MockExamPageProps {
   onOpenTeacherApply?: () => void;
@@ -107,7 +136,7 @@ function mapApiExamToSession(
 }
 
 export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, isLoading: authLoading, openAuth } = useAuth();
   const { goToHome, goToCertifications, goToTheoryPractice, goToStudentDashboard, goToLearningProgress, route } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
@@ -129,9 +158,42 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [examErrorMsg, setExamErrorMsg] = useState<string | null>(null);
+  const [resumableSession, setResumableSession] = useState<MockExamSession | null>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+
+  const drawFreshExamSession = useCallback(
+    async (
+      modeVal: 'official_100' | 'practice_60',
+      strategyVal: 'stratified' | 'random',
+      avoidFirstId?: string
+    ): Promise<MockExamSession> => {
+      const effectiveAvoidId = avoidFirstId || getLastFirstQuestionId(userId);
+      try {
+        const res = await examApi.generateExam({
+          mode: modeVal,
+          strategy: strategyVal,
+          excludeFirstQuestionId: effectiveAvoidId,
+        });
+        if (res.success && res.data?.questions && res.data.questions.length > 0) {
+          const mapped = mapApiExamToSession(res.data, userId, modeVal, strategyVal);
+          saveActiveMockExam(mapped);
+          saveLastFirstQuestionId(userId, mapped.questions[0]?.id);
+          return mapped;
+        }
+      } catch (err) {
+        console.warn('[MockExam] Online paper generation failed, using local offline generator:', err);
+      }
+
+      const offlineSession = createMockExamSession(userId, modeVal, strategyVal, effectiveAvoidId);
+      saveLastFirstQuestionId(userId, offlineSession.questions[0]?.id);
+      return offlineSession;
+    },
+    [userId]
+  );
 
   // Initialize or restore active session on mount, refresh, or assignment launch
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
 
     async function initOrRestore() {
@@ -156,6 +218,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           if (!cancelled && genRes.success && genRes.data) {
             const restored = mapApiExamToSession(genRes.data, userId, selectedDuration, selectedStrategy);
             saveActiveMockExam(restored);
+            saveLastFirstQuestionId(userId, restored.questions[0]?.id);
+            setExamRoomActiveFlag(true);
+            setResumableSession(null);
             setSession(restored);
             setSecondsRemaining(calculateRemainingSeconds(restored));
             setIsGenerating(false);
@@ -170,50 +235,98 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         }
       }
 
-      // Restore active server session if logged in so browser refresh keeps exact question & option order!
+      // Check whether a prior attempt / local session has real user progress
+      let candidateSession: MockExamSession | null = null;
       if (user?.id) {
         try {
           const activeRes = await examApi.getActiveAttempt();
           if (!cancelled && activeRes.success && activeRes.data) {
             const localCached = getActiveMockExam(userId);
             const restored = mapApiExamToSession(activeRes.data, userId, selectedDuration, selectedStrategy);
-            // Merge any newer local selections cleanly if local matches same attemptId
             if (localCached && localCached.attemptId === restored.attemptId && !localCached.isSubmitted) {
               restored.answers = { ...restored.answers, ...localCached.answers };
               restored.markedForReview = { ...restored.markedForReview, ...localCached.markedForReview };
             }
-            saveActiveMockExam(restored);
-            setSession(restored);
-            setSecondsRemaining(
-              typeof activeRes.data.remainingSeconds === 'number'
-                ? activeRes.data.remainingSeconds
-                : calculateRemainingSeconds(restored)
-            );
-            return;
+            candidateSession = restored;
           }
         } catch {
           // Graceful fallback to local cache if API unavailable
         }
       }
 
-      if (!cancelled) {
-        const active = getActiveMockExam(userId);
-        if (active) {
-          setSession(active);
-          if (!active.isSubmitted) {
-            setSecondsRemaining(calculateRemainingSeconds(active));
-          }
-        } else {
+      if (!candidateSession) {
+        candidateSession = getActiveMockExam(userId);
+      }
+
+      if (cancelled) return;
+
+      const inExamBeforeReload = wasInExamRoomBeforeRefresh();
+      if (candidateSession && !candidateSession.isSubmitted) {
+        const answeredCountInCandidate = Object.values(candidateSession.answers || {}).filter(
+          (v) => String(v || '').trim() !== ''
+        ).length;
+        const markedCountInCandidate = Object.values(candidateSession.markedForReview || {}).filter(Boolean).length;
+        const hasRealProgress = answeredCountInCandidate > 0 || markedCountInCandidate > 0;
+
+        if (hasRealProgress) {
+          // Preserve real in-progress work explicitly: ask user whether to continue OR start fresh!
+          setResumableSession(candidateSession);
           setSession(null);
+          setExamRoomActiveFlag(false);
+          return;
+        }
+
+        // Unstarted 0-answer exam on browser reload: draw a NEW randomized paper avoiding the same first question
+        const prevFirstId = candidateSession.questions[0]?.id || getLastFirstQuestionId(userId);
+        if (prevFirstId) saveLastFirstQuestionId(userId, prevFirstId);
+        clearActiveMockExam(userId);
+
+        if (inExamBeforeReload) {
+          setIsGenerating(true);
+          const fresh = await drawFreshExamSession(selectedDuration, selectedStrategy, prevFirstId);
+          if (!cancelled) {
+            setResumableSession(null);
+            setSession(fresh);
+            setActiveQuestionIdx(0);
+            setSecondsRemaining(calculateRemainingSeconds(fresh));
+            setExamRoomActiveFlag(true);
+            setIsGenerating(false);
+          }
+          return;
         }
       }
+
+      if (candidateSession?.isSubmitted) {
+        const prevFirstId = candidateSession.questions[0]?.id || getLastFirstQuestionId(userId);
+        if (prevFirstId) saveLastFirstQuestionId(userId, prevFirstId);
+        clearActiveMockExam(userId);
+      }
+
+      if (inExamBeforeReload && (!candidateSession || candidateSession.isSubmitted)) {
+        const prevFirstId = getLastFirstQuestionId(userId);
+        setIsGenerating(true);
+        const fresh = await drawFreshExamSession(selectedDuration, selectedStrategy, prevFirstId);
+        if (!cancelled) {
+          setResumableSession(null);
+          setSession(fresh);
+          setActiveQuestionIdx(0);
+          setSecondsRemaining(calculateRemainingSeconds(fresh));
+          setExamRoomActiveFlag(true);
+          setIsGenerating(false);
+        }
+        return;
+      }
+
+      setResumableSession(null);
+      setSession(null);
+      setExamRoomActiveFlag(false);
     }
 
     void initOrRestore();
     return () => {
       cancelled = true;
     };
-  }, [userId, user?.id, route.hash]);
+  }, [authLoading, userId, user?.id, route.hash, drawFreshExamSession]);
 
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600);
@@ -228,36 +341,30 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const handleStartExam = async () => {
     setIsGenerating(true);
     setExamErrorMsg(null);
-    try {
-      const res = await examApi.generateExam({
-        mode: selectedDuration,
-        strategy: selectedStrategy,
-      });
-
-      if (res.success && res.data?.questions && res.data.questions.length > 0) {
-        const newSession = mapApiExamToSession(res.data, userId, selectedDuration, selectedStrategy);
-        saveActiveMockExam(newSession);
-        setSession(newSession);
-        setActiveQuestionIdx(0);
-        setSecondsRemaining(calculateRemainingSeconds(newSession));
-        setShowConfirmModal(false);
-        setSyncedWrongCount(null);
-        setIsGenerating(false);
-        return;
-      }
-    } catch (err) {
-      console.warn('[MockExam] Online paper generation failed, using local offline generator:', err);
-    } finally {
-      setIsGenerating(false);
-    }
-
-    // Fallback offline session (still randomizes both question & option order with optionId tracking)
-    const newSession = createMockExamSession(userId, selectedDuration, selectedStrategy);
+    const avoidFirstId =
+      resumableSession?.questions[0]?.id ||
+      session?.questions[0]?.id ||
+      getLastFirstQuestionId(userId);
+    clearActiveMockExam(userId);
+    const newSession = await drawFreshExamSession(selectedDuration, selectedStrategy, avoidFirstId);
+    setResumableSession(null);
     setSession(newSession);
     setActiveQuestionIdx(0);
     setSecondsRemaining(calculateRemainingSeconds(newSession));
     setShowConfirmModal(false);
     setSyncedWrongCount(null);
+    setExamRoomActiveFlag(true);
+    setIsGenerating(false);
+  };
+
+  const handleResumePreviousExam = () => {
+    if (!resumableSession) return;
+    saveActiveMockExam(resumableSession);
+    setSession(resumableSession);
+    setResumableSession(null);
+    setActiveQuestionIdx(0);
+    setSecondsRemaining(calculateRemainingSeconds(resumableSession));
+    setExamRoomActiveFlag(true);
   };
 
   const handleSelectOption = (questionId: string, optionId: string, questionType = 'SINGLE_CHOICE') => {
@@ -334,23 +441,31 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           const snapshotMap = new Map(report.snapshots.map((s) => [s.questionId, s]));
           const updatedQuestions = session.questions.map((q) => {
             const snap = snapshotMap.get(q.id);
-            if (snap) {
-              return {
-                ...q,
-                questionType: snap.questionType || q.questionType,
-                presentedOptions: snap.options.map((opt, idx) => ({
-                  optionId: opt.optionId || `${q.id}::opt::${opt.key}`,
-                  displayLabel: opt.displayLabel || String.fromCharCode(65 + idx),
-                  key: opt.key,
-                  originalKey: opt.originalKey || opt.key,
-                  text: opt.text,
-                })),
-                correctOptionIds: snap.correctOptionIds || [],
-                selectedOptionIds: snap.selectedOptionIds || [],
-                correctAnswer: (snap.correctAnswer || 'A') as any,
-                explanation: snap.explanation || '',
-              };
-            }
+              if (snap) {
+                return {
+                  ...q,
+                  officialNumber: snap.officialNumber ?? q.officialNumber,
+                  subjectCode: snap.subjectCode ?? q.subjectCode,
+                  subjectTitle: snap.subjectTitle ?? q.sectionName,
+                  chapter: snap.chapter ?? null,
+                  categoryTag: snap.categoryTag ?? null,
+                  sourceName: snap.sourceName ?? q.sourceDoc ?? null,
+                  explanationStatus: snap.explanationStatus ?? null,
+                  structuredExplanation: snap.structuredExplanation ?? null,
+                  questionType: snap.questionType || q.questionType,
+                  presentedOptions: snap.options.map((opt, idx) => ({
+                    optionId: opt.optionId || `${q.id}::opt::${opt.key}`,
+                    displayLabel: opt.displayLabel || String.fromCharCode(65 + idx),
+                    key: opt.key,
+                    originalKey: opt.originalKey || opt.key,
+                    text: opt.text,
+                  })),
+                  correctOptionIds: snap.correctOptionIds || [],
+                  selectedOptionIds: snap.selectedOptionIds || [],
+                  correctAnswer: (snap.correctAnswer || 'A') as any,
+                  explanation: snap.explanation || '',
+                };
+              }
             return q;
           });
 
@@ -382,6 +497,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           setSession(evaluated);
           saveActiveMockExam(evaluated);
           saveMockExamToHistory(evaluated);
+          setExamRoomActiveFlag(false);
           const synced = syncMockExamWrongQuestions(userId, evaluated);
           setSyncedWrongCount(synced);
           setIsSubmitting(false);
@@ -395,6 +511,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     // Local evaluation fallback
     const evaluated = evaluateMockExam(session);
     setSession(evaluated);
+    setExamRoomActiveFlag(false);
     const synced = syncMockExamWrongQuestions(userId, evaluated);
     setSyncedWrongCount(synced);
     setIsSubmitting(false);
@@ -419,7 +536,11 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   }, [session, handleSubmitExam]);
 
   const handleResetExam = () => {
+    const prevFirstId = session?.questions[0]?.id || getLastFirstQuestionId(userId);
+    if (prevFirstId) saveLastFirstQuestionId(userId, prevFirstId);
     clearActiveMockExam(userId);
+    setExamRoomActiveFlag(false);
+    setResumableSession(null);
     setSession(null);
     setActiveQuestionIdx(0);
     setSyncedWrongCount(null);
@@ -588,6 +709,50 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 </div>
               )}
 
+              {resumableSession && (
+                <div
+                  data-testid="mock-resume-banner"
+                  style={{
+                    marginBottom: '20px',
+                    padding: '16px 18px',
+                    borderRadius: '10px',
+                    backgroundColor: '#FFFBEB',
+                    border: '1px solid #FCD34D',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    animation: prefersReducedMotion ? 'none' : 'ctkFadeReveal 0.25s ease-out both',
+                  }}
+                >
+                  <div style={{ fontSize: '13px', color: '#78350F', lineHeight: 1.6 }}>
+                    <strong style={{ display: 'block', fontSize: '14px', marginBottom: '2px' }}>
+                      偵測到尚未交卷的模擬測驗進度（已作答 {Object.keys(resumableSession.answers || {}).length} / {resumableSession.questions.length} 題）
+                    </strong>
+                    <span>您可以選擇繼續原本未完成的試卷與題序，或重新抽取 80 題全新隨機試卷。</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={handleResumePreviousExam}
+                      data-testid="mock-resume-previous-btn"
+                    >
+                      繼續上次作答
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={handleStartExam}
+                      data-testid="mock-discard-start-fresh-btn"
+                    >
+                      重新抽出全新試卷
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Mode & Strategy Selection */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
                 <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
@@ -725,7 +890,16 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           <div className="container" style={{ marginTop: '20px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '24px', alignItems: 'stretch' }} className="exam-grid">
               {/* Left Column: Active Question Workspace */}
-              <div className="card" style={{ padding: '28px' }}>
+              <div
+                key={`q-card-${activeQuestionIdx}`}
+                className="card"
+                data-testid="mock-active-question-card"
+                data-question-id={currentQ.id}
+                style={{
+                  padding: '28px',
+                  animation: prefersReducedMotion ? 'none' : 'ctkFadeReveal 0.22s ease-out both',
+                }}
+              >
                 {/* Question Info Bar */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1224,10 +1398,31 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         })}
                       </div>
 
-                      {/* Full 8-part Pedagogical Explanation */}
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', backgroundColor: 'var(--surface-sunken)', padding: '10px 12px', borderRadius: '4px', lineHeight: 1.65, whiteSpace: 'pre-line' }}>
-                        <strong>完整教學解析：</strong>{'\n'}{q.explanation}
-                      </div>
+                      {/* Full 9-part Structured Pedagogical Explanation */}
+                      <StructuredExplanationCard
+                        testId={`mock-structured-explanation-${q.id}`}
+                        defaultExpanded={true}
+                        prefersReducedMotion={prefersReducedMotion}
+                        data={buildNinePartExplanation({
+                          questionId: q.id,
+                          officialNumber: q.officialNumber,
+                          officialSection: q.officialSection,
+                          sectionName: q.sectionName,
+                          subjectCode: (q as any).subjectCode,
+                          subjectTitle: (q as any).subjectTitle || q.sectionName,
+                          chapter: (q as any).chapter,
+                          categoryTag: (q as any).categoryTag,
+                          category: q.category,
+                          questionText: q.question,
+                          correctAnswer: q.correctAnswer,
+                          presentedOptions: presented,
+                          explanationText: q.explanation,
+                          sourceName: (q as any).sourceName || q.sourceDoc,
+                          officialPage: q.officialPage,
+                          explanationStatus: (q as any).explanationStatus,
+                          deepExplanation: (q as any).structuredExplanation || q.deepExplanation,
+                        })}
+                      />
                     </div>
                   );
                 })}

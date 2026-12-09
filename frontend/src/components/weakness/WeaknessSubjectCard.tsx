@@ -1,10 +1,12 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle, Clock, BookOpen, ArrowRight } from 'lucide-react';
 import { SubjectDiagnosisDto, WeaknessStatus } from '../../services/api';
+import { usePrefersReducedMotion } from '../../utils/motion';
 
 interface WeaknessSubjectCardProps {
   subject: SubjectDiagnosisDto;
   isSelected?: boolean;
+  revealDelayMs?: number;
   onSelect?: () => void;
   onPractice?: (subjectCode: string) => void;
 }
@@ -12,9 +14,11 @@ interface WeaknessSubjectCardProps {
 export const WeaknessSubjectCard: React.FC<WeaknessSubjectCardProps> = ({
   subject,
   isSelected,
+  revealDelayMs = 0,
   onSelect,
   onPractice,
 }) => {
+  const prefersReducedMotion = usePrefersReducedMotion();
   const getStatusBadge = (status: WeaknessStatus) => {
     switch (status) {
       case 'CRITICAL_WEAKNESS':
@@ -77,6 +81,7 @@ export const WeaknessSubjectCard: React.FC<WeaknessSubjectCardProps> = ({
   return (
     <div
       className="card"
+      data-testid={`weakness-subject-card-${subject.subjectCode}`}
       style={{
         padding: '20px',
         border: isSelected ? '2px solid var(--color-brand-deep-slate)' : '1px solid var(--border-default)',
@@ -86,15 +91,26 @@ export const WeaknessSubjectCard: React.FC<WeaknessSubjectCardProps> = ({
         flexDirection: 'column',
         justifyContent: 'space-between',
         cursor: onSelect ? 'pointer' : 'default',
-        transition: 'all 0.2s ease',
+        transition: prefersReducedMotion ? 'none' : 'border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease',
         boxShadow: isSelected ? '0 4px 12px rgba(82, 107, 123, 0.12)' : 'none',
+        animation: prefersReducedMotion ? 'none' : `ctkFadeReveal 0.32s ease-out ${revealDelayMs}ms both`,
+        minWidth: 0,
       }}
       onClick={onSelect}
     >
       <div>
-        {/* Header: Code & Status Badge */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-          <div>
+        {/* Header: Code & Single-Line Status Badge */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: '8px',
+            marginBottom: '8px',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: '1 1 120px' }}>
             <span
               style={{
                 fontSize: '11px',
@@ -111,6 +127,8 @@ export const WeaknessSubjectCard: React.FC<WeaknessSubjectCardProps> = ({
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: '2px 0 0 0',
+                lineHeight: 1.35,
+                wordBreak: 'break-word',
               }}
             >
               {subject.subjectName}
@@ -118,21 +136,26 @@ export const WeaknessSubjectCard: React.FC<WeaknessSubjectCardProps> = ({
           </div>
 
           <span
+            data-testid={`weakness-status-badge-${subject.subjectCode}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              padding: '3px 8px',
+              padding: '3px 9px',
               borderRadius: '999px',
               fontSize: '11px',
               fontWeight: 700,
+              lineHeight: 1.25,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               backgroundColor: badge.bg,
               color: badge.text,
               border: `1px solid ${badge.border}`,
+              animation: prefersReducedMotion ? 'none' : `ctkFadeReveal 0.24s ease-out ${revealDelayMs + 80}ms both`,
             }}
           >
-            <StatusIcon size={12} />
-            <span>{badge.label}</span>
+            <StatusIcon size={12} style={{ flexShrink: 0 }} />
+            <span style={{ whiteSpace: 'nowrap' }}>{badge.label}</span>
           </span>
         </div>
 

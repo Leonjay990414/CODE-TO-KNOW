@@ -46,6 +46,7 @@ import {
   getWrongQuestionsList,
   WrongQuestionItem as LocalWrongQuestionItem,
 } from '../../utils/wrongQuestionsStorage';
+import { usePrefersReducedMotion } from '../../utils/motion';
 
 interface LearningProgressPageProps {
   onOpenTeacherApply?: () => void;
@@ -53,6 +54,7 @@ interface LearningProgressPageProps {
 
 export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOpenTeacherApply }) => {
   const { user, openAuth } = useAuth();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const { goToHome, goToStudentDashboard, goToCertifications, goToTheoryPractice, goToMockExam } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
@@ -559,11 +561,12 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                     </div>
 
                     <div className="weakness-subjects-grid">
-                      {weaknessData.subjects.map((sub) => (
+                      {weaknessData.subjects.map((sub, idx) => (
                         <WeaknessSubjectCard
                           key={sub.subjectId}
                           subject={sub}
                           isSelected={selectedSubjectId === sub.subjectId}
+                          revealDelayMs={idx * 70}
                           onSelect={() => setSelectedSubjectId((prev) => (prev === sub.subjectId ? null : sub.subjectId))}
                           onPractice={() => goToTheoryPractice('web-design-c')}
                         />
@@ -647,7 +650,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                                 width: `${pct}%`,
                                 backgroundColor: barColor,
                                 height: '100%',
-                                transition: 'width 0.4s ease',
+                                transition: prefersReducedMotion ? 'none' : 'width 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
                               }}
                             />
                           </div>
