@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getPracticalAnswerSpec } from '../../data/practicalAnswerCatalog';
@@ -36,7 +36,7 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadErrorMsg, setLoadErrorMsg] = useState<string>('');
   const [sourceMode, setSourceMode] = useState<'api' | 'static-mirror'>(
-    isDemoMode ? 'static-mirror' : 'api'
+    isDemoMode || edition === 'answer' ? 'static-mirror' : 'api'
   );
 
   useEffect(() => {
@@ -48,58 +48,121 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
   );
   const staticMirrorUrl = normalizeStaticMirrorPath(spec.staticMirrorBasePath, selectedSubPage);
   const activePreviewUrl = sourceMode === 'static-mirror' ? staticMirrorUrl : apiPreviewUrl;
-  const iframeSrc = `${activePreviewUrl}${reloadTick > 0 ? `?v=${reloadTick}` : ''}`;
+  const iframeSrc = loadStatus === 'ready'
+    ? `${activePreviewUrl}${reloadTick > 0 ? `?v=${reloadTick}` : ''}`
+    : '';
+  const [fallbackNotice, setFallbackNotice] = useState<string>('');
 
-  const verifyEntryEndpoint = useCallback(async () => {
-    setLoadStatus('loading');
-    setLoadErrorMsg('');
+  const isRenderOrSpaFallbackHtml = (contentType: string | null, body: string): boolean => {
+    const normalizedCt = (contentType || '').toLowerCase();
+    if (!normalizedCt.includes('text/html')) return true;
+    if (body.includes('<div id="root">')) return true;
+    if (/INCOMING HTTP REQUEST DETECTED|SERVICE WAKING UP|RENDER\.COM/i.test(body)) return true;
+    return false;
+  };
 
-    const tryStaticMirror = async (): Promise<boolean> => {
-      try {
-        const staticResp = await fetch(staticMirrorUrl, { method: 'GET', cache: 'no-store' });
-        if (!staticResp.ok) return false;
-        const body = await staticResp.text();
-        // Guard against Vite SPA fallback returning main React app HTML
-        if (body.includes('<div id="root">')) return false;
-        setSourceMode('static-mirror');
-        setLoadStatus('ready');
-        return true;
-      } catch {
-        return false;
+  useEffect(() => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let active = true;
+
+    const verifyEntryEndpoint = async () => {
+      setLoadStatus('loading');
+      setLoadErrorMsg('');
+      setFallbackNotice('');
+
+      const fetchHtmlSafely = async (targetUrl: string, timeoutMs: number) => {
+        const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+          const resp = await fetch(targetUrl, {
+            method: 'GET',
+            cache: 'no-store',
+            signal: controller?.signal,
+          });
+          if (!resp.ok) {
+            return { ok: false as const, status: resp.status };
+          }
+          const body = await resp.text();
+          if (isRenderOrSpaFallbackHtml(resp.headers.get('content-type'), body)) {
+            return { ok: false as const, status: 503, invalidHtml: true };
+          }
+          return { ok: true as const };
+        } finally {
+          if (timer) window.clearTimeout(timer);
+        }
+      };
+
+      const tryStaticMirror = async (): Promise<boolean> => {
+        try {
+          const check = await fetchHtmlSafely(staticMirrorUrl, 5000);
+          if (!active || !check.ok) return false;
+          setSourceMode('static-mirror');
+          setLoadStatus('ready');
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const tryApiPreview = async (): Promise<{ ok: boolean; status?: number; errMsg?: string }> => {
+        try {
+          const check = await fetchHtmlSafely(apiPreviewUrl, 4000);
+          if (!active) return { ok: false };
+          if (check.ok) {
+            setSourceMode('api');
+            setLoadStatus('ready');
+            return { ok: true };
+          }
+          return { ok: false, status: check.status };
+        } catch (err) {
+          return {
+            ok: false,
+            errMsg: err instanceof Error ? err.message : '無法載入預覽頁面，請稍後重試。',
+          };
+        }
+      };
+
+      if (isDemoMode || edition === 'answer') {
+        if (await tryStaticMirror()) return;
+        if (!isDemoMode && edition === 'answer') {
+          const apiRes = await tryApiPreview();
+          if (apiRes.ok || !active) return;
+        }
+        if (active) {
+          setLoadStatus('error');
+          setLoadErrorMsg('無法讀取本機靜態標準答案鏡像，請點擊「重新載入」。');
+        }
+        return;
+      }
+
+      // teaching edition: probe backend first with strict 4s timeout and Render-splash rejection,
+      // then fall back seamlessly to verified same-origin static mirror if API is cold/unavailable.
+      const apiRes = await tryApiPreview();
+      if (apiRes.ok || !active) return;
+
+      if (await tryStaticMirror()) {
+        if (active) {
+          setFallbackNotice('雲端勘誤預覽服務目前暫時無回應，已自動切換為同源官方原版安全隔離鏡像。');
+        }
+        return;
+      }
+
+      if (active) {
+        setLoadStatus('error');
+        setLoadErrorMsg(
+          apiRes.status
+            ? `預覽端點回應異常（HTTP ${apiRes.status}），請確認後端靜態資源服務是否啟動。`
+            : apiRes.errMsg || '無法載入預覽頁面，請稍後重試。'
+        );
       }
     };
 
-    if (isDemoMode) {
-      const ok = await tryStaticMirror();
-      if (!ok) {
-        setLoadStatus('error');
-        setLoadErrorMsg('無法讀取本機靜態標準答案鏡像，請點擊「重新載入」。');
-      }
-      return;
-    }
-
-    try {
-      const resp = await fetch(apiPreviewUrl, { method: 'GET', cache: 'no-store' });
-      if (resp.ok) {
-        setSourceMode('api');
-        setLoadStatus('ready');
-        return;
-      }
-      if (await tryStaticMirror()) return;
-      setLoadStatus('error');
-      setLoadErrorMsg(`預覽端點回應異常（HTTP ${resp.status}），請確認後端靜態資源服務是否啟動。`);
-    } catch (err) {
-      if (await tryStaticMirror()) return;
-      setLoadStatus('error');
-      setLoadErrorMsg(
-        err instanceof Error ? `無法連線預覽服務：${err.message}` : '無法載入預覽頁面，請稍後重試。'
-      );
-    }
-  }, [apiPreviewUrl, staticMirrorUrl, isDemoMode]);
-
-  useEffect(() => {
     void verifyEntryEndpoint();
-  }, [verifyEntryEndpoint, reloadTick]);
+
+    return () => {
+      active = false;
+      controller?.abort();
+    };
+  }, [apiPreviewUrl, staticMirrorUrl, isDemoMode, edition, reloadTick]);
 
   const handleReload = () => {
     setReloadTick((t) => t + 1);
@@ -132,7 +195,7 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
                 data-testid={`preview-source-fallback-${taskNumber}`}
                 style={{ marginLeft: '6px', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#FEF3C7', color: '#92400E', fontWeight: 700 }}
               >
-                同源靜態標準答案鏡像模式
+                {fallbackNotice || '同源靜態標準答案鏡像模式（CSP sandbox 隔離）'}
               </span>
             ) : (
               <span>
@@ -173,12 +236,12 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
       {/* Unified Isolated HTML Preview Component */}
       <IsolatedHtmlPreviewPane
         title={`${spec.groupLabel}（${spec.taskCode}）標準答案預覽 — ${selectedSubPage}`}
-        src={iframeSrc}
+        src={iframeSrc || undefined}
         frameKey={`${sourceMode}-${edition}-${taskNumber}-${selectedSubPage}-${reloadTick}`}
         viewportMode={viewportMode}
         onViewportChange={setViewportMode}
         onReload={handleReload}
-        fullPageUrl={activePreviewUrl}
+        fullPageUrl={loadStatus === 'ready' ? activePreviewUrl : undefined}
         openFullPageTestId={`open-answer-new-tab-${taskNumber}`}
         onBackToMaterials={onBackToMaterials}
         backLabel="返回步驟教學"

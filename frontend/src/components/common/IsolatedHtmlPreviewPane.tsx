@@ -177,6 +177,25 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       );
     }
 
+    if (loadStatus === 'loading') {
+      return (
+        <div
+          data-testid={iframeTestId ? `${iframeTestId}-loading` : undefined}
+          style={{
+            padding: '44px 24px',
+            borderRadius: '12px',
+            backgroundColor: '#F8FAFC',
+            border: '1px dashed #CBD5E1',
+            color: '#475569',
+            textAlign: 'center',
+            fontSize: '13px',
+          }}
+        >
+          正在驗證安全隔離預覽來源並準備內容，請稍候...
+        </div>
+      );
+    }
+
     if (!src && !srcDoc) {
       return (
         <div

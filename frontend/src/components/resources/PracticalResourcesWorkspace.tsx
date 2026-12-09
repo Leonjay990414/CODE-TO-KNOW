@@ -125,7 +125,10 @@ export const PracticalResourcesWorkspace: React.FC<PracticalResourcesWorkspacePr
   const taskChanges = catalog?.editionChanges.filter((c) => c.taskNumber === selectedTask) || [];
 
   const activeCodeFile = codeBundle?.files.find((f) => f.path === selectedFilePath) || null;
-  const previewFrameUrl = resolveResourceUrl(`/api/resources/preview/${edition}/${selectedTask}/index.html`);
+  const previewFrameUrl =
+    edition === 'original'
+      ? `./practical/10430${selectedTask}/answer/index.html`
+      : resolveResourceUrl(`/api/resources/preview/${edition}/${selectedTask}/index.html`);
 
   const handleCopyCode = async (text: string, path: string) => {
     try {

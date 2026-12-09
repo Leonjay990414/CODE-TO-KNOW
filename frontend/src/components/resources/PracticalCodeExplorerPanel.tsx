@@ -242,9 +242,10 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
 
   const previewTargetFile =
     activeFile && isHtmlFilePath(activeFile.path) ? activeFile.path : spec.entryFile;
-  const livePreviewUrl = usingStaticMirror
-    ? `./${spec.staticMirrorBasePath.replace(/^\/+/, '')}/${previewTargetFile}`
-    : resolveResourceUrl(`/api/resources/preview/${edition}/${taskNumber}/${previewTargetFile}`);
+  const livePreviewUrl =
+    usingStaticMirror || edition === 'answer'
+      ? `./${spec.staticMirrorBasePath.replace(/^\/+/, '')}/${previewTargetFile}`
+      : resolveResourceUrl(`/api/resources/preview/${edition}/${taskNumber}/${previewTargetFile}`);
 
   const handleCopy = async (content: string, path: string) => {
     try {

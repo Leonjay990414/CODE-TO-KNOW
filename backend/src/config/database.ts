@@ -67,6 +67,11 @@ export function createDatabasePool(): pg.Pool {
     // enforced sslmode=require|verify-ca|verify-full, so node-postgres does not overwrite
     // our explicit ssl: { rejectUnauthorized: true, ca } object with `{}` (TLS-001).
     connectionString: isProduction ? stripSslQueryParamsForPg(connectionString) : connectionString,
+    connectionTimeoutMillis: isProduction ? 8000 : 5000,
+    idleTimeoutMillis: 20000,
+    max: isProduction ? 10 : 15,
+    query_timeout: 15000,
+    statement_timeout: 15000,
     ...(isProduction ? { ssl: resolveProductionSslConfig(connectionString) } : {}),
   };
 
