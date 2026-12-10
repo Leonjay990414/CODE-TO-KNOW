@@ -18,6 +18,7 @@
     "seed:practical:staging": "tsx prisma/seed-practical-tasks.ts --execute --use-database-url",
     "seed:resources:staging": "tsx prisma/seed-resources.ts --execute --use-database-url",
     "admin:create": "tsx scripts/create-admin.ts",
+    "admin:reset-staging-platform-password": "tsx scripts/reset-staging-platform-admin-password.ts",
     "admin:provision-local": "tsx scripts/provision-local-admin.ts",
     "verify:staging": "tsx scripts/verify-staging-deployment.ts",
     "verify:staging:smoke": "tsx scripts/verify-staging-smoke.ts",
