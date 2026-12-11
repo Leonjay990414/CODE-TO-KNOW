@@ -68,6 +68,25 @@ export const DEMO_TEACHER_USER: User = {
   emailVerifiedAt: '2026-01-01T00:00:00.000Z',
 };
 
+/**
+ * Read the already-issued CSRF token synchronously for keepalive requests that
+ * cannot wait for an asynchronous token fetch during page unload.
+ */
+export function getCachedCsrfToken(): string {
+  if (cachedCsrfToken) return cachedCsrfToken;
+
+  const cookieStr = typeof document !== 'undefined' ? document.cookie : '';
+  const match = cookieStr.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+  if (!match) return '';
+
+  try {
+    cachedCsrfToken = decodeURIComponent(match[1]);
+  } catch {
+    cachedCsrfToken = match[1];
+  }
+  return cachedCsrfToken;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -122,13 +141,9 @@ export async function getCsrfToken(): Promise<string> {
     return cachedCsrfToken;
   }
 
-  // Also check if cookie already contains XSRF-TOKEN
-  const cookieStr = typeof document !== 'undefined' ? document.cookie : '';
-  const match = cookieStr.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
-  if (match) {
-    cachedCsrfToken = decodeURIComponent(match[1]);
-    return cachedCsrfToken;
-  }
+  // Reuse the synchronously readable double-submit cookie when available.
+  const existingToken = getCachedCsrfToken();
+  if (existingToken) return existingToken;
 
   lastCsrfFailure = null;
   const csrfController = typeof AbortController !== 'undefined' ? new AbortController() : null;

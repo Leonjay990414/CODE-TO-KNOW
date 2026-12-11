@@ -347,37 +347,21 @@ export class StudentService {
     const durationSeconds = input.durationSeconds;
     const MAX_DAILY_SECONDS = 86400;
 
-    // Check existing daily total for this module to enforce daily ceiling
-    const existing = await prisma.studyTimeLog.findUnique({
-      where: {
-        userId_studyDate_moduleType: {
-          userId: actor.id,
-          studyDate,
-          moduleType,
-        },
-      },
+    // Upsert plus SQL-side increment prevents lost updates and duplicate-create races.
+    let record = await prisma.studyTimeLog.upsert({
+      where: { userId_studyDate_moduleType: { userId: actor.id, studyDate, moduleType } },
+      create: { userId: actor.id, studyDate, moduleType, durationSeconds: Math.min(durationSeconds, MAX_DAILY_SECONDS) },
+      update: { durationSeconds: { increment: durationSeconds } },
     });
 
-    const currentSeconds = existing?.durationSeconds || 0;
-    const allowedIncrement = Math.max(0, Math.min(durationSeconds, MAX_DAILY_SECONDS - currentSeconds));
-
-    let record;
-    if (existing) {
-      record = await prisma.studyTimeLog.update({
-        where: { id: existing.id },
-        data: {
-          durationSeconds: currentSeconds + allowedIncrement,
-        },
+    // Cap after the atomic increment. Conditional updateMany is safe if concurrent requests
+    // have already clamped the same row, and the unique row key serializes increments.
+    if (record.durationSeconds > MAX_DAILY_SECONDS) {
+      await prisma.studyTimeLog.updateMany({
+        where: { id: record.id, durationSeconds: { gt: MAX_DAILY_SECONDS } },
+        data: { durationSeconds: MAX_DAILY_SECONDS },
       });
-    } else {
-      record = await prisma.studyTimeLog.create({
-        data: {
-          userId: actor.id,
-          studyDate,
-          moduleType,
-          durationSeconds: allowedIncrement,
-        },
-      });
+      record = (await prisma.studyTimeLog.findUnique({ where: { id: record.id } })) ?? record;
     }
 
     const summary = await this.getStudyTimeSummary(actor);

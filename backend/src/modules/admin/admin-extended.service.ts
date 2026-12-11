@@ -1518,10 +1518,14 @@ export class AdminExtendedService {
   // Module K: PostgreSQL-Backed Game Configs & Participation Analytics
   // ---------------------------------------------------------------------------
   private async ensureDefaultGameSettingsSeeded() {
-    const count = await prisma.gameConfigSetting.count();
-    if (count >= DEFAULT_GAME_CONFIGS.length) return;
+    const existing = await prisma.gameConfigSetting.findMany({
+      select: { gameType: true },
+    });
+    const existingTypes = new Set(existing.map((row) => row.gameType));
 
     for (const def of DEFAULT_GAME_CONFIGS) {
+      if (existingTypes.has(def.gameType)) continue;
+
       await prisma.gameConfigSetting.upsert({
         where: { gameType: def.gameType },
         create: {

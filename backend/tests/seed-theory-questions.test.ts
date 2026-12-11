@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -216,8 +218,8 @@ describe('CTK-CORE-01-DB-002: Official 611 Theory Questions Seed Pipeline Test S
       ],
     });
 
-    const tempPath = path.resolve(__dirname, '../../scratch/temp_invalid_questions.json');
-    const fs = require('fs');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctk-invalid-question-test-'));
+    const tempPath = path.join(tempDir, 'temp_invalid_questions.json');
     fs.writeFileSync(tempPath, invalidJson, 'utf8');
 
     try {
@@ -226,6 +228,7 @@ describe('CTK-CORE-01-DB-002: Official 611 Theory Questions Seed Pipeline Test S
       if (fs.existsSync(tempPath)) {
         fs.unlinkSync(tempPath);
       }
+      fs.rmdirSync(tempDir);
     }
   });
 

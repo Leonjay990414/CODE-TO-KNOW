@@ -1,0 +1,2 @@
+scripts/database/backup-supabase-staging.ps1 text eol=lf
+scripts/database/rollout-supabase-staging.ps1 text eol=lf

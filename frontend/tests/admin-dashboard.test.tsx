@@ -107,6 +107,7 @@ describe('Admin Dashboard & Operations Module (P15-TCH-001, P16-ADM-001, P16-ADM
     it('checks system health indicator endpoint contract', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
+        headers: { get: () => 'application/json' },
         json: async () => ({
           status: 'healthy',
           service: 'CODE TO KNOW API',

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { clearApiCache, classroomApi, adminApi, authApi } from '../src/services/api';
+import { clearApiCache, classroomApi, adminApi, authApi, getCachedCsrfToken } from '../src/services/api';
 import { getNotifications, addNotification, clearReadNotifications } from '../src/utils/notificationStorage';
 
 // In-memory mock storage
@@ -31,6 +31,27 @@ describe('P18 Batch 3: API Integration, Error Resilience & Empty States Suite', 
     vi.clearAllMocks();
     clearApiCache();
     mockLocalStorage.clear();
+  });
+
+  it('reads the issued CSRF cookie synchronously for page-unload keepalive requests', () => {
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { cookie: 'other=value; XSRF-TOKEN=csrf%2Ftoken-123' },
+    });
+
+    try {
+      expect(getCachedCsrfToken()).toBe('csrf/token-123');
+      (globalThis as any).document.cookie = '';
+      expect(getCachedCsrfToken()).toBe('csrf/token-123');
+    } finally {
+      clearApiCache();
+      if (previousDocument) {
+        Object.defineProperty(globalThis, 'document', previousDocument);
+      } else {
+        delete (globalThis as any).document;
+      }
+    }
   });
 
   describe('1. API Error Statuses & Graceful Degradation', () => {
@@ -105,7 +126,7 @@ describe('P18 Batch 3: API Integration, Error Resilience & Empty States Suite', 
       const res = await classroomApi.joinClassroom('ABCDEFGH');
       expect(res.success).toBe(false);
       expect(res.error?.code).toBe('NETWORK_ERROR');
-      expect(res.error?.message).toContain('無法連線至伺服器');
+      expect(res.error?.message).toContain('無法連線至後端伺服器');
     });
   });
 

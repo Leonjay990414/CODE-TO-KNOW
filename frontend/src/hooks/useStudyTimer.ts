@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { studentApi, isDemoMode } from '../services/api';
+import { API_BASE_URL, getCachedCsrfToken, getCsrfToken, studentApi, isDemoMode } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export interface UseStudyTimerOptions {
@@ -58,6 +58,12 @@ export function useStudyTimer(options: UseStudyTimerOptions = {}) {
   useEffect(() => {
     if (!enabled) return;
 
+    // Prime the in-memory token for the final keepalive report. On a static
+    // frontend host, the API's CSRF cookie may be cross-origin and unreadable.
+    if (user && !isDemoMode && API_BASE_URL) {
+      void getCsrfToken().catch(() => '');
+    }
+
     // Visibility and focus handlers to track active study only
     const handleVisibilityChange = () => {
       const visible = document.visibilityState === 'visible';
@@ -90,30 +96,30 @@ export function useStudyTimer(options: UseStudyTimerOptions = {}) {
 
     const handleBeforeUnload = () => {
       const remaining = pendingSecondsRef.current;
-      if (remaining > 0 && user && !isDemoMode) {
+      if (remaining > 0 && user && !isDemoMode && API_BASE_URL) {
+        const csrfToken = getCachedCsrfToken();
+        if (!csrfToken) return;
+
         const payload = JSON.stringify({
           durationSeconds: remaining,
           moduleType,
         });
 
-        // Try fetch with keepalive first (supports credentials and headers)
-        try {
-          void fetch('/api/student/study-time', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            keepalive: true,
-            body: payload,
-          });
-        } catch {
-          // Fallback to sendBeacon with Blob
-          try {
-            const blob = new Blob([payload], { type: 'application/json' });
-            navigator.sendBeacon('/api/student/study-time', blob);
-          } catch {
-            // ignore
-          }
-        }
+        // Use the configured API host and required CSRF header. sendBeacon
+        // cannot set that header, so its requests would be rejected.
+        const apiBase = API_BASE_URL.replace(/\/+$/, '');
+        void fetch(`${apiBase}/student/study-time`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-csrf-token': csrfToken,
+          },
+          credentials: 'include',
+          keepalive: true,
+          body: payload,
+        }).catch(() => {
+          // Keep unload handling best-effort; the periodic API reports are retried.
+        });
       }
     };
 

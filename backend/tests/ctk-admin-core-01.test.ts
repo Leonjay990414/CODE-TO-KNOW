@@ -487,4 +487,28 @@ describe('CTK-ADMIN-CORE-01: RBAC Boundaries, Privilege Escalation, Sandbox Isol
     expect(healthRes.body.data.apm).toBeDefined();
     expect(typeof healthRes.body.data.apm.recentRequests).toBe('number');
   });
+
+  it('restores a missing default game config even when the row count is already at the expected total', async () => {
+    state.gameConfigs.delete('puzzle');
+    state.gameConfigs.set('legacy-extra', {
+      id: 'gc-legacy-extra',
+      gameType: 'legacy-extra',
+      gameName: 'Legacy entry',
+      isEnabled: true,
+      timeLimitSeconds: 0,
+      tolerancePercentage: 0,
+      scoreMultiplier: 1,
+      levelCount: 1,
+      questionCount: 1,
+      paramsJson: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await request(app).get('/api/announcements/game-configs');
+
+    expect(res.status).toBe(200);
+    expect(state.gameConfigs.has('puzzle')).toBe(true);
+    expect(res.body.data.configs.puzzle).toBeDefined();
+  });
 });

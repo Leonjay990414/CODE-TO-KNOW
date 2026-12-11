@@ -42,7 +42,7 @@ describe('Production API Safety and Multi-Environment Configuration Suite', () =
       expect(config.configured).toBe(true);
     });
 
-    it('defaults to localhost:4000/api in Development Mode when VITE_API_URL is unset', () => {
+    it('defaults to localhost:4001/api in Development Mode when VITE_API_URL is unset', () => {
       const config = resolveApiConfiguration({
         isDemo: false,
         isProd: false,
@@ -52,7 +52,7 @@ describe('Production API Safety and Multi-Environment Configuration Suite', () =
       expect(config.mode).toBe('development');
       expect(config.isDemoMode).toBe(false);
       expect(config.isProduction).toBe(false);
-      expect(config.baseUrl).toBe('http://localhost:4000/api');
+      expect(config.baseUrl).toBe('http://localhost:4001/api');
       expect(config.isProductionApiMissing).toBe(false);
       expect(config.configured).toBe(true);
     });

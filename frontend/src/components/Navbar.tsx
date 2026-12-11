@@ -687,10 +687,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-drawer"
           >
-            <div className="ctk-hamburger-lines" aria-hidden="true">
-              <span className="ctk-hamburger-line" />
-              <span className="ctk-hamburger-line" />
-              <span className="ctk-hamburger-line" />
+            <div
+              className={`hamburger-lines-box ctk-hamburger-lines ${mobileMenuOpen ? 'is-open' : ''}`}
+              aria-hidden="true"
+            >
+              <span className="hamburger-bar hamburger-bar-top ctk-hamburger-line" />
+              <span className="hamburger-bar hamburger-bar-mid ctk-hamburger-line" />
+              <span className="hamburger-bar hamburger-bar-bot ctk-hamburger-line" />
             </div>
           </button>
         </div>

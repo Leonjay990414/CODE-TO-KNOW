@@ -72,32 +72,8 @@ describe('CTK-CORE-01-INT-006: Student Analytics, Study Time Tracking & Wrong-Qu
     it('successfully records study time and increments atomically', async () => {
       let storedSeconds = 0;
 
-      vi.spyOn(prisma.studyTimeLog, 'findUnique').mockImplementation(async () => {
-        if (storedSeconds === 0) return null;
-        return {
-          id: 'log-1',
-          userId: TEST_USERS.STUDENT_A.id,
-          studyDate: '2026-11-26',
-          moduleType: 'THEORY',
-          durationSeconds: storedSeconds,
-        } as any;
-      });
-
-      vi.spyOn(prisma.studyTimeLog, 'create').mockImplementation(async ({ data }: any) => {
-        storedSeconds = data.durationSeconds;
-        return {
-          id: 'log-1',
-          userId: TEST_USERS.STUDENT_A.id,
-          studyDate: '2026-11-26',
-          moduleType: 'THEORY',
-          durationSeconds: storedSeconds,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        } as any;
-      });
-
-      vi.spyOn(prisma.studyTimeLog, 'update').mockImplementation(async ({ data }: any) => {
-        storedSeconds = data.durationSeconds;
+      vi.spyOn(prisma.studyTimeLog, 'upsert').mockImplementation(async ({ create, update }: any) => {
+        storedSeconds = storedSeconds === 0 ? create.durationSeconds : storedSeconds + update.durationSeconds.increment;
         return {
           id: 'log-1',
           userId: TEST_USERS.STUDENT_A.id,
@@ -138,22 +114,17 @@ describe('CTK-CORE-01-INT-006: Student Analytics, Study Time Tracking & Wrong-Qu
     });
 
     it('clamps study time to maximum daily ceiling of 86,400s (24 hours)', async () => {
-      vi.spyOn(prisma.studyTimeLog, 'findUnique').mockResolvedValue({
+      vi.spyOn(prisma.studyTimeLog, 'upsert').mockResolvedValue({
         id: 'log-1',
         userId: TEST_USERS.STUDENT_A.id,
         studyDate: '2026-11-26',
         moduleType: 'THEORY',
-        durationSeconds: 86350, // 50 seconds remaining to 24h
+        durationSeconds: 86470,
       } as any);
 
-      vi.spyOn(prisma.studyTimeLog, 'update').mockImplementation(async ({ data }: any) => {
-        return {
-          id: 'log-1',
-          userId: TEST_USERS.STUDENT_A.id,
-          studyDate: '2026-11-26',
-          moduleType: 'THEORY',
-          durationSeconds: data.durationSeconds,
-        } as any;
+      vi.spyOn(prisma.studyTimeLog, 'updateMany').mockResolvedValue({ count: 1 } as any);
+      vi.spyOn(prisma.studyTimeLog, 'findUnique').mockResolvedValue({
+        id: 'log-1', userId: TEST_USERS.STUDENT_A.id, studyDate: '2026-11-26', moduleType: 'THEORY', durationSeconds: 86400,
       });
 
       vi.spyOn(prisma.studyTimeLog, 'findMany').mockResolvedValue([
