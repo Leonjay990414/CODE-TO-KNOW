@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/config/database.js';
@@ -13,7 +13,11 @@ import { ensureResourceStorageFixtures } from './helpers/resource-storage-fixtur
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '../..');
-ensureResourceStorageFixtures();
+const resourceFixtures = ensureResourceStorageFixtures();
+
+afterAll(() => {
+  resourceFixtures.cleanup();
+});
 
 const app = createApp();
 
