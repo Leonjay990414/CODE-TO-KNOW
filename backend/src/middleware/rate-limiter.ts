@@ -3,12 +3,25 @@ import type { Request, Response, NextFunction } from 'express';
 import { env } from '../config/env.js';
 import { recordSecurityEventSafely } from '../utils/security-events.js';
 
+export function resolveGeneralRateLimitMax(nodeEnv: string): number {
+  return nodeEnv === 'production' ? 120 : 1000;
+}
+
 export function createRateLimitHandler(
   limiterName: string,
   code: string,
   message: string
 ): Options['handler'] {
   return (req: Request, res: Response, _next: NextFunction, options) => {
+    const retryHeader =
+      typeof res.getHeader === 'function' ? Number(res.getHeader('Retry-After')) : NaN;
+    const retryAfterSeconds =
+      Number.isFinite(retryHeader) && retryHeader > 0
+        ? Math.ceil(retryHeader)
+        : typeof options?.windowMs === 'number' && options.windowMs > 0
+          ? Math.ceil(options.windowMs / 1000)
+          : undefined;
+
     void recordSecurityEventSafely({
       eventType: 'RATE_LIMITED',
       severity: 'WARNING',
@@ -19,11 +32,16 @@ export function createRateLimitHandler(
         limiter: limiterName,
         code,
         statusCode: options.statusCode || 429,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       },
     });
     res.status(options.statusCode || 429).json({
       success: false,
-      error: { code, message },
+      error: {
+        code,
+        message,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      },
     });
   };
 }
@@ -43,7 +61,7 @@ export const authRateLimiter = rateLimit({
 
 export const generalRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: env.NODE_ENV === 'test' ? 1000 : 120, // 120 API requests per minute
+  max: resolveGeneralRateLimitMax(env.NODE_ENV), // 120/min in production, 1000/min in dev/test for StrictMode & local multi-tab bursts
   standardHeaders: true,
   legacyHeaders: false,
   handler: createRateLimitHandler(

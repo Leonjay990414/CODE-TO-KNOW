@@ -125,6 +125,54 @@ export function clearApiCache(): void {
   cachedCsrfToken = null;
 }
 
+export function isLocalApiTarget(baseUrl: string): boolean {
+  const trimmed = baseUrl.trim();
+  if (!trimmed) return false;
+  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed);
+}
+
+export function formatApiConnectionMessage(
+  baseUrl: string,
+  kind:
+    | 'waking_up'
+    | 'csrf_unavailable'
+    | 'csrf_timeout'
+    | 'csrf_network'
+    | 'request_timeout'
+    | 'request_network',
+  httpStatus?: number
+): string {
+  const isLocal = isLocalApiTarget(baseUrl);
+  const statusCode = httpStatus ?? 503;
+
+  switch (kind) {
+    case 'waking_up':
+      return isLocal
+        ? `無法連線至本機後端伺服器（${baseUrl} 回傳 HTTP ${statusCode}），請確認本機後端與 PostgreSQL 已啟動後重試`
+        : `雲端後端服務正在冷啟動喚醒中 (HTTP ${statusCode})，請稍候 15–30 秒後重試`;
+    case 'csrf_unavailable':
+      return isLocal
+        ? `無法連線至本機後端伺服器（${baseUrl} 暫時無法回應 HTTP ${statusCode}），請確認本機後端服務狀態後再試`
+        : `雲端後端服務暫時無法回應 (HTTP ${statusCode})，請稍候再試`;
+    case 'csrf_timeout':
+      return isLocal
+        ? `連線至本機後端安全驗證逾時（${baseUrl}），請確認本機後端服務與資料庫運行狀態後再試`
+        : '連線後端安全驗證逾時（雲端服務目前無回應或正在啟動），請稍候再試';
+    case 'csrf_network':
+      return isLocal
+        ? `無法連線至後端伺服器（本機 API ${baseUrl} 可能尚未啟動或被本地連線設定阻擋），請確認本機後端服務已啟動後再試`
+        : '無法連線至後端伺服器（雲端服務可能正在冷啟動喚醒或暫時無法存取），請稍候 15–30 秒再試或檢查網路狀態';
+    case 'request_timeout':
+      return isLocal
+        ? `本機後端伺服器回應逾時（${baseUrl}），請確認本機後端與資料庫運行狀態後再試`
+        : '伺服器回應逾時（雲端服務可能正在冷啟動中），請稍候幾秒後再試';
+    case 'request_network':
+      return isLocal
+        ? `無法連線至伺服器（本機 API ${baseUrl} 可能尚未啟動或暫時無回應），請確認本機後端服務已啟動後再試`
+        : '無法連線至伺服器（雲端服務可能正在冷啟動喚醒或暫時無回應），請稍候幾秒後再試';
+  }
+}
+
 /**
  * Fetch and refresh the CSRF token from backend
  */
@@ -160,7 +208,7 @@ export async function getCsrfToken(): Promise<string> {
       if (res.status === 503) {
         lastCsrfFailure = {
           code: 'SERVICE_WAKING_UP',
-          message: '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後再試',
+          message: formatApiConnectionMessage(API_BASE_URL, 'waking_up', 503),
         };
         if (attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 600));
@@ -175,13 +223,19 @@ export async function getCsrfToken(): Promise<string> {
           cachedCsrfToken = data.data.csrfToken;
           return cachedCsrfToken;
         }
+        if (res.status === 429 || data.error?.code === 'TOO_MANY_REQUESTS') {
+          lastCsrfFailure = {
+            code: data.error?.code || 'TOO_MANY_REQUESTS',
+            message: data.error?.message || '伺服器流量限制，請稍後再試',
+          };
+        }
         return '';
       } else {
         console.warn(`[API] CSRF endpoint returned non-JSON content-type: ${contentType} (HTTP ${res.status})`);
         if (res.status >= 500) {
           lastCsrfFailure = {
             code: 'SERVICE_UNAVAILABLE',
-            message: `雲端後端服務暫時無法回應 (HTTP ${res.status})，請稍候再試`,
+            message: formatApiConnectionMessage(API_BASE_URL, 'csrf_unavailable', res.status),
           };
         }
         return '';
@@ -190,9 +244,10 @@ export async function getCsrfToken(): Promise<string> {
       const isTimeout = err instanceof Error && err.name === 'AbortError';
       lastCsrfFailure = {
         code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-        message: isTimeout
-          ? '連線後端安全驗證逾時（雲端服務目前無回應或正在啟動），請稍候再試'
-          : '無法連線至後端伺服器（雲端服務可能正在冷啟動喚醒或暫時無法存取），請稍候 15–30 秒再試或檢查網路狀態',
+        message: formatApiConnectionMessage(
+          API_BASE_URL,
+          isTimeout ? 'csrf_timeout' : 'csrf_network'
+        ),
       };
       if (attempt < maxAttempts && (isTimeout || (typeof navigator !== 'undefined' && navigator.onLine))) {
         await new Promise((r) => setTimeout(r, 400));
@@ -287,9 +342,10 @@ async function request<T = unknown>(
           success: false,
           error: {
             code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-            message: isTimeout
-              ? '伺服器回應逾時（雲端服務可能正在冷啟動中），請稍候幾秒後再試'
-              : '無法連線至伺服器（雲端服務可能正在冷啟動喚醒或暫時無回應），請稍候幾秒後再試',
+            message: formatApiConnectionMessage(
+              API_BASE_URL,
+              isTimeout ? 'request_timeout' : 'request_network'
+            ),
             details: networkError,
           },
         };
@@ -340,7 +396,7 @@ async function request<T = unknown>(
             code: isRenderWakingSplash ? 'SERVICE_WAKING_UP' : `HTTP_${response.status}`,
             message:
               isRenderWakingSplash
-                ? '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後重試'
+                ? formatApiConnectionMessage(API_BASE_URL, 'waking_up', response.status)
                 : response.status === 404
                   ? `API 端點不存在 (HTTP 404 Not Found)：${url}`
                   : response.status >= 500
@@ -356,7 +412,7 @@ async function request<T = unknown>(
       success: false,
       error: {
         code: 'SERVICE_WAKING_UP',
-        message: '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後重試',
+        message: formatApiConnectionMessage(API_BASE_URL, 'waking_up', 503),
       },
     };
   };

@@ -196,19 +196,25 @@ if (config.NODE_ENV === 'production') {
       throw new Error('Invalid production database URL');
     }
 
-    for (const [name, value] of [
-      ['CORS_ORIGIN', config.CORS_ORIGIN],
-      ['FRONTEND_URL', config.FRONTEND_URL],
-    ] as const) {
-      const url = new URL(value);
-
-      if (url.protocol !== 'https:') {
-        throw new Error(`${name} must use HTTPS in production`);
+    const parsedOrigins = config.CORS_ORIGIN.split(',')
+      .map((entry) => entry.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    if (parsedOrigins.length === 0) {
+      throw new Error('CORS_ORIGIN must specify at least one valid HTTPS origin.');
+    }
+    for (const originEntry of parsedOrigins) {
+      const parsedOriginUrl = new URL(originEntry);
+      if (parsedOriginUrl.protocol !== 'https:') {
+        throw new Error('CORS_ORIGIN must use HTTPS in production');
       }
-
-      if (name === 'CORS_ORIGIN' && url.origin !== value) {
+      if (parsedOriginUrl.origin !== originEntry) {
         throw new Error('CORS_ORIGIN must contain only an origin, without a path.');
       }
+    }
+
+    const parsedFrontendUrl = new URL(config.FRONTEND_URL);
+    if (parsedFrontendUrl.protocol !== 'https:') {
+      throw new Error('FRONTEND_URL must use HTTPS in production');
     }
 
     if (config.EMAIL_PROVIDER === 'gas' || config.EMAIL_PROVIDER === 'gmail_oauth') {
@@ -314,13 +320,14 @@ if (config.NODE_ENV === 'production') {
     }
 
     if (isStagingContext) {
-      for (const [label, candidate] of [
-        ['FRONTEND_URL', config.FRONTEND_URL],
-        ['CORS_ORIGIN', config.CORS_ORIGIN],
-      ] as const) {
-        const parsedOrigin = new URL(candidate);
-        if (blockedProdHosts.has(parsedOrigin.hostname.toLowerCase())) {
-          throw new Error(`Staging ${label} cannot point to a Production origin (AUTH-03).`);
+      const frontendUrl = new URL(config.FRONTEND_URL);
+      if (blockedProdHosts.has(frontendUrl.hostname.toLowerCase())) {
+        throw new Error('Staging FRONTEND_URL cannot point to a Production origin (AUTH-03).');
+      }
+      for (const corsEntry of config.CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean)) {
+        const parsedCors = new URL(corsEntry);
+        if (blockedProdHosts.has(parsedCors.hostname.toLowerCase())) {
+          throw new Error('Staging CORS_ORIGIN cannot point to a Production origin (AUTH-03).');
         }
       }
     }
@@ -348,6 +355,160 @@ if (config.NODE_ENV === 'production') {
   } catch (error) {
     console.error(
       'Invalid production environment configuration:',
+      error instanceof Error ? error.message : 'Unknown configuration error'
+    );
+    process.exit(1);
+  }
+}
+
+export interface EnvironmentIdentitySummary {
+  environmentProfile: 'local-development' | 'staging' | 'production' | 'test';
+  dbTarget:
+    | 'local-docker'
+    | 'test-postgres'
+    | 'supabase-staging'
+    | 'supabase-production'
+    | 'render-postgres'
+    | 'unknown';
+  dbHost: string | null;
+  dbPort: string | null;
+  dbName: string | null;
+  supabaseProjectRef: string | null;
+  emailProvider: string;
+  gasEnvironment: string | null;
+}
+
+const CLOUD_ORIGIN_BLOCKED_IN_LOCAL_DEV = new Set([
+  'code-to-know-web.onrender.com',
+  'code-to-know-api.onrender.com',
+  'code-to-know-staging-web.onrender.com',
+  'code-to-know-staging-api.onrender.com',
+  'codetoknow.tw',
+  'www.codetoknow.tw',
+]);
+
+export function resolveEnvironmentIdentitySummary(
+  runtimeConfig: typeof config = config
+): EnvironmentIdentitySummary {
+  let dbHost: string | null = null;
+  let dbPort: string | null = null;
+  let dbName: string | null = null;
+  let supabaseProjectRef: string | null = runtimeConfig.STAGING_SUPABASE_PROJECT_REF?.toLowerCase() || null;
+  let dbTarget: EnvironmentIdentitySummary['dbTarget'] = 'unknown';
+
+  try {
+    const parsedDb = new URL(runtimeConfig.DATABASE_URL);
+    dbHost = parsedDb.hostname.toLowerCase();
+    dbPort = parsedDb.port || '5432';
+    dbName = parsedDb.pathname.replace(/^\//, '').split('/')[0] || null;
+
+    if (dbHost === 'localhost' || dbHost === '127.0.0.1' || dbHost === '::1') {
+      dbTarget =
+        runtimeConfig.NODE_ENV === 'test' || dbName === 'code_to_know_test'
+          ? 'test-postgres'
+          : 'local-docker';
+    } else if (dbHost.endsWith('.render.com') || /^dpg-[a-z0-9]+(-a)?$/.test(dbHost)) {
+      dbTarget = 'render-postgres';
+    } else if (dbHost.endsWith('.supabase.co') || dbHost.endsWith('.supabase.com')) {
+      const directMatch = dbHost.match(/^db\.([a-z0-9]{12,32})\.supabase\.co$/);
+      if (directMatch) {
+        supabaseProjectRef = directMatch[1];
+      } else if (parsedDb.username) {
+        const parts = decodeURIComponent(parsedDb.username).split('.');
+        if (parts.length === 2 && /^[a-z0-9]{12,32}$/i.test(parts[1])) {
+          supabaseProjectRef = parts[1].toLowerCase();
+        }
+      }
+      dbTarget =
+        supabaseProjectRef === 'ypibmyfxfhsyfdwxprpi'
+          ? 'supabase-production'
+          : 'supabase-staging';
+    }
+  } catch {
+    // Keep non-fatal fallback summary when URL cannot be parsed
+  }
+
+  let environmentProfile: EnvironmentIdentitySummary['environmentProfile'] = 'local-development';
+  if (runtimeConfig.NODE_ENV === 'test') {
+    environmentProfile = 'test';
+  } else if (runtimeConfig.NODE_ENV === 'production') {
+    const isStaging = Boolean(
+      runtimeConfig.STAGING_SUPABASE_PROJECT_REF ||
+        runtimeConfig.GAS_ENVIRONMENT === 'staging' ||
+        dbTarget === 'supabase-staging' ||
+        dbTarget === 'render-postgres'
+    );
+    environmentProfile = isStaging ? 'staging' : 'production';
+  }
+
+  const emailProvider =
+    runtimeConfig.EMAIL_PROVIDER ??
+    (runtimeConfig.NODE_ENV === 'production' ? 'disabled' : 'console');
+
+  return {
+    environmentProfile,
+    dbTarget,
+    dbHost,
+    dbPort,
+    dbName,
+    supabaseProjectRef,
+    emailProvider,
+    gasEnvironment: runtimeConfig.GAS_ENVIRONMENT ?? null,
+  };
+}
+
+export function validateDevelopmentEnvironmentConsistency(runtimeConfig: typeof config): void {
+  if (runtimeConfig.NODE_ENV !== 'development') {
+    return;
+  }
+
+  if (runtimeConfig.STAGING_SUPABASE_PROJECT_REF) {
+    throw new Error(
+      'STAGING_SUPABASE_PROJECT_REF cannot be set when NODE_ENV=development (cross-environment mix blocked).'
+    );
+  }
+
+  if (runtimeConfig.GAS_ENVIRONMENT === 'production' || runtimeConfig.GAS_ENVIRONMENT === 'staging') {
+    throw new Error(
+      `Local development cannot use GAS_ENVIRONMENT=${runtimeConfig.GAS_ENVIRONMENT}; use staging/production only in deployed environments.`
+    );
+  }
+
+  const dbLower = runtimeConfig.DATABASE_URL.toLowerCase();
+  if (
+    dbLower.includes('ypibmyfxfhsyfdwxprpi') ||
+    dbLower.includes('supabase.co') ||
+    dbLower.includes('pooler.supabase.com')
+  ) {
+    throw new Error(
+      'Local development DATABASE_URL cannot point to Supabase Staging or Production.'
+    );
+  }
+
+  for (const [label, rawValue] of [
+    ['FRONTEND_URL', runtimeConfig.FRONTEND_URL],
+    ['CORS_ORIGIN', runtimeConfig.CORS_ORIGIN],
+    ...(runtimeConfig.EMAIL_APP_BASE_URL
+      ? [['EMAIL_APP_BASE_URL', runtimeConfig.EMAIL_APP_BASE_URL] as const]
+      : []),
+  ] as const) {
+    for (const entry of rawValue.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const parsedOrigin = new URL(entry);
+      if (CLOUD_ORIGIN_BLOCKED_IN_LOCAL_DEV.has(parsedOrigin.hostname.toLowerCase())) {
+        throw new Error(
+          `Local development ${label} (${parsedOrigin.hostname}) cannot point to deployed Staging or Production origins.`
+        );
+      }
+    }
+  }
+}
+
+if (config.NODE_ENV === 'development') {
+  try {
+    validateDevelopmentEnvironmentConsistency(config);
+  } catch (error) {
+    console.error(
+      'Invalid development environment configuration:',
       error instanceof Error ? error.message : 'Unknown configuration error'
     );
     process.exit(1);

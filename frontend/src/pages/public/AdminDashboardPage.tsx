@@ -712,11 +712,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
-  // Initial tab loading
+  // Initial tab loading (applications list is loaded by the activeTab effect below on initial mount)
   useEffect(() => {
     fetchHealth();
     fetchAuditLogs(1);
-    fetchApplications('PENDING', 1);
     fetchOverview();
   }, []);
 
@@ -1223,6 +1222,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 icon={Users}
                 title="查無符合條件的教師申請"
                 description={`目前沒有符合「${appStatusFilter === 'PENDING' ? '待審核' : appStatusFilter}」或搜尋條件的教師身分申請案件。`}
+                actionLabel={appStatusFilter !== 'ALL' ? '檢視全部狀態申請 (ALL)' : undefined}
+                onAction={
+                  appStatusFilter !== 'ALL'
+                    ? () => {
+                        setAppStatusFilter('ALL');
+                        fetchApplications('ALL', 1, appSearchQuery);
+                      }
+                    : undefined
+                }
               />
             )}
 

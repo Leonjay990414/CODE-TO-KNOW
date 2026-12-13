@@ -27,6 +27,34 @@ import { teacherExamRoutes } from './modules/teacher-exams/teacher-exam.routes.j
 import { prisma } from './config/database.js';
 import { NotFoundError } from './utils/errors.js';
 
+const DEV_LOCAL_LOOPBACK_ORIGINS = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://[::1]:3000',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
+/**
+ * Resolve exact allowed CORS origins.
+ * In development/test, include standard local loopback origins alongside CORS_ORIGIN.
+ * In production, strictly permit only explicitly configured CORS_ORIGIN entries.
+ */
+export function resolveAllowedCorsOrigins(configuredOrigin: string, nodeEnv: string): string[] {
+  const configured = configuredOrigin
+    .split(',')
+    .map((entry) => entry.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (nodeEnv === 'development' || nodeEnv === 'test') {
+    return Array.from(new Set([...configured, ...DEV_LOCAL_LOOPBACK_ORIGINS]));
+  }
+
+  return Array.from(new Set(configured));
+}
+
 export function createApp(): Express {
   const app = express();
 
@@ -47,9 +75,17 @@ export function createApp(): Express {
   );
 
   // CORS Configuration
+  const allowedCorsOrigins = new Set(resolveAllowedCorsOrigins(env.CORS_ORIGIN, env.NODE_ENV));
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin: (origin, callback) => {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.trim().replace(/\/+$/, '');
+        callback(null, allowedCorsOrigins.has(normalized));
+      },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token', 'x-skip-csrf', 'x-file-name'],

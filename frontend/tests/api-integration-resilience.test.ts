@@ -154,6 +154,46 @@ describe('P18 Batch 3: API Integration, Error Resilience & Empty States Suite', 
       expect(res.data?.classrooms).toEqual([]);
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
+
+    it('surfaces HTTP 429 rate-limit messages cleanly without retrying auth login POST', async () => {
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            success: true,
+            data: { csrfToken: 'csrf-429-test' },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 429,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            success: false,
+            error: {
+              code: 'TOO_MANY_REQUESTS',
+              message: '嘗試次數過多，為維護帳號安全，請於 15 分鐘後再試',
+              retryAfterSeconds: 900,
+            },
+          }),
+        });
+      (globalThis as any).fetch = mockFetch;
+
+      const res = await authApi.login({
+        email: 'admin@codetoknow.edu',
+        password: 'Password123!',
+      });
+      expect(res.success).toBe(false);
+      expect(res.error?.code).toBe('TOO_MANY_REQUESTS');
+      expect(res.error?.message).toContain('嘗試次數過多');
+      const loginCalls = mockFetch.mock.calls.filter(
+        ([callUrl]) => typeof callUrl === 'string' && callUrl.endsWith('/auth/login')
+      );
+      expect(loginCalls).toHaveLength(1);
+    });
   });
 
   describe('2. Empty State Resilience & Handling', () => {

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   resolveApiConfiguration,
   getApiConfigurationStatus,
+  isLocalApiTarget,
+  formatApiConnectionMessage,
   authApi,
   adminApi,
   getCsrfToken,
@@ -212,6 +214,25 @@ describe('Production API Safety and Multi-Environment Configuration Suite', () =
       const forgotRes = await authApi.forgotPassword('newuser@codetoknow.edu');
       expect(forgotRes.success).toBe(true);
       expect(forgotRes.message).toContain('展示模式模擬');
+    });
+  });
+
+  describe('Connection Error Diagnostics Helper', () => {
+    it('distinguishes local development API connection errors from cloud cold-start errors', () => {
+      expect(isLocalApiTarget('http://localhost:4001/api')).toBe(true);
+      expect(isLocalApiTarget('http://127.0.0.1:4001/api')).toBe(true);
+      expect(isLocalApiTarget('https://code-to-know-staging-api.onrender.com/api')).toBe(false);
+
+      const localMsg = formatApiConnectionMessage('http://localhost:4001/api', 'csrf_network');
+      expect(localMsg).toContain('無法連線至後端伺服器');
+      expect(localMsg).toContain('http://localhost:4001/api');
+      expect(localMsg).not.toContain('雲端服務可能正在冷啟動');
+
+      const cloudMsg = formatApiConnectionMessage(
+        'https://code-to-know-staging-api.onrender.com/api',
+        'csrf_network'
+      );
+      expect(cloudMsg).toContain('雲端服務可能正在冷啟動');
     });
   });
 });

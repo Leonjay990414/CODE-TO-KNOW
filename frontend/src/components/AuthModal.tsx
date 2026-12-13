@@ -23,7 +23,7 @@ interface AuthModalProps {
   mode: AuthModalMode;
   initialResetToken?: string;
   onClose: () => void;
-  onSuccess?: (user: User) => void;
+  onSuccess?: (user: User, context?: { registeredRoleHint?: 'student' | 'teacher' }) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -60,6 +60,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const mouseDownOnBackdropRef = useRef(false);
   const triggerElementRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitLockRef = useRef(false);
 
   // Synchronize initial mode when opened
   useEffect(() => {
@@ -171,6 +172,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) {
+      return;
+    }
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -183,6 +187,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
+      submitLockRef.current = true;
       setLoading(true);
       try {
         const response = await authApi.forgotPassword(email);
@@ -197,6 +202,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } catch {
         setErrorMessage('連線至伺服器失敗，請確認網路或後端狀態');
       } finally {
+        submitLockRef.current = false;
         setLoading(false);
       }
       return;
@@ -219,6 +225,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
+      submitLockRef.current = true;
       setLoading(true);
       try {
         const response = await authApi.resetPassword({
@@ -241,6 +248,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } catch {
         setErrorMessage('連線至伺服器失敗，請確認網路或後端狀態');
       } finally {
+        submitLockRef.current = false;
         setLoading(false);
       }
       return;
@@ -264,6 +272,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    submitLockRef.current = true;
     setLoading(true);
 
     try {
@@ -285,9 +294,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           displayName: displayName.trim(),
         });
         if (response.success && response.data?.user) {
-          setSuccessMessage('註冊成功！已為您開通學習帳號並自動建立安全連線...');
+          setSuccessMessage(
+            selectedRoleType === 'teacher'
+              ? '帳號已建立！即將為您開啟教師資格申請表單，送出後管理員即可審核...'
+              : '註冊成功！已為您開通學習帳號並自動建立安全連線...'
+          );
           if (onSuccess) {
-            onSuccess(response.data.user);
+            onSuccess(response.data.user, { registeredRoleHint: selectedRoleType });
           }
           timerRef.current = setTimeout(() => {
             handleClose();
@@ -299,6 +312,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     } catch {
       setErrorMessage('系統連線異常，請確認後端服務是否已啟動');
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   };

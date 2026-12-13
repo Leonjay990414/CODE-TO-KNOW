@@ -372,11 +372,17 @@ export const AppContent: React.FC = () => {
     message: '',
   });
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const lastStatusFetchedAtRef = React.useRef<number>(0);
 
   useEffect(() => {
     if (isDemoMode || isProductionApiMissing) return;
     let active = true;
-    const fetchStatus = () => {
+    const fetchStatus = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastStatusFetchedAtRef.current < 30_000) {
+        return;
+      }
+      lastStatusFetchedAtRef.current = now;
       void systemApi
         .getStatus()
         .then((res) => {
@@ -388,11 +394,12 @@ export const AppContent: React.FC = () => {
         })
         .catch(() => {});
     };
-    fetchStatus();
-    window.addEventListener('ctk:maintenance-updated', fetchStatus);
+    fetchStatus(false);
+    const handleMaintenanceUpdated = () => fetchStatus(true);
+    window.addEventListener('ctk:maintenance-updated', handleMaintenanceUpdated);
     return () => {
       active = false;
-      window.removeEventListener('ctk:maintenance-updated', fetchStatus);
+      window.removeEventListener('ctk:maintenance-updated', handleMaintenanceUpdated);
     };
   }, [route.page]);
 
@@ -848,9 +855,18 @@ export const AppContent: React.FC = () => {
           setInitialResetToken(undefined);
           closeAuth();
         }}
-        onSuccess={() => {
+        onSuccess={(authenticatedUser, context) => {
           setInitialResetToken(undefined);
           refreshUser();
+          if (
+            context?.registeredRoleHint === 'teacher' &&
+            !authenticatedUser.roles.includes('TEACHER')
+          ) {
+            setTimeout(() => {
+              setTeacherModalOpen(true);
+            }, 950);
+            return;
+          }
           try {
             const intended = sessionStorage.getItem(INTENDED_ROUTE_STORAGE_KEY);
             if (intended) {

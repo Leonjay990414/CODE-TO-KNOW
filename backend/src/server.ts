@@ -1,5 +1,5 @@
 import { app } from './app.js';
-import { env } from './config/env.js';
+import { env, resolveEnvironmentIdentitySummary } from './config/env.js';
 import { prisma, drainDatabasePool, verifyDatabaseConnectionWithRetry } from './config/database.js';
 import { persistentEmailService } from './services/persistent-email.service.js';
 import { logSafeError } from './utils/redaction.js';
@@ -29,10 +29,17 @@ export function stopEmailQueueWorker(): void {
 }
 
 export const server = app.listen(env.PORT, () => {
+  const identity = resolveEnvironmentIdentitySummary(env);
   console.log(`===============================================`);
   console.log(`🚀 CODE TO KNOW (碼上學) 後端 API 服務啟動`);
   console.log(`📡 監聽通訊埠: http://localhost:${env.PORT}`);
-  console.log(`🌍 環境模式: ${env.NODE_ENV}`);
+  console.log(`🌍 環境模式: ${env.NODE_ENV} (${identity.environmentProfile})`);
+  console.log(
+    `🗄️ 資料庫目標: ${identity.dbTarget} (${identity.dbHost || 'unknown'}:${identity.dbPort || '5432'}/${identity.dbName || 'unknown'}${identity.supabaseProjectRef ? `, ref=${identity.supabaseProjectRef}` : ''})`
+  );
+  console.log(
+    `✉️ 郵件通道: ${identity.emailProvider}${identity.gasEnvironment ? ` (GAS_ENV=${identity.gasEnvironment})` : ''}`
+  );
   console.log(`🔒 CORS 來源允許: ${env.CORS_ORIGIN}`);
   console.log(`===============================================`);
   startEmailQueueWorker();

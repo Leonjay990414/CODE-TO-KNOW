@@ -574,6 +574,13 @@ export class AuthService {
       console.warn(
         '[AUTH] Persistent password reset email dispatch unavailable; legacy EmailService fallback is disabled (fail-closed).'
       );
+    } else if (
+      persistentResetRes.status === 'FAILED' ||
+      persistentResetRes.status === 'SUPPRESSED'
+    ) {
+      console.warn(
+        `[AUTH] Password reset dispatch status=${persistentResetRes.status} attemptStatus=${persistentResetRes.attemptStatus || 'NONE'} reason=${persistentResetRes.suppressedReason || 'NONE'}`
+      );
     }
 
     return {
