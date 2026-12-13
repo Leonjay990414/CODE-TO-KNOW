@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Document</title>
+  <title>蘭嶼賞魚去</title>
   <style>
     body {
       background: #FFFFCC;
@@ -67,38 +67,11 @@
       <td><img class="img" src="../images/0555.jpg"></td>
     </tr>
   </table>
-  <!-- 記得引入 jQuery，在第二題取得 jQuery -->
-  <script src="../jquery-2.1.4.min.js"></script>
+  <!-- 點擊下方縮圖切換上方大圖 -->
   <script>
-    // jQuery 的方法一
-    // $('.img').each(function (index, img) {
-    //   $(img).click(function () {
-    //     $('#big').attr('src', `../images/055${index + 1}.jpg`) // setter，兩個參數是設定值
-    //   })
-    // })
-
-    // jQuery 的方法二
-    // $('.img').click(function () {
-    //   // 取得被點擊的小圖的 src 屬性值
-    //   let small_src = $(this).attr('src') // getter，一個參數是取值
-    //   // 因為小圖與大圖的值都是一樣的，所以可以將小圖的值直接給大圖
-    //   $('#big').attr('src', small_src)
-    // })
-
-    console.log($('.img'))
-
-    // 原生 JS 第一種方式
     const big = document.querySelector('#big')
     const imgs = document.querySelectorAll('.img')
-    console.log(imgs)
-    // imgs.forEach(function (img, index) {
-    //   img.addEventListener('click', function () {
-    //     big.src = `../images/055${index + 1}.jpg`
-    //   })
-    // })
-
-    // 原生 JS 第二種方式
-    imgs.forEach(function (img, index) {
+    imgs.forEach(function (img) {
       img.addEventListener('click', function () {
         big.src = img.src
       })

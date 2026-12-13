@@ -131,11 +131,12 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             </nav>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: '1 1 240px', maxWidth: '100%' }}>
                 <div
                   style={{
                     width: '56px',
                     height: '56px',
+                    flexShrink: 0,
                     borderRadius: '50%',
                     backgroundColor: 'var(--color-brand-deep-slate)',
                     color: '#FFFFFF',
@@ -148,12 +149,12 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 >
                   <UserIcon size={28} />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
+                    <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0, wordBreak: 'break-word' }}>
                       {dashboardData ? dashboardData.student.displayName : user ? user.displayName : '學員示範帳號'}
                     </h1>
-                    <span className="badge badge-gold">
+                    <span className="badge badge-gold" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {dashboardData?.student.roles.includes('TEACHER')
                         ? '認證教師'
                         : dashboardData?.student.roles.includes('ADMIN')
@@ -161,15 +162,15 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                         : '一般學員'}
                     </span>
                     {dashboardData ? (
-                      <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                         <Database size={12} />
                         <span>雲端資料庫連線正常</span>
                       </span>
                     ) : (
-                      <span className="badge badge-neutral">離線示範模式</span>
+                      <span className="badge badge-neutral" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>離線示範模式</span>
                     )}
                   </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                     登入信箱：{dashboardData ? dashboardData.student.email : user ? user.email : 'student.demo@codetoknow.edu'}
                   </p>
                 </div>

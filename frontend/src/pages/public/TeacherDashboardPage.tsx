@@ -199,10 +199,6 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   const [removeTargetMember, setRemoveTargetMember] = useState<ClassroomMemberItem | null>(null);
   const [removingMember, setRemovingMember] = useState(false);
 
-  // Future feature notice modal
-  const [futureNoticeTitle, setFutureNoticeTitle] = useState<string | null>(null);
-  const [futureNoticeDesc, setFutureNoticeDesc] = useState<string | null>(null);
-
   // Immediate UI feedback
   const [copiedJoinCode, setCopiedJoinCode] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -809,9 +805,22 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      onClick={() => {
-                        setFutureNoticeTitle('學生成績報表匯出功能');
-                        setFutureNoticeDesc('後端個人成績同步端點（P15-TCH-007）開發中。此功能後續將提供班級各工作項目平均成績、及格率分析與 CSV / Excel 匯出。');
+                      onClick={async () => {
+                        if (!selectedClassId) {
+                          setActiveTab('roster');
+                          showToast({
+                            type: 'info',
+                            title: '請先選擇教學班級',
+                            message: '建立或選取班級後即可匯出該班級之學員統計報表（CSV／XLSX／PDF）。',
+                          });
+                          return;
+                        }
+                        const r = await classroomApi.downloadAnalyticsExport(selectedClassId, 'csv');
+                        if (r.success) {
+                          showToast({ type: 'success', title: '班級成績報表已匯出 (CSV)', message: r.fileName });
+                        } else {
+                          showToast({ type: 'error', title: '匯出成績報表失敗', message: r.error, persistent: true });
+                        }
                       }}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                     >
@@ -3350,55 +3359,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
           </div>
         )}
 
-        {/* Modal: Feature Notice (Explaining features in roadmap rather than alert) */}
-        {futureNoticeTitle && (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 1000,
-              padding: '16px',
-            }}
-            onClick={() => setFutureNoticeTitle(null)}
-          >
-            <div
-              className="card"
-              style={{
-                maxWidth: '440px',
-                width: '100%',
-                padding: '24px',
-                backgroundColor: 'var(--surface-base)',
-                borderRadius: 'var(--radius-lg)',
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                <Info size={20} color="var(--color-brand-deep-slate)" />
-                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--color-brand-charcoal)' }}>
-                  {futureNoticeTitle}
-                </h3>
-              </div>
-
-              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '20px' }}>
-                {futureNoticeDesc}
-              </p>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => setFutureNoticeTitle(null)}
-                >
-                  我知道了
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Modal: Feature Notice removed; 匯出成績報表 now uses classroomApi.downloadAnalyticsExport */}
       </main>
 
       <Footer />

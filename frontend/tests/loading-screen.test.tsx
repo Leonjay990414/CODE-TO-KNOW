@@ -54,18 +54,18 @@ describe('CODE TO KNOW Dynamic Loading Experience Suite', () => {
 
     // 1. Text elements MUST NOT use Champagne Gold (#BDA77E) due to insufficient contrast on light background
     // Subtitle "CODE TO KNOW" uses Deep Slate #526B7B (contrast ratio > 5.2:1 against #FFFFFF)
-    expect(html).toMatch(/color:\s*#526B7B[^>]*>CODE TO KNOW/);
+    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>CODE TO KNOW/);
 
     // Primary status message uses Charcoal #26343D (contrast ratio > 12:1 against #FFFFFF)
-    expect(html).toMatch(/color:\s*#26343D[^>]*>模組載入中/);
+    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#26343D\)?[^>]*>模組載入中/);
 
     // Slogan tagline uses Deep Slate #526B7B (contrast ratio > 5.2:1 against #FFFFFF)
-    expect(html).toMatch(/color:\s*#526B7B[^>]*>碼上學，學無止境。/);
+    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>碼上學，學無止境。/);
 
     // 2. Champagne Gold (#BDA77E) is reserved strictly for decorative elements
-    expect(html).toContain('border-top-color:#BDA77E');
-    expect(html).toContain('background-color:#BDA77E');
-    expect(html).toContain('linear-gradient(90deg, transparent, #BDA77E, transparent)');
+    expect(html).toMatch(/border-top-color:\s*(?:var\([^,]+,\s*)?#BDA77E\)?/);
+    expect(html).toMatch(/background-color:\s*(?:var\([^,]+,\s*)?#BDA77E\)?/);
+    expect(html).toMatch(/linear-gradient\(90deg,\s*transparent,\s*(?:var\([^,]+,\s*)?#BDA77E\)?,\s*transparent\)/);
   });
 
   it('includes accessibility reduced-motion media queries and scoped animations', () => {

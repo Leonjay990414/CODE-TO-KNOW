@@ -18,7 +18,7 @@ export const AIScaffoldingDemo: React.FC = () => {
       name: '階段二：問題定位',
       shortDesc: '排查路徑或屬性拼寫',
       prompt: '設定了寬度與置中，但點選左邊「吉他社」超連結後右側區塊還是空白？',
-      aiReply: '請同時核對兩個屬性：第一，iframe 的 name 屬性是否與 a target="..." 完全相同；第二，href 指向的子頁面檔名大小寫與路徑位置是否和資料夾一致。',
+      aiReply: '請同時核對兩個屬性：第一，<iframe> 的 name 屬性是否與 <a target="..."> 完全相同；第二，href 指向的子頁面檔名大小寫與路徑位置是否和資料夾一致。',
       benefit: '引導學習者自己逐項核對屬性名稱與檔案路徑。',
     },
     {
@@ -26,7 +26,7 @@ export const AIScaffoldingDemo: React.FC = () => {
       name: '階段三：邏輯提示',
       shortDesc: '指出邊界條件與常扣分陷阱',
       prompt: '子頁可以切換了，還有哪些細節是評分容易失分的地方？',
-      aiReply: '請注意圖片尺寸屬性與背景規範：題組規定首頁圖片須集中於 images 資料夾、LOGO 寬高與 marquee 跑馬燈字數／顏色皆須符合規定，不可只憑外觀大致相同就略過。',
+      aiReply: '請注意圖片尺寸屬性與背景規範：題組規定首頁圖片須集中於 images/ 資料夾、LOGO 寬高與 marquee 跑馬燈字數／顏色皆須符合規定，不可只憑外觀大致相同就略過。',
       benefit: '提醒注意網頁設計丙級評分規格邊界，培養自檢習慣。',
     },
     {

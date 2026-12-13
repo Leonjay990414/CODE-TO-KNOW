@@ -9,6 +9,7 @@ import {
   isRenderDatabaseDomain,
 } from './db-validation.js';
 import { loadSupabaseCaCertificate, stripSslQueryParamsForPg } from './supabase-ca.js';
+import { logSafeError } from '../utils/redaction.js';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -75,7 +76,14 @@ export function createDatabasePool(): pg.Pool {
     ...(isProduction ? { ssl: resolveProductionSslConfig(connectionString) } : {}),
   };
 
-  return new pg.Pool(poolConfig);
+  const createdPool = new pg.Pool(poolConfig);
+
+  // Prevent unhandled error events from idle Supavisor / network disconnects crashing Node.js.
+  createdPool.on('error', (err) => {
+    logSafeError('[DATABASE POOL] Unexpected idle client error (pool will recover):', err);
+  });
+
+  return createdPool;
 }
 
 const pool = createDatabasePool();
@@ -87,6 +95,68 @@ export const prisma =
     adapter,
     log: env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
+
+if (env.NODE_ENV !== 'production') {
+  global.__prisma = prisma;
+}
+
+export interface DatabaseRetryOptions {
+  maxAttempts?: number;
+  baseDelayMs?: number;
+  checkFn?: () => Promise<unknown>;
+  delayFn?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Verifies database reachability with bounded exponential backoff retries (never infinite).
+ */
+export async function verifyDatabaseConnectionWithRetry(
+  options: DatabaseRetryOptions = {}
+): Promise<{ connected: boolean; attempts: number; lastErrorMessage?: string }> {
+  const maxAttempts = Math.max(1, Math.min(options.maxAttempts ?? 3, 5));
+  const baseDelayMs = Math.max(0, options.baseDelayMs ?? 300);
+  const checkFn = options.checkFn ?? (() => prisma.$queryRaw`SELECT 1`);
+  const delayFn =
+    options.delayFn ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  let lastErrorMessage: string | undefined;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await checkFn();
+      return { connected: true, attempts: attempt };
+    } catch (err) {
+      lastErrorMessage = err instanceof Error ? err.message : 'Database connectivity check failed';
+      logSafeError(`[DATABASE] Connectivity attempt ${attempt}/${maxAttempts} failed:`, err);
+      if (attempt < maxAttempts && baseDelayMs > 0) {
+        const backoffMs = baseDelayMs * Math.pow(2, attempt - 1);
+        await delayFn(backoffMs);
+      }
+    }
+  }
+
+  return { connected: false, attempts: maxAttempts, lastErrorMessage };
+}
+
+let poolClosed = false;
+
+/**
+ * Drains the underlying pg.Pool cleanly (safe to invoke multiple times).
+ */
+export async function drainDatabasePool(): Promise<void> {
+  if (!poolClosed) {
+    poolClosed = true;
+    await pool.end();
+  }
+}
+
+/**
+ * Cleanly disconnects Prisma and drains the underlying pg.Pool on shutdown.
+ */
+export async function shutdownDatabasePool(): Promise<void> {
+  await prisma.$disconnect();
+  await drainDatabasePool();
+}
 
 if (env.NODE_ENV !== 'production') {
   global.__prisma = prisma;

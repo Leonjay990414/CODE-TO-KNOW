@@ -111,7 +111,7 @@
         <tr>
           <td class="info">
             日期：2027/01/01 <br>
-            維護：XXX
+            維護：CODE TO KNOW
           </td>
         </tr>
         <tr>
@@ -130,20 +130,8 @@
     </div>
   </div>
 
-  <!-- 這題沒有附 jQuery，要去第二題拿過來用 -->
-  <script src="./jquery-2.1.4.min.js"></script>
   <script>
-    // 抓取所有 class 為 img 的元素，並對每個元素設計 hover 事件
-    // $('.img').each(function (index, img) {
-    //   // hover(滑鼠移進去函式, 滑鼠移出來函式)
-    //   $(img).hover(function () {
-    //     $(img).attr('src', `./images/050${index + 1}r.gif`)
-    //   }, function () {
-    //     $(img).attr('src', `./images/050${index + 1}b.gif`)
-    //   })
-    // })
-
-    // 原生
+    // 使用原生 JavaScript 綁定導覽圖片滑鼠移入與移出狀態切換
     document.querySelectorAll('.img').forEach((img, index) => {
       img.addEventListener('mouseenter', () => {
         img.src = `./images/050${index + 1}r.gif`

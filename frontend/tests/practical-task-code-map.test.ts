@@ -92,16 +92,16 @@ describe('practicalTaskCodeMap (ISS-INC-003 官方術科題組代碼對照與規
       expect(task1?.isOfficial).toBe(true);
 
       const task2 = getOfficialTaskMeta('104302');
-      expect(task2?.title).toBe('運動休閒廣場');
+      expect(task2?.title).toBe('運動廣場連結網');
 
       const task3 = getOfficialTaskMeta('17300-104303');
-      expect(task3?.title).toBe('線上資訊展');
+      expect(task3?.title).toBe('國家公園介紹網');
 
       const task4 = getOfficialTaskMeta('task-4');
-      expect(task4?.title).toBe('國家公園介紹');
+      expect(task4?.title).toBe('網路行銷購物網');
 
       const task5 = getOfficialTaskMeta(5);
-      expect(task5?.title).toBe('樂活日照中心');
+      expect(task5?.title).toBe('書曼的旅遊相簿');
     });
 
     it('查無資料時回傳 null', () => {
@@ -136,10 +136,10 @@ describe('practicalTaskCodeMap (ISS-INC-003 官方術科題組代碼對照與規
 
     it('官方主題不應被判定為非官方', () => {
       expect(isNonOfficialTopic('校園社團介紹網')).toBe(false);
-      expect(isNonOfficialTopic('運動休閒廣場')).toBe(false);
-      expect(isNonOfficialTopic('線上資訊展')).toBe(false);
-      expect(isNonOfficialTopic('國家公園介紹')).toBe(false);
-      expect(isNonOfficialTopic('樂活日照中心')).toBe(false);
+      expect(isNonOfficialTopic('運動廣場連結網')).toBe(false);
+      expect(isNonOfficialTopic('國家公園介紹網')).toBe(false);
+      expect(isNonOfficialTopic('網路行銷購物網')).toBe(false);
+      expect(isNonOfficialTopic('書曼的旅遊相簿')).toBe(false);
       expect(isNonOfficialTopic('104301')).toBe(false);
     });
   });

@@ -83,6 +83,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const isTransientSyncFailure =
         res.error?.code === 'NETWORK_ERROR' ||
         res.error?.code === 'TIMEOUT' ||
+        res.error?.code === 'REQUEST_TIMEOUT' ||
+        res.error?.code === 'SERVICE_WAKING_UP' ||
         res.error?.code === 'TOO_MANY_REQUESTS' ||
         res.error?.code === 'RATE_LIMITED' ||
         res.error?.code === 'SERVICE_UNAVAILABLE' ||
@@ -90,7 +92,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       if (!silent || !isTransientSyncFailure) {
         setUser(null);
-        if (res.error?.code === 'NETWORK_ERROR' || res.error?.code === 'TIMEOUT') {
+        if (
+          res.error?.code === 'NETWORK_ERROR' ||
+          res.error?.code === 'TIMEOUT' ||
+          res.error?.code === 'REQUEST_TIMEOUT' ||
+          res.error?.code === 'SERVICE_WAKING_UP' ||
+          res.error?.code === 'SERVICE_UNAVAILABLE'
+        ) {
           setAuthStatus('error');
           setAuthError(res.error.message || '連線至伺服器失敗，請確認網路或後端狀態');
         } else {

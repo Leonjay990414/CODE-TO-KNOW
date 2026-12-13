@@ -146,48 +146,62 @@ export async function getCsrfToken(): Promise<string> {
   if (existingToken) return existingToken;
 
   lastCsrfFailure = null;
-  const csrfController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const csrfTimer = csrfController ? setTimeout(() => csrfController.abort(), 8_000) : null;
-  try {
-    const res = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
-      method: 'GET',
-      credentials: 'include',
-      signal: csrfController?.signal,
-    });
-    if (res.status === 503) {
-      lastCsrfFailure = {
-        code: 'SERVICE_WAKING_UP',
-        message: '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後再試',
-      };
-      return '';
-    }
-    const contentType = res.headers?.get?.('content-type') || '';
-    if (contentType.includes('application/json') || (!contentType && typeof res.json === 'function')) {
-      const data: ApiResponse<{ csrfToken: string }> = await res.json();
-      if (data.success && data.data?.csrfToken) {
-        cachedCsrfToken = data.data.csrfToken;
-        return cachedCsrfToken;
-      }
-    } else {
-      console.warn(`[API] CSRF endpoint returned non-JSON content-type: ${contentType} (HTTP ${res.status})`);
-      if (res.status >= 500) {
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const csrfController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const csrfTimer = csrfController ? setTimeout(() => csrfController.abort(), 15_000) : null;
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
+        method: 'GET',
+        credentials: 'include',
+        signal: csrfController?.signal,
+      });
+      if (res.status === 503) {
         lastCsrfFailure = {
-          code: 'SERVICE_UNAVAILABLE',
-          message: `雲端後端服務暫時無法回應 (HTTP ${res.status})，請稍候再試`,
+          code: 'SERVICE_WAKING_UP',
+          message: '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後再試',
         };
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        return '';
       }
+      const contentType = res.headers?.get?.('content-type') || '';
+      if (contentType.includes('application/json') || (!contentType && typeof res.json === 'function')) {
+        const data: ApiResponse<{ csrfToken: string }> = await res.json();
+        if (data.success && data.data?.csrfToken) {
+          cachedCsrfToken = data.data.csrfToken;
+          return cachedCsrfToken;
+        }
+        return '';
+      } else {
+        console.warn(`[API] CSRF endpoint returned non-JSON content-type: ${contentType} (HTTP ${res.status})`);
+        if (res.status >= 500) {
+          lastCsrfFailure = {
+            code: 'SERVICE_UNAVAILABLE',
+            message: `雲端後端服務暫時無法回應 (HTTP ${res.status})，請稍候再試`,
+          };
+        }
+        return '';
+      }
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      lastCsrfFailure = {
+        code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+        message: isTimeout
+          ? '連線後端安全驗證逾時（雲端服務目前無回應或正在啟動），請稍候再試'
+          : '無法連線至後端伺服器（雲端服務可能正在冷啟動喚醒或暫時無法存取），請稍候 15–30 秒再試或檢查網路狀態',
+      };
+      if (attempt < maxAttempts && (isTimeout || (typeof navigator !== 'undefined' && navigator.onLine))) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      console.error('Failed to fetch CSRF token:', err);
+    } finally {
+      if (csrfTimer) clearTimeout(csrfTimer);
     }
-  } catch (err) {
-    const isTimeout = err instanceof Error && err.name === 'AbortError';
-    lastCsrfFailure = {
-      code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-      message: isTimeout
-        ? '連線後端安全驗證逾時（雲端服務目前無回應或正在啟動），請稍候再試'
-        : '無法連線至後端伺服器（雲端服務可能正在冷啟動喚醒或暫時無法存取），請稍候 15–30 秒再試或檢查網路狀態',
-    };
-    console.error('Failed to fetch CSRF token:', err);
-  } finally {
-    if (csrfTimer) clearTimeout(csrfTimer);
   }
 
   return '';
@@ -252,82 +266,99 @@ async function request<T = unknown>(
       }
     }
 
-    const requestTimeoutMs = endpoint.startsWith('/auth/') ? 12_000 : 25_000;
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), requestTimeoutMs) : null;
+    const requestTimeoutMs = endpoint.startsWith('/auth/') ? 20_000 : 25_000;
+    const maxAttempts = method === 'GET' && !options.signal ? 2 : 1;
 
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        ...options,
-        headers,
-        credentials: 'include', // Transmit session cookie
-        signal: options.signal ?? controller?.signal,
-      });
-    } catch (networkError) {
-      const isTimeout = networkError instanceof Error && networkError.name === 'AbortError';
-      return {
-        success: false,
-        error: {
-          code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-          message: isTimeout
-            ? '伺服器回應逾時（雲端服務可能正在冷啟動中），請稍候幾秒後再試'
-            : '無法連線至伺服器（雲端服務可能正在冷啟動喚醒或暫時無回應），請稍候幾秒後再試',
-          details: networkError,
-        },
-      };
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-    }
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), requestTimeoutMs) : null;
 
-    const contentType = response.headers?.get?.('content-type') || '';
-    if (contentType.includes('application/json') || (!contentType && typeof response.json === 'function')) {
+      let response: Response;
       try {
-        const body: ApiResponse<T> = await response.json();
-
-        // If CSRF error occurred, invalidate cache
-        if (!response.ok && body.error?.code === 'CSRF_VALIDATION_FAILED') {
-          cachedCsrfToken = null;
-        }
-
-        // Keep token refreshed if returned in data
-        if (body.data && typeof body.data === 'object' && 'csrfToken' in body.data) {
-          cachedCsrfToken = (body.data as { csrfToken: string }).csrfToken;
-        }
-
-        return body;
-      } catch (jsonError) {
+        response = await fetch(url, {
+          ...options,
+          headers,
+          credentials: 'include', // Transmit session cookie
+          signal: options.signal ?? controller?.signal,
+        });
+      } catch (networkError) {
+        const isTimeout = networkError instanceof Error && networkError.name === 'AbortError';
         return {
           success: false,
           error: {
-            code: 'INVALID_JSON_RESPONSE',
-            message: `伺服器回應格式異常 (HTTP ${response.status})，無法解析 JSON 內容`,
-            details: jsonError,
+            code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+            message: isTimeout
+              ? '伺服器回應逾時（雲端服務可能正在冷啟動中），請稍候幾秒後再試'
+              : '無法連線至伺服器（雲端服務可能正在冷啟動喚醒或暫時無回應），請稍候幾秒後再試',
+            details: networkError,
+          },
+        };
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+
+      if (response.status === 503 && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+
+      const contentType = response.headers?.get?.('content-type') || '';
+      if (contentType.includes('application/json') || (!contentType && typeof response.json === 'function')) {
+        try {
+          const body: ApiResponse<T> = await response.json();
+
+          // If CSRF error occurred, invalidate cache
+          if (!response.ok && body.error?.code === 'CSRF_VALIDATION_FAILED') {
+            cachedCsrfToken = null;
+          }
+
+          // Keep token refreshed if returned in data
+          if (body.data && typeof body.data === 'object' && 'csrfToken' in body.data) {
+            cachedCsrfToken = (body.data as { csrfToken: string }).csrfToken;
+          }
+
+          return body;
+        } catch (jsonError) {
+          return {
+            success: false,
+            error: {
+              code: 'INVALID_JSON_RESPONSE',
+              message: `伺服器回應格式異常 (HTTP ${response.status})，無法解析 JSON 內容`,
+              details: jsonError,
+            },
+          };
+        }
+      } else {
+        // Non-JSON response received (e.g. 404 HTML, 502 Bad Gateway HTML, 503 Render wakeup splash, SPA index.html fallback)
+        const text = typeof response.text === 'function' ? await response.text() : '';
+        const isRenderWakingSplash =
+          response.status === 503 ||
+          /INCOMING HTTP REQUEST DETECTED|SERVICE WAKING UP/i.test(text);
+        return {
+          success: false,
+          error: {
+            code: isRenderWakingSplash ? 'SERVICE_WAKING_UP' : `HTTP_${response.status}`,
+            message:
+              isRenderWakingSplash
+                ? '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後重試'
+                : response.status === 404
+                  ? `API 端點不存在 (HTTP 404 Not Found)：${url}`
+                  : response.status >= 500
+                    ? `後端伺服器異常 (HTTP ${response.status})`
+                    : `伺服器回應非預期內容 (HTTP ${response.status})`,
+            details: text.slice(0, 300),
           },
         };
       }
-    } else {
-      // Non-JSON response received (e.g. 404 HTML, 502 Bad Gateway HTML, 503 Render wakeup splash, SPA index.html fallback)
-      const text = typeof response.text === 'function' ? await response.text() : '';
-      const isRenderWakingSplash =
-        response.status === 503 ||
-        /INCOMING HTTP REQUEST DETECTED|SERVICE WAKING UP/i.test(text);
-      return {
-        success: false,
-        error: {
-          code: isRenderWakingSplash ? 'SERVICE_WAKING_UP' : `HTTP_${response.status}`,
-          message:
-            isRenderWakingSplash
-              ? '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後重試'
-              : response.status === 404
-                ? `API 端點不存在 (HTTP 404 Not Found)：${url}`
-                : response.status >= 500
-                  ? `後端伺服器異常 (HTTP ${response.status})`
-                  : `伺服器回應非預期內容 (HTTP ${response.status})`,
-          details: text.slice(0, 300),
-        },
-      };
     }
+
+    return {
+      success: false,
+      error: {
+        code: 'SERVICE_WAKING_UP',
+        message: '雲端後端服務正在冷啟動喚醒中 (HTTP 503)，請稍候 15–30 秒後重試',
+      },
+    };
   };
 
   const promise = executeRequest();

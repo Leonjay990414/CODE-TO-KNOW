@@ -60,6 +60,8 @@ vi.mock('../src/context/AuthContext', () => ({
 }));
 
 vi.mock('../src/services/api', () => ({
+  isDemoMode: false,
+  isProductionApiMissing: false,
   teacherApi: {
     getMyApplication: vi.fn().mockResolvedValue({
       success: true,
@@ -396,7 +398,7 @@ describe('Phase 5 Integration: Teacher & Admin Game Governance (P14-GAM-014, P14
         </NavigationProvider>
       );
 
-      expect(html).toContain('遊戲化參數設定 (P14-GAM-015 本機原型)');
+      expect(html).toContain('遊戲學習參數');
     });
   });
 });

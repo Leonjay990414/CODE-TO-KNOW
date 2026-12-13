@@ -311,10 +311,10 @@
     {
       "taskNumber": 1,
       "filePath": "index.html",
-      "changeCategory": "路徑修正與範例去識別",
-      "beforeSummary": "Logo 連結為 href=\"./\"，頁尾含開發測試字樣 00kmtiger",
-      "afterSummary": "改為明確 href=\"./index.html\"，並替換測試帳號字樣為「學員示範」",
-      "reason": "在本機 file:// 環境或非目錄預設伺服器中 href=\"./\" 會開啟目錄列表，改為 index.html 可確保點擊穩定回首頁；同時移除個人識別測試字串。",
+      "changeCategory": "路徑修正與品牌統一",
+      "beforeSummary": "Logo 連結為 href=\"./\"，頁尾含舊測試署名",
+      "afterSummary": "改為明確 href=\"./index.html\"，並統一頁尾維護署名「CODE TO KNOW」",
+      "reason": "在本機 file:// 環境或非目錄預設伺服器中 href=\"./\" 會開啟目錄列表，改為 index.html 可確保點擊穩定回首頁；同時統一全站標準答案頁尾署名為 CODE TO KNOW。",
       "specRef": "173003B12 題組一首頁超連結規範"
     },
     {

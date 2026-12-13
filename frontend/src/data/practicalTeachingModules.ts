@@ -287,7 +287,7 @@ body {
       </main>
     </div>
     <footer class="footer">
-      網頁設計及維護：00kmtiger
+      網頁設計及維護：CODE TO KNOW
     </footer>
   </div>
 </body>

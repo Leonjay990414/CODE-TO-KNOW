@@ -136,7 +136,7 @@ export const OFFICIAL_PRACTICAL_TASKS: PracticalTaskDetail[] = [
 
     <!-- 頁尾版權區 -->
     <footer class="site-footer">
-      <p>網頁設計及維護：01碼上學</p>
+      <p>網頁設計及維護：CODE TO KNOW</p>
     </footer>
   </div>
 </body>
@@ -321,7 +321,7 @@ body {
 
     <!-- 頁尾版權區 1024x45 -->
     <footer class="site-footer">
-      <p>網頁設計及維護：01碼上學</p>
+      <p>網頁設計及維護：CODE TO KNOW</p>
       <p>最近更新日期：2026/11/06</p>
     </footer>
   </div>
@@ -493,7 +493,7 @@ body {
 
     <!-- 頁尾版權區 -->
     <footer class="site-footer">
-      <p>網頁設計及維護：01碼上學、最近更新日期：2026/11/06</p>
+      <p>網頁設計及維護：CODE TO KNOW、最近更新日期：2026/11/06</p>
     </footer>
   </div>
 </body>
@@ -658,7 +658,7 @@ body {
     <!-- 頁尾版權區 1024x78 -->
     <footer class="site-footer">
       <p><a href="results/message.html" target="content">訪客留言版</a></p>
-      <p>網頁設計及維護：01碼上學、最近更新日期：2026/11/06</p>
+      <p>網頁設計及維護：CODE TO KNOW、最近更新日期：2026/11/06</p>
     </footer>
   </div>
 </body>
@@ -821,7 +821,7 @@ body {
         <div class="menu-item nav-btn"><img src="images/0504b.gif" alt="綠島唱夜曲" onmouseover="this.src='images/0504r.gif'" onmouseout="this.src='images/0504b.gif'"></div>
         <div class="menu-item nav-btn"><a href="album5/album5.html" target="content"><img src="images/0505b.gif" alt="蘭嶼賞魚去" onmouseover="this.src='images/0505r.gif'" onmouseout="this.src='images/0505b.gif'"></a></div>
         <div class="date-info">
-          日期：2026/11/06<br>維護：01碼上學
+          日期：2026/11/06<br>維護：CODE TO KNOW
         </div>
         <div class="menu-item nav-btn"><a href="index.html"><img src="images/0506b.gif" alt="回首頁" onmouseover="this.src='images/0506r.gif'" onmouseout="this.src='images/0506b.gif'"></a></div>
       </aside>

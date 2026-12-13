@@ -1,0 +1,62 @@
+name: CI Quality & Security Gate
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  quality-gate:
+    name: Secret Scan, TypeCheck, Prisma & Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Run tracked-file secret and hygiene scan
+        run: node scripts/security/scan-secrets.mjs
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Generate Prisma client and validate schema
+        working-directory: backend
+        run: |
+          npx prisma generate --schema prisma/schema.prisma
+          npx prisma validate --schema prisma/schema.prisma
+
+      - name: Backend TypeScript build
+        working-directory: backend
+        run: npm run build
+
+      - name: Backend offline test suite
+        working-directory: backend
+        run: npm run test:offline -- --no-file-parallelism
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend TypeScript check & production build
+        working-directory: frontend
+        env:
+          VITE_DEMO_MODE: 'true'
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Frontend Vitest suite
+        working-directory: frontend
+        run: npm test

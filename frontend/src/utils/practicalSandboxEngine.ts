@@ -121,7 +121,7 @@ export function getOfficialTaskTemplate(taskId: number): VirtualProject {
 
     <!-- 頁尾版權宣告區 -->
     <footer class="footer">
-      網頁設計及維護：00kmtiger
+      網頁設計及維護：CODE TO KNOW
     </footer>
   </div>
 </body>
@@ -537,7 +537,7 @@ body {
         <iframe src="results/baseball.html" name="sportsFrame"></iframe>
       </main>
     </div>
-    <footer>網頁設計及維護：00kmtiger</footer>
+    <footer>網頁設計及維護：CODE TO KNOW</footer>
   </div>
 </body>
 </html>`,

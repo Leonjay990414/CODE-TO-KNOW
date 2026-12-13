@@ -18,8 +18,8 @@ export const Hero: React.FC = () => {
       step: 2,
       title: '路徑檢查',
       tag: '常見卡點',
-      content: '子頁選單點擊後無法在右側 iframe 顯示時，請比對超連結的 target 名稱是否與 iframe name 屬性完全一致，以及相對路徑是否指向正確資料夾。',
-      spark: '🔍 思考：大小寫差異或反斜線 \\ 在瀏覽器會發生什麼事？',
+      content: '子頁選單點擊後無法在右側 iframe 顯示時，請比對超連結的 target 名稱是否與 iframe name="..." 完全一致，以及相對路徑是否指向正確資料夾。',
+      spark: '🔍 思考：大小寫差異或反斜線（\\）在瀏覽器會發生什麼事？',
     },
     {
       step: 3,

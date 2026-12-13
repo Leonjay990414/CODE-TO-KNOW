@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { FeedbackModal } from '../src/components/FeedbackModal';
 import { Footer } from '../src/components/Footer';
+import { AuthProvider } from '../src/context/AuthContext';
 import { NavigationProvider } from '../src/context/NavigationContext';
 
 if (typeof window === 'undefined') {
@@ -51,9 +52,11 @@ describe('P20 Operations: FeedbackModal UI Component Suite (P20-OPS-005)', () =>
 
   it('renders Feedback entry link in Footer legal links section', () => {
     const html = renderToStaticMarkup(
-      <NavigationProvider>
-        <Footer />
-      </NavigationProvider>
+      <AuthProvider>
+        <NavigationProvider>
+          <Footer />
+        </NavigationProvider>
+      </AuthProvider>
     );
 
     expect(html).toContain('意見回饋');

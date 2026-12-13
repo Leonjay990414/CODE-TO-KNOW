@@ -128,6 +128,32 @@ describe('P18 Batch 3: API Integration, Error Resilience & Empty States Suite', 
       expect(res.error?.code).toBe('NETWORK_ERROR');
       expect(res.error?.message).toContain('無法連線至後端伺服器');
     });
+
+    it('recovers idempotent GET requests after a single Render 503 cold-start wakeup splash', async () => {
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 503,
+          headers: new Headers({ 'content-type': 'text/html' }),
+          text: async () => '<html><body>INCOMING HTTP REQUEST DETECTED</body></html>',
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            success: true,
+            data: { classrooms: [] },
+          }),
+        });
+      (globalThis as any).fetch = mockFetch;
+
+      const res = await classroomApi.getMyTeachingClassrooms();
+      expect(res.success).toBe(true);
+      expect(res.data?.classrooms).toEqual([]);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('2. Empty State Resilience & Handling', () => {

@@ -77,29 +77,26 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
       const html = renderWithProviders(<Footer />);
 
       // Check Educational Services Column Links
+      expect(html).toContain('href="#resources"');
+      expect(html).toContain('數位教材中心（總覽與官方 PDF／影音）');
+
       expect(html).toContain('href="#theory"');
-      expect(html).toContain('學科題庫與即時測驗');
+      expect(html).toContain('學科題庫與即時解析練習');
 
       expect(html).toContain('href="#mock-exam"');
       expect(html).toContain('官方全真模擬考');
 
       expect(html).toContain('href="#practical"');
-      expect(html).toContain('網頁設計術科實作 (五大題組)');
-
-      expect(html).toContain('href="#code-editor"');
-      expect(html).toContain('線上程式實戰工作區');
+      expect(html).toContain('術科分步驟教學與實作沙盒');
 
       expect(html).toContain('href="#games"');
-      expect(html).toContain('互動教育遊戲中心');
-
-      expect(html).toContain('href="#ai-coach"');
-      expect(html).toContain('AI 鷹架教學教練 (展示版)');
+      expect(html).toContain('互動教育遊戲與 AI 鷹架練習');
 
       expect(html).toContain('href="#progress"');
       expect(html).toContain('個人學習歷程與弱點分析');
 
-      expect(html).toContain('href="#teacher"');
-      expect(html).toContain('教師班級教學後台');
+      expect(html).toContain('href="#dual-audience"');
+      expect(html).toContain('師生雙端與教師申請說明');
 
       // Verify no broken spans claiming "(規劃中)" for these finished core features
       expect(html).not.toContain('學科題庫與模擬考（規劃中）');
@@ -123,7 +120,8 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
       expect(html).toContain('href="#feedback"');
       expect(html).toContain('意見回饋');
 
-      expect(html).toContain('href="mailto:codetoknow.notification@gmail.com"');
+      expect(html).toContain('href="mailto:contact@codetoknow.edu"');
+      expect(html).toContain('codetoknow.notification@gmail.com');
     });
 
     it('verifies footer responsive layout styling for mobile (max-width: 540px)', () => {
@@ -305,12 +303,14 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
   });
 
   describe('4. P1-02: L4 Platform Admin & L5 System Ops Separation', () => {
-    it('parses #ops and #system-ops correctly to system-ops page', () => {
+    it('parses #ops and #system-ops into admin-dashboard with system section', () => {
       const state1 = parseHash('#ops');
-      expect(state1.page).toBe('system-ops');
+      expect(state1.page).toBe('admin-dashboard');
+      expect(state1.adminSection).toBe('system');
 
       const state2 = parseHash('#system-ops');
-      expect(state2.page).toBe('system-ops');
+      expect(state2.page).toBe('admin-dashboard');
+      expect(state2.adminSection).toBe('system');
     });
 
     it('retains #admin parsing for L4 platform admin console', () => {

@@ -174,11 +174,12 @@ describe('P18-QAS-002: Multi-Role Integration & Access Control Suite', () => {
       expect(platformAdminUser.roles.some((r) => expanded.includes(r))).toBe(true);
     });
 
-    it('expands ADMIN to satisfy PLATFORM_ADMIN-required routes', () => {
+    it('does not escalate ADMIN to satisfy PLATFORM_ADMIN-required routes', () => {
       const required = ['PLATFORM_ADMIN'];
       const expanded = expandCompatibleFrontendRoles(required);
-      expect(expanded).toContain('ADMIN');
-      expect(legacyAdminUser.roles.some((r) => expanded.includes(r))).toBe(true);
+      expect(expanded).toEqual(['PLATFORM_ADMIN']);
+      expect(expanded).not.toContain('ADMIN');
+      expect(legacyAdminUser.roles.some((r) => expanded.includes(r))).toBe(false);
     });
 
     it('strictly isolates SYSTEM_OPERATOR from educational admin routes', () => {

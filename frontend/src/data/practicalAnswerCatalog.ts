@@ -250,7 +250,7 @@ export const PRACTICAL_ANSWER_GROUP_SPECS: Record<number, PracticalAnswerGroupSp
             mappedZoneId: 't1-top',
             explanation: '原版參考解答寫為 href="./"，在本機伺服器預設 index.html 時可運作，但在本機檔案總管開啟可能只開資料夾列表。',
             pitfallType: 'TEACHER_REF_NOTE',
-            pitfallNote: '教學修正版已改為明確 href="./index.html"，且將原版頁尾測試字樣 00kmtiger 調整為示範字樣。',
+            pitfallNote: '教學修正版已改為明確 href="./index.html"，且將頁尾網頁設計及維護標示統一為 CODE TO KNOW。',
           },
           {
             title: '吉他社切換 iframe target',

@@ -502,29 +502,21 @@ describe('CTK-CORE-01-INT-010-B: Core Platform End-to-End Comprehensive Acceptan
   describe('Flow 4: Learning Data Center, Weakness Diagnosis & Growth', () => {
     it('TC-E2E-009: Study Time Heartbeat Atomic Accumulation (+500s)', async () => {
       const today = new Date().toISOString().slice(0, 10);
-      (prisma.studyTimeLog.findUnique as any).mockResolvedValue({
+      (prisma.studyTimeLog.upsert as any).mockResolvedValue({
         id: 'log-1',
         userId: TEST_USERS.STUDENT.id,
-        date: today,
-        durationSeconds: 1200,
-        moduleBreakdown: { THEORY: 1200 },
-      });
-
-      (prisma.studyTimeLog.update as any).mockResolvedValue({
-        id: 'log-1',
-        userId: TEST_USERS.STUDENT.id,
-        date: today,
+        studyDate: today,
+        moduleType: 'THEORY',
         durationSeconds: 1700,
-        moduleBreakdown: { THEORY: 1700 },
       });
 
       (prisma.studyTimeLog.findMany as any).mockResolvedValue([
         {
           id: 'log-1',
           userId: TEST_USERS.STUDENT.id,
-          date: today,
+          studyDate: today,
+          moduleType: 'THEORY',
           durationSeconds: 1700,
-          moduleBreakdown: { THEORY: 1700 },
         },
       ]);
 
@@ -536,6 +528,7 @@ describe('CTK-CORE-01-INT-010-B: Core Platform End-to-End Comprehensive Acceptan
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(prisma.studyTimeLog.upsert).toHaveBeenCalledTimes(1);
       expect(res.body.data.record.durationSeconds).toBe(1700);
     });
 
