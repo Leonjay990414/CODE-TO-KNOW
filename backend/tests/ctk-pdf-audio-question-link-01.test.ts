@@ -5,6 +5,9 @@ import { prisma } from '../src/config/database.js';
 import { SESSION_COOKIE_NAME } from '../src/middleware/authenticate.js';
 import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '../src/middleware/csrf.js';
 import { pdfIntelligenceService } from '../src/modules/resources/pdf-intelligence.service.js';
+import { ensureResourceStorageFixtures } from './helpers/resource-storage-fixtures.js';
+
+ensureResourceStorageFixtures();
 
 const app = createApp();
 
