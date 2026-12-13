@@ -1,10 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/config/database.js';
 import { SESSION_COOKIE_NAME } from '../src/middleware/authenticate.js';
 import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '../src/middleware/csrf.js';
 import { pdfIntelligenceService } from '../src/modules/resources/pdf-intelligence.service.js';
+import { ensureResourceStorageFixtures } from './helpers/resource-storage-fixtures.js';
+
+const resourceFixtures = ensureResourceStorageFixtures();
+
+afterAll(() => {
+  resourceFixtures.cleanup();
+});
 
 const app = createApp();
 
