@@ -140,6 +140,7 @@ export class AuthService {
         displayName: user.displayName,
         roles: user.roles.map((r) => r.role.name),
         status: user.status,
+        emailVerifiedAt: user.emailVerifiedAt ?? null,
         mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       },
       verificationToken: rawVerificationToken,
@@ -526,12 +527,21 @@ export class AuthService {
 
     const rawToken = generateSecureToken(32);
     const hashedToken = hashToken(rawToken);
+    const now = new Date();
+
+    // Invalidate prior unused password reset tokens for this user before issuing a new one
+    if (typeof (prisma.passwordResetToken as any)?.updateMany === 'function') {
+      await prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: now },
+      });
+    }
 
     await prisma.passwordResetToken.create({
       data: {
         userId: user.id,
         tokenHash: hashedToken,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
+        expiresAt: new Date(now.getTime() + 60 * 60 * 1000), // 1 hour
       },
     });
 

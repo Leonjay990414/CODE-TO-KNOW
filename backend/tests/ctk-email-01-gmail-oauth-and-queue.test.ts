@@ -350,6 +350,7 @@ describe('CTK-EMAIL-01: Gmail API OAuth Provider, 8 Official Templates, Stale Lo
       status: 'ACTIVE',
       deletedAt: null,
     } as any);
+    vi.spyOn(prisma.passwordResetToken, 'updateMany').mockResolvedValue({ count: 0 } as any);
     vi.spyOn(prisma.passwordResetToken, 'create').mockResolvedValue({ id: 'prt-1' } as any);
     vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({ id: 'aud-1' } as any);
 

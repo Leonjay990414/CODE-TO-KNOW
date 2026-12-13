@@ -794,6 +794,7 @@ describe('CTK-EMAIL-01 BATCH 01 & 02: Final Security Hardening & Cross-Stack GAS
       deletedAt: null,
       emailVerifiedAt: null,
     } as any);
+    vi.spyOn(prisma.passwordResetToken, 'updateMany').mockResolvedValue({ count: 0 } as any);
     vi.spyOn(prisma.passwordResetToken, 'create').mockResolvedValue({ id: 'prt-fb-1' } as any);
     vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({ id: 'aud-fb-1' } as any);
     vi.spyOn(persistentEmailService, 'notifySafely').mockResolvedValue(null);

@@ -2,7 +2,19 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database.js';
 import { env } from '../config/env.js';
 import { hashToken } from '../utils/tokens.js';
-import { UnauthorizedError } from '../utils/errors.js';
+import { ForbiddenError, UnauthorizedError } from '../utils/errors.js';
+
+const PASSWORD_ROTATION_EXEMPT_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/logout',
+  '/api/auth/change-password',
+  '/api/auth/csrf-token',
+]);
+
+function isPasswordRotationExemptRequest(req: Request): boolean {
+  const fullPath = `${req.baseUrl || ''}${req.path || ''}`.replace(/\/+$/, '');
+  return PASSWORD_ROTATION_EXEMPT_PATHS.has(fullPath);
+}
 
 export const SESSION_COOKIE_NAME = 'code_to_know_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -92,6 +104,9 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     }
 
     const roleNames = session.user.roles.map((r) => r.role.name);
+    const mustChangePassword = Boolean(
+      (session.user as { mustChangePassword?: boolean }).mustChangePassword
+    );
 
     req.user = {
       id: session.user.id,
@@ -100,6 +115,15 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       roles: roleNames,
     };
     req.sessionId = session.id;
+
+    if (mustChangePassword && !isPasswordRotationExemptRequest(req)) {
+      return next(
+        new ForbiddenError(
+          '首次登入或密碼重設後，請先變更密碼再繼續操作',
+          'PASSWORD_CHANGE_REQUIRED'
+        )
+      );
+    }
 
     return next();
   } catch (error) {
