@@ -217,7 +217,7 @@ def prepare_storage_bundle_and_editions():
             # index.html: fix href="./" -> href="./index.html", replace 00kmtiger placeholder
             idx_src = (orig_dst / 'index.html').read_text(encoding='utf-8')
             idx_teach = idx_src.replace('<a href="./">', '<a href="./index.html" title="回首頁（修正 teaching 版相容 file://）">')
-            idx_teach = idx_teach.replace('00kmtiger', '學員示範').replace('2026/09/26', '2026/12/06')
+            idx_teach = idx_teach.replace('00kmtiger', 'CODE TO KNOW').replace('2026/09/26', '2027/01/01')
             (teach_dst / 'index.html').write_text(idx_teach, encoding='utf-8')
             edition_changes.append({
                 'taskNumber': 1,

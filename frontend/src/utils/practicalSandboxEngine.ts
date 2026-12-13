@@ -110,7 +110,7 @@ export function getOfficialTaskTemplate(taskId: number): VirtualProject {
           <span class="menu-item disabled">足球社</span>
           <span class="menu-item disabled">童軍社</span>
         </nav>
-        <div class="update-date">最近更新日期：2026/09/26</div>
+        <div class="update-date">最近更新日期：2027/01/01</div>
       </aside>
 
       <!-- 右側內容區 -->

@@ -48,9 +48,12 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
   );
   const staticMirrorUrl = normalizeStaticMirrorPath(spec.staticMirrorBasePath, selectedSubPage);
   const activePreviewUrl = sourceMode === 'static-mirror' ? staticMirrorUrl : apiPreviewUrl;
-  const iframeSrc = loadStatus === 'ready'
-    ? `${activePreviewUrl}${reloadTick > 0 ? `?v=${reloadTick}` : ''}`
-    : '';
+  const buildSha = typeof __CTK_BUILD_SHA__ !== 'undefined' ? __CTK_BUILD_SHA__ : '';
+  const cacheVersion = buildSha ? `${buildSha}${reloadTick > 0 ? `-${reloadTick}` : ''}` : reloadTick > 0 ? String(reloadTick) : '';
+  const versionedPreviewUrl = cacheVersion
+    ? `${activePreviewUrl}${activePreviewUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(cacheVersion)}`
+    : activePreviewUrl;
+  const iframeSrc = loadStatus === 'ready' ? versionedPreviewUrl : '';
   const [fallbackNotice, setFallbackNotice] = useState<string>('');
 
   const isRenderOrSpaFallbackHtml = (contentType: string | null, body: string): boolean => {
@@ -73,7 +76,10 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
       const fetchHtmlSafely = async (targetUrl: string, timeoutMs: number) => {
         const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
-          const resp = await fetch(targetUrl, {
+          const bustUrl = cacheVersion
+            ? `${targetUrl}${targetUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(cacheVersion)}`
+            : targetUrl;
+          const resp = await fetch(bustUrl, {
             method: 'GET',
             cache: 'no-store',
             signal: controller?.signal,
@@ -241,7 +247,7 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
         viewportMode={viewportMode}
         onViewportChange={setViewportMode}
         onReload={handleReload}
-        fullPageUrl={loadStatus === 'ready' ? activePreviewUrl : undefined}
+        fullPageUrl={loadStatus === 'ready' ? versionedPreviewUrl : undefined}
         openFullPageTestId={`open-answer-new-tab-${taskNumber}`}
         onBackToMaterials={onBackToMaterials}
         backLabel="返回步驟教學"
