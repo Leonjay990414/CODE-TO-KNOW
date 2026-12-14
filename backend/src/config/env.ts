@@ -16,6 +16,32 @@ const trimmedString = z.preprocess(
   z.string()
 );
 
+export function resolveSafeCookieDomain(rawDomain?: string): string | undefined {
+  if (!rawDomain || typeof rawDomain !== 'string') return undefined;
+  const normalized = rawDomain.trim().replace(/^\./, '').toLowerCase();
+  if (!normalized || normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1') {
+    return undefined;
+  }
+  return rawDomain.trim();
+}
+
+export function resolveEffectiveCookieSameSite(
+  explicitValue: unknown,
+  nodeEnv: unknown,
+  frontendUrl?: unknown
+): 'lax' | 'none' | 'strict' {
+  const cleaned = typeof explicitValue === 'string' ? explicitValue.trim().toLowerCase() : '';
+  if (cleaned === 'lax' || cleaned === 'none' || cleaned === 'strict') {
+    return cleaned;
+  }
+  const envName = typeof nodeEnv === 'string' ? nodeEnv.trim().toLowerCase() : 'development';
+  const feStr = typeof frontendUrl === 'string' ? frontendUrl.trim().toLowerCase() : '';
+  if (envName === 'production' && feStr.startsWith('https://')) {
+    return 'none';
+  }
+  return 'lax';
+}
+
 const optionalTrimmedString = z.preprocess(
   (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
   z.string().optional()
@@ -62,11 +88,19 @@ const envSchema = z.object({
     z.string().default('http://localhost:3000')
   ),
 
-  COOKIE_DOMAIN: optionalTrimmedString,
+  COOKIE_DOMAIN: z.preprocess(
+    (v) => (typeof v === 'string' ? resolveSafeCookieDomain(v) : undefined),
+    z.string().optional()
+  ),
 
   COOKIE_SAME_SITE: z.preprocess(
-    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
-    z.enum(['lax', 'none', 'strict']).default('lax')
+    (v) =>
+      resolveEffectiveCookieSameSite(
+        v,
+        process.env.NODE_ENV,
+        process.env.FRONTEND_URL
+      ),
+    z.enum(['lax', 'none', 'strict'])
   ),
 
   EMAIL_FROM: lowerTrimmedString

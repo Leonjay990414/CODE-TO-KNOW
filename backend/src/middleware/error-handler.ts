@@ -102,6 +102,21 @@ export function errorHandler(
       });
     }
 
+    // P2021 / P2022: Database schema table or column missing (e.g., pending Prisma migration on Staging)
+    if (err.code === 'P2021' || err.code === 'P2022') {
+      logSafeError('Database schema mismatch (pending migration):', err, {
+        method: _req.method,
+        path: _req.path,
+      });
+      return res.status(503).json({
+        success: false,
+        error: {
+          code: 'DB_SCHEMA_MIGRATION_PENDING',
+          message: '資料庫結構尚未與目前程式版本同步，請系統管理員完成資料庫 Migration 後再試',
+        },
+      });
+    }
+
     // Other Prisma errors fall through to safe 500 handling
   }
 

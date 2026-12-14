@@ -45,15 +45,25 @@ export class StandaloneEmailServiceClient {
     return env.EMAIL_SERVICE_URL.trim().replace(/\/+$/, '');
   }
 
+  /**
+   * Resolve the Email Service `/api` base URL whether `EMAIL_SERVICE_URL`
+   * includes a trailing `/api` suffix or is provided as a bare service origin.
+   */
+  public getApiBaseUrl(): string | null {
+    const base = this.getBaseUrl();
+    if (!base) return null;
+    return /\/api$/i.test(base) ? base : `${base}/api`;
+  }
+
   public async checkHealth(): Promise<{ ok: boolean; status: string; message?: string }> {
-    const baseUrl = this.getBaseUrl();
-    if (!baseUrl) {
+    const apiBaseUrl = this.getApiBaseUrl();
+    if (!apiBaseUrl) {
       return { ok: false, status: 'NOT_CONFIGURED', message: 'EMAIL_SERVICE_URL not set' };
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${baseUrl}/health`, {
+      const res = await fetch(`${apiBaseUrl}/health`, {
         method: 'GET',
         signal: controller.signal,
       });
@@ -77,9 +87,9 @@ export class StandaloneEmailServiceClient {
     input: StandaloneEmailDispatchInput,
     opts?: { timeoutMs?: number; maxAttempts?: number; retryDelayMs?: number }
   ): Promise<StandaloneEmailDispatchResult> {
-    const baseUrl = this.getBaseUrl();
+    const apiBaseUrl = this.getApiBaseUrl();
     const apiKey = env.EMAIL_SERVICE_API_KEY;
-    if (!baseUrl || !apiKey) {
+    if (!apiBaseUrl || !apiKey) {
       return {
         ok: false,
         status: 'NOT_CONFIGURED',
@@ -106,7 +116,7 @@ export class StandaloneEmailServiceClient {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetch(`${baseUrl}/email/dispatch`, {
+        const res = await fetch(`${apiBaseUrl}/email/dispatch`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
