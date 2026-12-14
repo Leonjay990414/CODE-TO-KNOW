@@ -35,6 +35,8 @@ interface IsolatedHtmlPreviewPaneProps {
   onLoadSuccess?: () => void;
   onLoadError?: () => void;
   iframeTestId?: string;
+  iframeRef?: React.RefObject<HTMLIFrameElement>;
+  zoomIframeRef?: React.RefObject<HTMLIFrameElement>;
   openFullPageTestId?: string;
   minHeight?: string;
   toolbarExtra?: React.ReactNode;
@@ -63,6 +65,8 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
   onLoadSuccess,
   onLoadError,
   iframeTestId,
+  iframeRef,
+  zoomIframeRef,
   openFullPageTestId,
   minHeight = 'clamp(620px, 74vh, 900px)',
   toolbarExtra,
@@ -237,6 +241,7 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
           }}
         >
           <iframe
+            ref={isModal ? zoomIframeRef : iframeRef}
             key={frameKey}
             data-testid={iframeTestId}
             title={title}

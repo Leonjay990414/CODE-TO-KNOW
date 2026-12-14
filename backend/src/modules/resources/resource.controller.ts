@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import { Readable } from 'node:stream';
 import { Request, Response, NextFunction } from 'express';
+import { NotFoundError } from '../../utils/errors.js';
 import { resourceService } from './resource.service.js';
 import {
   CreateAdminResourceInput,
@@ -108,35 +110,81 @@ export class ResourceController {
         req.get('user-agent')
       );
 
-      if (result.signedUrl) {
-        if (req.headers.accept?.includes('application/json') && req.query.mode === 'url') {
-          return res.status(200).json({ success: true, data: { signedUrl: result.signedUrl, asset: result.asset } });
-        }
-        res.setHeader('Cache-Control', 'no-store');
-        return res.redirect(302, result.signedUrl);
-      }
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Content-Range, Content-Length, Accept-Ranges, Content-Type, Content-Disposition'
+      );
 
-      const absPath = result.localAbsPath!;
-      const total = fs.statSync(absPath).size;
       const contentType = result.asset.mimeType;
-
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', 'private, max-age=300');
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Accept-Ranges', 'bytes');
-      res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
-
       const isAttachment =
         forceDownload ||
         contentType === 'application/zip' ||
         contentType === 'application/x-7z-compressed';
       const encodedName = encodeURIComponent(result.asset.fileName);
-      res.setHeader(
-        'Content-Disposition',
-        `${isAttachment ? 'attachment' : 'inline'}; filename*=UTF-8''${encodedName}`
-      );
-
+      const disposition = `${isAttachment ? 'attachment' : 'inline'}; filename*=UTF-8''${encodedName}`;
       const rangeHeader = req.headers.range;
+
+      if (result.signedUrl) {
+        if (req.headers.accept?.includes('application/json') && req.query.mode === 'url') {
+          return res.status(200).json({ success: true, data: { signedUrl: result.signedUrl, asset: result.asset } });
+        }
+
+        if (rangeHeader && !/^bytes=\d*-\d*$/.test(rangeHeader)) {
+          return res.status(416).end();
+        }
+
+        const upstream = await fetch(result.signedUrl, {
+          method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+          headers: rangeHeader ? { Range: rangeHeader } : undefined,
+        });
+
+        if (upstream.status === 416) {
+          const upstreamRange = upstream.headers.get('content-range');
+          if (upstreamRange) res.setHeader('Content-Range', upstreamRange);
+          return res.status(416).end();
+        }
+
+        if (!upstream.ok && upstream.status !== 206) {
+          throw new NotFoundError('遠端儲存桶資源暫時無法讀取，請確認儲存桶檔案同步狀態', 'RESOURCE_BINARY_UNAVAILABLE');
+        }
+
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Type', contentType || upstream.headers.get('content-type') || 'application/octet-stream');
+        res.setHeader('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+        res.setHeader('Content-Disposition', disposition);
+
+        const upstreamContentRange = upstream.headers.get('content-range');
+        if (upstreamContentRange) res.setHeader('Content-Range', upstreamContentRange);
+        const upstreamContentLength = upstream.headers.get('content-length');
+        if (upstreamContentLength) res.setHeader('Content-Length', upstreamContentLength);
+
+        res.status(upstream.status === 206 ? 206 : 200);
+        if (req.method === 'HEAD' || !upstream.body) {
+          return res.end();
+        }
+
+        const nodeStream = Readable.fromWeb(upstream.body as any);
+        nodeStream.on('error', () => {
+          if (!res.headersSent) {
+            res.status(502).end();
+          } else {
+            res.end();
+          }
+        });
+        return nodeStream.pipe(res);
+      }
+
+      const absPath = result.localAbsPath!;
+      const total = fs.statSync(absPath).size;
+
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Content-Disposition', disposition);
+
       if (rangeHeader) {
         const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
         if (!match) {
@@ -150,10 +198,12 @@ export class ResourceController {
         res.status(206);
         res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
         res.setHeader('Content-Length', String(end - start + 1));
+        if (req.method === 'HEAD') return res.end();
         return fs.createReadStream(absPath, { start, end }).pipe(res);
       }
 
       res.setHeader('Content-Length', String(total));
+      if (req.method === 'HEAD') return res.end();
       return fs.createReadStream(absPath).pipe(res);
     } catch (err) {
       return next(err);

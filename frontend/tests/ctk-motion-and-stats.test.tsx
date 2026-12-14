@@ -16,6 +16,11 @@ import {
 } from '../src/components/motion';
 import { Navbar } from '../src/components/Navbar';
 import { NavigationProvider } from '../src/context/NavigationContext';
+import {
+  isTrustedSandboxMessageEvent,
+  resolveTrustedSandboxNavigationHref,
+} from '../src/pages/student/practical/PracticalSandboxPage';
+import type { VirtualFile } from '../src/utils/practicalSandboxEngine';
 import { TopLoadingBar } from '../src/components/common/TopLoadingBar';
 import type { PublicUsageStats } from '../src/services/api';
 
@@ -194,13 +199,53 @@ describe('CODE TO KNOW Motion System, 6-Box OTP & Real Home Usage Stats Suite', 
     expect(motionCss).not.toMatch(/\.btn[^{]*\{[^}]*transition:\s*all/);
   });
 
-  it('enforces postMessage origin and source checks in PracticalSandboxPage', () => {
+  it('enforces postMessage origin and exact iframe.contentWindow source checks in PracticalSandboxPage', () => {
     const sandboxCode = fs.readFileSync(
       path.resolve(__dirname, '../src/pages/student/practical/PracticalSandboxPage.tsx'),
       'utf-8'
     );
-    expect(sandboxCode).toContain("event.origin !== 'null' && event.origin !== window.location.origin");
+    expect(sandboxCode).toContain("event.origin !== 'null' && event.origin !== currentOrigin");
     expect(sandboxCode).toContain('!event.source');
+    expect(sandboxCode).toContain('previewIframeRef.current?.contentWindow');
+    expect(sandboxCode).toContain('zoomIframeRef.current?.contentWindow');
+
+    const previewWin = { name: 'preview' } as unknown as Window;
+    const attackerWin = { name: 'attacker' } as unknown as Window;
+
+    expect(
+      isTrustedSandboxMessageEvent({ origin: 'null', source: previewWin }, [previewWin], 'http://localhost:3000')
+    ).toBe(true);
+    expect(
+      isTrustedSandboxMessageEvent({ origin: 'null', source: attackerWin }, [previewWin], 'http://localhost:3000')
+    ).toBe(false);
+    expect(
+      isTrustedSandboxMessageEvent({ origin: 'https://evil.example', source: previewWin }, [previewWin], 'http://localhost:3000')
+    ).toBe(false);
+    expect(
+      isTrustedSandboxMessageEvent({ origin: 'null', source: previewWin }, [], 'http://localhost:3000')
+    ).toBe(false);
+
+    const mockFiles: Record<string, VirtualFile> = {
+      'index.html': { name: 'index.html', path: 'index.html', type: 'html', encoding: 'utf8', content: '<h1>Home</h1>' },
+      'results/main.htm': { name: 'main.htm', path: 'results/main.htm', type: 'html', encoding: 'utf8', content: '<h1>Main</h1>' },
+      'styles/app.css': { name: 'app.css', path: 'styles/app.css', type: 'css', encoding: 'utf8', content: '' },
+    };
+
+    expect(
+      resolveTrustedSandboxNavigationHref({ type: 'C2K_SANDBOX_NAVIGATION', href: './results/main.htm?v=1#top' }, mockFiles)
+    ).toBe('results/main.htm');
+    expect(
+      resolveTrustedSandboxNavigationHref({ type: 'C2K_SANDBOX_NAVIGATION', href: 'javascript:alert(1)' }, mockFiles)
+    ).toBeNull();
+    expect(
+      resolveTrustedSandboxNavigationHref({ type: 'C2K_SANDBOX_NAVIGATION', href: '../index.html' }, mockFiles)
+    ).toBeNull();
+    expect(
+      resolveTrustedSandboxNavigationHref({ type: 'C2K_SANDBOX_NAVIGATION', href: 'styles/app.css' }, mockFiles)
+    ).toBeNull();
+    expect(
+      resolveTrustedSandboxNavigationHref({ type: 'OTHER', href: 'index.html' }, mockFiles)
+    ).toBeNull();
   });
 
   it('enforces accessible contrast, semantic buttons, and focus-visible rules across Admin & Home refinements', () => {

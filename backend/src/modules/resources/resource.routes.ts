@@ -57,6 +57,15 @@ resourceRoutes.get(
 // Service enforces authentication for STARTER_ZIP / OFFICIAL_7Z while enabling guest reading/audio on curated PDFs & paired audio
 resourceRoutes.get(
   '/assets/:assetKey/content',
+  (_req, res, next) => {
+    // Web frontend (cross-origin in Staging/Prod) loads <audio>, PDFs, and downloads from API
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Content-Range, Content-Length, Accept-Ranges, Content-Type, Content-Disposition'
+    );
+    next();
+  },
   optionalAuthenticate,
   validateParams(AssetKeyParamSchema),
   (req, res, next) => resourceController.streamAsset(req, res, next)

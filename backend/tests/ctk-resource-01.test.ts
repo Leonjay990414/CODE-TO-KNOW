@@ -249,4 +249,83 @@ describe('CTK-RESOURCE-01: Full Resource Integration, Security, Audio/PDF & Comm
     );
     expect(rlsSql).toContain("'ResourceAccessLog'");
   });
+
+  it('serves MP3 HTTP 200/206 Range, Attachment Download, CORP cross-origin, 404 missing asset, and proxies remote Storage signed URLs cleanly', async () => {
+    const rFull = await request(app).get('/api/resources/assets/audio-theory-900060a19-web.mp3/content');
+    expect(rFull.status).toBe(200);
+    expect(rFull.headers['content-type']).toBe('audio/mpeg');
+    expect(rFull.headers['accept-ranges']).toBe('bytes');
+    expect(rFull.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(rFull.headers['access-control-expose-headers']).toContain('Content-Disposition');
+
+    const rDownload = await request(app).get('/api/resources/assets/audio-theory-900060a19-web.mp3/content?download=1');
+    expect(rDownload.status).toBe(200);
+    expect(rDownload.headers['content-type']).toBe('audio/mpeg');
+    expect(rDownload.headers['content-disposition']).toBe("attachment; filename*=UTF-8''900060A19-web.mp3");
+    expect(rDownload.headers['cross-origin-resource-policy']).toBe('cross-origin');
+
+    const rInvalidRange = await request(app)
+      .get('/api/resources/assets/audio-theory-900060a19-web.mp3/content')
+      .set('Range', 'bytes=invalid-syntax');
+    expect(rInvalidRange.status).toBe(416);
+
+    const rMissing = await request(app).get('/api/resources/assets/non-existent-track.mp3/content');
+    expect(rMissing.status).toBe(404);
+    expect(rMissing.body.error.code).toBe('RESOURCE_ASSET_NOT_FOUND');
+
+    // Verify remote Supabase Signed URL proxy streaming (avoids 302 cross-origin CORS failure & forces download header)
+    const { resourceService } = await import('../src/modules/resources/resource.service.js');
+    vi.spyOn(resourceService, 'resolveAssetForStream').mockResolvedValueOnce({
+      asset: {
+        assetKey: 'audio-theory-900060a19-web.mp3',
+        category: 'THEORY_AUDIO',
+        title: '90006',
+        description: '90006',
+        taskNumber: null,
+        subjectCode: '90006',
+        fileName: '900060A19-web.mp3',
+        mimeType: 'audio/mpeg',
+        fileSizeBytes: 16,
+        sha256: '00',
+        storageKey: 'audio/theory/900060A19-web.mp3',
+        originalRelPath: '900060A19.mp3',
+        mimeMismatchDetected: false,
+        contentUrl: '/api/resources/assets/audio-theory-900060a19-web.mp3/content',
+        downloadUrl: '/api/resources/assets/audio-theory-900060a19-web.mp3/content?download=1',
+      },
+      localAbsPath: null,
+      signedUrl: 'https://jgtmtlrckujfkcyoheqy.supabase.co/storage/v1/object/sign/learning-resources/audio/theory/900060A19-web.mp3?token=demo',
+    });
+
+    const originalFetch = globalThis.fetch;
+    const mockBytes = new Uint8Array([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00]);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(mockBytes, {
+        status: 206,
+        headers: {
+          'content-type': 'audio/mpeg',
+          'content-range': 'bytes 0-7/16',
+          'content-length': '8',
+          'accept-ranges': 'bytes',
+        },
+      })
+    );
+
+    try {
+      const rProxy = await request(app)
+        .get('/api/resources/assets/audio-theory-900060a19-web.mp3/content?download=1')
+        .set('Range', 'bytes=0-7');
+      expect(rProxy.status).toBe(206);
+      expect(rProxy.headers['content-type']).toBe('audio/mpeg');
+      expect(rProxy.headers['content-range']).toBe('bytes 0-7/16');
+      expect(rProxy.headers['cross-origin-resource-policy']).toBe('cross-origin');
+      expect(rProxy.headers['content-disposition']).toBe("attachment; filename*=UTF-8''900060A19-web.mp3");
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining('https://jgtmtlrckujfkcyoheqy.supabase.co/storage/v1/object/sign/'),
+        expect.objectContaining({ headers: { Range: 'bytes=0-7' } })
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

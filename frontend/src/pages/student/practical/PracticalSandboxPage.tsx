@@ -98,6 +98,54 @@ function stripSharedTopFolder(relPaths: string[]): string[] {
   return splitPaths;
 }
 
+export function resolveTrustedSandboxNavigationHref(
+  data: unknown,
+  projectFiles: Record<string, VirtualFile>
+): string | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const payload = data as { type?: unknown; href?: unknown };
+  if (payload.type !== 'C2K_SANDBOX_NAVIGATION') return null;
+  if (typeof payload.href !== 'string') return null;
+  const trimmedHref = payload.href.trim();
+  if (!trimmedHref || trimmedHref.length > 260) return null;
+  if (
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmedHref) ||
+    trimmedHref.startsWith('//') ||
+    trimmedHref.includes('..') ||
+    trimmedHref.includes('\0')
+  ) {
+    return null;
+  }
+
+  const targetClean = trimmedHref
+    .split('?')[0]
+    .split('#')[0]
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+  if (!targetClean) return null;
+
+  const matchedKey = Object.keys(projectFiles).find(
+    (k) =>
+      k.toLowerCase() === targetClean.toLowerCase() ||
+      k.toLowerCase().endsWith('/' + targetClean.toLowerCase()) ||
+      targetClean.toLowerCase().endsWith('/' + k.toLowerCase())
+  );
+  return matchedKey && isHtmlFilePath(matchedKey) ? matchedKey : null;
+}
+
+export function isTrustedSandboxMessageEvent(
+  event: Pick<MessageEvent, 'origin' | 'source'>,
+  allowedWindows: ReadonlyArray<Window | null | undefined>,
+  currentOrigin: string
+): boolean {
+  if (event.origin !== 'null' && event.origin !== currentOrigin) return false;
+  if (!event.source) return false;
+  const validTargets = allowedWindows.filter((w): w is Window => Boolean(w));
+  if (validTargets.length === 0) return false;
+  return validTargets.includes(event.source as Window);
+}
+
 export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   initialTaskId = 1,
   onTaskChange,
@@ -111,6 +159,8 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const zoomIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const [selectedTaskId, setSelectedTaskId] = useState<number>(initialTaskId);
   const [sandboxMode, setSandboxMode] = useState<'readonly-original' | 'practice-copy'>('readonly-original');
@@ -326,21 +376,21 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxIndex, originalBundle]);
 
-  // Handle postMessage navigation from sandboxed iframe
+  // Handle postMessage navigation strictly from this sandboxed preview iframe
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== 'null' && event.origin !== window.location.origin) return;
-      if (!event.source || !event.data || event.data.type !== 'C2K_SANDBOX_NAVIGATION') return;
-      const { href } = event.data;
-      if (typeof href !== 'string' || !href || href.length > 260) return;
-      const targetClean = href.split('?')[0].split('#')[0].replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
-      const matchedKey = Object.keys(project.files).find(
-        (k) =>
-          k.toLowerCase() === targetClean.toLowerCase() ||
-          k.toLowerCase().endsWith('/' + targetClean.toLowerCase()) ||
-          targetClean.toLowerCase().endsWith('/' + k.toLowerCase())
-      );
-      if (matchedKey && isHtmlFilePath(matchedKey)) {
+      if (
+        !isTrustedSandboxMessageEvent(
+          event,
+          [previewIframeRef.current?.contentWindow, zoomIframeRef.current?.contentWindow],
+          window.location.origin
+        )
+      ) {
+        return;
+      }
+
+      const matchedKey = resolveTrustedSandboxNavigationHref(event.data, project.files);
+      if (matchedKey) {
         setPreviewPath(matchedKey);
         setRefreshKey((k) => k + 1);
       }
@@ -1340,6 +1390,8 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             openingFullPage={openingFullPage}
             openFullPageTestId="sandbox-open-full-page"
             iframeTestId="sandbox-preview-iframe"
+            iframeRef={previewIframeRef}
+            zoomIframeRef={zoomIframeRef}
             minHeight="clamp(520px, 64vh, 780px)"
             modalTitle={`${project.taskTitle} — ${previewPath}`}
             modalSubtitle={

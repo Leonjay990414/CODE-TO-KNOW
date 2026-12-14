@@ -900,7 +900,52 @@ export class ResourceService {
       }
     }
 
-    // 2b. Practical audio fallback to verified original practical-ref file with accurate detected MIME (e.g. audio/mp4)
+    // 3. Remote Staging Supabase Private Storage Signed URL (checked before raw M4A fallback so uploaded web MP3s take precedence)
+    if (env.SUPABASE_STORAGE_URL && env.SUPABASE_STORAGE_SERVICE_KEY && asset.storageKey) {
+      const storageUrl = env.SUPABASE_STORAGE_URL.trim().replace(/\/+$/, '');
+      if (storageUrl.includes(PROD_SUPABASE_REF)) {
+        throw new ForbiddenError('禁止存取 Production 儲存桶資源', 'PRODUCTION_STORAGE_BLOCKED');
+      }
+      const bucket = env.LEARNING_RESOURCES_BUCKET || 'learning-resources';
+      const encodedKey = asset.storageKey
+        .split('/')
+        .map((s) => encodeURIComponent(s))
+        .join('/');
+      const signEndpoint = `${storageUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedKey}`;
+      try {
+        const signResp = await fetch(signEndpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.SUPABASE_STORAGE_SERVICE_KEY}`,
+            apikey: env.SUPABASE_STORAGE_SERVICE_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ expiresIn: 180 }),
+        });
+        if (signResp.ok) {
+          const signData = (await signResp.json()) as { signedURL?: string; signedUrl?: string };
+          const rawSigned = signData.signedURL || signData.signedUrl;
+          if (rawSigned) {
+            const fullSignedUrl = rawSigned.startsWith('http')
+              ? rawSigned
+              : `${storageUrl}/storage/v1${rawSigned.startsWith('/') ? '' : '/'}${rawSigned}`;
+            return { asset, localAbsPath: null, signedUrl: fullSignedUrl };
+          }
+        } else {
+          console.warn(
+            `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${asset.storageKey}, status=${signResp.status})`
+          );
+        }
+      } catch (err) {
+        console.warn(
+          `[RESOURCE STORAGE] Remote object sign request failed for key=${asset.storageKey}: ${
+            err instanceof Error ? err.message : 'unknown error'
+          }`
+        );
+      }
+    }
+
+    // 4. Practical audio fallback to verified original practical-ref file with accurate detected MIME (e.g. audio/mp4)
     if (asset.category === 'PRACTICAL_AUDIO' && asset.taskNumber) {
       const taskRelFallback: Record<number, string> = {
         3: path.join('original', 'set3', 'others', 'park.mp3'),
@@ -920,41 +965,6 @@ export class ResourceService {
             localAbsPath: refAbs,
             signedUrl: null,
           };
-        }
-      }
-    }
-
-    // 3. Remote Staging Supabase Private Storage Signed URL (if configured & never Production)
-    if (env.SUPABASE_STORAGE_URL && env.SUPABASE_STORAGE_SERVICE_KEY && asset.storageKey) {
-      const storageUrl = env.SUPABASE_STORAGE_URL.trim().replace(/\/+$/, '');
-      if (storageUrl.includes(PROD_SUPABASE_REF)) {
-        throw new ForbiddenError('禁止存取 Production 儲存桶資源', 'PRODUCTION_STORAGE_BLOCKED');
-      }
-      const bucket = env.LEARNING_RESOURCES_BUCKET || 'learning-resources';
-      const encodedKey = asset.storageKey
-        .split('/')
-        .map((s) => encodeURIComponent(s))
-        .join('/');
-      const signResp = await fetch(
-        `${storageUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedKey}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.SUPABASE_STORAGE_SERVICE_KEY}`,
-            apikey: env.SUPABASE_STORAGE_SERVICE_KEY,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ expiresIn: 180 }),
-        }
-      );
-      if (signResp.ok) {
-        const signData = (await signResp.json()) as { signedURL?: string; signedUrl?: string };
-        const rawSigned = signData.signedURL || signData.signedUrl;
-        if (rawSigned) {
-          const fullSignedUrl = rawSigned.startsWith('http')
-            ? rawSigned
-            : `${storageUrl}/storage/v1${rawSigned.startsWith('/') ? '' : '/'}${rawSigned}`;
-          return { asset, localAbsPath: null, signedUrl: fullSignedUrl };
         }
       }
     }
