@@ -451,6 +451,8 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         'TEACHER_APPLICATION_SUBMITTED',
         'TEACHER_REVIEW_RESULT',
         'SYSTEM_ANNOUNCEMENT',
+        'EXAM_PRACTICAL_REMINDER',
+        'LEARNING_TASK',
       ] as const) {
         const res = await pes.notifySafely({
           userId: 'u-unified-1',
@@ -470,7 +472,7 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         expect(res?.attemptStatus).toBe('ACCEPTED_BY_GAS');
       }
 
-      expect(dispatchSpy).toHaveBeenCalledTimes(6);
+      expect(dispatchSpy).toHaveBeenCalledTimes(8);
       expect(dispatched.map((d) => d.templateCode)).toEqual([
         'VERIFY_EMAIL',
         'PASSWORD_RESET',
@@ -478,6 +480,8 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         'TEACHER_APPLICATION_SUBMITTED',
         'TEACHER_REVIEW_RESULT',
         'SYSTEM_ANNOUNCEMENT',
+        'EXAM_PRACTICAL_REMINDER',
+        'LEARNING_TASK',
       ]);
     } finally {
       (env as any).EMAIL_SERVICE_URL = origUrl;

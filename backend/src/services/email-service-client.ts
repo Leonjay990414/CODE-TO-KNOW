@@ -13,7 +13,9 @@ export interface StandaloneEmailDispatchInput {
     | 'TEACHER_APPLICATION_SUBMITTED'
     | 'TEACHER_REVIEW_RESULT'
     | 'ADMIN_NOTIFICATION'
-    | 'SYSTEM_ANNOUNCEMENT';
+    | 'SYSTEM_ANNOUNCEMENT'
+    | 'EXAM_PRACTICAL_REMINDER'
+    | 'LEARNING_TASK';
   subject?: string;
   isMandatory?: boolean;
   dedupeKey: string;
