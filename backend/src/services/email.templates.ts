@@ -402,6 +402,28 @@ export function renderOfficialTemplate(params: {
   let text = '';
 
   switch (params.templateCode) {
+    case 'VERIFICATION_CODE': {
+      const codeStr = String(vars.verificationCode || '').trim();
+      const mins = Math.max(1, Math.round(Number(vars.expiresMinutes || 15)));
+      const purposeLabel = String(vars.purposeLabel || '帳號安全驗證');
+      const ctaUrl = resolveOptionalActionUrl('/');
+      heading = '安全驗證碼通知';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>您正在進行 <strong>${escapeHtml(purposeLabel)}</strong>，請於 <strong>${mins} 分鐘</strong> 內輸入以下一次性驗證碼：</p>
+        <div style="margin: 20px 0; padding: 16px; text-align: center; background-color: #F5F2EA; border: 1px dashed #BDA77E; border-radius: 10px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #26343D;">
+          ${escapeHtml(codeStr || '------')}
+        </div>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+        </div>
+        <p class="security-notice">此為單次使用驗證碼且具時效性；若非本人操作，請直接忽略並檢查帳號安全。</p>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n您正在進行 ${purposeLabel}，您的驗證碼為：${codeStr}（${mins} 分鐘內有效）。\n\n若非本人操作，請忽略此信件。`;
+      break;
+    }
+
     case 'VERIFY_EMAIL': {
       const verifyUrl = buildSafeActionUrl(params.allowedOrigin, String(vars.actionPath || ''));
       if (!verifyUrl || !vars.actionPath) {

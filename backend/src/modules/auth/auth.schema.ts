@@ -48,7 +48,7 @@ export const registerSchema = z.object({
   gender: genderEnumSchema.optional(),
   birthday: optionalBirthdaySchema,
   avatarPresetId: z.string().trim().max(64).optional().nullable(),
-  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式錯誤').optional(),
+  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '請輸入 6 位數 Email 驗證碼'),
 });
 
 export const loginSchema = z.object({

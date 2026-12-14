@@ -9,9 +9,20 @@ describe('Validation Schemas (Zod)', () => {
         email: 'student@example.edu',
         password: 'Password123',
         displayName: '測試學生',
+        verificationCode: '123456',
       };
       const result = registerSchema.safeParse(valid);
       expect(result.success).toBe(true);
+    });
+
+    it('should reject registration missing 6-digit email OTP verificationCode', () => {
+      const missingOtp = {
+        email: 'student@example.edu',
+        password: 'Password123',
+        displayName: '測試學生',
+      };
+      const result = registerSchema.safeParse(missingOtp);
+      expect(result.success).toBe(false);
     });
 
     it('should reject invalid email formats', () => {
@@ -68,6 +79,7 @@ describe('Validation Schemas (Zod)', () => {
         email: 'attacker@example.edu',
         password: 'Password123',
         displayName: '攻擊者',
+        verificationCode: '123456',
         role: 'ADMIN',
       };
       const result = registerSchema.safeParse(malicious);
@@ -82,6 +94,7 @@ describe('Validation Schemas (Zod)', () => {
         email: 'attacker@example.edu',
         password: 'Password123',
         displayName: '偽裝教師',
+        verificationCode: '123456',
         role: 'TEACHER',
         isTeacher: true,
       };
@@ -98,6 +111,7 @@ describe('Validation Schemas (Zod)', () => {
         email: 'attacker@example.edu',
         password: 'Password123',
         displayName: '攻擊者',
+        verificationCode: '123456',
         isAdmin: true,
       };
       const result = registerSchema.safeParse(malicious);

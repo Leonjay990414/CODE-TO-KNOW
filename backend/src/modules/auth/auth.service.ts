@@ -33,14 +33,38 @@ export class AuthService {
    */
   async register(input: RegisterInput, ipAddress?: string, userAgent?: string) {
     const normalizedEmail = input.email.trim().toLowerCase();
+    const otpCode = input.verificationCode?.trim() || '';
+    if (!otpCode) {
+      throw new BadRequestError('請先取得並輸入 6 位數 Email 驗證碼後再完成註冊', 'EMAIL_OTP_REQUIRED');
+    }
 
     const existing = await prisma.user.findUnique({
       where: { email: normalizedEmail },
+      include: {
+        roles: {
+          include: { role: true },
+        },
+      },
     });
 
-    if (existing) {
-      throw new ConflictError('此電子郵件已被註冊');
+    const canResumePendingRegistration = Boolean(
+      existing &&
+        existing.deletedAt === null &&
+        existing.status === 'PENDING_VERIFICATION' &&
+        existing.emailVerifiedAt === null
+    );
+
+    if (existing && !canResumePendingRegistration) {
+      throw new ConflictError('此電子郵件已被註冊', 'EMAIL_ALREADY_REGISTERED');
     }
+
+    // Verify and atomically consume the single-use 6-digit OTP bound to this email & REGISTER purpose
+    await verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail: normalizedEmail,
+      purpose: 'REGISTER',
+      code: otpCode,
+      ipAddress,
+    });
 
     // Ensure STUDENT role exists in the database
     let studentRole = await prisma.role.findUnique({
@@ -57,71 +81,114 @@ export class AuthService {
     }
 
     const passwordHash = await hashPassword(input.password);
-    const rawVerificationToken = generateSecureToken(32);
-    const hashedVerificationToken = hashToken(rawVerificationToken);
     const rawSessionToken = generateSecureToken(32);
     const sessionTokenHash = hashToken(rawSessionToken);
     const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-
-    let verifiedOnRegisterAt: Date | null = null;
-    if (input.verificationCode) {
-      await verificationCodeService.verifyAndConsumeChallenge({
-        targetEmail: normalizedEmail,
-        purpose: 'REGISTER',
-        code: input.verificationCode,
-        ipAddress,
-      });
-      verifiedOnRegisterAt = new Date();
-    }
+    const verifiedAt = new Date();
 
     const safeAvatarPreset = isValidAvatarPresetId(input.avatarPresetId)
       ? input.avatarPresetId
       : 'preset-scholar';
     const parsedBirthday = input.birthday ? new Date(`${input.birthday}T00:00:00.000Z`) : null;
 
-    // Create user, STUDENT role, profile, verification token & initial session atomically
-    const user = await prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        passwordHash,
-        displayName: input.displayName.trim(),
-        gender: input.gender || 'UNDISCLOSED',
-        birthday: parsedBirthday,
-        avatarType: 'PRESET',
-        avatarPresetId: safeAvatarPreset,
-        ...(verifiedOnRegisterAt ? { emailVerifiedAt: verifiedOnRegisterAt } : {}),
-        status: 'ACTIVE',
-        roles: {
-          create: {
-            roleId: studentRole.id,
+    let user: any;
+    try {
+      if (canResumePendingRegistration && existing) {
+        user = await prisma.$transaction(async (tx) => {
+          const updatedUser = await tx.user.update({
+            where: { id: existing.id },
+            data: {
+              passwordHash,
+              displayName: input.displayName.trim(),
+              gender: input.gender || 'UNDISCLOSED',
+              birthday: parsedBirthday,
+              avatarType: 'PRESET',
+              avatarPresetId: safeAvatarPreset,
+              emailVerifiedAt: verifiedAt,
+              status: 'ACTIVE',
+            },
+            include: {
+              roles: {
+                include: { role: true },
+              },
+            },
+          });
+
+          if (typeof (tx as any).emailVerificationToken?.updateMany === 'function') {
+            await (tx as any).emailVerificationToken.updateMany({
+              where: { userId: existing.id, usedAt: null },
+              data: { usedAt: verifiedAt },
+            });
+          }
+
+          if (!(updatedUser.roles || []).some((r: any) => r.role?.name === 'STUDENT') && typeof (tx as any).userRole?.create === 'function') {
+            await (tx as any).userRole.create({
+              data: { userId: existing.id, roleId: studentRole!.id },
+            });
+          }
+
+          if (typeof (tx as any).session?.create === 'function') {
+            await (tx as any).session.create({
+              data: {
+                userId: existing.id,
+                tokenHash: sessionTokenHash,
+                expiresAt: sessionExpiresAt,
+                ipAddress,
+                userAgent,
+              },
+            });
+          }
+
+          return tx.user.findUnique({
+            where: { id: existing.id },
+            include: { roles: { include: { role: true } } },
+          });
+        });
+      } else {
+        // Create verified ACTIVE user, STUDENT role, profile & initial session atomically (no duplicate VERIFY_EMAIL link needed)
+        user = await prisma.user.create({
+          data: {
+            email: normalizedEmail,
+            passwordHash,
+            displayName: input.displayName.trim(),
+            gender: input.gender || 'UNDISCLOSED',
+            birthday: parsedBirthday,
+            avatarType: 'PRESET',
+            avatarPresetId: safeAvatarPreset,
+            emailVerifiedAt: verifiedAt,
+            status: 'ACTIVE',
+            roles: {
+              create: {
+                roleId: studentRole.id,
+              },
+            },
+            profile: {
+              create: {
+                nickname: input.displayName.trim(),
+              },
+            },
+            sessions: {
+              create: {
+                tokenHash: sessionTokenHash,
+                expiresAt: sessionExpiresAt,
+                ipAddress,
+                userAgent,
+              },
+            },
           },
-        },
-        profile: {
-          create: {
-            nickname: input.displayName.trim(),
+          include: {
+            roles: {
+              include: { role: true },
+            },
           },
-        },
-        emailVerificationTokens: {
-          create: {
-            tokenHash: hashedVerificationToken,
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-          },
-        },
-        sessions: {
-          create: {
-            tokenHash: sessionTokenHash,
-            expiresAt: sessionExpiresAt,
-            ipAddress,
-            userAgent,
-          },
-        },
-      },
-      include: {
-        roles: {
-          include: { role: true },
-        },
-      },
-    });
+        });
+      }
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw new ConflictError('此電子郵件已被註冊', 'EMAIL_ALREADY_REGISTERED');
+      }
+      throw err;
+    }
 
     try {
       await bidirectionalSyncService.enqueueOutboxEvent({
@@ -140,41 +207,16 @@ export class AuthService {
     await logAuditEvent({
       userId: user.id,
       action: 'USER_REGISTER',
-      details: { email: user.email, roles: ['STUDENT'] },
+      details: { email: user.email, roles: ['STUDENT'], verificationMethod: 'EMAIL_OTP' },
       ipAddress,
       userAgent,
     });
 
-    // Send verification email strictly via persistent CTK-EMAIL-01 pipeline.
-    // Security invariant: NEVER fall back to legacy EmailService (prevents bypassing Staging allowlist, quota & audit controls).
-    const persistentVerifyRes = await persistentEmailService.notifySafely({
-      userId: user.id,
-      recipientEmail: user.email,
-      templateCode: 'VERIFY_EMAIL',
-      persistedPayload: {
-        displayName: user.displayName,
-        expiresMinutes: 1440,
-      },
-      ephemeralVariables: {
-        actionPath: `/#verify-email?token=${encodeURIComponent(rawVerificationToken)}`,
-      },
-      referenceType: 'USER_REGISTER',
-      referenceId: user.id,
-      dedupeKey: `verify:${user.id}:${hashedVerificationToken.slice(0, 16)}`,
-    });
-    if (!persistentVerifyRes) {
-      console.warn(
-        '[AUTH] Persistent verification email dispatch unavailable; legacy EmailService fallback is disabled (fail-closed).'
-      );
-    }
-
     return {
       sessionToken: rawSessionToken,
       expiresAt: sessionExpiresAt,
-      verificationEmailDispatched:
-        persistentVerifyRes?.status === 'SENT_TO_GAS' ||
-        persistentVerifyRes?.status === 'QUEUED' ||
-        persistentVerifyRes?.status === 'SENDING',
+      verificationEmailDispatched: false,
+      emailVerified: true,
       user: {
         id: user.id,
         email: user.email,
@@ -184,12 +226,11 @@ export class AuthService {
         avatarUrl: (user as any).avatarUrl ?? null,
         avatarType: (user as any).avatarType ?? 'PRESET',
         avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
-        roles: user.roles.map((r) => r.role.name),
+        roles: (user.roles || []).map((r: any) => r.role.name),
         status: user.status,
-        emailVerifiedAt: user.emailVerifiedAt ?? null,
+        emailVerifiedAt: user.emailVerifiedAt ?? verifiedAt,
         mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       },
-      verificationToken: rawVerificationToken,
     };
   }
 
@@ -232,6 +273,19 @@ export class AuthService {
         details: { reason: 'Account suspended or disabled', status: user.status },
       });
       throw new UnauthorizedError('此帳號已停用或凍結，請聯繫管理員');
+    }
+
+    if (user.status === 'PENDING_VERIFICATION') {
+      void recordSecurityEventSafely({
+        eventType: 'LOGIN_FAILED',
+        severity: 'WARNING',
+        userId: user.id,
+        email: user.email,
+        ipAddress,
+        userAgent,
+        details: { reason: 'Email pending verification', status: user.status },
+      });
+      throw new ForbiddenError('此帳號尚未完成電子郵件驗證，請先完成驗證後再登入', 'EMAIL_NOT_VERIFIED');
     }
 
     const isValidPassword = await verifyPassword(input.password, user.passwordHash);
@@ -920,7 +974,15 @@ export class AuthService {
       if (!targetEmail) throw new BadRequestError('請提供註冊電子郵件地址');
       const existing = await prisma.user.findUnique({ where: { email: targetEmail } });
       if (existing) {
-        throw new ConflictError('此電子郵件已被註冊');
+        const canResumePending =
+          existing.deletedAt === null &&
+          existing.status === 'PENDING_VERIFICATION' &&
+          existing.emailVerifiedAt === null;
+        if (!canResumePending) {
+          throw new ConflictError('此電子郵件已被註冊', 'EMAIL_ALREADY_REGISTERED');
+        }
+        userId = existing.id;
+        displayName = params.displayName || existing.displayName || displayName;
       }
     } else if (params.purpose === 'PASSWORD_RESET') {
       if (!targetEmail) throw new BadRequestError('請提供帳號電子郵件地址');

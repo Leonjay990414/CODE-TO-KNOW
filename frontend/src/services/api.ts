@@ -743,6 +743,7 @@ export const authApi = {
       cooldownSeconds: number;
       dispatched: boolean;
       dispatchStatus: string;
+      deliveryStage?: 'API_ACCEPTED' | 'SENT_BY_GMAIL' | 'FAILED' | 'TEST_ONLY_NO_TRANSPORT';
     }>('/auth/verification-codes/issue', {
       method: 'POST',
       body: JSON.stringify(data),

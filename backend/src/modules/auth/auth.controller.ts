@@ -29,11 +29,7 @@ export class AuthController {
       const csrfToken = setCsrfCookie(res);
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
-      const regMessage = result.verificationEmailDispatched
-        ? '帳號已建立並完成登入；系統已寄發帳號驗證信至您的信箱，請前往收信並完成驗證。'
-        : env.NODE_ENV === 'production'
-          ? '帳號已建立並完成登入；目前電子郵件驗證服務尚未啟用，暫時無法寄送驗證信。'
-          : '帳號已建立並完成登入；目前使用本機測試模式，未實際寄送驗證信。';
+      const regMessage = '電子郵件驗證通過，帳號已建立並完成登入！';
 
       return res.status(201).json({
         success: true,
@@ -41,9 +37,8 @@ export class AuthController {
           user: result.user,
           csrfToken,
           verificationEmailDispatched: Boolean(result.verificationEmailDispatched),
+          emailVerified: Boolean(result.emailVerified),
           message: regMessage,
-          // In development/test mode, expose verification token for ease of testing
-          ...(env.NODE_ENV !== 'production' ? { verificationToken: result.verificationToken } : {}),
         },
       });
     } catch (error) {

@@ -48,6 +48,10 @@ describe('AuthModal Diagnostic & Validation Suite (P08-SEC / P10-EML)', () => {
     expect(html).toContain('您的姓名或暱稱');
     expect(html).toContain('電子郵件');
     expect(html).toContain('密碼');
+    expect(html).toContain('信箱 6 位數驗證碼');
+    expect(html).toContain('required=""');
+    expect(html).toContain('aria-required="true"');
+    expect(html).toContain('寄送驗證碼');
     expect(html).toContain('我是學習者');
     expect(html).toContain('我是教育者');
     expect(html).toContain('確認建立帳號');

@@ -15,6 +15,14 @@ const { prismaMock } = vi.hoisted(() => {
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    verificationChallenge: {
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+    },
+    emailVerificationToken: {
+      updateMany: vi.fn(),
+    },
     practicalTask: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -45,6 +53,7 @@ vi.mock('../src/services/email.service.js', () => ({
 
 import { app } from '../src/app.js';
 import { hashToken } from '../src/utils/tokens.js';
+import { hashOtpChallenge } from '../src/modules/auth/verification-code.service.js';
 
 const ADMIN_TOKEN = 'admin-practical-session-token';
 const STUDENT_TOKEN = 'student-practical-session-token';
@@ -86,11 +95,23 @@ describe('Admin Practical Management, Atomic Register Session & Sliding Session 
   it('POST /api/auth/register atomically creates session, sets HttpOnly cookie, and hides passwordHash/sessionToken', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
     prismaMock.role.findUnique.mockResolvedValue({ id: 'role-student', name: 'STUDENT' });
+    prismaMock.verificationChallenge.findFirst.mockResolvedValue({
+      id: 'ch-reg-p1',
+      targetEmail: 'newlearner@codetoknow.edu',
+      purpose: 'REGISTER',
+      codeHash: hashOtpChallenge('newlearner@codetoknow.edu', 'REGISTER', '654321'),
+      expiresAt: new Date(Date.now() + 15 * 60_000),
+      attempts: 0,
+      maxAttempts: 5,
+      usedAt: null,
+    });
+    prismaMock.verificationChallenge.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.create.mockResolvedValue({
       id: 'user-new-1',
       email: 'newlearner@codetoknow.edu',
       displayName: '新學員測試',
       status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
       passwordHash: 'bcrypt-secret-hash',
       roles: [{ role: { name: 'STUDENT' } }],
     });
@@ -102,10 +123,13 @@ describe('Admin Practical Management, Atomic Register Session & Sliding Session 
         email: 'newlearner@codetoknow.edu',
         password: 'TestPassword123',
         displayName: '新學員測試',
+        verificationCode: '654321',
       });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
+    expect(res.body.data.emailVerified).toBe(true);
+    expect(res.body.data.verificationEmailDispatched).toBe(false);
     expect(res.body.data.user.roles).toEqual(['STUDENT']);
     expect(res.body.data.sessionToken).toBeUndefined();
     expect(res.body.data.user.passwordHash).toBeUndefined();

@@ -48,7 +48,7 @@ const STANDALONE_RELAY_TEMPLATES = new Set<string>([
 ]);
 
 const SENSITIVE_KEY_PATTERN =
-  /token|password|secret|authorization|cookie|verifyurl|reseturl|actionurl|actionpath|webhook/i;
+  /token|password|secret|authorization|cookie|verifyurl|reseturl|actionurl|actionpath|webhook|verificationcode|otpcode|rawcode/i;
 
 const RETRY_BACKOFF_MINUTES = [1, 5, 15] as const;
 const QUOTA_DEFER_MS = 6 * 60 * 60 * 1000; // 6 hours

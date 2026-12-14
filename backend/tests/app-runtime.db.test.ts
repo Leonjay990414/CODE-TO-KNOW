@@ -6,6 +6,7 @@ import { hashPassword } from '../src/utils/password.js';
 import { generateSecureToken, hashToken } from '../src/utils/tokens.js';
 import { SESSION_COOKIE_NAME } from '../src/middleware/authenticate.js';
 import { validateIsolatedPg17TestUrl } from '../src/config/db-validation.js';
+import { verificationCodeService } from '../src/modules/auth/verification-code.service.js';
 
 const { runtimeUrl } = vi.hoisted(() => ({
   runtimeUrl: process.env.TEST_APP_RUNTIME_URL,
@@ -63,6 +64,9 @@ describe.skipIf(!runtimeUrl || !runtimeUrl.trim())(
           try {
             await prismaInstance.teacherApplication.deleteMany({
               where: { userId: { in: createdUserIds } },
+            });
+            await (prismaInstance as any).verificationChallenge.deleteMany({
+              where: { targetEmail: { contains: `_${suffix}@codetoknow.edu` } },
             });
             await prismaInstance.emailVerificationToken.deleteMany({
               where: { userId: { in: createdUserIds } },
@@ -187,23 +191,65 @@ describe.skipIf(!runtimeUrl || !runtimeUrl.trim())(
       });
       createdUserIds.push(suspendedUser.id);
 
-      // 2. Register Student A and Student B via AuthService
+      // 2. Issue single-use REGISTER OTPs & Register Student A and Student B via AuthService
+      const studentAEmail = `rt_student_a_${suffix}@codetoknow.edu`;
+      const studentBEmail = `rt_student_b_${suffix}@codetoknow.edu`;
+      const challengeA = await verificationCodeService.issueChallenge({
+        targetEmail: studentAEmail,
+        purpose: 'REGISTER',
+        allowTestMockDispatch: true,
+      });
+      const challengeB = await verificationCodeService.issueChallenge({
+        targetEmail: studentBEmail,
+        purpose: 'REGISTER',
+        allowTestMockDispatch: true,
+      });
+
       const studentA = await authService.register({
-        email: `rt_student_a_${suffix}@codetoknow.edu`,
+        email: studentAEmail,
         password: 'StudentAPass123',
         displayName: 'Student A',
+        verificationCode: challengeA.testOnlyRawCode!,
       });
       createdUserIds.push(studentA.user.id);
 
       const studentB = await authService.register({
-        email: `rt_student_b_${suffix}@codetoknow.edu`,
+        email: studentBEmail,
         password: 'StudentBPass123',
         displayName: 'Student B',
+        verificationCode: challengeB.testOnlyRawCode!,
       });
       createdUserIds.push(studentB.user.id);
 
-      // 3. Verify email for ACTIVE Student A, block SUSPENDED user
-      const verifyOk = await authService.verifyEmail(studentA.verificationToken);
+      // Verify OTP registration already marked Student A & B ACTIVE + verified without sending VERIFY_EMAIL
+      expect(studentA.user.status).toBe('ACTIVE');
+      expect(studentA.user.emailVerifiedAt).toBeTruthy();
+      expect(studentA.verificationEmailDispatched).toBe(false);
+
+      // 3. Seed legacy PENDING_VERIFICATION user -> confirm login blocked until verifyEmail, and block SUSPENDED user
+      const pendingRawToken = `tok_pend_${suffix}`;
+      const pendingUser = await prisma.user.create({
+        data: {
+          email: `rt_pend_${suffix}@codetoknow.edu`,
+          passwordHash: await hashPassword('PendingPass123!'),
+          displayName: 'Pending User',
+          status: 'PENDING_VERIFICATION',
+          roles: { create: [{ roleId: studentRole.id }] },
+          emailVerificationTokens: {
+            create: {
+              tokenHash: hashToken(pendingRawToken),
+              expiresAt: new Date(Date.now() + 3600_000),
+            },
+          },
+        },
+      });
+      createdUserIds.push(pendingUser.id);
+
+      await expect(
+        authService.login({ email: pendingUser.email, password: 'PendingPass123!' })
+      ).rejects.toMatchObject({ statusCode: 403, code: 'EMAIL_NOT_VERIFIED' });
+
+      const verifyOk = await authService.verifyEmail(pendingRawToken);
       expect(verifyOk.success).toBe(true);
 
       await expect(authService.verifyEmail(suspendedRawToken)).rejects.toMatchObject({

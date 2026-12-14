@@ -27,6 +27,7 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         displayName: '李小明',
         gender: 'MALE',
         birthday: '2004-05-12',
+        verificationCode: '123456',
       }).success
     ).toBe(true);
 
@@ -36,8 +37,18 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         email: 'user@outlook.com',
         password: 'ValidPass9!',
         displayName: '林白',
+        verificationCode: '654321',
       }).success
     ).toBe(true);
+
+    // Rejects registration missing required 6-digit OTP
+    expect(
+      registerSchema.safeParse({
+        email: 'nootp@outlook.com',
+        password: 'ValidPass9!',
+        displayName: '缺驗證碼',
+      }).success
+    ).toBe(false);
 
     // Rejects 8 chars even with mixed case + digit
     expect(
@@ -220,6 +231,7 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
         email: 'faculty@university.edu.tw',
         password: 'Valid#9@Pass!_$%',
         displayName: '陳老師',
+        verificationCode: '123456',
       }).success
     ).toBe(true);
     const argonHash = await hashPassword('Valid#9@Pass!_$%');

@@ -44,6 +44,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [registerOtp, setRegisterOtp] = useState('');
   const [otpSending, setOtpSending] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpSentEmail, setOtpSentEmail] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -186,6 +187,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
 
   const handleSendRegisterOtp = async () => {
+    if (otpSending || otpCooldown > 0 || loading) return;
     setErrorMessage(null);
     setSuccessMessage(null);
     const trimmedEmail = email.trim().toLowerCase();
@@ -200,18 +202,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         email: trimmedEmail,
         displayName: displayName.trim() || undefined,
       });
-      if (res.success && res.data) {
+      if (res.success && res.data?.dispatched) {
+        setOtpSentEmail(trimmedEmail);
         setOtpCooldown(res.data.cooldownSeconds || 60);
         setSuccessMessage(
-          res.data.dispatched
-            ? '註冊驗證碼已寄送至您的信箱，請於 15 分鐘內填入（支援 Gmail、Yahoo、Outlook 等合法網域）。'
-            : '驗證碼已產生（目前為測試/本機環境），您亦可先完成註冊後於通知中心重寄驗證信。'
+          '註冊驗證碼已送出（由郵件服務接受派送），請至信箱查收 6 位數驗證碼並於 15 分鐘內完成輸入。'
         );
       } else {
-        setErrorMessage(res.error?.message || '發送驗證碼失敗，請稍後再試');
+        setErrorMessage(res.error?.message || '發送驗證碼失敗，請確認郵件服務狀態後再試');
       }
     } catch {
-      setErrorMessage('無法連線至驗證碼服務');
+      setErrorMessage('無法連線至驗證碼服務，請稍後再試');
     } finally {
       setOtpSending(false);
     }
@@ -342,6 +343,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    if (currentMode === 'register') {
+      const cleanOtp = registerOtp.trim();
+      const normalizedTargetEmail = email.trim().toLowerCase();
+      if (!/^\d{6,8}$/.test(cleanOtp)) {
+        setErrorMessage('請先點擊「寄送驗證碼」並輸入信箱收到的 6 位數驗證碼');
+        return;
+      }
+      if (otpSentEmail && otpSentEmail !== normalizedTargetEmail) {
+        setErrorMessage('您變更了電子郵件地址，請為新信箱重新取得驗證碼');
+        return;
+      }
+    }
+
     submitLockRef.current = true;
     setLoading(true);
 
@@ -364,13 +378,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           displayName: displayName.trim(),
           gender,
           birthday: birthday.trim() ? birthday.trim() : null,
-          ...(registerOtp.trim() ? { verificationCode: registerOtp.trim() } : {}),
+          verificationCode: registerOtp.trim(),
         });
         if (response.success && response.data?.user) {
+          setRegisterOtp('');
+          setOtpSentEmail(null);
           setSuccessMessage(
             selectedRoleType === 'teacher'
-              ? '帳號已建立！即將為您開啟教師資格申請表單，送出後管理員即可審核...'
-              : '註冊成功！已為您開通學習帳號並自動建立安全連線...'
+              ? '信箱驗證通過且帳號已建立！即將為您開啟教師資格申請表單...'
+              : '信箱驗證通過，註冊成功並已自動登入！'
           );
           if (onSuccess) {
             onSuccess(response.data.user, { registeredRoleHint: selectedRoleType });
@@ -963,36 +979,69 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="auth-register-otp"
                 style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
               >
-                信箱驗證碼（選填先驗證；寄送支援各合法網域信箱）
+                信箱 6 位數驗證碼 <span style={{ color: '#DC2626' }}>*</span>
               </label>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   id="auth-register-otp"
                   type="text"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6,8}"
                   maxLength={8}
-                  placeholder="6 位數驗證碼"
+                  required
+                  aria-required="true"
+                  aria-describedby="auth-register-otp-help"
+                  placeholder="請輸入 6 位數 Email 驗證碼"
                   value={registerOtp}
-                  onChange={(e) => setRegisterOtp(e.target.value)}
+                  onChange={(e) => setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
                   style={{
-                    flex: 1,
-                    height: '40px',
+                    flex: '1 1 160px',
+                    minWidth: '150px',
+                    height: '42px',
                     padding: '0 12px',
                     borderRadius: 'var(--radius-sm)',
                     border: '1px solid var(--border-default)',
-                    fontSize: '13px',
+                    backgroundColor: '#FFFFFF',
+                    color: 'var(--text-primary)',
+                    fontSize: '14px',
+                    letterSpacing: '2px',
+                    fontFamily: 'var(--font-mono)',
                   }}
                 />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  disabled={otpSending || otpCooldown > 0}
+                  disabled={otpSending || otpCooldown > 0 || loading}
+                  aria-busy={otpSending}
                   onClick={() => void handleSendRegisterOtp()}
-                  style={{ whiteSpace: 'nowrap', height: '40px' }}
+                  style={{ whiteSpace: 'nowrap', minHeight: '42px', flexShrink: 0 }}
                 >
-                  {otpCooldown > 0 ? `重寄 (${otpCooldown}s)` : otpSending ? '寄送中...' : '寄送驗證碼'}
+                  {otpCooldown > 0
+                    ? `重新寄送 (${otpCooldown}s)`
+                    : otpSending
+                      ? '寄送中...'
+                      : otpSentEmail
+                        ? '重新寄送驗證碼'
+                        : '寄送驗證碼'}
                 </button>
               </div>
+              <p
+                id="auth-register-otp-help"
+                style={{
+                  margin: '6px 0 0',
+                  fontSize: '12px',
+                  lineHeight: 1.5,
+                  color:
+                    otpSentEmail && otpSentEmail === email.trim().toLowerCase()
+                      ? '#166534'
+                      : 'var(--text-muted)',
+                }}
+              >
+                {otpSentEmail && otpSentEmail === email.trim().toLowerCase()
+                  ? `✓ 驗證碼已派送至 ${otpSentEmail}（15 分鐘內有效，請填寫後建立帳號）`
+                  : '請先填寫上方電子郵件並點擊「寄送驗證碼」，完成 Gmail / 信箱 OTP 驗證後始可建立帳號。'}
+              </p>
             </div>
           )}
 

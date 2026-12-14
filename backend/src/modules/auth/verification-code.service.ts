@@ -3,7 +3,7 @@ import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { standaloneEmailServiceClient } from '../../services/email-service-client.js';
-import { BadRequestError, TooManyRequestsError } from '../../utils/errors.js';
+import { AppError, BadRequestError, TooManyRequestsError } from '../../utils/errors.js';
 import { recordSecurityEventSafely } from '../../utils/security-events.js';
 import { VerificationPurpose } from './auth.schema.js';
 
@@ -58,12 +58,14 @@ export class VerificationCodeService {
     purpose: VerificationPurpose;
     ipAddress?: string;
     bypassCooldownInTest?: boolean;
+    allowTestMockDispatch?: boolean;
   }): Promise<{
     challengeId: string;
     expiresAt: string;
     cooldownSeconds: number;
     dispatched: boolean;
     dispatchStatus: string;
+    deliveryStage: 'API_ACCEPTED' | 'SENT_BY_GMAIL' | 'FAILED' | 'TEST_ONLY_NO_TRANSPORT';
     /** Only populated when NODE_ENV === 'test' for deterministic automated assertions */
     testOnlyRawCode?: string;
   }> {
@@ -127,14 +129,35 @@ export class VerificationCodeService {
       challengeId = created.id;
     }
 
-    // Dispatch via standalone CODE-TO-KNOW-EMAIL-SERVICE first if configured, else fallback to PersistentEmailService
+    // Dispatch via standalone CODE-TO-KNOW-EMAIL-SERVICE first if configured; fallback only to real VERIFICATION_CODE transports.
     let dispatched = false;
-    let dispatchStatus = 'LOCAL_QUEUED';
+    let dispatchStatus = 'NOT_CONFIGURED';
+    let deliveryStage: 'API_ACCEPTED' | 'SENT_BY_GMAIL' | 'FAILED' | 'TEST_ONLY_NO_TRANSPORT' = 'FAILED';
+    let failureStatusCode = 503;
+    let failureErrorCode = 'EMAIL_SERVICE_NOT_CONFIGURED';
+    let failureMessage = '電子郵件驗證服務尚未設定或無法連線，請確認 EMAIL_SERVICE_URL 與 GAS 設定後再試';
+
     const variables = {
       displayName: (params.displayName || '學習者').trim() || '學習者',
       verificationCode: rawCode,
       expiresMinutes: 15,
       purposeLabel: PURPOSE_LABELS[params.purpose],
+    };
+
+    const cleanupUndeliveredChallenge = async () => {
+      if (typeof (prisma as any)?.verificationChallenge?.delete === 'function') {
+        await (prisma as any).verificationChallenge.delete({ where: { id: challengeId } }).catch(async () => {
+          if (typeof (prisma as any)?.verificationChallenge?.updateMany === 'function') {
+            await (prisma as any).verificationChallenge
+              .updateMany({ where: { id: challengeId, usedAt: null }, data: { usedAt: new Date() } })
+              .catch(() => {});
+          }
+        });
+      } else if (typeof (prisma as any)?.verificationChallenge?.updateMany === 'function') {
+        await (prisma as any).verificationChallenge
+          .updateMany({ where: { id: challengeId, usedAt: null }, data: { usedAt: new Date() } })
+          .catch(() => {});
+      }
     };
 
     if (standaloneEmailServiceClient.isConfigured()) {
@@ -148,30 +171,92 @@ export class VerificationCodeService {
       });
       dispatched = remoteRes.ok;
       dispatchStatus = remoteRes.status;
+      if (remoteRes.ok) {
+        deliveryStage = 'API_ACCEPTED';
+      } else {
+        failureErrorCode = remoteRes.errorCode || remoteRes.status || 'EMAIL_DISPATCH_FAILED';
+        if (
+          failureErrorCode === 'RECIPIENT_NOT_IN_TEST_ALLOWLIST' ||
+          failureErrorCode === 'STAGING_ALLOWLIST_REQUIRED'
+        ) {
+          failureStatusCode = 403;
+          failureMessage = '此收件信箱尚未列入測試環境收件白名單，無法於 Staging 發送驗證碼';
+        } else if (remoteRes.status === 'QUOTA_EXCEEDED' || failureErrorCode === 'QUOTA_EXCEEDED') {
+          failureStatusCode = 503;
+          failureMessage = '今日郵件系統配額已達上限，請稍後再試';
+        } else if (
+          remoteRes.status === 'REJECTED_SIGNATURE' ||
+          failureErrorCode === 'INVALID_SIGNATURE' ||
+          failureErrorCode === 'UNAUTHORIZED_SERVICE'
+        ) {
+          failureStatusCode = 502;
+          failureMessage = '郵件服務安全驗證失敗，請聯繫系統管理員檢查金鑰與 GAS 設定';
+        } else {
+          failureStatusCode = 503;
+          failureMessage = '驗證碼郵件服務目前無法連線或寄送失敗，請稍後再試';
+        }
+      }
     } else {
-      const localRes = await persistentEmailService.notifySafely({
-        userId: params.userId ?? null,
-        recipientEmail: email,
-        templateCode: 'VERIFY_EMAIL',
-        persistedPayload: {
-          displayName: variables.displayName,
-          expiresMinutes: 15,
-          purposeLabel: variables.purposeLabel,
-          verificationChallengeId: challengeId,
+      const fallbackProvider = persistentEmailService.getProviderName();
+      if (fallbackProvider === 'GAS_GMAIL' || fallbackProvider === 'GMAIL_OAUTH') {
+        const localRes = await persistentEmailService.notifySafely({
+          userId: params.userId ?? null,
+          recipientEmail: email,
+          templateCode: 'VERIFICATION_CODE',
+          persistedPayload: {
+            displayName: variables.displayName,
+            expiresMinutes: 15,
+            purposeLabel: variables.purposeLabel,
+            verificationChallengeId: challengeId,
+          },
+          ephemeralVariables: {
+            verificationCode: rawCode,
+          },
+          referenceType: `OTP_${params.purpose}`,
+          referenceId: challengeId,
+          dedupeKey: `otp:${params.purpose}:${challengeId}`,
+        });
+        dispatched = localRes?.attemptStatus === 'ACCEPTED_BY_GAS';
+        dispatchStatus = localRes?.attemptStatus || localRes?.status || 'PERSISTED_LOCAL';
+        if (dispatched) {
+          deliveryStage = fallbackProvider === 'GMAIL_OAUTH' ? 'SENT_BY_GMAIL' : 'API_ACCEPTED';
+        } else {
+          failureErrorCode = localRes?.suppressedReason || localRes?.attemptStatus || 'EMAIL_DISPATCH_FAILED';
+          if (
+            failureErrorCode === 'RECIPIENT_NOT_IN_TEST_ALLOWLIST' ||
+            failureErrorCode === 'STAGING_ALLOWLIST_REQUIRED'
+          ) {
+            failureStatusCode = 403;
+            failureMessage = '此收件信箱尚未列入測試環境收件白名單，無法發送驗證碼';
+          } else {
+            failureStatusCode = 503;
+            failureMessage = '驗證碼郵件寄送失敗，請確認郵件派送設定或稍後再試';
+          }
+        }
+      } else if (env.NODE_ENV === 'test' && params.allowTestMockDispatch) {
+        dispatched = false;
+        dispatchStatus = 'TEST_ONLY_NO_TRANSPORT';
+        deliveryStage = 'TEST_ONLY_NO_TRANSPORT';
+      }
+    }
+
+    if (!dispatched && !(env.NODE_ENV === 'test' && params.allowTestMockDispatch)) {
+      await cleanupUndeliveredChallenge();
+      void recordSecurityEventSafely({
+        eventType: 'VERIFICATION_CODE_FAILED',
+        severity: 'WARNING',
+        userId: params.userId ?? undefined,
+        email: maskEmailForTelemetry(email),
+        ipAddress: params.ipAddress,
+        details: {
+          stage: 'DISPATCH_FAILED',
+          purpose: params.purpose,
+          challengeId,
+          dispatchStatus,
+          errorCode: failureErrorCode,
         },
-        ephemeralVariables: {
-          verificationCode: rawCode,
-          actionPath: `/#hero`,
-        },
-        referenceType: `OTP_${params.purpose}`,
-        referenceId: challengeId,
-        dedupeKey: `otp:${params.purpose}:${challengeId}`,
       });
-      dispatched =
-        localRes?.status === 'SENT_TO_GAS' ||
-        localRes?.status === 'QUEUED' ||
-        localRes?.status === 'SENDING';
-      dispatchStatus = localRes?.status || 'PERSISTED_LOCAL';
+      throw new AppError(failureStatusCode, failureMessage, failureErrorCode);
     }
 
     void recordSecurityEventSafely({
@@ -180,7 +265,7 @@ export class VerificationCodeService {
       userId: params.userId ?? undefined,
       email: maskEmailForTelemetry(email),
       ipAddress: params.ipAddress,
-      details: { purpose: params.purpose, challengeId, dispatchStatus },
+      details: { purpose: params.purpose, challengeId, dispatchStatus, deliveryStage },
     });
 
     return {
@@ -189,6 +274,7 @@ export class VerificationCodeService {
       cooldownSeconds: 60,
       dispatched,
       dispatchStatus,
+      deliveryStage,
       ...(env.NODE_ENV === 'test' ? { testOnlyRawCode: rawCode } : {}),
     };
   }

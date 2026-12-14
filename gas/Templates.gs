@@ -9,6 +9,10 @@
  */
 
 var CTK_ALLOWED_TEMPLATES = {
+  VERIFICATION_CODE: {
+    mandatory: true,
+    defaultSubject: '[碼上學 CODE TO KNOW] 您的安全驗證碼通知',
+  },
   VERIFY_EMAIL: {
     mandatory: true,
     defaultSubject: '[碼上學 CODE TO KNOW] 請驗證您的電子郵件地址',
@@ -205,6 +209,28 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
   var textBody = '';
 
   switch (templateCode) {
+    case 'VERIFICATION_CODE': {
+      var codeStr = escapeHtml(String(vars.verificationCode || '').trim());
+      var mins = Math.max(1, Math.round(Number(vars.expiresMinutes || 15)));
+      var purposeLabel = escapeHtml(vars.purposeLabel || '帳號安全驗證');
+      title = '安全驗證碼通知';
+      ctaLabel = '前往碼上學平台';
+      ctaUrl = buildSafeActionUrl(allowedOrigin, '/') || allowedOrigin;
+      bodyHtml =
+        '<p>親愛的 ' + displayName + ' 您好：</p>' +
+        '<p>您正在進行 <strong>' + purposeLabel + '</strong>，請於 <strong>' + mins +
+        ' 分鐘</strong> 內輸入以下一次性驗證碼：</p>' +
+        '<div style="margin:20px 0;padding:16px;text-align:center;background-color:#F5F2EA;border:1px dashed #BDA77E;border-radius:10px;font-size:28px;font-weight:800;letter-spacing:6px;color:#26343D;">' +
+        codeStr + '</div>' +
+        '<p style="font-size:13px;color:#64748B;">此驗證碼僅供單次使用；若非本人操作，請直接忽略此信件。</p>';
+      textBody =
+        '親愛的 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
+        '您正在進行 ' + String(vars.purposeLabel || '帳號安全驗證') +
+        '，驗證碼為：' + String(vars.verificationCode || '').trim() +
+        '（' + mins + ' 分鐘內有效）。';
+      break;
+    }
+
     case 'VERIFY_EMAIL': {
       var verifyUrl = buildSafeActionUrl(allowedOrigin, vars.actionPath);
       if (!verifyUrl || !vars.actionPath) {

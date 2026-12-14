@@ -5,6 +5,7 @@ export const GAS_SIGNING_VERSION = 'v1' as const;
 export const DEFAULT_GAS_MAX_SKEW_MS = 300_000; // ±5 minutes
 
 export const ALLOWED_EMAIL_TEMPLATE_CODES = [
+  'VERIFICATION_CODE',
   'VERIFY_EMAIL',
   'PASSWORD_RESET',
   'SECURITY_ALERT',
@@ -28,6 +29,15 @@ export interface EmailTemplateDefinition {
 }
 
 export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplateDefinition> = {
+  VERIFICATION_CODE: {
+    code: 'VERIFICATION_CODE',
+    name: '安全驗證碼通知',
+    category: 'EMAIL_VERIFICATION',
+    isMandatory: true,
+    priority: 10,
+    subjectTemplate: '[碼上學 CODE TO KNOW] 您的安全驗證碼通知',
+    previewText: '請於 15 分鐘內輸入 6 位數安全驗證碼完成帳號驗證。',
+  },
   VERIFY_EMAIL: {
     code: 'VERIFY_EMAIL',
     name: '帳號電子郵件驗證信',

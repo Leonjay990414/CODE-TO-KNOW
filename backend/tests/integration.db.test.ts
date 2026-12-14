@@ -33,6 +33,7 @@ vi.mock('../src/config/database.js', async () => {
 
 import { prisma, createDatabasePool } from '../src/config/database.js';
 import { authService } from '../src/modules/auth/auth.service.js';
+import { verificationCodeService } from '../src/modules/auth/verification-code.service.js';
 import { teacherService } from '../src/modules/teachers/teacher.service.js';
 import { adminService } from '../src/modules/admin/admin.service.js';
 
@@ -74,6 +75,9 @@ describe('PostgreSQL Live Database Integration Tests', () => {
         try {
           await prismaInstance.teacherApplication.deleteMany({
             where: { userId: { in: createdUserIds } },
+          });
+          await (prismaInstance as any).verificationChallenge.deleteMany({
+            where: { targetEmail: { contains: `_${testTimestamp}@codetoknow.edu` } },
           });
           await prismaInstance.emailVerificationToken.deleteMany({
             where: { userId: { in: createdUserIds } },
@@ -148,12 +152,18 @@ describe('PostgreSQL Live Database Integration Tests', () => {
     });
     createdUserIds.push(adminUser.id);
 
-    // 3. Register a student user via AuthService
+    // 3. Issue OTP & Register a student user via AuthService
     const studentEmail = `test_student_${testTimestamp}@codetoknow.edu`;
+    const regChallenge = await verificationCodeService.issueChallenge({
+      targetEmail: studentEmail,
+      purpose: 'REGISTER',
+      allowTestMockDispatch: true,
+    });
     const regResult = await authService.register({
       email: studentEmail,
       password: 'SecurePassword123',
       displayName: '整合測試學生',
+      verificationCode: regChallenge.testOnlyRawCode!,
     });
     createdUserIds.push(regResult.user.id);
 
