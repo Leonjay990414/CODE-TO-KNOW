@@ -23,8 +23,13 @@ export const MustChangePasswordModal: React.FC = () => {
       setErrorMsg('請輸入目前使用的一次性初始密碼');
       return;
     }
-    if (newPassword.length < 8) {
-      setErrorMsg('新密碼長度至少需 8 個字元，並建議包含大小寫字母、數字與符號');
+    if (
+      newPassword.length < 9 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
+      setErrorMsg('新密碼長度至少需 9 個字元，且必須包含英文大寫、小寫與數字（可含特殊符號）');
       return;
     }
     if (newPassword !== confirmPassword) {

@@ -91,8 +91,12 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
+  gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED' | string;
+  birthday?: string | null;
   roles: string[];
   avatarUrl?: string | null;
+  avatarType?: 'PRESET' | 'UPLOAD' | 'URL' | string;
+  avatarPresetId?: string | null;
   status?: string;
   emailVerifiedAt?: string | null;
   mustChangePassword?: boolean;
@@ -119,9 +123,16 @@ export interface ApiResponse<T = unknown> {
 
 let cachedCsrfToken: string | null = null;
 const inFlightRequests = new Map<string, Promise<ApiResponse<any>>>();
+const shortGetCache = new Map<string, { expiresAt: number; value: ApiResponse<any> }>();
+const SHORT_GET_TTL_MS = 3_000;
+
+function isShortCacheablePublicGet(endpoint: string): boolean {
+  return endpoint.startsWith('/announcements') || endpoint === '/system/status';
+}
 
 export function clearApiCache(): void {
   inFlightRequests.clear();
+  shortGetCache.clear();
   cachedCsrfToken = null;
 }
 
@@ -295,10 +306,18 @@ async function request<T = unknown>(
   const url = `${API_BASE_URL}${endpoint}`;
   const method = (options.method || 'GET').toUpperCase();
 
-  // In-flight request deduplication for idempotent GET requests
+  // Short-lived cache + In-flight request deduplication for idempotent GET requests
   const cacheKey = `${method}:${url}`;
-  if (method === 'GET' && inFlightRequests.has(cacheKey)) {
-    return inFlightRequests.get(cacheKey)! as Promise<ApiResponse<T>>;
+  if (method === 'GET') {
+    if (isShortCacheablePublicGet(endpoint)) {
+      const hit = shortGetCache.get(cacheKey);
+      if (hit && hit.expiresAt > Date.now()) {
+        return hit.value as ApiResponse<T>;
+      }
+    }
+    if (inFlightRequests.has(cacheKey)) {
+      return inFlightRequests.get(cacheKey)! as Promise<ApiResponse<T>>;
+    }
   }
 
   const executeRequest = async (): Promise<ApiResponse<T>> => {
@@ -417,7 +436,12 @@ async function request<T = unknown>(
     };
   };
 
-  const promise = executeRequest();
+  const promise = executeRequest().then((result) => {
+    if (method === 'GET' && result.success && isShortCacheablePublicGet(endpoint)) {
+      shortGetCache.set(cacheKey, { expiresAt: Date.now() + SHORT_GET_TTL_MS, value: result });
+    }
+    return result;
+  });
 
   if (method === 'GET') {
     inFlightRequests.set(cacheKey, promise);
@@ -531,12 +555,21 @@ export const authApi = {
     });
   },
 
-  register: async (data: { email: string; password: string; displayName: string }) => {
+  register: async (data: {
+    email: string;
+    password: string;
+    displayName: string;
+    gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
+    birthday?: string | null;
+    verificationCode?: string;
+  }) => {
     if (isDemoMode) {
       const demoUser: User = {
         id: 'demo-registered-' + Date.now(),
         email: data.email,
         displayName: data.displayName || '訪客示範學員',
+        gender: data.gender || 'UNDISCLOSED',
+        birthday: data.birthday || null,
         roles: ['STUDENT'],
         status: 'ACTIVE',
         emailVerifiedAt: new Date().toISOString(),
@@ -682,8 +715,66 @@ export const authApi = {
     });
   },
 
-  changePassword: async (data: { currentPassword: string; newPassword: string }) => {
+  changePassword: async (data: {
+    currentPassword: string;
+    newPassword: string;
+    verificationCode?: string;
+  }) => {
     return request<{ message?: string }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  issueVerificationCode: async (data: {
+    purpose:
+      | 'REGISTER'
+      | 'PASSWORD_RESET'
+      | 'PASSWORD_CHANGE'
+      | 'PROFILE_UPDATE'
+      | 'EMAIL_CHANGE_OLD'
+      | 'EMAIL_CHANGE_NEW';
+    email?: string;
+    displayName?: string;
+  }) => {
+    return request<{
+      challengeId: string;
+      expiresAt: string;
+      cooldownSeconds: number;
+      dispatched: boolean;
+      dispatchStatus: string;
+    }>('/auth/verification-codes/issue', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  resetPasswordWithCode: async (data: { email: string; code: string; newPassword: string }) => {
+    return request<{ message?: string }>('/auth/reset-password-code', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateSensitiveProfile: async (data: {
+    displayName?: string;
+    gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
+    birthday?: string | null;
+    avatarPresetId?: string | null;
+    verificationCode: string;
+  }) => {
+    return request<{ user?: User; message?: string }>('/auth/profile/sensitive', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  confirmEmailChange: async (data: {
+    newEmail: string;
+    oldEmailCode: string;
+    newEmailCode: string;
+  }) => {
+    return request<{ email: string; emailVerifiedAt: string | null }>('/auth/change-email/confirm', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -843,12 +934,15 @@ export const teacherApi = {
       headers['x-csrf-token'] = csrfToken;
     }
 
+    const uploadController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const uploadTimer = uploadController ? setTimeout(() => uploadController.abort(), 60_000) : null;
     try {
       const response = await fetch(`${API_BASE_URL}/teachers/applications/${applicationId}/documents`, {
         method: 'POST',
         headers,
         body: file,
         credentials: 'include',
+        signal: uploadController?.signal,
       });
 
       const contentType = response.headers?.get?.('content-type') || '';
@@ -874,14 +968,17 @@ export const teacherApi = {
         },
       };
     } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       return {
         success: false,
         error: {
-          code: 'NETWORK_ERROR',
-          message: '無法連線至伺服器，上傳證明文件失敗',
+          code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+          message: isTimeout ? '上傳證明文件逾時，請確認網路狀態後重試' : '無法連線至伺服器，上傳證明文件失敗',
           details: err,
         },
       };
+    } finally {
+      if (uploadTimer) clearTimeout(uploadTimer);
     }
   },
 
@@ -1302,12 +1399,16 @@ export const adminApi = {
       };
     }
 
+    const healthController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const healthTimer = healthController ? setTimeout(() => healthController.abort(), 15_000) : null;
     try {
       const healthEndpoint = API_BASE_URL.endsWith('/api')
         ? `${API_BASE_URL.slice(0, -4)}/api/health`
         : `${API_BASE_URL}/health`;
       const res = await fetch(healthEndpoint, {
         method: 'GET',
+        credentials: 'include',
+        signal: healthController?.signal,
       });
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -1326,14 +1427,17 @@ export const adminApi = {
         };
       }
     } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       return {
         success: false,
         error: {
-          code: 'HEALTH_CHECK_FAILED',
-          message: '無法連線至後端健康檢查端點',
+          code: isTimeout ? 'REQUEST_TIMEOUT' : 'HEALTH_CHECK_FAILED',
+          message: isTimeout ? '健康檢查請求逾時' : '無法連線至後端健康檢查端點',
           details: err,
         },
       };
+    } finally {
+      if (healthTimer) clearTimeout(healthTimer);
     }
   },
 
@@ -3724,7 +3828,17 @@ export interface StudentDashboardResponse {
 export interface UpdateStudentProfileBody {
   displayName?: string;
   avatarUrl?: string | null;
+  avatarPresetId?: string | null;
   bio?: string | null;
+}
+
+export interface AvatarPresetDto {
+  id: string;
+  label: string;
+  bg: string;
+  fg: string;
+  accent: string;
+  glyph: string;
 }
 
 export interface StudyTimeSummaryResponse {
@@ -3970,10 +4084,64 @@ export const studentApi = {
   },
 
   updateProfile: async (data: UpdateStudentProfileBody) => {
-    return request<{ id: string; email: string; displayName: string; avatarUrl?: string | null }>('/student/profile', {
+    return request<{
+      id: string;
+      email: string;
+      displayName: string;
+      avatarUrl?: string | null;
+      avatarType?: string;
+      avatarPresetId?: string | null;
+    }>('/student/profile', {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
+  },
+
+  getAvatarPresets: async () => {
+    return request<{ presets: AvatarPresetDto[] }>('/student/avatars/presets', {
+      method: 'GET',
+    });
+  },
+
+  uploadAvatar: async (file: File) => {
+    if (isDemoMode || isProductionApiMissing || !API_BASE_URL) {
+      return {
+        success: false,
+        error: { code: 'UNAVAILABLE', message: '目前環境不支援上傳實體頭像圖片' },
+      } as ApiResponse<{ avatarUrl: string; avatarType: string; mime: string; bytes: number }>;
+    }
+    const csrfToken = await getCsrfToken();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 30_000) : null;
+    try {
+      const resp = await fetch(`${API_BASE_URL}/student/avatar`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+        },
+        body: file,
+        credentials: 'include',
+        signal: ctrl?.signal,
+      });
+      const body = (await resp.json().catch(() => ({}))) as ApiResponse<{
+        avatarUrl: string;
+        avatarType: string;
+        mime: string;
+        bytes: number;
+      }>;
+      return body;
+    } catch (err) {
+      return {
+        success: false,
+        error: {
+          code: err instanceof Error && err.name === 'AbortError' ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+          message: '頭像圖片上傳失敗，請檢查檔案大小或網路連線',
+        },
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   },
 
   recordStudyTime: async (data: {
@@ -5848,11 +6016,14 @@ export async function downloadAuthenticatedFile(
   if (isDemoMode || !API_BASE_URL) {
     return { success: false, error: '目前處於靜態展示模式或無後端連線，請啟動後端 API 以匯出真實檔案' };
   }
+  const dlController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const dlTimer = dlController ? setTimeout(() => dlController.abort(), 60_000) : null;
   try {
     const cleanPath = apiRelativePath.startsWith('/') ? apiRelativePath : `/${apiRelativePath}`;
     const resp = await fetch(`${API_BASE_URL}${cleanPath}`, {
       method: 'GET',
       credentials: 'include',
+      signal: dlController?.signal,
     });
     if (!resp.ok) {
       const ct = resp.headers.get('content-type') || '';
@@ -5877,7 +6048,13 @@ export async function downloadAuthenticatedFile(
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     return { success: true, fileName: resolvedName };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : '檔案下載連線失敗' };
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    return {
+      success: false,
+      error: isTimeout ? '檔案下載逾時，請稍後重試' : err instanceof Error ? err.message : '檔案下載連線失敗',
+    };
+  } finally {
+    if (dlTimer) clearTimeout(dlTimer);
   }
 }
 
@@ -5899,10 +6076,18 @@ export async function uploadTeacherAttachmentWithProgress(
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', targetUrl, true);
+    xhr.timeout = 60_000;
     xhr.withCredentials = true;
     xhr.setRequestHeader('x-csrf-token', csrf);
     xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
     xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+    xhr.ontimeout = () => {
+      resolve({
+        success: false,
+        error: { code: 'REQUEST_TIMEOUT', message: '檔案上傳逾時，請確認網路狀態後重試' },
+      });
+    };
 
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable && onProgress) {

@@ -3,13 +3,10 @@ import { ArrowRight, BookOpen, Check, Code2, Compass, Gamepad2, GraduationCap, P
 import {
   gsap,
   ScrollTrigger,
-  ensureGsapRegistered,
   useIsCoarsePointer,
   usePrefersReducedMotion,
 } from '../../utils/motion';
 import { useNavigation } from '../../context/NavigationContext';
-
-ensureGsapRegistered();
 
 /* ============================================================================
  * #17｜Bento Grid Expand — 3x2 彈性展開能力磚牆

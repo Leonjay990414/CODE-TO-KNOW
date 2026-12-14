@@ -135,6 +135,23 @@ const envSchema = z.object({
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
     z.string().min(1).max(100).default('learning-resources')
   ),
+
+  EMAIL_SERVICE_URL: optionalTrimmedString,
+
+  EMAIL_SERVICE_API_KEY: optionalTrimmedString,
+
+  VERIFICATION_CODE_PEPPER: optionalTrimmedString,
+
+  VERIFICATION_CODE_LENGTH: z.coerce.number().int().min(6).max(8).default(6),
+
+  SYNC_ENV_NAME: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
+    z.enum(['local', 'staging', 'production']).default('local')
+  ),
+
+  SYNC_SHARED_SECRET: optionalTrimmedString,
+
+  SYNC_PEER_API_URL: optionalTrimmedString,
 });
 
 const parsed = envSchema.safeParse(process.env);

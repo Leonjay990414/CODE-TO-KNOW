@@ -19,10 +19,11 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import officialBank from '../../data/officialTheoryQuestionBank.json';
-import officialExplanationsJson from '../../data/officialTheoryExplanations.json';
 import commonBank from '../../data/commonTheoryQuestionBank.json';
-import commonExplanationsJson from '../../data/commonTheoryExplanations.json';
-import { QuestionDeepExplanation } from '../../data/questionBankAdapter';
+import {
+  getCachedDeepExplanationById,
+  loadDeepExplanationByIdAsync,
+} from '../../data/questionBankAdapter';
 import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
 import {
   CuratedResourceAsset,
@@ -146,16 +147,17 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
-  const deepExpById = useMemo(() => {
-    const map = new Map<string, QuestionDeepExplanation>();
-    for (const item of officialExplanationsJson.items as QuestionDeepExplanation[]) {
-      map.set(item.questionId, item);
-    }
-    for (const item of commonExplanationsJson.items as QuestionDeepExplanation[]) {
-      map.set(item.questionId, item);
-    }
-    return map;
-  }, []);
+  const [, setLazyExpVersion] = useState(0);
+  useEffect(() => {
+    if (!expandedDeepQuestionId || getCachedDeepExplanationById(expandedDeepQuestionId)) return;
+    let active = true;
+    void loadDeepExplanationByIdAsync(expandedDeepQuestionId).then(() => {
+      if (active) setLazyExpVersion((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [expandedDeepQuestionId]);
 
   // Normalize all questions cleanly once
   const allQuestions = useMemo<NormalizedQuestion[]>(() => {
@@ -694,12 +696,12 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                                 {expandedDeepQuestionId === q.id ? '收合深度解析與 AI 追問' : '查看 6 面向深度解析與 AI 錯題追問'}
                               </button>
                             )}
-                            {expandedDeepQuestionId === q.id && deepExpById.get(q.id) && (
+                            {expandedDeepQuestionId === q.id && (
                               <DeepExplanationAiPanel
                                 questionId={q.id}
                                 selectedAnswer={chosen}
                                 correctAnswer={q.correctAnswer}
-                                localExplanation={deepExpById.get(q.id)}
+                                localExplanation={getCachedDeepExplanationById(q.id)}
                                 isAuthenticated={isAuthenticated}
                                 onRequireLogin={() => openAuth('login')}
                                 onJumpToQuestion={(targetId) => {

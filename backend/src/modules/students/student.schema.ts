@@ -14,6 +14,12 @@ export const updateStudentProfileSchema = z
       .max(500, '網址長度過長')
       .nullable()
       .optional(),
+    avatarPresetId: z
+      .string()
+      .trim()
+      .max(64, '頭像識別碼過長')
+      .nullable()
+      .optional(),
     bio: z
       .string()
       .trim()

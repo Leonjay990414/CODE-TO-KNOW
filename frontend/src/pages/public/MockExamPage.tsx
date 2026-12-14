@@ -28,6 +28,10 @@ import { usePrefersReducedMotion } from '../../utils/motion';
 import { StructuredExplanationCard } from '../../components/exam/StructuredExplanationCard';
 import { buildNinePartExplanation } from '../../utils/structuredExplanation';
 import {
+  getCachedDeepExplanationById,
+  loadOfficialSectionExplanationsAsync,
+} from '../../data/questionBankAdapter';
+import {
   MockExamSession,
   createMockExamSession,
   getActiveMockExam,
@@ -159,7 +163,19 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [examErrorMsg, setExamErrorMsg] = useState<string | null>(null);
   const [resumableSession, setResumableSession] = useState<MockExamSession | null>(null);
+  const [, setLazyExamExpTick] = useState<number>(0);
   const prefersReducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    if (!session?.isSubmitted) return;
+    let active = true;
+    void Promise.all(['01', '02', '03', '04'].map((sec) => loadOfficialSectionExplanationsAsync(sec))).then(() => {
+      if (active) setLazyExamExpTick((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session?.isSubmitted]);
 
   const drawFreshExamSession = useCallback(
     async (
@@ -1420,7 +1436,12 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                           sourceName: (q as any).sourceName || q.sourceDoc,
                           officialPage: q.officialPage,
                           explanationStatus: (q as any).explanationStatus,
-                          deepExplanation: (q as any).structuredExplanation || q.deepExplanation,
+                          deepExplanation:
+                            (q as any).structuredExplanation ||
+                            q.deepExplanation ||
+                            getCachedDeepExplanationById(
+                              `q17300-${String(q.officialSection || '01').padStart(2, '0')}-${String(q.officialNumber || 0).padStart(3, '0')}`
+                            ),
                         })}
                       />
                     </div>

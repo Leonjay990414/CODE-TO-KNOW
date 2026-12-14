@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 
 export type AppPage =
   | 'home'
@@ -369,44 +369,23 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const navigate = (targetHash: string) => {
+  const navigate = useCallback((targetHash: string) => {
     const normalized = targetHash.startsWith('#') ? targetHash : `#${targetHash}`;
     window.location.hash = normalized;
-  };
+  }, []);
 
-  const goToHome = (sectionId?: string) => {
-    if (sectionId) {
-      navigate(`#${sectionId}`);
-    } else {
-      navigate('#hero');
-    }
-  };
+  const goToHome = useCallback((sectionId?: string) => {
+    navigate(sectionId ? `#${sectionId}` : '#hero');
+  }, [navigate]);
 
-  const goToCertifications = () => {
-    navigate('#certifications');
-  };
+  const goToCertifications = useCallback(() => navigate('#certifications'), [navigate]);
+  const goToCertificationDetail = useCallback((certId: string) => navigate(`#certifications/${certId}`), [navigate]);
+  const goToWebDesignDemo = useCallback(() => navigate('#certifications/web-design-c/demo'), [navigate]);
+  const goToTheoryPractice = useCallback((certId: string = 'web-design-c') => navigate(`#certifications/${certId}/theory`), [navigate]);
+  const goToMockExam = useCallback((certId: string = 'web-design-c') => navigate(`#certifications/${certId}/mock-exam`), [navigate]);
+  const goToPracticalLearning = useCallback((certId: string = 'web-design-c') => navigate(`#certifications/${certId}/practical`), [navigate]);
 
-  const goToCertificationDetail = (certId: string) => {
-    navigate(`#certifications/${certId}`);
-  };
-
-  const goToWebDesignDemo = () => {
-    navigate('#certifications/web-design-c/demo');
-  };
-
-  const goToTheoryPractice = (certId: string = 'web-design-c') => {
-    navigate(`#certifications/${certId}/theory`);
-  };
-
-  const goToMockExam = (certId: string = 'web-design-c') => {
-    navigate(`#certifications/${certId}/mock-exam`);
-  };
-
-  const goToPracticalLearning = (certId: string = 'web-design-c') => {
-    navigate(`#certifications/${certId}/practical`);
-  };
-
-  const goToStudentPractical = (
+  const goToStudentPractical = useCallback((
     taskId: number = 1,
     view: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources' = 'home',
     step?: number
@@ -422,45 +401,26 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     } else {
       navigate('#student/practical');
     }
-  };
+  }, [navigate]);
 
-  const goToCodeEditor = (taskId: number = 1) => {
-    navigate(`#code-editor?task=${taskId}`);
-  };
+  const goToCodeEditor = useCallback((taskId: number = 1) => navigate(`#code-editor?task=${taskId}`), [navigate]);
+  const goToAICoach = useCallback(() => navigate('#ai-coach'), [navigate]);
+  const goToLearningProgress = useCallback(() => navigate('#progress'), [navigate]);
+  const goToStudentDashboard = useCallback(() => navigate('#student'), [navigate]);
+  const goToTeacherDashboard = useCallback(() => navigate('#teacher'), [navigate]);
 
-  const goToAICoach = () => {
-    navigate('#ai-coach');
-  };
-
-  const goToLearningProgress = () => {
-    navigate('#progress');
-  };
-
-  const goToStudentDashboard = () => {
-    navigate('#student');
-  };
-
-  const goToTeacherDashboard = () => {
-    navigate('#teacher');
-  };
-
-  const goToAdminDashboard = (section?: AdminSectionKey) => {
+  const goToAdminDashboard = useCallback((section?: AdminSectionKey) => {
     if (!section || section === 'overview') {
       navigate('#admin');
     } else {
       navigate(`#admin/${section}`);
     }
-  };
+  }, [navigate]);
 
-  const goToSystemOps = () => {
-    navigate('#ops');
-  };
+  const goToSystemOps = useCallback(() => navigate('#ops'), [navigate]);
+  const goToImportSystem = useCallback(() => navigate('#sources'), [navigate]);
 
-  const goToImportSystem = () => {
-    navigate('#sources');
-  };
-
-  const goToLegalNotice = (tab: 'privacy' | 'terms' | 'ethics' | 'faq' = 'privacy') => {
+  const goToLegalNotice = useCallback((tab: 'privacy' | 'terms' | 'ethics' | 'faq' = 'privacy') => {
     if (tab === 'terms') {
       navigate('#terms');
     } else if (tab === 'ethics') {
@@ -470,67 +430,77 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     } else {
       navigate('#privacy');
     }
-  };
+  }, [navigate]);
 
-  const goToGameCenter = () => {
-    navigate('#games');
-  };
+  const goToGameCenter = useCallback(() => navigate('#games'), [navigate]);
+  const goToCodePuzzle = useCallback(() => navigate('#games/code-puzzle'), [navigate]);
+  const goToCSSDesigner = useCallback(() => navigate('#games/css-designer'), [navigate]);
+  const goToBugHunter = useCallback(() => navigate('#games/bug-hunter'), [navigate]);
+  const goToQuizRush = useCallback(() => navigate('#games/quiz-rush'), [navigate]);
+  const goToWebBuilder = useCallback(() => navigate('#games/web-builder'), [navigate]);
+  const goToUserGuide = useCallback(() => navigate('#user-guide'), [navigate]);
 
-  const goToCodePuzzle = () => {
-    navigate('#games/code-puzzle');
-  };
-
-  const goToCSSDesigner = () => {
-    navigate('#games/css-designer');
-  };
-
-  const goToBugHunter = () => {
-    navigate('#games/bug-hunter');
-  };
-
-  const goToQuizRush = () => {
-    navigate('#games/quiz-rush');
-  };
-
-  const goToWebBuilder = () => {
-    navigate('#games/web-builder');
-  };
-
-  const goToUserGuide = () => {
-    navigate('#user-guide');
-  };
+  const contextValue = useMemo(
+    () => ({
+      route,
+      navigate,
+      goToHome,
+      goToCertifications,
+      goToCertificationDetail,
+      goToWebDesignDemo,
+      goToTheoryPractice,
+      goToMockExam,
+      goToPracticalLearning,
+      goToStudentPractical,
+      goToCodeEditor,
+      goToAICoach,
+      goToLearningProgress,
+      goToStudentDashboard,
+      goToTeacherDashboard,
+      goToAdminDashboard,
+      goToSystemOps,
+      goToImportSystem,
+      goToLegalNotice,
+      goToGameCenter,
+      goToCodePuzzle,
+      goToCSSDesigner,
+      goToBugHunter,
+      goToQuizRush,
+      goToWebBuilder,
+      goToUserGuide,
+    }),
+    [
+      route,
+      navigate,
+      goToHome,
+      goToCertifications,
+      goToCertificationDetail,
+      goToWebDesignDemo,
+      goToTheoryPractice,
+      goToMockExam,
+      goToPracticalLearning,
+      goToStudentPractical,
+      goToCodeEditor,
+      goToAICoach,
+      goToLearningProgress,
+      goToStudentDashboard,
+      goToTeacherDashboard,
+      goToAdminDashboard,
+      goToSystemOps,
+      goToImportSystem,
+      goToLegalNotice,
+      goToGameCenter,
+      goToCodePuzzle,
+      goToCSSDesigner,
+      goToBugHunter,
+      goToQuizRush,
+      goToWebBuilder,
+      goToUserGuide,
+    ]
+  );
 
   return (
-    <NavigationContext.Provider
-      value={{
-        route,
-        navigate,
-        goToHome,
-        goToCertifications,
-        goToCertificationDetail,
-        goToWebDesignDemo,
-        goToTheoryPractice,
-        goToMockExam,
-        goToPracticalLearning,
-        goToStudentPractical,
-        goToCodeEditor,
-        goToAICoach,
-        goToLearningProgress,
-        goToStudentDashboard,
-        goToTeacherDashboard,
-        goToAdminDashboard,
-        goToSystemOps,
-        goToImportSystem,
-        goToLegalNotice,
-        goToGameCenter,
-        goToCodePuzzle,
-        goToCSSDesigner,
-        goToBugHunter,
-        goToQuizRush,
-        goToWebBuilder,
-        goToUserGuide,
-      }}
-    >
+    <NavigationContext.Provider value={contextValue}>
       {children}
     </NavigationContext.Provider>
   );

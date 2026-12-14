@@ -4,33 +4,42 @@ import { generateSecureToken, hashToken, safeCompare } from '../src/utils/tokens
 
 describe('Security Utilities', () => {
   describe('Password Hashing & Strength', () => {
-    it('should hash a password and verify it correctly', async () => {
+    it('should hash a password with Argon2id, verify it, and remain compatible with legacy bcrypt', async () => {
+      const bcrypt = (await import('bcryptjs')).default;
       const raw = 'LearnBeyondLimits2026';
       const hashed = await hashPassword(raw);
 
       expect(hashed).toBeDefined();
       expect(hashed).not.toBe(raw);
-      expect(hashed.startsWith('$2')).toBe(true);
+      expect(hashed.startsWith('$argon2id$') || hashed.startsWith('$2')).toBe(true);
 
-      const isMatch = await verifyPassword(raw, hashed);
-      expect(isMatch).toBe(true);
+      expect(await verifyPassword(raw, hashed)).toBe(true);
+      expect(await verifyPassword('WrongPassword123', hashed)).toBe(false);
 
-      const isWrongMatch = await verifyPassword('WrongPassword123', hashed);
-      expect(isWrongMatch).toBe(false);
+      // Legacy bcrypt backward compatibility
+      const legacyHash = bcrypt.hashSync(raw, 10);
+      expect(await verifyPassword(raw, legacyHash)).toBe(true);
+      expect(await verifyPassword('WrongPassword123', legacyHash)).toBe(false);
     });
 
-    it('should validate password complexity correctly', () => {
-      // Too short (< 8 chars)
-      expect(validatePasswordStrength('Abc1').valid).toBe(false);
+    it('should validate password complexity correctly (9+ chars, upper, lower, digit)', () => {
+      // Too short (< 9 chars)
+      expect(validatePasswordStrength('Abcdef12').valid).toBe(false);
 
-      // No numbers
+      // Missing uppercase
+      expect(validatePasswordStrength('abcdefghi123').valid).toBe(false);
+
+      // Missing lowercase
+      expect(validatePasswordStrength('ABCDEFGHI123').valid).toBe(false);
+
+      // Missing numbers
       expect(validatePasswordStrength('Abcdefghijk').valid).toBe(false);
 
-      // No letters
+      // Missing letters
       expect(validatePasswordStrength('1234567890').valid).toBe(false);
 
-      // Valid
-      expect(validatePasswordStrength('LearnCode2026').valid).toBe(true);
+      // Valid (including symbols)
+      expect(validatePasswordStrength('LearnCode2026!').valid).toBe(true);
     });
   });
 

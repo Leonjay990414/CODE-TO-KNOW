@@ -1,7 +1,9 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { NavigationProvider, useNavigation } from '../context/NavigationContext';
+import { SharedLayoutProvider } from '../context/SharedLayoutContext';
 import { ToastProvider } from '../components/common/ToastProvider';
+import { Navbar } from '../components/Navbar';
 import { HomePage } from '../pages/public/HomePage';
 import { AuthModal } from '../components/AuthModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
@@ -366,7 +368,7 @@ export const PageLoadingFallback = GameLoadingFallback;
 
 export const AppContent: React.FC = () => {
   const { route, navigate } = useNavigation();
-  const { user, authModalOpen, authModalMode, openAuth, closeAuth, refreshUser } = useAuth();
+  const { user, authModalOpen, authModalMode, openAuth, closeAuth, refreshUser, setUser } = useAuth();
   const [maintenanceState, setMaintenanceState] = useState<{ enabled: boolean; message: string }>({
     enabled: false,
     message: '',
@@ -757,9 +759,16 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <>
+    <SharedLayoutProvider hasShellNavbar>
       {/* Top-level Non-blocking Curtain Page Transition (#25) */}
       <CurtainTransitionOverlay routeKey={route.page} />
+
+      {/* Shared persistent shell Navbar (avoids remounting / re-fetching unread notifications per route change) */}
+      <Navbar
+        isShellHost
+        onOpenAuth={openAuth}
+        onOpenTeacherApply={handleOpenTeacherApply}
+      />
 
       {/* Global Platform Maintenance Banner (driven by real SystemSetting 'maintenance_notice') */}
       {maintenanceState.enabled && (
@@ -857,7 +866,7 @@ export const AppContent: React.FC = () => {
         }}
         onSuccess={(authenticatedUser, context) => {
           setInitialResetToken(undefined);
-          refreshUser();
+          setUser(authenticatedUser);
           if (
             context?.registeredRoleHint === 'teacher' &&
             !authenticatedUser.roles.includes('TEACHER')
@@ -963,7 +972,7 @@ export const AppContent: React.FC = () => {
 
       {/* Non-destructive Stale-Version Update Prompt (checks ./version.json cleanly on focus) */}
       <VersionUpdateToast />
-    </>
+    </SharedLayoutProvider>
   );
 };
 

@@ -11,17 +11,23 @@ generator client {
 // ==========================================
 
 model User {
-  id              String    @id @default(uuid())
-  email           String    @unique
-  passwordHash    String
-  displayName     String
-  avatarUrl       String?
+  id                 String    @id @default(uuid())
+  email              String    @unique
+  passwordHash       String
+  displayName        String
+  gender             String?   @default("UNDISCLOSED") // MALE, FEMALE, UNDISCLOSED
+  birthday           DateTime? @db.Date
+  avatarUrl          String?
+  avatarType         String    @default("PRESET") // PRESET, UPLOAD, URL
+  avatarPresetId     String?   @default("preset-scholar")
   status             String    @default("ACTIVE") // ACTIVE, PENDING_VERIFICATION, SUSPENDED, DISABLED
   emailVerifiedAt    DateTime?
   mustChangePassword Boolean   @default(false)
+  syncVersion        Int       @default(1)
+  lastOriginEnv      String?
   createdAt          DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  deletedAt       DateTime?
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
 
   // 既有關聯 (Existing Relations)
   roles                   UserRole[]
@@ -95,8 +101,14 @@ model User {
   createdPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkCreator")
   updatedPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkUpdater")
 
+  // 會員驗證與雙向同步稽核關聯 (CTK-MEMBER-SYNC Additive Relations)
+  verificationChallenges        VerificationChallenge[]
+  profileChangeLogs             ProfileChangeLog[]
+
   @@index([email])
   @@index([status])
+  @@index([deletedAt])
+  @@index([updatedAt])
 }
 
 model Role {
@@ -128,6 +140,7 @@ model UserProfile {
   language       String   @default("zh-TW")
   educationLevel String?
   bio            String?
+  syncVersion    Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -148,6 +161,8 @@ model Session {
 
   @@index([userId])
   @@index([tokenHash])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }
 
 model TeacherApplication {
@@ -163,6 +178,7 @@ model TeacherApplication {
   reviewNote    String?
   revisionDueAt DateTime?
   revisionCount Int       @default(0)
+  syncVersion   Int       @default(1)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -232,6 +248,8 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@index([tokenHash])
+  @@index([userId, usedAt])
+  @@index([expiresAt])
 }
 
 model PasswordResetToken {
@@ -246,6 +264,8 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([tokenHash])
+  @@index([userId, usedAt])
+  @@index([expiresAt])
 }
 
 model AuditLog {
@@ -1665,5 +1685,130 @@ model PdfUploadRecord {
   pdfResource PdfResource @relation(fields: [pdfResourceId], references: [id], onDelete: Cascade)
 
   @@index([userId, isDeleted, createdAt])
+}
+
+// ==========================================
+// 會員升級與雙向資料同步模型 (Additive Only)
+// ==========================================
+
+model VerificationChallenge {
+  id          String    @id @default(uuid())
+  userId      String?
+  purpose     String    // REGISTER | PASSWORD_RESET | PASSWORD_CHANGE | PROFILE_UPDATE | EMAIL_CHANGE_OLD | EMAIL_CHANGE_NEW
+  targetEmail String
+  codeHash    String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([targetEmail, purpose, usedAt])
+  @@index([userId, purpose, usedAt])
+  @@index([expiresAt])
+}
+
+model ProfileChangeLog {
+  id               String   @id @default(uuid())
+  userId           String
+  changedFields    Json
+  verificationId   String?
+  previousSnapshot Json?
+  newSnapshot      Json?
+  originEnv        String   @default("local")
+  ipAddress        String?
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SyncOutboxEvent {
+  id           String    @id @default(uuid())
+  eventId      String    @unique
+  entityType   String    // USER_PROFILE | USER_ROLE | TEACHER_APPLICATION | LEARNING_PROGRESS
+  entityId     String
+  opType       String    // UPSERT | SOFT_DELETE
+  baseVersion  Int
+  newVersion   Int
+  payloadJson  Json
+  originEnv    String
+  status       String    @default("PENDING") // PENDING | DISPATCHED | CONFLICT | FAILED
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(5)
+  nextRetryAt  DateTime?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  dispatchedAt DateTime?
+
+  @@index([status, nextRetryAt, createdAt])
+  @@index([entityType, entityId])
+}
+
+model SyncInboxReceipt {
+  id         String   @id @default(uuid())
+  eventId    String   @unique
+  sourceEnv  String
+  entityType String
+  entityId   String
+  status     String   // APPLIED | DUPLICATE_SKIPPED | CONFLICT_QUEUED
+  appliedAt  DateTime @default(now())
+
+  @@index([sourceEnv, appliedAt])
+  @@index([entityType, entityId])
+}
+
+model SyncConflictQueue {
+  id                String    @id @default(uuid())
+  eventId           String    @unique
+  sourceEnv         String
+  entityType        String
+  entityId          String
+  localVersion      Int
+  remoteBaseVersion Int
+  remoteNewVersion  Int
+  localSnapshot     Json
+  remotePayload     Json
+  conflictFields    Json
+  resolution        String    @default("PENDING") // PENDING | RESOLVED_LOCAL | RESOLVED_REMOTE | RESOLVED_MERGED
+  resolvedBy        String?
+  resolvedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([resolution, createdAt])
+  @@index([entityType, entityId])
+}
+
+model SyncWatermark {
+  id              String    @id @default(uuid())
+  peerEnv         String    @unique
+  lastPulledAt    DateTime?
+  lastPushedAt    DateTime?
+  lastPullEventId String?
+  lastPushEventId String?
+  lastSyncStatus  String    @default("IDLE") // IDLE | DRY_RUN_OK | SYNCED | PARTIAL_CONFLICT | FAILED
+  lastError       String?
+  updatedAt       DateTime  @updatedAt
+}
+
+model SyncAuditLog {
+  id                String   @id @default(uuid())
+  direction         String   // PUSH | PULL | DRY_RUN | ROLLBACK
+  peerEnv           String
+  mode              String   // DRY_RUN | APPLY
+  eventsExamined    Int      @default(0)
+  eventsApplied     Int      @default(0)
+  duplicatesSkipped Int      @default(0)
+  conflictsDetected Int      @default(0)
+  failedCount       Int      @default(0)
+  summaryJson       Json
+  actorUserId       String?
+  createdAt         DateTime @default(now())
+
+  @@index([peerEnv, createdAt])
 }
 

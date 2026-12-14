@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { X, User as UserIcon, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
-import { authApi, User } from '../services/api';
+import {
+  X,
+  User as UserIcon,
+  Lock,
+  CheckCircle2,
+  AlertCircle,
+  Mail,
+  Image as ImageIcon,
+  Upload,
+} from 'lucide-react';
+import { authApi, studentApi, User, AvatarPresetDto } from '../services/api';
+import { DEFAULT_AVATAR_PRESETS, UserAvatarBadge } from './UserAvatarBadge';
 
 interface ProfileSettingsModalProps {
   isOpen: boolean;
@@ -9,49 +19,120 @@ interface ProfileSettingsModalProps {
   onProfileUpdated: () => Promise<void> | void;
 }
 
+const STRONG_PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{9,100}$/;
+const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
 export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   isOpen,
   user,
   onClose,
   onProfileUpdated,
 }) => {
-  const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'avatar' | 'email' | 'password'>('profile');
 
-  // Profile fields
+  // Sensitive Identity Fields (require Email Verification Code)
+  const [displayName, setDisplayName] = useState('');
+  const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'UNDISCLOSED'>('UNDISCLOSED');
+  const [birthday, setBirthday] = useState('');
+  const [profileOtp, setProfileOtp] = useState('');
+
+  // General UserProfile Fields
   const [nickname, setNickname] = useState('');
   const [educationLevel, setEducationLevel] = useState('');
   const [timezone, setTimezone] = useState('Asia/Taipei');
   const [language, setLanguage] = useState('zh-TW');
   const [bio, setBio] = useState('');
 
+  // Avatar state
+  const [presets, setPresets] = useState<AvatarPresetDto[]>(DEFAULT_AVATAR_PRESETS);
+  const [selectedPreset, setSelectedPreset] = useState('preset-scholar');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  // Email change state (Dual OTP: Old Email + New Email)
+  const [newEmail, setNewEmail] = useState('');
+  const [oldEmailCode, setOldEmailCode] = useState('');
+  const [newEmailCode, setNewEmailCode] = useState('');
+
   // Password fields
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordOtp, setPasswordOtp] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [otpSendingKey, setOtpSendingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen && user) {
       const profile = (user as any).profile || {};
+      setDisplayName(user.displayName || '');
+      setGender((user.gender as 'MALE' | 'FEMALE' | 'UNDISCLOSED') || 'UNDISCLOSED');
+      setBirthday(user.birthday ? String(user.birthday).slice(0, 10) : '');
+      setProfileOtp('');
       setNickname(profile.nickname || user.displayName || '');
       setEducationLevel(profile.educationLevel || '');
       setTimezone(profile.timezone || 'Asia/Taipei');
       setLanguage(profile.language || 'zh-TW');
       setBio(profile.bio || '');
+      setSelectedPreset(user.avatarPresetId || 'preset-scholar');
+      setNewEmail('');
+      setOldEmailCode('');
+      setNewEmailCode('');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordOtp('');
       setErrorMsg(null);
       setSuccessMsg(null);
+
+      void studentApi.getAvatarPresets().then((res) => {
+        if (res.success && res.data?.presets?.length) {
+          setPresets(res.data.presets);
+        }
+      });
     }
   }, [isOpen, user]);
 
   if (!isOpen || !user) return null;
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSendOtp = async (
+    purpose: 'PROFILE_UPDATE' | 'EMAIL_CHANGE_OLD' | 'EMAIL_CHANGE_NEW' | 'PASSWORD_CHANGE',
+    targetEmail?: string
+  ) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (purpose === 'EMAIL_CHANGE_NEW') {
+      const candidate = (targetEmail || '').trim().toLowerCase();
+      if (!VALID_EMAIL_REGEX.test(candidate)) {
+        setErrorMsg('請先輸入欲更換的有效新電子郵件地址');
+        return;
+      }
+    }
+    setOtpSendingKey(purpose);
+    try {
+      const res = await authApi.issueVerificationCode({
+        purpose,
+        ...(targetEmail ? { email: targetEmail.trim().toLowerCase() } : {}),
+      });
+      if (res.success && res.data) {
+        setSuccessMsg(
+          res.data.dispatched
+            ? '安全驗證碼已寄送至對應信箱（15 分鐘內有效），請收信並填入驗證碼。'
+            : '驗證碼已產生（目前為測試/本機環境尚未啟用真實寄信）。'
+        );
+      } else {
+        setErrorMsg(res.error?.message || '發送驗證碼失敗，請稍後再試');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器，請稍後再試');
+    } finally {
+      setOtpSendingKey(null);
+    }
+  };
+
+  const handleSaveGeneralProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -65,13 +146,132 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         bio: bio.trim() || null,
       });
       if (res.success) {
-        setSuccessMsg('個人資料已成功更新並儲存至資料庫。');
+        setSuccessMsg('學習偏好資料已儲存。');
         await onProfileUpdated();
       } else {
-        setErrorMsg(res.error?.message || '更新個人資料失敗');
+        setErrorMsg(res.error?.message || '更新學習偏好資料失敗');
       }
     } catch {
       setErrorMsg('無法連線至伺服器，請稍後再試');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveSensitiveIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (displayName.trim().length < 2) {
+      setErrorMsg('姓名／顯示名稱至少需 2 個字元');
+      return;
+    }
+    if (!/^\d{6,8}$/.test(profileOtp.trim())) {
+      setErrorMsg('修改姓名、性別或生日等關鍵資料，請先取得並輸入 Email 安全驗證碼');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await authApi.updateSensitiveProfile({
+        displayName: displayName.trim(),
+        gender,
+        birthday: birthday.trim() || null,
+        verificationCode: profileOtp.trim(),
+      });
+      if (res.success) {
+        setSuccessMsg('關鍵個人資料已通過 Email 驗證並完成更新。');
+        setProfileOtp('');
+        await onProfileUpdated();
+      } else {
+        setErrorMsg(res.error?.message || '驗證碼無效或關鍵個資更新失敗');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器，請稍後再試');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleApplyPresetAvatar = async (presetId: string) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setSubmitting(true);
+    try {
+      setSelectedPreset(presetId);
+      const res = await studentApi.updateProfile({ avatarPresetId: presetId });
+      if (res.success) {
+        setSuccessMsg('已套用系統預設頭像。');
+        await onProfileUpdated();
+      } else {
+        setErrorMsg(res.error?.message || '更新預設頭像失敗');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAvatarFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setErrorMsg('僅支援 PNG、JPG 或 WEBP 圖片檔案');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('頭像圖片大小不得超過 2 MB');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const res = await studentApi.uploadAvatar(file);
+      if (res.success) {
+        setSuccessMsg('自訂安全頭像上傳成功！');
+        await onProfileUpdated();
+      } else {
+        setErrorMsg(res.error?.message || '頭像上傳驗證失敗');
+      }
+    } catch {
+      setErrorMsg('頭像上傳連線失敗');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleConfirmEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const trimmedNew = newEmail.trim().toLowerCase();
+    if (!VALID_EMAIL_REGEX.test(trimmedNew)) {
+      setErrorMsg('請輸入有效網域的新電子郵件地址');
+      return;
+    }
+    if (!/^\d{6,8}$/.test(oldEmailCode.trim()) || !/^\d{6,8}$/.test(newEmailCode.trim())) {
+      setErrorMsg('必須同時填寫原信箱與新信箱收到的驗證碼，方能更換電子郵件');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await authApi.confirmEmailChange({
+        newEmail: trimmedNew,
+        oldEmailCode: oldEmailCode.trim(),
+        newEmailCode: newEmailCode.trim(),
+      });
+      if (res.success) {
+        setSuccessMsg('電子郵件已成功更換並通過雙重信箱驗證！');
+        setOldEmailCode('');
+        setNewEmailCode('');
+        setNewEmail('');
+        await onProfileUpdated();
+      } else {
+        setErrorMsg(res.error?.message || '更換信箱失敗，請確認驗證碼與新信箱是否正確');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器');
     } finally {
       setSubmitting(false);
     }
@@ -81,8 +281,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      setErrorMsg('新密碼至少需 8 個字元，且包含英文與數字');
+    if (!STRONG_PASSWORD_REGEX.test(newPassword)) {
+      setErrorMsg('新密碼至少需 9 個字元，且必須包含英文大寫、小寫與數字（可含特殊符號）');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -95,14 +295,16 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       const res = await authApi.changePassword({
         currentPassword,
         newPassword,
+        ...(passwordOtp.trim() ? { verificationCode: passwordOtp.trim() } : {}),
       });
       if (res.success) {
-        setSuccessMsg('密碼已安全更新，其他裝置之舊登入階段已自動撤銷。');
+        setSuccessMsg('密碼已透過安全升級完成變更，其他裝置的舊登入階段已全面撤銷。');
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        setPasswordOtp('');
       } else {
-        setErrorMsg(res.error?.message || '密碼變更失敗，請確認目前密碼是否正確');
+        setErrorMsg(res.error?.message || '密碼變更失敗，請確認目前密碼或驗證碼是否正確');
       }
     } catch {
       setErrorMsg('無法連線至伺服器，請稍後再試');
@@ -133,7 +335,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '520px',
+          maxWidth: '580px',
           maxHeight: '90vh',
           overflowY: 'auto',
           padding: '24px',
@@ -141,10 +343,19 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           borderRadius: '12px',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h2 id="profile-settings-title" style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>
-            個人資料與帳號安全
-          </h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <UserAvatarBadge
+              avatarUrl={user.avatarUrl}
+              avatarType={user.avatarType}
+              avatarPresetId={user.avatarPresetId}
+              displayName={user.displayName}
+              size={38}
+            />
+            <h2 id="profile-settings-title" style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>
+              個人資料與帳號安全
+            </h2>
+          </div>
           <button
             type="button"
             aria-label="關閉個人資料視窗"
@@ -155,33 +366,30 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${activeTab === 'profile' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => {
-              setActiveTab('profile');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <UserIcon size={14} />
-            <span>基本資料</span>
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${activeTab === 'password' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => {
-              setActiveTab('password');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <Lock size={14} />
-            <span>變更密碼</span>
-          </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
+          {(
+            [
+              { key: 'profile', label: '基本資料', icon: UserIcon },
+              { key: 'avatar', label: '個人頭像', icon: ImageIcon },
+              { key: 'email', label: '更換信箱', icon: Mail },
+              { key: 'password', label: '變更密碼', icon: Lock },
+            ] as const
+          ).map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              className={`btn btn-sm ${activeTab === key ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => {
+                setActiveTab(key);
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
 
         {errorMsg && (
@@ -197,74 +405,242 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           </div>
         )}
 
-        {activeTab === 'profile' ? (
-          <form onSubmit={handleSaveProfile} style={{ display: 'grid', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px', color: 'var(--text-muted)' }}>
-                註冊電子郵件（帳號識別，不可自行變更）
-              </label>
-              <input
-                type="email"
-                value={user.email}
-                disabled
-                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-subtle)', backgroundColor: '#F8FAFC', fontSize: '13px', color: '#64748B' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>顯示暱稱</label>
-              <input
-                type="text"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                maxLength={50}
-                placeholder="輸入個人暱稱"
-                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
-              />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+        {activeTab === 'profile' && (
+          <div style={{ display: 'grid', gap: '18px' }}>
+            <form onSubmit={handleSaveSensitiveIdentity} style={{ display: 'grid', gap: '10px', padding: '14px', borderRadius: '8px', backgroundColor: '#F8FAFC', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>
+                重要身分資料（修改姓名、性別或生日須經過 Email 驗證）
+              </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>學習階段 / 教育程度</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>姓名／顯示名稱</label>
                 <input
                   type="text"
-                  value={educationLevel}
-                  onChange={(e) => setEducationLevel(e.target.value)}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
                   maxLength={50}
-                  placeholder="例：高職二年級、大專生"
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
                 />
               </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>偏好時區</label>
-                <select
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>性別</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  >
+                    <option value="UNDISCLOSED">不公開</option>
+                    <option value="MALE">男</option>
+                    <option value="FEMALE">女</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>生日（選填）</label>
+                  <input
+                    type="date"
+                    value={birthday}
+                    onChange={(e) => setBirthday(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={profileOtp}
+                  onChange={(e) => setProfileOtp(e.target.value)}
+                  placeholder="輸入 Email 安全驗證碼"
+                  style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={otpSendingKey === 'PROFILE_UPDATE'}
+                  onClick={() => void handleSendOtp('PROFILE_UPDATE')}
                 >
-                  <option value="Asia/Taipei">Asia/Taipei (UTC+8)</option>
-                  <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
-                  <option value="UTC">UTC</option>
-                </select>
+                  {otpSendingKey === 'PROFILE_UPDATE' ? '寄送中...' : '發送驗證碼'}
+                </button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+                  {submitting ? '驗證並儲存中...' : '驗證並更新身分資料'}
+                </button>
+              </div>
+            </form>
+
+            <form onSubmit={handleSaveGeneralProfile} style={{ display: 'grid', gap: '10px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>顯示暱稱</label>
+                <input
+                  type="text"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  maxLength={50}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>學習階段 / 教育程度</label>
+                  <input
+                    type="text"
+                    value={educationLevel}
+                    onChange={(e) => setEducationLevel(e.target.value)}
+                    maxLength={50}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>偏好時區</label>
+                  <select
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  >
+                    <option value="Asia/Taipei">Asia/Taipei (UTC+8)</option>
+                    <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
+                    <option value="UTC">UTC</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>個人學習簡介</label>
+                <textarea
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  maxLength={500}
+                  rows={2}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>儲存學習偏好</button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {activeTab === 'avatar' && (
+          <div style={{ display: 'grid', gap: '16px' }}>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '10px' }}>選擇系統預設頭像</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                {presets.map((p) => {
+                  const active = user.avatarType !== 'UPLOAD' && selectedPreset === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => void handleApplyPresetAvatar(p.id)}
+                      disabled={submitting}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '10px',
+                        borderRadius: '8px',
+                        border: active ? '2px solid #526B7B' : '1px solid var(--border-default)',
+                        backgroundColor: active ? '#EDF3F7' : '#FFFFFF',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <UserAvatarBadge avatarPresetId={p.id} avatarType="PRESET" size={44} />
+                      <span style={{ fontSize: '12px', fontWeight: 600 }}>{p.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
+            <div style={{ padding: '14px', borderRadius: '8px', border: '1px dashed var(--border-default)', backgroundColor: '#F8FAFC' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>上傳自訂圖片頭像（PNG / JPG / WEBP，上限 2 MB）</div>
+              <label className="btn btn-outline btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <Upload size={14} />
+                <span>{uploadingAvatar ? '安全檢查與上傳中...' : '選擇圖片上傳'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploadingAvatar}
+                  onChange={(e) => void handleAvatarFileSelected(e)}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'email' && (
+          <form onSubmit={handleConfirmEmailChange} style={{ display: 'grid', gap: '12px' }}>
+            <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+              更換電子郵件須同時驗證「原信箱擁有權」與「新信箱可收信狀態」，支援各類合法信箱網域。
+            </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>個人學習簡介</label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                maxLength={500}
-                rows={3}
-                placeholder="記錄你的檢定目標或學習計畫..."
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>目前電子郵件</label>
+              <input type="email" value={user.email} disabled style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', backgroundColor: '#F8FAFC', border: '1px solid var(--border-subtle)', fontSize: '13px' }} />
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="輸入原信箱驗證碼"
+                value={oldEmailCode}
+                onChange={(e) => setOldEmailCode(e.target.value)}
+                style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={otpSendingKey === 'EMAIL_CHANGE_OLD'}
+                onClick={() => void handleSendOtp('EMAIL_CHANGE_OLD')}
+              >
+                {otpSendingKey === 'EMAIL_CHANGE_OLD' ? '寄送中...' : '寄原信箱驗證碼'}
+              </button>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>欲更換的新電子郵件</label>
+              <input
+                type="email"
+                placeholder="new-email@example.edu"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                required
                 style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
               />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="輸入新信箱驗證碼"
+                value={newEmailCode}
+                onChange={(e) => setNewEmailCode(e.target.value)}
+                style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={otpSendingKey === 'EMAIL_CHANGE_NEW'}
+                onClick={() => void handleSendOtp('EMAIL_CHANGE_NEW', newEmail)}
+              >
+                {otpSendingKey === 'EMAIL_CHANGE_NEW' ? '寄送中...' : '寄新信箱驗證碼'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
               <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
-                {submitting ? '儲存中...' : '儲存個人資料'}
+                {submitting ? '驗證更新中...' : '確認雙重驗證並更換信箱'}
               </button>
             </div>
           </form>
-        ) : (
+        )}
+
+        {activeTab === 'password' && (
           <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: '12px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>目前密碼</label>
@@ -278,13 +654,15 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>新密碼（至少 8 碼且含英文與數字）</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                新密碼（至少 9 碼，必須包含英文大寫、小寫與數字，可含符號）
+              </label>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={9}
                 autoComplete="new-password"
                 style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
               />
@@ -296,10 +674,29 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={9}
                 autoComplete="new-password"
                 style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
               />
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="Email 驗證碼（建議發送驗證）"
+                value={passwordOtp}
+                onChange={(e) => setPasswordOtp(e.target.value)}
+                style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={otpSendingKey === 'PASSWORD_CHANGE'}
+                onClick={() => void handleSendOtp('PASSWORD_CHANGE')}
+              >
+                {otpSendingKey === 'PASSWORD_CHANGE' ? '寄送中...' : '寄送密碼驗證碼'}
+              </button>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
               <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>

@@ -143,6 +143,15 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'PdfBookmark', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Owner-only bookmarks', apiStatus: 'IMPLEMENTED', notes: 'User page bookmarks persisted via /api/pdfs/bookmarks' },
   { model: 'PdfReadingProgress', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Owner-only reading position', apiStatus: 'IMPLEMENTED', notes: 'User lastPage, zoomScale & fitMode persisted via /api/pdfs/progress' },
   { model: 'PdfUploadRecord', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Owner & ADMIN list/download/delete; rejects non-owner student IDOR access', apiStatus: 'IMPLEMENTED', notes: 'Tracks private user/teacher uploaded PDF blobs, SHA-256, MIME and visibility' },
+
+  // 18. CTK-MEMBER-SYNC Membership Upgrade & Bidirectional Outbox Sync (7 Models)
+  { model: 'VerificationChallenge', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId (nullable before registration)', adminOverride: 'None (codeHash HMAC-verified server-side with cooldown & maxAttempts)', apiStatus: 'IMPLEMENTED', notes: 'Timed, attempt-limited single-use OTP challenges for register, reset, sensitive profile & email change' },
+  { model: 'ProfileChangeLog', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN read audit', apiStatus: 'IMPLEMENTED', notes: 'Immutable change log recording non-credential profile modifications & verificationId' },
+  { model: 'SyncOutboxEvent', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'entityId (peer-scoped)', adminOverride: 'PLATFORM_ADMIN / ADMIN via /api/sync/outbox', apiStatus: 'IMPLEMENTED', notes: 'Transactional outbox excluding passwordHash/sessionToken/secrets' },
+  { model: 'SyncInboxReceipt', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'eventId (dedupe receipt)', adminOverride: 'PLATFORM_ADMIN / ADMIN via /api/sync/*', apiStatus: 'IMPLEMENTED', notes: 'Idempotency receipt preventing duplicate inbound event replay' },
+  { model: 'SyncConflictQueue', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'entityId (version conflict)', adminOverride: 'PLATFORM_ADMIN / ADMIN resolve via /api/sync/conflicts/:id/resolve', apiStatus: 'IMPLEMENTED', notes: 'Stores version mismatches for explicit resolution instead of silent timestamp overwrite' },
+  { model: 'SyncWatermark', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'peerEnv', adminOverride: 'PLATFORM_ADMIN / ADMIN read via /api/sync/status', apiStatus: 'IMPLEMENTED', notes: 'Tracks last pulled/pushed checkpoints for offline recovery' },
+  { model: 'SyncAuditLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'actorUserId', adminOverride: 'PLATFORM_ADMIN / ADMIN read via /api/sync/status', apiStatus: 'IMPLEMENTED', notes: 'Records Dry-Run, Pull, Push & Rollback execution summaries' },
 ] as const;
 
 /**

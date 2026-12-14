@@ -229,6 +229,80 @@ export class AuthController {
       return next(error);
     }
   }
+
+  async issueVerificationCode(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.issueVerificationCode({
+        purpose: req.body.purpose,
+        email: req.body.email,
+        displayName: req.body.displayName,
+        authenticatedUser: req.user
+          ? { id: req.user.id, email: req.user.email, displayName: req.user.displayName }
+          : undefined,
+        ipAddress: req.ip,
+      });
+      return res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async verifyVerificationCode(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.verifyVerificationCode({
+        purpose: req.body.purpose,
+        email: req.body.email,
+        code: req.body.code,
+        authenticatedUser: req.user ? { id: req.user.id, email: req.user.email } : undefined,
+        ipAddress: req.ip,
+      });
+      return res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async resetPasswordWithCode(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.resetPasswordWithCode(
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateSensitiveProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const result = await authService.updateSensitiveProfile(req.user.id, req.body, req.ip);
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async confirmEmailChange(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const result = await authService.confirmEmailChange(
+        req.user.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const authController = new AuthController();

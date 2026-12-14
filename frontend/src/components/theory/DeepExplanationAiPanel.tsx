@@ -14,7 +14,10 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
-import { QuestionDeepExplanation } from '../../data/questionBankAdapter';
+import {
+  QuestionDeepExplanation,
+  loadDeepExplanationByIdAsync,
+} from '../../data/questionBankAdapter';
 import {
   PersonalizedQuestionAnalysisResponse,
   questionApi,
@@ -51,6 +54,7 @@ export const DeepExplanationAiPanel: React.FC<DeepExplanationAiPanelProps> = ({
   onRequireLogin,
 }) => {
   const [analysisData, setAnalysisData] = useState<PersonalizedQuestionAnalysisResponse | null>(null);
+  const [chunkExplanation, setChunkExplanation] = useState<QuestionDeepExplanation | null>(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
 
   const [followupInput, setFollowupInput] = useState<string>('');
@@ -62,13 +66,26 @@ export const DeepExplanationAiPanel: React.FC<DeepExplanationAiPanelProps> = ({
   useEffect(() => {
     setChatHistory([]);
     setFollowupInput('');
-    if (!isOfficial17300) {
-      setAnalysisData(null);
-      return;
-    }
+    setChunkExplanation(null);
 
     let active = true;
-    async function loadAnalysis() {
+    async function loadExplanationSources() {
+      if (!localExplanation) {
+        try {
+          const lazyLoaded = await loadDeepExplanationByIdAsync(questionId);
+          if (active && lazyLoaded) {
+            setChunkExplanation(lazyLoaded);
+          }
+        } catch {
+          // Ignore chunk fetch error; API fallback still runs below
+        }
+      }
+
+      if (!isOfficial17300) {
+        if (active) setAnalysisData(null);
+        return;
+      }
+
       setLoadingAnalysis(true);
       try {
         const res = isAuthenticated
@@ -78,19 +95,19 @@ export const DeepExplanationAiPanel: React.FC<DeepExplanationAiPanelProps> = ({
           setAnalysisData(res.data);
         }
       } catch {
-        // Fallback gracefully to localExplanation
+        // Fallback gracefully to localExplanation / chunkExplanation
       } finally {
         if (active) setLoadingAnalysis(false);
       }
     }
 
-    void loadAnalysis();
+    void loadExplanationSources();
     return () => {
       active = false;
     };
-  }, [questionId, selectedAnswer, isAuthenticated, isOfficial17300]);
+  }, [questionId, selectedAnswer, isAuthenticated, isOfficial17300, localExplanation]);
 
-  const explanation = analysisData?.explanation || localExplanation;
+  const explanation = analysisData?.explanation || localExplanation || chunkExplanation;
   if (!explanation) return null;
 
   const isWrong = Boolean(selectedAnswer && selectedAnswer !== correctAnswer);

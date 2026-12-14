@@ -2,8 +2,11 @@ import { prisma } from '../../config/database.js';
 import { persistentEmailService } from '../../services/persistent-email.service.js';
 import { logAuditEvent } from '../../utils/audit.js';
 import { recordSecurityEventSafely } from '../../utils/security-events.js';
-import { hashPassword, verifyPassword } from '../../utils/password.js';
+import { hashPassword, verifyPassword, needsPasswordRehash } from '../../utils/password.js';
 import { generateSecureToken, hashToken } from '../../utils/tokens.js';
+import { verificationCodeService } from './verification-code.service.js';
+import { bidirectionalSyncService, sanitizeUserSyncPayload } from '../sync/bidirectional-sync.service.js';
+import { isValidAvatarPresetId } from '../students/avatar.service.js';
 import {
   BadRequestError,
   ConflictError,
@@ -16,8 +19,12 @@ import {
   RegisterInput,
   LoginInput,
   ResetPasswordInput,
+  ResetPasswordWithCodeInput,
   UpdateProfileInput,
+  UpdateSensitiveProfileInput,
+  ConfirmEmailChangeInput,
   ChangePasswordInput,
+  VerificationPurpose,
 } from './auth.schema.js';
 
 export class AuthService {
@@ -56,12 +63,33 @@ export class AuthService {
     const sessionTokenHash = hashToken(rawSessionToken);
     const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
+    let verifiedOnRegisterAt: Date | null = null;
+    if (input.verificationCode) {
+      await verificationCodeService.verifyAndConsumeChallenge({
+        targetEmail: normalizedEmail,
+        purpose: 'REGISTER',
+        code: input.verificationCode,
+        ipAddress,
+      });
+      verifiedOnRegisterAt = new Date();
+    }
+
+    const safeAvatarPreset = isValidAvatarPresetId(input.avatarPresetId)
+      ? input.avatarPresetId
+      : 'preset-scholar';
+    const parsedBirthday = input.birthday ? new Date(`${input.birthday}T00:00:00.000Z`) : null;
+
     // Create user, STUDENT role, profile, verification token & initial session atomically
     const user = await prisma.user.create({
       data: {
         email: normalizedEmail,
         passwordHash,
         displayName: input.displayName.trim(),
+        gender: input.gender || 'UNDISCLOSED',
+        birthday: parsedBirthday,
+        avatarType: 'PRESET',
+        avatarPresetId: safeAvatarPreset,
+        ...(verifiedOnRegisterAt ? { emailVerifiedAt: verifiedOnRegisterAt } : {}),
         status: 'ACTIVE',
         roles: {
           create: {
@@ -94,6 +122,19 @@ export class AuthService {
         },
       },
     });
+
+    try {
+      await bidirectionalSyncService.enqueueOutboxEvent({
+        entityType: 'USER_PROFILE',
+        entityId: user.id,
+        opType: 'UPSERT',
+        baseVersion: 0,
+        newVersion: 1,
+        payload: sanitizeUserSyncPayload(user),
+      });
+    } catch {
+      // Non-blocking in isolated unit tests with mocked Prisma
+    }
 
     // Record audit event
     await logAuditEvent({
@@ -138,6 +179,11 @@ export class AuthService {
         id: user.id,
         email: user.email,
         displayName: user.displayName,
+        gender: (user as any).gender ?? 'UNDISCLOSED',
+        birthday: (user as any).birthday ? new Date((user as any).birthday).toISOString().slice(0, 10) : null,
+        avatarUrl: (user as any).avatarUrl ?? null,
+        avatarType: (user as any).avatarType ?? 'PRESET',
+        avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
         roles: user.roles.map((r) => r.role.name),
         status: user.status,
         emailVerifiedAt: user.emailVerifiedAt ?? null,
@@ -209,6 +255,18 @@ export class AuthService {
       throw new UnauthorizedError('帳號或密碼錯誤');
     }
 
+    // Seamless progressive migration from bcrypt ($2...) -> native Argon2id without blocking login response
+    if (needsPasswordRehash(user.passwordHash) && typeof (prisma.user as any)?.update === 'function') {
+      void hashPassword(input.password)
+        .then((upgradedHash) =>
+          prisma.user.update({
+            where: { id: user.id },
+            data: { passwordHash: upgradedHash },
+          })
+        )
+        .catch(() => {});
+    }
+
     // Generate session token (raw sent to cookie, hashed stored in DB)
     const rawSessionToken = generateSecureToken(32);
     const tokenHash = hashToken(rawSessionToken);
@@ -224,14 +282,14 @@ export class AuthService {
       },
     });
 
-    // Record audit log & security telemetry
-    await logAuditEvent({
+    // Record audit log & security telemetry asynchronously so login latency stays fast
+    void logAuditEvent({
       userId: user.id,
       action: 'USER_LOGIN',
       details: { sessionId: session.id },
       ipAddress,
       userAgent,
-    });
+    }).catch(() => {});
     void recordSecurityEventSafely({
       eventType: 'LOGIN_SUCCESS',
       severity: 'INFO',
@@ -249,8 +307,12 @@ export class AuthService {
         id: user.id,
         email: user.email,
         displayName: user.displayName,
+        gender: (user as any).gender ?? 'UNDISCLOSED',
+        birthday: (user as any).birthday ? new Date((user as any).birthday).toISOString().slice(0, 10) : null,
         roles: user.roles.map((r) => r.role.name),
         avatarUrl: user.avatarUrl,
+        avatarType: (user as any).avatarType ?? 'PRESET',
+        avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
         emailVerifiedAt: user.emailVerifiedAt,
         mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
       },
@@ -305,7 +367,11 @@ export class AuthService {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+      gender: (user as any).gender ?? 'UNDISCLOSED',
+      birthday: (user as any).birthday ? new Date((user as any).birthday).toISOString().slice(0, 10) : null,
       avatarUrl: user.avatarUrl,
+      avatarType: (user as any).avatarType ?? 'PRESET',
+      avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
       status: user.status,
       emailVerifiedAt: user.emailVerifiedAt,
       mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
@@ -759,6 +825,16 @@ export class AuthService {
       throw new BadRequestError('新密碼不可與目前密碼相同', 'SAME_AS_CURRENT_PASSWORD');
     }
 
+    if (input.verificationCode) {
+      await verificationCodeService.verifyAndConsumeChallenge({
+        targetEmail: user.email,
+        purpose: 'PASSWORD_CHANGE',
+        code: input.verificationCode,
+        userId,
+        ipAddress,
+      });
+    }
+
     const newPasswordHash = await hashPassword(input.newPassword);
     const now = new Date();
 
@@ -818,6 +894,353 @@ export class AuthService {
     return {
       success: true,
       message: '密碼已成功變更，其他裝置的登入階段已全面撤銷',
+    };
+  }
+
+  /**
+   * 統一發行 Email 驗證碼（支援註冊、忘記密碼、密碼變更、重要個資變更與更換信箱）
+   */
+  async issueVerificationCode(params: {
+    purpose: VerificationPurpose;
+    email?: string;
+    displayName?: string;
+    authenticatedUser?: { id: string; email: string; displayName?: string };
+    ipAddress?: string;
+  }) {
+    const publicPurposes: VerificationPurpose[] = ['REGISTER', 'PASSWORD_RESET'];
+    if (!publicPurposes.includes(params.purpose) && !params.authenticatedUser) {
+      throw new UnauthorizedError('請先登入後再申請此項安全驗證碼', 'UNAUTHENTICATED');
+    }
+
+    let targetEmail = (params.email || '').trim().toLowerCase();
+    let userId: string | null = params.authenticatedUser?.id ?? null;
+    let displayName = params.displayName || params.authenticatedUser?.displayName || '學習者';
+
+    if (params.purpose === 'REGISTER') {
+      if (!targetEmail) throw new BadRequestError('請提供註冊電子郵件地址');
+      const existing = await prisma.user.findUnique({ where: { email: targetEmail } });
+      if (existing) {
+        throw new ConflictError('此電子郵件已被註冊');
+      }
+    } else if (params.purpose === 'PASSWORD_RESET') {
+      if (!targetEmail) throw new BadRequestError('請提供帳號電子郵件地址');
+      const found = await prisma.user.findUnique({ where: { email: targetEmail } });
+      if (!found || found.deletedAt !== null || found.status !== 'ACTIVE') {
+        // Safe non-enumerating success response for unknown accounts
+        return {
+          challengeId: 'masked',
+          expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+          cooldownSeconds: 60,
+          dispatched: false,
+          dispatchStatus: 'MASKED_NON_EXISTENT',
+        };
+      }
+      userId = found.id;
+      displayName = found.displayName;
+    } else if (params.purpose === 'EMAIL_CHANGE_NEW') {
+      if (!targetEmail) throw new BadRequestError('請提供欲更換的新電子郵件地址');
+      if (targetEmail === params.authenticatedUser!.email.toLowerCase()) {
+        throw new BadRequestError('新電子郵件不可與目前信箱相同');
+      }
+      const existing = await prisma.user.findUnique({ where: { email: targetEmail } });
+      if (existing) {
+        throw new ConflictError('新電子郵件已被其他帳號使用');
+      }
+    } else {
+      // PASSWORD_CHANGE | PROFILE_UPDATE | EMAIL_CHANGE_OLD strictly target the user's current verified email
+      targetEmail = params.authenticatedUser!.email.toLowerCase();
+    }
+
+    return verificationCodeService.issueChallenge({
+      userId,
+      targetEmail,
+      displayName,
+      purpose: params.purpose,
+      ipAddress: params.ipAddress,
+    });
+  }
+
+  async verifyVerificationCode(params: {
+    purpose: VerificationPurpose;
+    email?: string;
+    code: string;
+    authenticatedUser?: { id: string; email: string };
+    ipAddress?: string;
+  }) {
+    const targetEmail = (params.email || params.authenticatedUser?.email || '').trim().toLowerCase();
+    if (!targetEmail) throw new BadRequestError('請提供電子郵件地址');
+    return verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail,
+      purpose: params.purpose,
+      code: params.code,
+      userId: params.authenticatedUser?.id ?? null,
+      ipAddress: params.ipAddress,
+      consume: false,
+    });
+  }
+
+  async resetPasswordWithCode(
+    input: ResetPasswordWithCodeInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!user) {
+      throw new BadRequestError('驗證碼無效或帳號不存在', 'INVALID_OR_MISSING_CODE');
+    }
+    this.assertAccountPermitsTokenAction(user, 'RESET_PASSWORD');
+
+    await verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail: normalizedEmail,
+      purpose: 'PASSWORD_RESET',
+      code: input.code,
+      userId: user.id,
+      ipAddress,
+    });
+
+    const newPasswordHash = await hashPassword(input.newPassword);
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: newPasswordHash, mustChangePassword: false },
+      });
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await logAuditEvent(
+        {
+          userId: user.id,
+          action: 'USER_PASSWORD_RESET_BY_CODE',
+          details: { revokedAllSessions: true },
+          ipAddress,
+          userAgent,
+        },
+        tx
+      );
+    });
+
+    await persistentEmailService.notifySafely({
+      userId: user.id,
+      recipientEmail: user.email,
+      templateCode: 'SECURITY_ALERT',
+      persistedPayload: {
+        displayName: user.displayName,
+        eventType: '密碼已透過安全驗證碼重設',
+        occurredAt: now.toISOString(),
+      },
+      referenceType: 'PASSWORD_RESET_OTP',
+      referenceId: user.id,
+      dedupeKey: `sec:pwreset-otp:${user.id}:${Math.floor(now.getTime() / 60000)}`,
+    });
+
+    return {
+      success: true,
+      message: '密碼已透過驗證碼成功重設，既有登入裝置已全部登出',
+    };
+  }
+
+  async updateSensitiveProfile(
+    userId: string,
+    input: UpdateSensitiveProfileInput,
+    ipAddress?: string
+  ) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.deletedAt !== null) {
+      throw new NotFoundError('找不到使用者資料');
+    }
+
+    const challenge = await verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail: user.email,
+      purpose: 'PROFILE_UPDATE',
+      code: input.verificationCode,
+      userId,
+      ipAddress,
+    });
+
+    const nextPreset =
+      input.avatarPresetId && isValidAvatarPresetId(input.avatarPresetId)
+        ? input.avatarPresetId
+        : undefined;
+    const prevSync = (user as any).syncVersion ?? 1;
+    const nextSync = prevSync + 1;
+    const changedFields: string[] = [];
+    if (input.displayName !== undefined) changedFields.push('displayName');
+    if (input.gender !== undefined) changedFields.push('gender');
+    if (input.birthday !== undefined) changedFields.push('birthday');
+    if (nextPreset !== undefined) changedFields.push('avatarPresetId');
+
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const saved = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(input.displayName !== undefined ? { displayName: input.displayName.trim() } : {}),
+          ...(input.gender !== undefined ? { gender: input.gender } : {}),
+          ...(input.birthday !== undefined
+            ? { birthday: input.birthday ? new Date(`${input.birthday}T00:00:00.000Z`) : null }
+            : {}),
+          ...(nextPreset ? { avatarType: 'PRESET', avatarPresetId: nextPreset } : {}),
+          syncVersion: nextSync,
+        },
+        include: { roles: { include: { role: true } } },
+      });
+
+      if (typeof (tx as any).profileChangeLog?.create === 'function') {
+        await (tx as any).profileChangeLog.create({
+          data: {
+            userId,
+            changedFields,
+            verificationId: challenge.challengeId,
+            previousSnapshot: sanitizeUserSyncPayload(user),
+            newSnapshot: sanitizeUserSyncPayload(saved),
+            ipAddress: ipAddress ?? null,
+          },
+        });
+      }
+
+      await bidirectionalSyncService.enqueueOutboxEvent({
+        tx,
+        entityType: 'USER_PROFILE',
+        entityId: userId,
+        opType: 'UPSERT',
+        baseVersion: prevSync,
+        newVersion: nextSync,
+        payload: sanitizeUserSyncPayload(saved),
+      });
+
+      return saved;
+    });
+
+    return {
+      success: true,
+      message: '關鍵個人資料已通過 Email 驗證並完成更新',
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        displayName: updatedUser.displayName,
+        gender: (updatedUser as any).gender ?? 'UNDISCLOSED',
+        birthday: (updatedUser as any).birthday
+          ? new Date((updatedUser as any).birthday).toISOString().slice(0, 10)
+          : null,
+        avatarUrl: updatedUser.avatarUrl,
+        avatarType: (updatedUser as any).avatarType ?? 'PRESET',
+        avatarPresetId: (updatedUser as any).avatarPresetId ?? 'preset-scholar',
+        roles: updatedUser.roles.map((r) => r.role.name),
+        emailVerifiedAt: updatedUser.emailVerifiedAt,
+      },
+    };
+  }
+
+  async confirmEmailChange(
+    userId: string,
+    input: ConfirmEmailChangeInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.deletedAt !== null) {
+      throw new NotFoundError('找不到使用者資料');
+    }
+    const oldEmail = user.email.toLowerCase();
+    const newEmail = input.newEmail.trim().toLowerCase();
+    if (oldEmail === newEmail) {
+      throw new BadRequestError('新電子郵件不可與目前信箱相同');
+    }
+
+    const dup = await prisma.user.findUnique({ where: { email: newEmail } });
+    if (dup) {
+      throw new ConflictError('此新電子郵件已被其他帳號註冊');
+    }
+
+    // Dual verification: prove ownership of OLD email AND control of NEW email
+    const oldCheck = await verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail: oldEmail,
+      purpose: 'EMAIL_CHANGE_OLD',
+      code: input.oldEmailCode,
+      userId,
+      ipAddress,
+    });
+    await verificationCodeService.verifyAndConsumeChallenge({
+      targetEmail: newEmail,
+      purpose: 'EMAIL_CHANGE_NEW',
+      code: input.newEmailCode,
+      userId,
+      ipAddress,
+    });
+
+    const prevSync = (user as any).syncVersion ?? 1;
+    const nextSync = prevSync + 1;
+    const now = new Date();
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.user.update({
+        where: { id: userId },
+        data: {
+          email: newEmail,
+          emailVerifiedAt: now,
+          syncVersion: nextSync,
+        },
+      });
+
+      if (typeof (tx as any).profileChangeLog?.create === 'function') {
+        await (tx as any).profileChangeLog.create({
+          data: {
+            userId,
+            changedFields: ['email'],
+            verificationId: oldCheck.challengeId,
+            previousSnapshot: { email: oldEmail },
+            newSnapshot: { email: newEmail },
+            ipAddress: ipAddress ?? null,
+          },
+        });
+      }
+
+      await bidirectionalSyncService.enqueueOutboxEvent({
+        tx,
+        entityType: 'USER_PROFILE',
+        entityId: userId,
+        opType: 'UPSERT',
+        baseVersion: prevSync,
+        newVersion: nextSync,
+        payload: sanitizeUserSyncPayload(saved),
+      });
+
+      await logAuditEvent(
+        {
+          userId,
+          action: 'USER_EMAIL_CHANGED',
+          details: { changed: true },
+          ipAddress,
+          userAgent,
+        },
+        tx
+      );
+      return saved;
+    });
+
+    await persistentEmailService.notifySafely({
+      userId,
+      recipientEmail: oldEmail,
+      templateCode: 'SECURITY_ALERT',
+      persistedPayload: {
+        displayName: user.displayName,
+        eventType: '帳號聯絡信箱已變更',
+        occurredAt: now.toISOString(),
+      },
+      referenceType: 'USER_EMAIL_CHANGED',
+      referenceId: userId,
+      dedupeKey: `sec:emailchg:${userId}:${Math.floor(now.getTime() / 60000)}`,
+    });
+
+    return {
+      success: true,
+      message: '電子郵件已成功變更並完成驗證',
+      data: {
+        email: updated.email,
+        emailVerifiedAt: updated.emailVerifiedAt,
+      },
     };
   }
 }

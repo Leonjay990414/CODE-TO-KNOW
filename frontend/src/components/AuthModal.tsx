@@ -39,6 +39,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Form Fields
   const [displayName, setDisplayName] = useState('');
+  const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'UNDISCLOSED'>('UNDISCLOSED');
+  const [birthday, setBirthday] = useState('');
+  const [registerOtp, setRegisterOtp] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -170,6 +175,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMessage(null);
   };
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+  const isStrongPassword = (pw: string) =>
+    pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
+
+  const handleSendRegisterOtp = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+      setErrorMessage('請先輸入有效的電子郵件地址再發送驗證碼');
+      return;
+    }
+    setOtpSending(true);
+    try {
+      const res = await authApi.issueVerificationCode({
+        purpose: 'REGISTER',
+        email: trimmedEmail,
+        displayName: displayName.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        setOtpCooldown(res.data.cooldownSeconds || 60);
+        setSuccessMessage(
+          res.data.dispatched
+            ? '註冊驗證碼已寄送至您的信箱，請於 15 分鐘內填入（支援 Gmail、Yahoo、Outlook 等合法網域）。'
+            : '驗證碼已產生（目前為測試/本機環境），您亦可先完成註冊後於通知中心重寄驗證信。'
+        );
+      } else {
+        setErrorMessage(res.error?.message || '發送驗證碼失敗，請稍後再試');
+      }
+    } catch {
+      setErrorMessage('無法連線至驗證碼服務');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitLockRef.current || loading) {
@@ -182,7 +229,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     // 1. Forgot Password Mode
     // ==========================================
     if (currentMode === 'forgot-password') {
-      if (!email || !email.includes('@')) {
+      if (!email || !EMAIL_REGEX.test(email.trim())) {
         setErrorMessage('請輸入有效格式的電子郵件地址');
         return;
       }
@@ -190,14 +237,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       submitLockRef.current = true;
       setLoading(true);
       try {
-        const response = await authApi.forgotPassword(email);
-        if (response.success) {
+        const [tokenRes, otpRes] = await Promise.all([
+          authApi.forgotPassword(email.trim()),
+          authApi.issueVerificationCode({ purpose: 'PASSWORD_RESET', email: email.trim() }).catch(() => null),
+        ]);
+        if (tokenRes.success || otpRes?.success) {
           setSuccessMessage(
-            response.message ||
-            '若帳號存在，系統已寄出密碼重設郵件。若您已取得重設代碼，請點擊下方直接輸入代碼重設。'
+            tokenRes.message ||
+            '若帳號存在，系統已寄出密碼重設說明與 6 位數安全驗證碼，請點擊下方直接輸入驗證碼或代碼重設。'
           );
         } else {
-          setErrorMessage(response.error?.message || '發送失敗，請稍後再試');
+          setErrorMessage(tokenRes.error?.message || '發送失敗，請稍後再試');
         }
       } catch {
         setErrorMessage('連線至伺服器失敗，請確認網路或後端狀態');
@@ -209,15 +259,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     // ==========================================
-    // 2. Reset Password Mode
+    // 2. Reset Password Mode (supports both 6-digit OTP & Token link)
     // ==========================================
     if (currentMode === 'reset-password') {
-      if (!resetToken.trim()) {
-        setErrorMessage('請輸入重設代碼');
+      const codeOrToken = resetToken.trim();
+      if (!codeOrToken) {
+        setErrorMessage('請輸入重設代碼或 6 位數 Email 驗證碼');
         return;
       }
-      if (!newPassword || newPassword.length < 8) {
-        setErrorMessage('新密碼長度至少需 8 個字元，並包含英文與數字');
+      if (!newPassword || !isStrongPassword(newPassword)) {
+        setErrorMessage('新密碼長度至少需 9 個字元，且包含英文大寫、小寫與數字（可含特殊符號）');
         return;
       }
       if (newPassword !== confirmPassword) {
@@ -225,16 +276,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
+      const isSixToEightDigitOtp = /^\d{6,8}$/.test(codeOrToken);
+      if (isSixToEightDigitOtp && (!email || !EMAIL_REGEX.test(email.trim()))) {
+        setErrorMessage('使用 6 位數驗證碼重設密碼時，請填寫對應的帳號電子郵件');
+        return;
+      }
+
       submitLockRef.current = true;
       setLoading(true);
       try {
-        const response = await authApi.resetPassword({
-          token: resetToken.trim(),
-          newPassword,
-        });
+        const response = isSixToEightDigitOtp
+          ? await authApi.resetPasswordWithCode({
+              email: email.trim(),
+              code: codeOrToken,
+              newPassword,
+            })
+          : await authApi.resetPassword({
+              token: codeOrToken,
+              newPassword,
+            });
 
         if (response.success) {
-          setSuccessMessage('密碼已成功更新！即將為您切換至登入畫面...');
+          setSuccessMessage('密碼已成功更新，舊登入階段已全部撤銷！即將切換至登入畫面...');
           timerRef.current = setTimeout(() => {
             switchMode('login');
             setPassword('');
@@ -257,18 +320,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     // ==========================================
     // 3. Login & Register Modes
     // ==========================================
-    if (!email || !email.includes('@')) {
-      setErrorMessage('請輸入正確格式的電子郵件');
+    if (!email || !EMAIL_REGEX.test(email.trim())) {
+      setErrorMessage('請輸入包含合法網域的電子郵件地址');
       return;
     }
 
-    if (!password || password.length < 8) {
-      setErrorMessage('密碼長度至少需 8 個字元，並包含英數');
-      return;
+    if (currentMode === 'login') {
+      if (!password || password.length < 8) {
+        setErrorMessage('請輸入有效密碼（至少 8 個字元）');
+        return;
+      }
+    } else {
+      if (!password || !isStrongPassword(password)) {
+        setErrorMessage('密碼長度至少需 9 個字元，且必須包含英文大寫、小寫與數字（允許特殊符號）');
+        return;
+      }
     }
 
     if (currentMode === 'register' && (!displayName.trim() || displayName.trim().length < 2)) {
-      setErrorMessage('請填寫至少 2 個字元的顯示名稱');
+      setErrorMessage('請填寫至少 2 個字元的姓名或顯示名稱');
       return;
     }
 
@@ -277,7 +347,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     try {
       if (currentMode === 'login') {
-        const response = await authApi.login({ email, password });
+        const response = await authApi.login({ email: email.trim(), password });
         if (response.success && response.data?.user) {
           setSuccessMessage('登入成功！正在為您同步學習進度...');
           if (onSuccess) onSuccess(response.data.user);
@@ -289,9 +359,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       } else {
         const response = await authApi.register({
-          email,
+          email: email.trim(),
           password,
           displayName: displayName.trim(),
+          gender,
+          birthday: birthday.trim() ? birthday.trim() : null,
+          ...(registerOtp.trim() ? { verificationCode: registerOtp.trim() } : {}),
         });
         if (response.success && response.data?.user) {
           setSuccessMessage(
@@ -653,39 +726,92 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* 1. Register Mode: Display Name Input                       */}
           {/* ========================================================== */}
           {currentMode === 'register' && (
-            <div>
-              <label
-                htmlFor="auth-display-name"
-                style={{
-                  display: 'block',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)',
-                  marginBottom: '4px',
-                }}
-              >
-                您的姓名或暱稱 <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <input
-                id="auth-display-name"
-                type="text"
-                placeholder="例如：王小明"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                required
-                style={{
-                  width: '100%',
-                  height: '42px',
-                  padding: '0 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-default)',
-                  backgroundColor: '#FFFFFF',
-                  color: 'var(--text-primary)',
-                  fontSize: '14px',
-                  outline: 'none',
-                }}
-              />
-            </div>
+            <>
+              <div>
+                <label
+                  htmlFor="auth-display-name"
+                  style={{
+                    display: 'block',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '4px',
+                  }}
+                >
+                  您的姓名或暱稱 <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <input
+                  id="auth-display-name"
+                  type="text"
+                  placeholder="支持中英文與原住民族姓名（2-50 字）"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  required
+                  style={{
+                    width: '100%',
+                    height: '42px',
+                    padding: '0 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-default)',
+                    backgroundColor: '#FFFFFF',
+                    color: 'var(--text-primary)',
+                    fontSize: '14px',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label
+                    htmlFor="auth-gender"
+                    style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                  >
+                    性別
+                  </label>
+                  <select
+                    id="auth-gender"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
+                    style={{
+                      width: '100%',
+                      height: '40px',
+                      padding: '0 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-default)',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: '13px',
+                    }}
+                  >
+                    <option value="UNDISCLOSED">不公開</option>
+                    <option value="MALE">男生</option>
+                    <option value="FEMALE">女生</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="auth-birthday"
+                    style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                  >
+                    生日（選填）
+                  </label>
+                  <input
+                    id="auth-birthday"
+                    type="date"
+                    value={birthday}
+                    onChange={(e) => setBirthday(e.target.value)}
+                    style={{
+                      width: '100%',
+                      height: '40px',
+                      padding: '0 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-default)',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: '13px',
+                    }}
+                  />
+                </div>
+              </div>
+            </>
           )}
 
           {/* ========================================================== */}
@@ -781,7 +907,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="至少 8 碼，包含英文與數字"
+                  placeholder={currentMode === 'register' ? '至少 9 碼，含大寫、小寫英文字母與數字' : '請輸入登入密碼'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -831,11 +957,73 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
+          {currentMode === 'register' && (
+            <div>
+              <label
+                htmlFor="auth-register-otp"
+                style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+              >
+                信箱驗證碼（選填先驗證；寄送支援各合法網域信箱）
+              </label>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  id="auth-register-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  placeholder="6 位數驗證碼"
+                  value={registerOtp}
+                  onChange={(e) => setRegisterOtp(e.target.value)}
+                  style={{
+                    flex: 1,
+                    height: '40px',
+                    padding: '0 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-default)',
+                    fontSize: '13px',
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={otpSending || otpCooldown > 0}
+                  onClick={() => void handleSendRegisterOtp()}
+                  style={{ whiteSpace: 'nowrap', height: '40px' }}
+                >
+                  {otpCooldown > 0 ? `重寄 (${otpCooldown}s)` : otpSending ? '寄送中...' : '寄送驗證碼'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* ========================================================== */}
-          {/* 4. Reset Password: Token & New Passwords                   */}
+          {/* 4. Reset Password: Token/OTP & New Passwords               */}
           {/* ========================================================== */}
           {currentMode === 'reset-password' && (
             <>
+              <div>
+                <label
+                  htmlFor="auth-reset-email"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                >
+                  帳號電子郵件（若輸入 6 位數驗證碼重設則必填）
+                </label>
+                <input
+                  id="auth-reset-email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={{
+                    width: '100%',
+                    height: '40px',
+                    padding: '0 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-default)',
+                    fontSize: '14px',
+                  }}
+                />
+              </div>
               <div>
                 <label
                   htmlFor="auth-reset-token"
@@ -895,7 +1083,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     id="auth-new-password"
                     type={showNewPassword ? 'text' : 'password'}
-                    placeholder="至少 8 碼，包含英文與數字"
+                    placeholder="至少 9 碼，包含英文大寫、小寫與數字"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required

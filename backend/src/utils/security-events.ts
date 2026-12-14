@@ -12,7 +12,10 @@ export type SecurityEventType =
   | 'RBAC_PRIVILEGE_ESCALATION_BLOCKED'
   | 'RATE_LIMITED'
   | 'SESSION_ANOMALY'
-  | 'SENSITIVE_ADMIN_ACTION';
+  | 'SENSITIVE_ADMIN_ACTION'
+  | 'VERIFICATION_CODE_ISSUED'
+  | 'VERIFICATION_CODE_VERIFIED'
+  | 'VERIFICATION_CODE_FAILED';
 
 export interface SecurityEventInput {
   eventType: SecurityEventType;

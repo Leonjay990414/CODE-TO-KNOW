@@ -25,7 +25,6 @@ import {
   usePrefersReducedMotion,
 } from '../../utils/motion';
 import { useNavigation } from '../../context/NavigationContext';
-import { resourceApi } from '../../services/api';
 
 /* ============================================================================
  * 01｜Staggered Card Reveal — 首頁 3×2 核心學習模組斜向浮現
@@ -1045,31 +1044,8 @@ export const BentoLearningShowcaseSection: React.FC = () => {
   const [hovered, setHovered] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [assetCount, setAssetCount] = useState<number>(85);
-  const [theoryCount, setTheoryCount] = useState<number>(1124);
-
-  useEffect(() => {
-    let active = true;
-    resourceApi
-      .getCatalog()
-      .then((res) => {
-        if (!active || !res.success || !res.data) return;
-        const catalogAssets = (res.data as any).assets?.length;
-        if (typeof catalogAssets === 'number' && catalogAssets > 0) {
-          setAssetCount(catalogAssets);
-        }
-        const totalQ = (res.data as any).summary?.totalTheoryQuestions;
-        if (typeof totalQ === 'number' && totalQ > 0) {
-          setTheoryCount(totalQ);
-        }
-      })
-      .catch(() => {
-        // Keep verified offline counts: 605 professional + 519 common = 1,124
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const assetCount = 85;
+  const theoryCount = 1124;
 
   useEffect(() => {
     if (hovered || reducedMotion) return;

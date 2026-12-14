@@ -29,7 +29,10 @@ import {
   COMMON_THEORY_QUESTIONS,
   COMMON_SUBJECTS_LIST,
   OFFICIAL_SECTIONS_LIST,
+  getCachedDeepExplanationById,
   getDeepExplanationByQuestion,
+  loadCommonSubjectExplanationsAsync,
+  loadOfficialSectionExplanationsAsync,
   TheoryQuestionModel,
 } from '../../data/questionBankAdapter';
 import {
@@ -108,6 +111,26 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   const [noteSavedMessage, setNoteSavedMessage] = useState<string>('');
   const [expandedAiStep, setExpandedAiStep] = useState<number>(0); // 0 = closed, 1..4 = active
   const [annotationReloadTick, setAnnotationReloadTick] = useState<number>(0);
+  const [, setLazyExpTick] = useState<number>(0);
+
+  // 按需預載當前章節/共同科目深度解析，避免初始載入同步解析 4.5MB JSON
+  useEffect(() => {
+    let active = true;
+    const task =
+      subjectTrack === 'common'
+        ? selectedSection !== 'all_common' && selectedSection !== 'bookmarked'
+          ? loadCommonSubjectExplanationsAsync(selectedSection)
+          : Promise.resolve()
+        : selectedSection !== 'all' && selectedSection !== 'bookmarked'
+          ? loadOfficialSectionExplanationsAsync(selectedSection)
+          : loadOfficialSectionExplanationsAsync('01');
+    void task.then(() => {
+      if (active) setLazyExpTick((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [subjectTrack, selectedSection]);
 
   // Wrong questions filter & sorting state
   const [wrongFilterStatus, setWrongFilterStatus] = useState<'all' | 'unresolved' | 'unmastered' | 'reviewing' | 'mastered'>('unresolved');
@@ -1758,52 +1781,66 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         </div>
 
                         {/* Structured 6-Part Deep Explanation + Personalized Wrong Diagnosis + AI Follow-Up */}
-                        {currentQ.deepExplanation ? (
-                          <DeepExplanationAiPanel
-                            questionId={currentQ.deepExplanation.questionId}
-                            selectedAnswer={selectedAnswers[currentQ.id]}
-                            correctAnswer={currentQ.correctAnswer}
-                            localExplanation={currentQ.deepExplanation}
-                            isAuthenticated={isAuthenticatedUser}
-                            onRequireLogin={() => openAuth('login')}
-                            onJumpToQuestion={(targetId) => {
-                              const foundIdx = filteredQuestions.findIndex(
-                                (fq) => fq.id === targetId || fq.deepExplanation?.questionId === targetId
-                              );
-                              if (foundIdx !== -1) {
-                                setCurrentIdx(foundIdx);
-                              } else {
-                                const allIdx = bankQuestions.findIndex(
-                                  (bq) => bq.id === targetId || bq.deepExplanation?.questionId === targetId
-                                );
-                                if (allIdx !== -1) {
-                                  setSelectedSection('all');
-                                  setCurrentIdx(allIdx);
-                                }
-                              }
-                            }}
-                          />
-                        ) : (
-                          <div
-                            style={{
-                              backgroundColor: 'var(--surface-sunken)',
-                              padding: '16px 20px',
-                              borderRadius: 'var(--radius-sm)',
-                              fontSize: '13px',
-                              lineHeight: 1.8,
-                              color: 'var(--text-secondary)',
-                              marginBottom: '20px',
-                            }}
-                          >
-                            <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
-                              官方試題解析說明：
-                            </div>
-                            {currentQ.explanation}
-                            <div style={{ marginTop: '10px' }}>
-                              <QuestionPdfJumpButton questionId={currentQ.id} />
-                            </div>
-                          </div>
-                        )}
+                        {(() => {
+                          const resolvedDeepId =
+                            currentQ.deepExplanation?.questionId ||
+                            (currentQ.subjectCode && currentQ.subjectCode !== '17300'
+                              ? currentQ.id
+                              : `q17300-${currentQ.officialSection.padStart(2, '0')}-${String(currentQ.officialNumber).padStart(3, '0')}`);
+                          const resolvedDeep =
+                            currentQ.deepExplanation ||
+                            getCachedDeepExplanationById(resolvedDeepId) ||
+                            getDeepExplanationByQuestion(currentQ.officialSection, currentQ.officialNumber);
+                          return (
+                            <>
+                              <DeepExplanationAiPanel
+                                questionId={resolvedDeepId}
+                                selectedAnswer={selectedAnswers[currentQ.id]}
+                                correctAnswer={currentQ.correctAnswer}
+                                localExplanation={resolvedDeep}
+                                isAuthenticated={isAuthenticatedUser}
+                                onRequireLogin={() => openAuth('login')}
+                                onJumpToQuestion={(targetId) => {
+                                  const foundIdx = filteredQuestions.findIndex(
+                                    (fq) => fq.id === targetId || fq.deepExplanation?.questionId === targetId
+                                  );
+                                  if (foundIdx !== -1) {
+                                    setCurrentIdx(foundIdx);
+                                  } else {
+                                    const allIdx = bankQuestions.findIndex(
+                                      (bq) => bq.id === targetId || bq.deepExplanation?.questionId === targetId
+                                    );
+                                    if (allIdx !== -1) {
+                                      setSelectedSection('all');
+                                      setCurrentIdx(allIdx);
+                                    }
+                                  }
+                                }}
+                              />
+                              {!resolvedDeep && (
+                                <div
+                                  style={{
+                                    backgroundColor: 'var(--surface-sunken)',
+                                    padding: '16px 20px',
+                                    borderRadius: 'var(--radius-sm)',
+                                    fontSize: '13px',
+                                    lineHeight: 1.8,
+                                    color: 'var(--text-secondary)',
+                                    marginBottom: '20px',
+                                  }}
+                                >
+                                  <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '4px' }}>
+                                    官方試題解析說明：
+                                  </div>
+                                  {currentQ.explanation}
+                                  <div style={{ marginTop: '10px' }}>
+                                    <QuestionPdfJumpButton questionId={currentQ.id} />
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
 
                         {/* 4-Step Socratic AI Guidance Accordion (Only for questions with detailed pedagogical hints) */}
                         {currentQ.aiHints && (

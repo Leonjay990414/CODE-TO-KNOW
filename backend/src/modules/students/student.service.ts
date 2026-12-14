@@ -5,6 +5,9 @@ import { logAuditEvent } from '../../utils/audit.js';
 import { UpdateStudentProfileInput, RecordStudyTimeInput } from './student.schema.js';
 import { findQuestionByIdOrKey } from '../../utils/question-id.js';
 
+import { isValidAvatarPresetId } from './avatar.service.js';
+import { bidirectionalSyncService, sanitizeUserSyncPayload } from '../sync/bidirectional-sync.service.js';
+
 export class StudentService {
   /**
    * Retrieves complete student learning profile & journey aggregated from real database records.
@@ -292,18 +295,36 @@ export class StudentService {
     ipAddress?: string,
     userAgent?: string
   ) {
+    const nextPreset =
+      input.avatarPresetId !== undefined
+        ? input.avatarPresetId && isValidAvatarPresetId(input.avatarPresetId)
+          ? input.avatarPresetId
+          : null
+        : undefined;
+
     const updatedUser = await prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: actor.id },
         data: {
           ...(input.displayName ? { displayName: input.displayName } : {}),
-          ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+          ...(input.avatarUrl !== undefined
+            ? { avatarUrl: input.avatarUrl, ...(input.avatarUrl ? { avatarType: 'URL' } : {}) }
+            : {}),
+          ...(nextPreset !== undefined
+            ? {
+                avatarType: 'PRESET',
+                avatarPresetId: nextPreset || 'preset-scholar',
+                avatarUrl: null,
+              }
+            : {}),
         },
         select: {
           id: true,
           email: true,
           displayName: true,
           avatarUrl: true,
+          avatarType: true,
+          avatarPresetId: true,
           status: true,
         },
       });

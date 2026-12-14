@@ -1,22 +1,58 @@
 import { z } from 'zod';
 
+const strongEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('請提供有效的電子郵件地址')
+  .max(255, '電子郵件地址過長')
+  .regex(/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, '請提供含合法網域的電子郵件地址');
+
+const strongPasswordSchema = z
+  .string()
+  .min(9, '密碼長度至少需 9 個字元')
+  .max(100, '密碼長度不得超過 100 個字元')
+  .regex(/[A-Za-z]/, '密碼必須包含至少一個英文字母')
+  .regex(/[A-Z]/, '密碼必須包含至少一個英文大寫字母')
+  .regex(/[a-z]/, '密碼必須包含至少一個英文小寫字母')
+  .regex(/[0-9]/, '密碼必須包含至少一個數字');
+
+export const genderEnumSchema = z.enum(['MALE', 'FEMALE', 'UNDISCLOSED']);
+
+export const optionalBirthdaySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, '生日格式必須為 YYYY-MM-DD')
+  .refine((val) => {
+    const dt = new Date(`${val}T00:00:00.000Z`);
+    if (Number.isNaN(dt.getTime())) return false;
+    const now = new Date();
+    const min = new Date('1900-01-01T00:00:00.000Z');
+    return dt >= min && dt <= now;
+  }, '請輸入有效的出生日期')
+  .optional()
+  .nullable();
+
+// 保留姓名彈性（2–50 字，支援中文 2 字／3–4 字以上／英文／原住民族拼音，僅禁止控制字元與尖括號）
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(2, '姓名／顯示名稱至少需 2 個字元')
+  .max(50, '姓名／顯示名稱長度不得超過 50 個字元')
+  .regex(/^[^\x00-\x1f\x7f<>]+$/, '姓名／顯示名稱不可包含特殊控制符號');
+
 export const registerSchema = z.object({
-  email: z.string().email('請提供有效的電子郵件地址').max(255),
-  password: z
-    .string()
-    .min(8, '密碼長度至少需 8 個字元')
-    .max(100, '密碼長度不得超過 100 個字元')
-    .regex(/[A-Za-z]/, '密碼必須包含至少一個英文字母')
-    .regex(/[0-9]/, '密碼必須包含至少一個數字'),
-  displayName: z
-    .string()
-    .min(2, '顯示名稱至少需 2 個字元')
-    .max(50, '顯示名稱長度不得超過 50 個字元')
-    .trim(),
+  email: strongEmailSchema,
+  password: strongPasswordSchema,
+  displayName: displayNameSchema,
+  gender: genderEnumSchema.optional(),
+  birthday: optionalBirthdaySchema,
+  avatarPresetId: z.string().trim().max(64).optional().nullable(),
+  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式錯誤').optional(),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('請提供有效的電子郵件地址'),
+  email: strongEmailSchema,
   password: z.string().min(1, '請輸入密碼'),
 });
 
@@ -25,17 +61,39 @@ export const verifyEmailSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email('請提供有效的電子郵件地址'),
+  email: strongEmailSchema,
 });
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, '重設 Token 不得為空'),
-  newPassword: z
-    .string()
-    .min(8, '密碼長度至少需 8 個字元')
-    .max(100, '密碼長度不得超過 100 個字元')
-    .regex(/[A-Za-z]/, '密碼必須包含至少一個英文字母')
-    .regex(/[0-9]/, '密碼必須包含至少一個數字'),
+  newPassword: strongPasswordSchema,
+});
+
+export const resetPasswordWithCodeSchema = z.object({
+  email: strongEmailSchema,
+  code: z.string().trim().regex(/^\d{6,8}$/, '請輸入 6 位數驗證碼'),
+  newPassword: strongPasswordSchema,
+});
+
+export const verificationPurposeSchema = z.enum([
+  'REGISTER',
+  'PASSWORD_RESET',
+  'PASSWORD_CHANGE',
+  'PROFILE_UPDATE',
+  'EMAIL_CHANGE_OLD',
+  'EMAIL_CHANGE_NEW',
+]);
+
+export const issueVerificationCodeSchema = z.object({
+  email: strongEmailSchema.optional(),
+  purpose: verificationPurposeSchema,
+  displayName: z.string().trim().max(50).optional(),
+});
+
+export const verifyVerificationCodeSchema = z.object({
+  email: strongEmailSchema.optional(),
+  purpose: verificationPurposeSchema,
+  code: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確'),
 });
 
 export const updateProfileSchema = z.object({
@@ -46,14 +104,31 @@ export const updateProfileSchema = z.object({
   bio: z.string().trim().max(500, '個人自介長度不得超過 500 個字元').optional().nullable(),
 });
 
+export const updateSensitiveProfileSchema = z.object({
+  displayName: displayNameSchema.optional(),
+  gender: genderEnumSchema.optional(),
+  birthday: optionalBirthdaySchema,
+  avatarPresetId: z.string().trim().max(64).optional().nullable(),
+  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '修改關鍵個資需提供有效 Email 驗證碼'),
+});
+
+export const confirmEmailChangeSchema = z.object({
+  newEmail: strongEmailSchema,
+  oldEmailCode: z.string().trim().regex(/^\d{6,8}$/, '請輸入原信箱驗證碼'),
+  newEmailCode: z.string().trim().regex(/^\d{6,8}$/, '請輸入新信箱驗證碼'),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, '請輸入目前密碼'),
   newPassword: z
     .string()
-    .min(8, '新密碼長度至少需 8 個字元')
+    .min(9, '新密碼長度至少需 9 個字元')
     .max(100, '新密碼長度不得超過 100 個字元')
     .regex(/[A-Za-z]/, '新密碼必須包含至少一個英文字母')
+    .regex(/[A-Z]/, '新密碼必須包含至少一個英文大寫字母')
+    .regex(/[a-z]/, '新密碼必須包含至少一個英文小寫字母')
     .regex(/[0-9]/, '新密碼必須包含至少一個數字'),
+  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確').optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -61,5 +136,9 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetPasswordWithCodeInput = z.infer<typeof resetPasswordWithCodeSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type UpdateSensitiveProfileInput = z.infer<typeof updateSensitiveProfileSchema>;
+export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type VerificationPurpose = z.infer<typeof verificationPurposeSchema>;

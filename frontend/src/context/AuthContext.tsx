@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react';
 import {
   authApi,
   User,
@@ -27,7 +27,14 @@ interface AuthContextType {
   closeAuth: () => void;
   login: (credentials: { email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   loginAsDemo: (role?: 'STUDENT' | 'TEACHER') => void;
-  register: (data: { email: string; password: string; displayName: string }) => Promise<{ success: boolean; error?: string }>;
+  register: (data: {
+    email: string;
+    password: string;
+    displayName: string;
+    gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
+    birthday?: string | null;
+    verificationCode?: string;
+  }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshUser: (options?: RefreshUserOptions) => Promise<User | null>;
   setUser: (user: User | null) => void;
@@ -39,7 +46,13 @@ function hasUserSnapshotChanged(prev: User | null, next: User): boolean {
   if (!prev) return true;
   if (
     prev.id !== next.id ||
+    prev.email !== next.email ||
     prev.displayName !== next.displayName ||
+    prev.gender !== next.gender ||
+    prev.birthday !== next.birthday ||
+    prev.avatarUrl !== next.avatarUrl ||
+    prev.avatarPresetId !== next.avatarPresetId ||
+    prev.avatarType !== next.avatarType ||
     prev.status !== next.status ||
     prev.emailVerifiedAt !== next.emailVerifiedAt ||
     prev.mustChangePassword !== next.mustChangePassword ||
@@ -176,16 +189,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => window.clearInterval(timer);
   }, [authStatus, user, refreshUser]);
 
-  const openAuth = (mode: AuthModalMode = 'login') => {
+  const openAuth = useCallback((mode: AuthModalMode = 'login') => {
     setAuthModalMode(mode);
     setAuthModalOpen(true);
-  };
+  }, []);
 
-  const closeAuth = () => {
+  const closeAuth = useCallback(() => {
     setAuthModalOpen(false);
-  };
+  }, []);
 
-  const handleSetUser = (newUser: User | null) => {
+  const handleSetUser = useCallback((newUser: User | null) => {
     setUser(newUser);
     if (newUser) {
       setAuthStatus('authenticated');
@@ -193,9 +206,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } else {
       setAuthStatus('unauthenticated');
     }
-  };
+  }, []);
 
-  const loginAsDemo = (role: 'STUDENT' | 'TEACHER' = 'STUDENT') => {
+  const loginAsDemo = useCallback((role: 'STUDENT' | 'TEACHER' = 'STUDENT') => {
     if (!isDemoMode) {
       return;
     }
@@ -209,9 +222,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setAuthStatus('authenticated');
     setAuthError(null);
     setAuthModalOpen(false);
-  };
+  }, []);
 
-  const login = async (credentials: { email: string; password: string }) => {
+  const login = useCallback(async (credentials: { email: string; password: string }) => {
     const res = await authApi.login(credentials);
     if (res.success && res.data?.user) {
       setUser(res.data.user);
@@ -220,9 +233,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { success: true };
     }
     return { success: false, error: res.error?.message || '登入失敗，請檢查帳號與密碼' };
-  };
+  }, []);
 
-  const register = async (data: { email: string; password: string; displayName: string }) => {
+  const register = useCallback(async (data: {
+    email: string;
+    password: string;
+    displayName: string;
+    gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
+    birthday?: string | null;
+    verificationCode?: string;
+  }) => {
     const res = await authApi.register(data);
     if (res.success && res.data?.user) {
       // Backend POST /api/auth/register atomically establishes Session & CSRF cookies
@@ -232,9 +252,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { success: true };
     }
     return { success: false, error: res.error?.message || '註冊失敗，請稍後再試' };
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } catch (err) {
@@ -250,28 +270,46 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         // Ignore sessionStorage error
       }
     }
-  };
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      isLoading,
+      authStatus,
+      authError,
+      authModalOpen,
+      authModalMode,
+      isDemoMode,
+      openAuth,
+      closeAuth,
+      login,
+      loginAsDemo,
+      register,
+      logout,
+      refreshUser,
+      setUser: handleSetUser,
+    }),
+    [
+      user,
+      isLoading,
+      authStatus,
+      authError,
+      authModalOpen,
+      authModalMode,
+      openAuth,
+      closeAuth,
+      login,
+      loginAsDemo,
+      register,
+      logout,
+      refreshUser,
+      handleSetUser,
+    ]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isLoading,
-        authStatus,
-        authError,
-        authModalOpen,
-        authModalMode,
-        isDemoMode,
-        openAuth,
-        closeAuth,
-        login,
-        loginAsDemo,
-        register,
-        logout,
-        refreshUser,
-        setUser: handleSetUser,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

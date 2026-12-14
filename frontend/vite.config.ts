@@ -69,6 +69,7 @@ export default defineConfig(({ mode }) => {
             'vendor-react': ['react', 'react-dom'],
             'vendor-icons': ['lucide-react'],
             'theory-data': ['./src/data/officialTheoryQuestionBank.json'],
+            'theory-data-common': ['./src/data/commonTheoryQuestionBank.json'],
           },
         },
       },

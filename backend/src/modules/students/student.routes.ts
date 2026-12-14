@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { studentController } from './student.controller.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
@@ -13,8 +13,22 @@ import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
 const router = Router();
 
-// All student endpoints require authentication
+const rawAvatarUploadParser = express.raw({
+  type: ['image/png', 'image/jpeg', 'image/webp', 'application/octet-stream'],
+  limit: '2500kb',
+});
+
+// Public read endpoints for avatar presets and immutable content-sandboxed avatar images
+router.get('/avatars/presets', (req, res) => studentController.getAvatarPresets(req, res));
+router.get('/avatar/file/:avatarKey', (req, res, next) => studentController.serveAvatarFile(req, res, next));
+
+// All remaining student endpoints require authentication
 router.use(authenticate);
+
+// Secure binary avatar upload (MIME + Magic Bytes + size validated)
+router.post('/avatar', rawAvatarUploadParser, (req, res, next) =>
+  studentController.uploadAvatar(req, res, next)
+);
 
 // 1. Get comprehensive student learning dashboard & progress
 router.get('/dashboard', (req, res, next) => studentController.getDashboard(req, res, next));

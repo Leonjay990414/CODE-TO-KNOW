@@ -2,16 +2,31 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell } from 'lucide-react';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
+import { useSharedLayout } from '../context/SharedLayoutContext';
 import { NotificationCenterModal } from './NotificationCenterModal';
+import { UserAvatarBadge } from './UserAvatarBadge';
 import { getUnreadCount } from '../utils/notificationStorage';
 import { notificationsApi } from '../services/api';
 
-interface NavbarProps {
+const UNREAD_CACHE_TTL_MS = 30_000;
+let unreadCache: { userId: string; count: number; fetchedAt: number } | null = null;
+let unreadInflight: { userId: string; promise: Promise<number> } | null = null;
+
+export interface NavbarProps {
   onOpenAuth?: (mode: AuthModalMode) => void;
   onOpenTeacherApply?: () => void;
+  isShellHost?: boolean;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }) => {
+export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth, isShellHost = false }) => {
+  const { hasShellNavbar } = useSharedLayout();
+  if (hasShellNavbar && !isShellHost) {
+    return null;
+  }
+  return <NavbarInner onOpenAuth={onOpenAuth} onOpenTeacherApply={onOpenTeacherApply} />;
+};
+
+const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacherApply, onOpenAuth }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
@@ -56,25 +71,59 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
   }, [route.page, hoveredNavHref]);
 
   useEffect(() => {
-    if (!user?.id || isDemoMode) {
-      setUnreadCount(getUnreadCount(user?.id || 'guest'));
+    const uid = user?.id;
+    if (!uid || isDemoMode) {
+      setUnreadCount(getUnreadCount(uid || 'guest'));
       return;
     }
+
     let cancelled = false;
-    notificationsApi
-      .list({ limit: 1 })
-      .then((res) => {
-        if (!cancelled && res.success && res.data) {
-          setUnreadCount(res.data.unreadCount);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setUnreadCount(getUnreadCount(user.id));
-        }
+    const syncUnread = (forceRefresh = false) => {
+      const now = Date.now();
+      if (!forceRefresh && unreadCache && unreadCache.userId === uid && now - unreadCache.fetchedAt < UNREAD_CACHE_TTL_MS) {
+        setUnreadCount(unreadCache.count);
+        return;
+      }
+
+      const promise =
+        unreadInflight && unreadInflight.userId === uid
+          ? unreadInflight.promise
+          : (async () => {
+              try {
+                const res = await notificationsApi.list({ limit: 1 });
+                if (res.success && res.data) {
+                  unreadCache = { userId: uid, count: res.data.unreadCount, fetchedAt: Date.now() };
+                  return res.data.unreadCount;
+                }
+              } catch {
+                // fallback
+              }
+              return getUnreadCount(uid);
+            })().finally(() => {
+              if (unreadInflight?.userId === uid) unreadInflight = null;
+            });
+
+      unreadInflight = { userId: uid, promise };
+      void promise.then((cnt) => {
+        if (!cancelled) setUnreadCount(cnt);
       });
+    };
+
+    syncUnread(false);
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === 'number') {
+        unreadCache = { userId: uid, count: detail.unreadCount, fetchedAt: Date.now() };
+        setUnreadCount(detail.unreadCount);
+      } else {
+        unreadCache = null;
+        syncUnread(true);
+      }
+    };
+    window.addEventListener('ctk:notifications-updated', onUpdated);
     return () => {
       cancelled = true;
+      window.removeEventListener('ctk:notifications-updated', onUpdated);
     };
   }, [user?.id, isDemoMode]);
 
@@ -563,7 +612,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
                   }}
                   title={`${user.displayName} · 進入個人中心`}
                 >
-                  <UserIcon size={14} color="var(--color-brand-deep-slate)" style={{ flexShrink: 0 }} />
+                  <UserAvatarBadge
+                    avatarUrl={user.avatarUrl}
+                    avatarType={user.avatarType}
+                    avatarPresetId={user.avatarPresetId}
+                    displayName={user.displayName}
+                    size={22}
+                  />
                   <span
                     style={{
                       fontSize: '12px',
@@ -1032,9 +1087,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenTeacherApply, onOpenAuth }
         userId={user?.id || 'guest'}
         userEmailVerifiedAt={user?.emailVerifiedAt}
         onNavigate={navigate}
-        onNotificationsUpdated={(count) =>
-          setUnreadCount(typeof count === 'number' ? count : getUnreadCount(user?.id || 'guest'))
-        }
+        onNotificationsUpdated={(count) => {
+          const resolved = typeof count === 'number' ? count : getUnreadCount(user?.id || 'guest');
+          setUnreadCount(resolved);
+          if (user?.id) {
+            unreadCache = { userId: user.id, count: resolved, fetchedAt: Date.now() };
+          }
+        }}
       />
     </>
   );
