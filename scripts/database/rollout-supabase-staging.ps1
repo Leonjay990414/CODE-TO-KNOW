@@ -159,6 +159,7 @@ $tempRlsPath = $null
 Push-Location $BackendDir
 try {
     Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:DIRECT_URL -ErrorAction SilentlyContinue
     Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
     Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
 
@@ -187,12 +188,14 @@ try {
     $env:STAGING_SUPABASE_POOLER_HOST = $PoolerHost
     $env:PGSSLROOTCERT = (Resolve-Path $CaCertPath).Path
     $env:MIGRATION_DATABASE_URL = "postgresql://postgres.${ProjectRef}:${pgEnc}@${PoolerHost}:5432/postgres?sslmode=verify-full&sslrootcert=certs/prod-supabase-ca.crt"
+    $env:DIRECT_URL = $env:MIGRATION_DATABASE_URL
     $pgEnc = $null
 
     npx prisma migrate deploy
     if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed (ExitCode=$LASTEXITCODE)" }
     npx prisma migrate status
     if ($LASTEXITCODE -ne 0) { throw "prisma migrate status failed (ExitCode=$LASTEXITCODE)" }
+    Remove-Item Env:DIRECT_URL -ErrorAction SilentlyContinue
     Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
 
     # STEP 3/4: Private Storage Bucket SQL + Safe Post-Migration RLS Re-Sync (<KEEP_EXISTING>)
@@ -241,6 +244,7 @@ try {
     $pgPlain = $null
     $rtPlain = $null
     Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:DIRECT_URL -ErrorAction SilentlyContinue
     Remove-Item Env:MIGRATION_DATABASE_URL -ErrorAction SilentlyContinue
     Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item Env:SESSION_SECRET -ErrorAction SilentlyContinue
