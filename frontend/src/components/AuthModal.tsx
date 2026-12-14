@@ -43,6 +43,42 @@ export function isStrongPassword(pw: string): boolean {
   return pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
 }
 
+export const OTP_DIGIT_COUNT = 6;
+
+export function applyOtpBoxInput(
+  slots: readonly string[],
+  index: number,
+  rawInput: string
+): { nextSlots: string[]; nextOtp: string; nextFocusIndex: number } {
+  const safeIndex = Math.max(0, Math.min(OTP_DIGIT_COUNT - 1, index));
+  const nextSlots = Array.from({ length: OTP_DIGIT_COUNT }, (_, i) =>
+    (slots[i] || '').replace(/\D/g, '').slice(0, 1)
+  );
+  const cleaned = rawInput.replace(/\D/g, '');
+
+  if (cleaned.length === 0) {
+    nextSlots[safeIndex] = '';
+    return {
+      nextSlots,
+      nextOtp: nextSlots.join(''),
+      nextFocusIndex: safeIndex,
+    };
+  }
+
+  const startIndex = cleaned.length >= OTP_DIGIT_COUNT ? 0 : safeIndex;
+  let lastFilled = startIndex;
+  for (let offset = 0; offset < cleaned.length && startIndex + offset < OTP_DIGIT_COUNT; offset += 1) {
+    nextSlots[startIndex + offset] = cleaned[offset];
+    lastFilled = startIndex + offset;
+  }
+
+  return {
+    nextSlots,
+    nextOtp: nextSlots.join(''),
+    nextFocusIndex: Math.min(OTP_DIGIT_COUNT - 1, lastFilled + 1),
+  };
+}
+
 export function computeRegisterProgressScale(
   currentStep: RegistrationStepNumber,
   completed = false
@@ -146,6 +182,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'UNDISCLOSED'>('UNDISCLOSED');
   const [birthday, setBirthday] = useState('');
   const [registerOtp, setRegisterOtp] = useState('');
+  const [otpSlots, setOtpSlots] = useState<string[]>(() => Array(OTP_DIGIT_COUNT).fill(''));
+  const [otpVisualState, setOtpVisualState] = useState<'idle' | 'error' | 'verified'>('idle');
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const otpAdvanceTimerRef = useRef<number | null>(null);
   const [otpSending, setOtpSending] = useState(false);
   const [otpVerifying, setOtpVerifying] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
@@ -300,17 +340,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleEmailChange = (nextEmail: string) => {
     setEmail(nextEmail);
     const normalized = nextEmail.trim().toLowerCase();
-    if (otpSentEmail && normalized !== otpSentEmail) {
+      if (otpSentEmail && normalized !== otpSentEmail) {
       setOtpSentEmail(null);
       setOtpVerifiedEmail(null);
       setRegisterOtp('');
+      setOtpSlots(Array(OTP_DIGIT_COUNT).fill(''));
+      setOtpVisualState('idle');
     }
   };
+
+  useEffect(() => {
+    return () => {
+      if (otpAdvanceTimerRef.current !== null) {
+        window.clearTimeout(otpAdvanceTimerRef.current);
+      }
+    };
+  }, []);
 
   const goToRegisterStep = (targetStep: RegistrationStepNumber, direction: 'forward' | 'back') => {
     setStepDirection(direction);
     setErrorMessage(null);
     setErrorCode(null);
+    setOtpVisualState('idle');
     if (direction === 'back') {
       setSuccessMessage(null);
     }
@@ -351,6 +402,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         isDemoMode,
       });
       if (formatErr) {
+        setOtpVisualState('error');
         setErrorMessage(formatErr);
         return;
       }
@@ -365,12 +417,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         });
         if (verifyRes.success && verifyRes.data?.verified) {
           setOtpVerifiedEmail(normalizedEmail);
-          goToRegisterStep(4, 'forward');
+          setOtpVisualState('verified');
+          const reduced =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (reduced) {
+            goToRegisterStep(4, 'forward');
+          } else {
+            if (otpAdvanceTimerRef.current !== null) {
+              window.clearTimeout(otpAdvanceTimerRef.current);
+            }
+            otpAdvanceTimerRef.current = window.setTimeout(() => {
+              goToRegisterStep(4, 'forward');
+            }, 340);
+          }
         } else {
+          setOtpVisualState('error');
           setErrorCode(verifyRes.error?.code || 'INVALID_CODE');
           setErrorMessage(verifyRes.error?.message || '驗證碼無效或已過期，請重新確認');
         }
       } catch {
+        setOtpVisualState('error');
         setErrorMessage('無法連線至驗證碼核銷服務，請稍後再試');
       } finally {
         setOtpVerifying(false);
@@ -580,6 +648,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         });
         if (response.success && response.data?.user) {
           setRegisterOtp('');
+          setOtpSlots(Array(OTP_DIGIT_COUNT).fill(''));
+          setOtpVisualState('idle');
           setOtpSentEmail(null);
           setOtpVerifiedEmail(null);
           setRegisterCompleted(true);
@@ -1274,6 +1344,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
                       </div>
+                      <div style={{ marginTop: '10px' }}>
+                        {(() => {
+                          const passedCount = passwordChecks.filter((r) => r.ok).length;
+                          const strengthScale = password.length === 0 ? 0 : passedCount / passwordChecks.length;
+                          const strengthColor =
+                            passedCount <= 1 ? '#DC2626' : passedCount <= 3 ? '#BDA77E' : '#5A7D6C';
+                          const strengthLabel =
+                            password.length === 0
+                              ? '尚未輸入'
+                              : passedCount <= 1
+                                ? '弱'
+                                : passedCount <= 3
+                                  ? '中等'
+                                  : '安全高強度';
+                          return (
+                            <>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '5px' }}>
+                                <span>密碼安全強度</span>
+                                <span style={{ fontWeight: 700, color: strengthColor }}>{strengthLabel}</span>
+                              </div>
+                              <div className="ctk-pw-meter-track" aria-hidden="true">
+                                <div
+                                  className="ctk-pw-meter-fill"
+                                  style={
+                                    {
+                                      '--pw-scale': String(strengthScale),
+                                      backgroundColor: strengthColor,
+                                    } as React.CSSProperties
+                                  }
+                                />
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
                       <div
                         style={{
                           display: 'grid',
@@ -1431,45 +1536,101 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       >
                         信箱 6 位數驗證碼 <span style={{ color: '#DC2626' }}>*</span>
                       </label>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <input
-                          id="auth-register-otp"
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          pattern="[0-9]{6,8}"
-                          maxLength={8}
-                          required
-                          aria-required="true"
-                          aria-describedby="auth-register-otp-help"
-                          placeholder="請輸入 6 位數驗證碼"
-                          value={registerOtp}
-                          onChange={(e) => {
-                            setOtpVerifiedEmail(null);
-                            setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 8));
-                          }}
-                          style={{
-                            flex: '1 1 150px',
-                            minWidth: '140px',
-                            height: '44px',
-                            padding: '0 14px',
-                            borderRadius: 'var(--radius-sm)',
-                            border: '1px solid var(--border-default)',
-                            backgroundColor: '#FFFFFF',
-                            color: 'var(--text-primary)',
-                            fontSize: '16px',
-                            fontWeight: 700,
-                            letterSpacing: '3px',
-                            fontFamily: 'var(--font-mono)',
-                          }}
-                        />
+                      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <div
+                          className={`ctk-otp-group ${
+                            otpVisualState === 'error'
+                              ? 'is-error'
+                              : otpVisualState === 'verified' ||
+                                  (otpVerifiedEmail && otpVerifiedEmail === email.trim().toLowerCase() && registerOtp.length === 6)
+                                ? 'is-verified'
+                                : ''
+                          }`}
+                          role="group"
+                          aria-label="信箱 6 位數驗證碼輸入框"
+                        >
+                          {Array.from({ length: OTP_DIGIT_COUNT }, (_, idx) => {
+                            const digitValue = otpSlots[idx] || '';
+                            return (
+                              <input
+                                key={idx}
+                                ref={(el) => {
+                                  otpInputRefs.current[idx] = el;
+                                }}
+                                id={idx === 0 ? 'auth-register-otp' : `auth-register-otp-${idx + 1}`}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                                pattern="[0-9]*"
+                                maxLength={idx === 0 ? OTP_DIGIT_COUNT : 1}
+                                required={idx === 0}
+                                aria-required={idx === 0 ? 'true' : undefined}
+                                aria-label={`驗證碼第 ${idx + 1} 碼`}
+                                aria-describedby={idx === 0 ? 'auth-register-otp-help' : undefined}
+                                value={digitValue}
+                                className={`ctk-otp-box ${digitValue ? 'is-filled' : ''}`}
+                                style={{ '--otp-idx': String(idx) } as React.CSSProperties}
+                                onChange={(e) => {
+                                  setOtpVerifiedEmail(null);
+                                  setOtpVisualState('idle');
+                                  const { nextSlots, nextOtp, nextFocusIndex } = applyOtpBoxInput(
+                                    otpSlots,
+                                    idx,
+                                    e.target.value
+                                  );
+                                  setOtpSlots(nextSlots);
+                                  setRegisterOtp(nextOtp);
+                                  if (e.target.value.replace(/\D/g, '').length > 0 && nextFocusIndex !== idx) {
+                                    otpInputRefs.current[nextFocusIndex]?.focus();
+                                  }
+                                }}
+                                onPaste={(e) => {
+                                  const pasted = e.clipboardData.getData('text');
+                                  if (!pasted) return;
+                                  e.preventDefault();
+                                  setOtpVerifiedEmail(null);
+                                  setOtpVisualState('idle');
+                                  const { nextSlots, nextOtp, nextFocusIndex } = applyOtpBoxInput(
+                                    otpSlots,
+                                    idx,
+                                    pasted
+                                  );
+                                  setOtpSlots(nextSlots);
+                                  setRegisterOtp(nextOtp);
+                                  otpInputRefs.current[nextFocusIndex]?.focus();
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Backspace' && !digitValue && idx > 0) {
+                                    e.preventDefault();
+                                    const nextSlots = [...otpSlots];
+                                    nextSlots[idx - 1] = '';
+                                    setOtpSlots(nextSlots);
+                                    setRegisterOtp(nextSlots.join(''));
+                                    setOtpVerifiedEmail(null);
+                                    setOtpVisualState('idle');
+                                    otpInputRefs.current[idx - 1]?.focus();
+                                  } else if (e.key === 'ArrowLeft' && idx > 0) {
+                                    e.preventDefault();
+                                    otpInputRefs.current[idx - 1]?.focus();
+                                  } else if (e.key === 'ArrowRight' && idx < OTP_DIGIT_COUNT - 1) {
+                                    e.preventDefault();
+                                    otpInputRefs.current[idx + 1]?.focus();
+                                  }
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
                           disabled={otpSending || otpCooldown > 0 || otpVerifying || loading}
                           aria-busy={otpSending}
-                          onClick={() => void handleSendRegisterOtp()}
-                          style={{ whiteSpace: 'nowrap', minHeight: '44px', flexShrink: 0 }}
+                          onClick={() => {
+                            setOtpVisualState('idle');
+                            void handleSendRegisterOtp();
+                          }}
+                          style={{ whiteSpace: 'nowrap', minHeight: '46px', flexShrink: 0 }}
                         >
                           {otpCooldown > 0
                             ? `重新寄送 (${otpCooldown}s)`

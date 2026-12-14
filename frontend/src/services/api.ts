@@ -6334,3 +6334,64 @@ export const systemApi = {
     return request<{ maintenanceMode: boolean; message: string }>('/system/status', { method: 'GET' });
   },
 };
+
+export type PublicStatsRange = 'day' | 'week' | 'month';
+
+export interface PublicStatsTimelinePoint {
+  key: string;
+  label: string;
+  visits: number;
+  logins: number;
+  learning: number;
+  newMembers: number;
+}
+
+export interface PublicLearningBreakdown {
+  theoryUnits: number;
+  mockExams: number;
+  practicalTasks: number;
+  aiSessions: number;
+  resourceViews: number;
+}
+
+export interface PublicUsageStats {
+  range: PublicStatsRange;
+  onlineUsersCount: number;
+  totalVisitsCount: number;
+  registeredMembersCount: number;
+  totalSuccessfulLoginsCount: number;
+  totalLearningActionsCount: number;
+  learningBreakdown: PublicLearningBreakdown;
+  timeline: PublicStatsTimelinePoint[];
+  windowMinutes: number;
+  visitDedupeMinutes: number;
+  updatedAt: string;
+}
+
+export const publicStatsApi = {
+  getStats: async (range: PublicStatsRange = 'day') => {
+    return request<PublicUsageStats>(`/public/stats?range=${encodeURIComponent(range)}`, {
+      method: 'GET',
+    });
+  },
+
+  recordVisit: async (visitorId: string, path: string = '/') => {
+    return request<{ recorded: boolean; deduplicated?: boolean; ignoredReason?: string }>(
+      '/public/stats/visit',
+      {
+        method: 'POST',
+        body: JSON.stringify({ visitorId, path }),
+      }
+    );
+  },
+
+  sendHeartbeat: async (visitorId: string, path: string = '/') => {
+    return request<{ recorded: boolean; throttled?: boolean; ignoredReason?: string }>(
+      '/public/stats/heartbeat',
+      {
+        method: 'POST',
+        body: JSON.stringify({ visitorId, path }),
+      }
+    );
+  },
+};

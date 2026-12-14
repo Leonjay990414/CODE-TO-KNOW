@@ -23,6 +23,8 @@ import {
   HeroAuroraStage,
   BrandMarqueeSection,
   ImageFilledBannerSection,
+  HomeUsageStatsSection,
+  CardFileTestimonialsSection,
 } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
@@ -125,6 +127,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
             onOpenTeacherApply={handleTeacherApplyClick}
           />
         </div>
+
+        <HomeUsageStatsSection />
+
+        <CardFileTestimonialsSection />
 
         <GentleFadeUpGroup>
           <div data-gentle-item="">

@@ -12,8 +12,9 @@ import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/Protec
 import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { CurtainTransitionOverlay } from '../components/motion';
+import { TopLoadingBar } from '../components/common/TopLoadingBar';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { authApi, systemApi, isDemoMode, isProductionApiMissing } from '../services/api';
+import { authApi, publicStatsApi, systemApi, isDemoMode, isProductionApiMissing } from '../services/api';
 import { VersionUpdateToast } from '../components/common/VersionUpdateToast';
 
 // ============================================================================
@@ -375,6 +376,64 @@ export const AppContent: React.FC = () => {
   });
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
   const lastStatusFetchedAtRef = React.useRef<number>(0);
+  const visitSentRef = React.useRef<boolean>(false);
+  const lastHeartbeatAtRef = React.useRef<number>(0);
+  const visitorIdRef = React.useRef<string>('');
+
+  const getVisitorId = React.useCallback((): string => {
+    if (visitorIdRef.current) return visitorIdRef.current;
+    try {
+      const saved = window.localStorage.getItem('ctk_visitor_id');
+      if (saved && saved.length >= 6) {
+        visitorIdRef.current = saved;
+        return saved;
+      }
+      const generated =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `ctk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem('ctk_visitor_id', generated);
+      visitorIdRef.current = generated;
+      return generated;
+    } catch {
+      const fallback = `ctk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      visitorIdRef.current = fallback;
+      return fallback;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isDemoMode || isProductionApiMissing) return;
+    const vid = getVisitorId();
+    const currentPath = route.page ? `/${route.page}` : '/';
+
+    if (!visitSentRef.current) {
+      visitSentRef.current = true;
+      lastHeartbeatAtRef.current = Date.now();
+      void publicStatsApi.recordVisit(vid, currentPath).catch(() => {});
+    }
+
+    const sendHeartbeatIfVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastHeartbeatAtRef.current < 75_000) return;
+      lastHeartbeatAtRef.current = now;
+      void publicStatsApi.sendHeartbeat(vid, currentPath).catch(() => {});
+    };
+
+    const intervalId = window.setInterval(sendHeartbeatIfVisible, 90_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeatIfVisible();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [getVisitorId, route.page]);
 
   useEffect(() => {
     if (isDemoMode || isProductionApiMissing) return;
@@ -760,6 +819,7 @@ export const AppContent: React.FC = () => {
 
   return (
     <SharedLayoutProvider hasShellNavbar>
+      <TopLoadingBar routeKey={route.page} />
       {/* Top-level Non-blocking Curtain Page Transition (#25) */}
       <CurtainTransitionOverlay routeKey={route.page} />
 

@@ -1639,6 +1639,315 @@
   color: transparent;
 }
 
+/* --- Top Loading Progress Bar --- */
+.ctk-top-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 2600;
+  pointer-events: none;
+  background: linear-gradient(90deg, #BDA77E 0%, #526B7B 55%, #5A7D6C 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.ctk-top-loading-bar.is-active {
+  opacity: 1;
+  transform: scaleX(0.76);
+}
+
+.ctk-top-loading-bar.is-done {
+  opacity: 0;
+  transform: scaleX(1);
+}
+
+/* --- Password Strength Meter & 6-Box Segmented OTP --- */
+.ctk-pw-meter-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background-color: rgba(217, 226, 234, 0.72);
+  overflow: hidden;
+}
+
+.ctk-pw-meter-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(var(--pw-scale, 0));
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 240ms ease;
+}
+
+@keyframes ctkOtpShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes ctkOtpVerifyJump {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-7px) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.ctk-otp-group {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1 1 260px;
+}
+
+.ctk-otp-group.is-error {
+  animation: ctkOtpShake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.ctk-otp-box {
+  width: 100%;
+  min-width: 40px;
+  min-height: 46px;
+  height: 46px;
+  padding: 0;
+  text-align: center;
+  border-radius: var(--radius-sm, 8px);
+  border: 1.5px solid var(--border-default, #D9D2C4);
+  background-color: #FFFFFF;
+  color: var(--text-primary, #26343D);
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+.ctk-otp-box:focus {
+  outline: none;
+  border-color: var(--color-brand-deep-slate, #526B7B);
+  box-shadow: 0 0 0 3px rgba(82, 107, 123, 0.16);
+  transform: translateY(-1px);
+}
+
+.ctk-otp-box.is-filled {
+  border-color: rgba(82, 107, 123, 0.65);
+  background-color: #FAF8F2;
+}
+
+.ctk-otp-group.is-error .ctk-otp-box {
+  border-color: #DC2626;
+  background-color: #FEF2F2;
+}
+
+.ctk-otp-group.is-verified .ctk-otp-box {
+  border-color: #5A7D6C;
+  background-color: #F0F7F3;
+  animation: ctkOtpVerifyJump 420ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--otp-idx, 0) * 55ms) both;
+}
+
+/* --- Home Real Usage Statistics & Interactive Visualization --- */
+.ctk-stats-section {
+  position: relative;
+  padding: clamp(52px, 6vw, 84px) 0;
+  background: linear-gradient(180deg, #F5F2EA 0%, #FAF8F2 55%, #F5F2EA 100%);
+  border-top: 1px solid rgba(189, 167, 126, 0.22);
+  border-bottom: 1px solid rgba(189, 167, 126, 0.22);
+}
+
+.ctk-stats-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1120px) {
+  .ctk-stats-metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .ctk-stats-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .ctk-stats-metric-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes ctkOnlinePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(90, 125, 108, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(90, 125, 108, 0);
+    transform: scale(1.08);
+  }
+}
+
+.ctk-online-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background-color: #5A7D6C;
+  animation: ctkOnlinePulse 2.4s ease-in-out infinite;
+}
+
+.ctk-segmented-control {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: #EBE5D8;
+  border: 1px solid rgba(189, 167, 126, 0.35);
+}
+
+.ctk-segmented-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(38, 52, 61, 0.1);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ctk-segmented-btn {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #526B7B;
+  cursor: pointer;
+  border-radius: 999px;
+  white-space: nowrap;
+  min-height: 32px;
+  transition: color 200ms ease;
+}
+
+.ctk-segmented-btn.is-active {
+  color: #26343D;
+}
+
+.ctk-bar-chart-grid {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  height: 180px;
+  padding: 12px 6px 4px;
+}
+
+.ctk-bar-chart-bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px 8px 3px 3px;
+  transform-origin: bottom center;
+  transform: scaleY(var(--bar-scale, 0.04));
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.ctk-circle-progress-ring {
+  transition: stroke-dashoffset 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- Card File Stacked Feature Showcase --- */
+.ctk-cardfile-deck {
+  position: relative;
+  min-height: 310px;
+  display: grid;
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .ctk-cardfile-deck {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+.ctk-cardfile-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(189, 167, 126, 0.32);
+  background-color: #FAF8F2;
+  color: #26343D;
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, background-color 200ms ease, box-shadow 220ms ease;
+}
+
+.ctk-cardfile-tab:hover {
+  transform: translateX(4px);
+  border-color: #BDA77E;
+}
+
+.ctk-cardfile-tab.is-active {
+  background-color: #FFFFFF;
+  border-color: #526B7B;
+  box-shadow: 0 8px 20px rgba(38, 52, 61, 0.08);
+  transform: translateX(6px);
+}
+
+.ctk-cardfile-stage {
+  position: relative;
+  perspective: 1100px;
+  min-height: 290px;
+}
+
+.ctk-cardfile-card {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid rgba(189, 167, 126, 0.45);
+  background: linear-gradient(145deg, #FFFFFF 0%, #FAF8F2 100%);
+  padding: clamp(22px, 3vw, 32px);
+  box-shadow: 0 18px 38px rgba(38, 52, 61, 0.09);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, box-shadow 280ms ease;
+}
+
+.ctk-cardfile-backplate-1,
+.ctk-cardfile-backplate-2 {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  border: 1px solid rgba(189, 167, 126, 0.35);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ctk-cardfile-backplate-1 {
+  background-color: #EBE5D8;
+  transform: translate(10px, -10px) rotate(1.1deg);
+  z-index: 0;
+}
+
+.ctk-cardfile-backplate-2 {
+  background-color: #D9E2EA;
+  transform: translate(5px, -5px) rotate(0.5deg);
+  z-index: 1;
+}
+
 /* --- Reduced Motion Global Respect --- */
 @media (prefers-reduced-motion: reduce) {
   .ctk-spotlight-card,
@@ -1674,7 +1983,18 @@
   .ctk-drawer-stagger-item,
   .ctk-toast-item,
   .ctk-dropzone,
-  .ctk-dropzone-icon {
+  .ctk-dropzone-icon,
+  .ctk-top-loading-bar,
+  .ctk-pw-meter-fill,
+  .ctk-otp-box,
+  .ctk-segmented-pill,
+  .ctk-segmented-btn,
+  .ctk-bar-chart-bar,
+  .ctk-circle-progress-ring,
+  .ctk-cardfile-tab,
+  .ctk-cardfile-card,
+  .ctk-cardfile-backplate-1,
+  .ctk-cardfile-backplate-2 {
     transition: none !important;
     animation: none !important;
   }
@@ -1686,7 +2006,10 @@
   .ctk-btn-rotate-border,
   .ctk-aurora-orb,
   .ctk-marquee-track,
-  .ctk-img-filled-text.has-bg-image {
+  .ctk-img-filled-text.has-bg-image,
+  .ctk-online-dot,
+  .ctk-otp-group.is-error,
+  .ctk-otp-group.is-verified .ctk-otp-box {
     animation: none !important;
   }
   .ctk-modal-backdrop-enter,

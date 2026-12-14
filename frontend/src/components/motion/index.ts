@@ -5,3 +5,5 @@ export * from './StickerPeelBadge';
 export * from './ConfirmDialog';
 export * from './InteractiveMotions';
 export * from './HomeExtraVisionMotions';
+export * from './HomeUsageStatsSection';
+export * from './CardFileTestimonialsSection';
