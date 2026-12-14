@@ -18,16 +18,28 @@ if (typeof window === 'undefined') {
 }
 
 describe('CTK Membership Upgrade & Lazy Question Chunk Tests', () => {
-  it('renders gender, optional birthday, and Email OTP verification controls in AuthModal register mode', () => {
-    const html = renderToStaticMarkup(
+  it('renders gender, optional birthday, password strength checklist, and Email OTP controls across register steps', () => {
+    const step1Html = renderToStaticMarkup(
       <AuthProvider>
-        <AuthModal isOpen={true} mode="register" onClose={vi.fn()} />
+        <AuthModal isOpen={true} mode="register" initialRegisterStep={1} onClose={vi.fn()} />
       </AuthProvider>
     );
-    expect(html).toContain('性別');
-    expect(html).toContain('生日（選填）');
-    expect(html).toContain('寄送驗證碼');
-    expect(html).toContain('至少 9 碼，含大寫、小寫英文字母與數字');
+    expect(step1Html).toContain('性別');
+    expect(step1Html).toContain('生日（選填）');
+
+    const step2Html = renderToStaticMarkup(
+      <AuthProvider>
+        <AuthModal isOpen={true} mode="register" initialRegisterStep={2} onClose={vi.fn()} />
+      </AuthProvider>
+    );
+    expect(step2Html).toContain('至少 9 碼，含大寫、小寫英文字母與數字');
+
+    const step3Html = renderToStaticMarkup(
+      <AuthProvider>
+        <AuthModal isOpen={true} mode="register" initialRegisterStep={3} onClose={vi.fn()} />
+      </AuthProvider>
+    );
+    expect(step3Html).toContain('寄送驗證碼');
   });
 
   it('renders ProfileSettingsModal with sensitive verification, avatar presets, dual-OTP email change, and password tabs', () => {

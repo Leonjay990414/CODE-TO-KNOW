@@ -750,6 +750,33 @@ export const authApi = {
     });
   },
 
+  verifyVerificationCode: async (data: {
+    purpose:
+      | 'REGISTER'
+      | 'PASSWORD_RESET'
+      | 'PASSWORD_CHANGE'
+      | 'PROFILE_UPDATE'
+      | 'EMAIL_CHANGE_OLD'
+      | 'EMAIL_CHANGE_NEW';
+    email?: string;
+    code: string;
+  }) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          challengeId: 'demo-verified-challenge',
+          verified: true as const,
+        },
+      };
+    }
+
+    return request<{ challengeId: string; verified: true }>('/auth/verification-codes/verify', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   resetPasswordWithCode: async (data: { email: string; code: string; newPassword: string }) => {
     return request<{ message?: string }>('/auth/reset-password-code', {
       method: 'POST',

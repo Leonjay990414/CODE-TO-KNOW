@@ -606,7 +606,7 @@
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, padding 0.35s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-/* --- 20. Step Progress Bar --- */
+/* --- 20. Step Progress Bar (Unified + Multi-Step Auth Flow) --- */
 .ctk-step-progress {
   position: relative;
   padding: 6px 0 12px;
@@ -618,7 +618,7 @@
   left: 14%;
   right: 14%;
   height: 3px;
-  background-color: #E2E8F0;
+  background-color: var(--color-brand-ice-slate, #D9E2EA);
   border-radius: 999px;
   overflow: hidden;
   z-index: 0;
@@ -626,8 +626,259 @@
 
 .ctk-step-track-fill {
   height: 100%;
-  background: linear-gradient(90deg, #5A7D6C 0%, #BDA77E 100%);
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(90deg, var(--color-brand-sage, #5A7D6C) 0%, var(--color-brand-gold, #BDA77E) 100%);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Auth Modal 4-Step Progress Bar (.on / .done + transform: scaleX()) */
+.ctk-auth-dialog {
+  width: 100%;
+  max-width: 500px;
+  padding: 28px 30px;
+  border-radius: var(--radius-xl);
+  position: relative;
+  box-shadow: var(--shadow-xl);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background-color: #FFFFFF;
+}
+
+.ctk-auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-sunken, #EFECE3);
+  border: 1px solid var(--border-subtle);
+}
+
+.ctk-auth-mode-tab {
+  min-height: 38px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 3px);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.25s var(--ease-out), color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+
+.ctk-auth-mode-tab.on {
+  background-color: #FFFFFF;
+  color: var(--color-brand-charcoal);
+  box-shadow: 0 2px 8px rgba(38, 52, 61, 0.08);
+}
+
+.ctk-auth-step-progress {
+  position: relative;
+  padding: 4px 0 14px;
+  margin-bottom: 16px;
+}
+
+.ctk-auth-step-track {
+  position: absolute;
+  top: 20px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 3px;
+  background-color: var(--color-brand-ice-slate, #D9E2EA);
+  border-radius: 999px;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.ctk-auth-step-track-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-brand-sage, #5A7D6C) 0%, var(--color-brand-gold, #BDA77E) 100%);
+  transform-origin: left center;
+  transform: scaleX(var(--ctk-step-scale, 0));
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ctk-auth-step-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ctk-auth-step-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: default;
+  opacity: 0.56;
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ctk-auth-step-node.on,
+.ctk-auth-step-node.done {
+  opacity: 1;
+}
+
+.ctk-auth-step-node.done {
+  cursor: pointer;
+}
+
+.ctk-auth-step-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  background-color: #FFFFFF;
+  border: 2px solid var(--color-brand-sand, #D9D2C4);
+  color: var(--text-muted, #6C7F8C);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.ctk-auth-step-node.on .ctk-auth-step-circle {
+  border-color: var(--color-brand-deep-slate, #526B7B);
+  background-color: var(--color-brand-deep-slate, #526B7B);
+  color: #FFFFFF;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px rgba(82, 107, 123, 0.18), 0 4px 12px rgba(82, 107, 123, 0.22);
+}
+
+.ctk-auth-step-node.done .ctk-auth-step-circle {
+  border-color: var(--color-brand-sage, #5A7D6C);
+  background-color: var(--color-brand-sage, #5A7D6C);
+  color: #FFFFFF;
+  transform: scale(1);
+}
+
+@keyframes ctkAuthCheckBounce {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ctk-auth-step-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+  animation: ctkAuthCheckBounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.ctk-auth-step-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted, #6C7F8C);
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ctk-auth-step-node.on .ctk-auth-step-label,
+.ctk-auth-step-node.done .ctk-auth-step-label {
+  color: var(--color-brand-charcoal, #26343D);
+}
+
+@keyframes ctkAuthStepSlideForward {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ctkAuthStepSlideBack {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ctkAuthModeFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ctk-auth-mode-stage {
+  animation: ctkAuthModeFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ctk-auth-step-panel[data-direction='forward'] {
+  animation: ctkAuthStepSlideForward 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ctk-auth-step-panel[data-direction='back'] {
+  animation: ctkAuthStepSlideBack 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ctk-auth-step-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ctk-auth-step-actions .btn {
+  min-height: 44px;
+}
+
+@media (max-width: 520px) {
+  .ctk-auth-dialog {
+    padding: 22px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-lg);
+    max-height: 94dvh;
+  }
+  .ctk-auth-step-track {
+    top: 18px;
+  }
+  .ctk-auth-step-circle {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .ctk-auth-step-label {
+    font-size: 10.5px;
+  }
+  .ctk-auth-step-actions {
+    flex-direction: row;
+  }
 }
 
 .ctk-step-list {
@@ -1400,6 +1651,13 @@
   .ctk-admin-nav-btn,
   .ctk-step-track-fill,
   .ctk-step-circle,
+  .ctk-auth-step-track-fill,
+  .ctk-auth-step-circle,
+  .ctk-auth-step-node,
+  .ctk-auth-step-check,
+  .ctk-auth-step-panel,
+  .ctk-auth-mode-stage,
+  .ctk-auth-mode-tab,
   .ctk-list-row-bg,
   .ctk-list-row-main,
   .ctk-list-row-arrow,

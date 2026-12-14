@@ -11,6 +11,9 @@ import {
   EyeOff,
   KeyRound,
   ArrowLeft,
+  ArrowRight,
+  Check,
+  ShieldCheck,
   Mail,
   Lock,
 } from 'lucide-react';
@@ -18,10 +21,105 @@ import { authApi, User, isProductionApiMissing } from '../services/api';
 import { AuthModalMode, useAuth } from '../context/AuthContext';
 import { AuthLoadingView } from './AuthLoadingView';
 
+export type RegistrationStepNumber = 1 | 2 | 3 | 4;
+
+export interface RegisterStepMeta {
+  step: RegistrationStepNumber;
+  label: string;
+  description: string;
+}
+
+export const REGISTER_STEPS: readonly RegisterStepMeta[] = [
+  { step: 1, label: '基本資料', description: '填寫姓名、信箱與學習身份' },
+  { step: 2, label: '帳號密碼', description: '設定高強度安全登入密碼' },
+  { step: 3, label: '信箱驗證', description: '寄送並驗證 6 位數 OTP 驗證碼' },
+  { step: 4, label: '完成註冊', description: '確認資料並建立會員帳號' },
+];
+
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+export const DISPLAY_NAME_CONTROL_REGEX = /^[^\x00-\x1f\x7f<>]+$/;
+
+export function isStrongPassword(pw: string): boolean {
+  return pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
+}
+
+export function computeRegisterProgressScale(
+  currentStep: RegistrationStepNumber,
+  completed = false
+): number {
+  if (completed || currentStep >= 4) return 1;
+  return Number(((currentStep - 1) / (REGISTER_STEPS.length - 1)).toFixed(4));
+}
+
+export function validateRegisterStepOne(input: {
+  displayName: string;
+  email: string;
+  birthday?: string;
+}): string | null {
+  const trimmedName = input.displayName.trim();
+  if (!trimmedName || trimmedName.length < 2) {
+    return '請填寫至少 2 個字元的姓名或顯示名稱';
+  }
+  if (trimmedName.length > 50 || !DISPLAY_NAME_CONTROL_REGEX.test(trimmedName)) {
+    return '姓名／顯示名稱長度須在 2–50 字元內，且不可包含控制符號或尖括號';
+  }
+  const trimmedEmail = input.email.trim().toLowerCase();
+  if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+    return '請輸入包含合法網域的電子郵件地址';
+  }
+  if (input.birthday && input.birthday.trim()) {
+    const b = input.birthday.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) {
+      return '生日格式必須為 YYYY-MM-DD';
+    }
+    const dt = new Date(`${b}T00:00:00.000Z`);
+    const min = new Date('1900-01-01T00:00:00.000Z');
+    const now = new Date();
+    if (Number.isNaN(dt.getTime()) || dt < min || dt > now) {
+      return '請輸入有效的出生日期';
+    }
+  }
+  return null;
+}
+
+export function validateRegisterStepTwo(input: {
+  password: string;
+  confirmPassword: string;
+}): string | null {
+  if (!input.password || !isStrongPassword(input.password)) {
+    return '密碼長度至少需 9 個字元，且必須包含英文大寫、小寫與數字（允許特殊符號）';
+  }
+  if (input.password !== input.confirmPassword) {
+    return '兩次輸入的密碼不一致，請重新確認';
+  }
+  return null;
+}
+
+export function validateRegisterStepThreeFormat(input: {
+  email: string;
+  registerOtp: string;
+  otpSentEmail: string | null;
+  isDemoMode?: boolean;
+}): string | null {
+  const cleanOtp = input.registerOtp.trim();
+  const normalizedTarget = input.email.trim().toLowerCase();
+  if (!/^\d{6,8}$/.test(cleanOtp)) {
+    return '請先點擊「寄送驗證碼」並輸入信箱收到的 6 位數驗證碼';
+  }
+  if (!input.isDemoMode && !input.otpSentEmail) {
+    return '請先點擊「寄送驗證碼」取得並驗證您的 6 位數電子郵件驗證碼';
+  }
+  if (!input.isDemoMode && input.otpSentEmail && input.otpSentEmail !== normalizedTarget) {
+    return '您變更了電子郵件地址，請為新信箱重新取得驗證碼';
+  }
+  return null;
+}
+
 interface AuthModalProps {
   isOpen: boolean;
   mode: AuthModalMode;
   initialResetToken?: string;
+  initialRegisterStep?: RegistrationStepNumber;
   onClose: () => void;
   onSuccess?: (user: User, context?: { registeredRoleHint?: 'student' | 'teacher' }) => void;
 }
@@ -30,6 +128,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   mode: initialMode,
   initialResetToken,
+  initialRegisterStep = 1,
   onClose,
   onSuccess,
 }) => {
@@ -37,28 +136,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [currentMode, setCurrentMode] = useState<AuthModalMode>(initialMode);
   const [selectedRoleType, setSelectedRoleType] = useState<'student' | 'teacher'>('student');
 
-  // Form Fields
+  // Multi-Step Registration State
+  const [registerStep, setRegisterStep] = useState<RegistrationStepNumber>(initialRegisterStep);
+  const [stepDirection, setStepDirection] = useState<'forward' | 'back'>('forward');
+  const [registerCompleted, setRegisterCompleted] = useState(false);
+
+  // Form Fields (preserved across Back/Next transitions)
   const [displayName, setDisplayName] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'UNDISCLOSED'>('UNDISCLOSED');
   const [birthday, setBirthday] = useState('');
   const [registerOtp, setRegisterOtp] = useState('');
   const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpSentEmail, setOtpSentEmail] = useState<string | null>(null);
+  const [otpVerifiedEmail, setOtpVerifiedEmail] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // Password Visibility States
   const [showPassword, setShowPassword] = useState(false);
+  const [showRegisterConfirmPassword, setShowRegisterConfirmPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Status States
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Refs for Accessibility & Focus Management
@@ -72,26 +181,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setCurrentMode(initialMode);
+      setRegisterStep(initialRegisterStep);
+      setStepDirection('forward');
+      setRegisterCompleted(false);
       if (initialMode === 'reset-password' && initialResetToken) {
         setResetToken(initialResetToken);
       }
       setErrorMessage(null);
+      setErrorCode(null);
       setSuccessMessage(null);
       setShowPassword(false);
+      setShowRegisterConfirmPassword(false);
       setShowNewPassword(false);
       setShowConfirmPassword(false);
-      // Store currently active element to restore focus on close
       triggerElementRef.current = document.activeElement as HTMLElement | null;
     } else {
-      // Clear timers when closed
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
     }
-  }, [initialMode, initialResetToken, isOpen]);
+  }, [initialMode, initialResetToken, initialRegisterStep, isOpen]);
 
-  // Clean up timers on component unmount
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) {
@@ -104,14 +216,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    // Focus first focusable element inside modal
     const focusFirst = () => {
       if (!modalRef.current) return;
       const focusables = modalRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       if (focusables.length > 0) {
-        // Prefer first input if available, else first focusable
         const firstInput = Array.from(focusables).find((el) => el.tagName === 'INPUT');
         (firstInput || focusables[0]).focus();
       }
@@ -158,11 +268,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
     };
-  }, [isOpen, currentMode]);
+  }, [isOpen, currentMode, registerStep, registerCompleted]);
 
   const handleClose = () => {
     onClose();
-    // Return focus to trigger element for accessibility
     if (triggerElementRef.current && typeof triggerElementRef.current.focus === 'function') {
       setTimeout(() => {
         triggerElementRef.current?.focus();
@@ -170,9 +279,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const switchMode = (newMode: AuthModalMode) => {
+  const switchMode = (newMode: AuthModalMode, opts?: { step?: RegistrationStepNumber }) => {
     setCurrentMode(newMode);
+    if (newMode === 'register') {
+      setRegisterStep(opts?.step ?? 1);
+      setStepDirection('forward');
+      setRegisterCompleted(false);
+    }
     setErrorMessage(null);
+    setErrorCode(null);
     setSuccessMessage(null);
   };
 
@@ -182,33 +297,115 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => clearTimeout(t);
   }, [otpCooldown]);
 
-  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
-  const isStrongPassword = (pw: string) =>
-    pw.length >= 9 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
+  const handleEmailChange = (nextEmail: string) => {
+    setEmail(nextEmail);
+    const normalized = nextEmail.trim().toLowerCase();
+    if (otpSentEmail && normalized !== otpSentEmail) {
+      setOtpSentEmail(null);
+      setOtpVerifiedEmail(null);
+      setRegisterOtp('');
+    }
+  };
+
+  const goToRegisterStep = (targetStep: RegistrationStepNumber, direction: 'forward' | 'back') => {
+    setStepDirection(direction);
+    setErrorMessage(null);
+    setErrorCode(null);
+    if (direction === 'back') {
+      setSuccessMessage(null);
+    }
+    setRegisterStep(targetStep);
+  };
+
+  const handleStepNext = async () => {
+    if (otpSending || otpVerifying || loading) return;
+    setErrorMessage(null);
+    setErrorCode(null);
+    setSuccessMessage(null);
+
+    if (registerStep === 1) {
+      const err = validateRegisterStepOne({ displayName, email, birthday });
+      if (err) {
+        setErrorMessage(err);
+        return;
+      }
+      goToRegisterStep(2, 'forward');
+      return;
+    }
+
+    if (registerStep === 2) {
+      const err = validateRegisterStepTwo({ password, confirmPassword: registerConfirmPassword });
+      if (err) {
+        setErrorMessage(err);
+        return;
+      }
+      goToRegisterStep(3, 'forward');
+      return;
+    }
+
+    if (registerStep === 3) {
+      const formatErr = validateRegisterStepThreeFormat({
+        email,
+        registerOtp,
+        otpSentEmail,
+        isDemoMode,
+      });
+      if (formatErr) {
+        setErrorMessage(formatErr);
+        return;
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+      setOtpVerifying(true);
+      try {
+        const verifyRes = await authApi.verifyVerificationCode({
+          purpose: 'REGISTER',
+          email: normalizedEmail,
+          code: registerOtp.trim(),
+        });
+        if (verifyRes.success && verifyRes.data?.verified) {
+          setOtpVerifiedEmail(normalizedEmail);
+          goToRegisterStep(4, 'forward');
+        } else {
+          setErrorCode(verifyRes.error?.code || 'INVALID_CODE');
+          setErrorMessage(verifyRes.error?.message || '驗證碼無效或已過期，請重新確認');
+        }
+      } catch {
+        setErrorMessage('無法連線至驗證碼核銷服務，請稍後再試');
+      } finally {
+        setOtpVerifying(false);
+      }
+    }
+  };
 
   const handleSendRegisterOtp = async () => {
     if (otpSending || otpCooldown > 0 || loading) return;
     setErrorMessage(null);
+    setErrorCode(null);
     setSuccessMessage(null);
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
-      setErrorMessage('請先輸入有效的電子郵件地址再發送驗證碼');
+      setErrorMessage('請先確認註冊電子郵件格式有效，再發送驗證碼');
       return;
     }
     setOtpSending(true);
+    setOtpVerifiedEmail(null);
     try {
       const res = await authApi.issueVerificationCode({
         purpose: 'REGISTER',
         email: trimmedEmail,
         displayName: displayName.trim() || undefined,
       });
-      if (res.success && res.data?.dispatched) {
+      if (res.success && (res.data?.dispatched || isDemoMode)) {
         setOtpSentEmail(trimmedEmail);
-        setOtpCooldown(res.data.cooldownSeconds || 60);
+        setOtpCooldown(res.data?.cooldownSeconds || 60);
         setSuccessMessage(
-          '註冊驗證碼已送出（由郵件服務接受派送），請至信箱查收 6 位數驗證碼並於 15 分鐘內完成輸入。'
+          isDemoMode
+            ? '【展示模式模擬】已產生示範驗證碼（可輸入任意 6 位數字體驗驗證流程）。'
+            : '註冊驗證碼已送出（由郵件服務接受派送），請至信箱查收 6 位數驗證碼並於 15 分鐘內完成輸入。'
         );
       } else {
+        setErrorCode(res.error?.code || 'EMAIL_DISPATCH_FAILED');
         setErrorMessage(res.error?.message || '發送驗證碼失敗，請確認郵件服務狀態後再試');
       }
     } catch {
@@ -223,12 +420,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (submitLockRef.current || loading) {
       return;
     }
+
+    // Intercept Enter key inside register steps 1–3 to advance cleanly rather than prematurely submitting
+    if (currentMode === 'register' && registerStep < 4) {
+      await handleStepNext();
+      return;
+    }
+
     setErrorMessage(null);
+    setErrorCode(null);
     setSuccessMessage(null);
 
-    // ==========================================
     // 1. Forgot Password Mode
-    // ==========================================
     if (currentMode === 'forgot-password') {
       if (!email || !EMAIL_REGEX.test(email.trim())) {
         setErrorMessage('請輸入有效格式的電子郵件地址');
@@ -245,7 +448,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (tokenRes.success || otpRes?.success) {
           setSuccessMessage(
             tokenRes.message ||
-            '若帳號存在，系統已寄出密碼重設說明與 6 位數安全驗證碼，請點擊下方直接輸入驗證碼或代碼重設。'
+              '若帳號存在，系統已寄出密碼重設說明與 6 位數安全驗證碼，請點擊下方直接輸入驗證碼或代碼重設。'
           );
         } else {
           setErrorMessage(tokenRes.error?.message || '發送失敗，請稍後再試');
@@ -259,9 +462,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    // ==========================================
     // 2. Reset Password Mode (supports both 6-digit OTP & Token link)
-    // ==========================================
     if (currentMode === 'reset-password') {
       const codeOrToken = resetToken.trim();
       if (!codeOrToken) {
@@ -318,9 +519,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    // ==========================================
-    // 3. Login & Register Modes
-    // ==========================================
+    // 3. Login & Final Register Submit
     if (!email || !EMAIL_REGEX.test(email.trim())) {
       setErrorMessage('請輸入包含合法網域的電子郵件地址');
       return;
@@ -332,26 +531,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
     } else {
-      if (!password || !isStrongPassword(password)) {
-        setErrorMessage('密碼長度至少需 9 個字元，且必須包含英文大寫、小寫與數字（允許特殊符號）');
+      const s1Err = validateRegisterStepOne({ displayName, email, birthday });
+      if (s1Err) {
+        setErrorMessage(s1Err);
         return;
       }
-    }
-
-    if (currentMode === 'register' && (!displayName.trim() || displayName.trim().length < 2)) {
-      setErrorMessage('請填寫至少 2 個字元的姓名或顯示名稱');
-      return;
-    }
-
-    if (currentMode === 'register') {
-      const cleanOtp = registerOtp.trim();
-      const normalizedTargetEmail = email.trim().toLowerCase();
-      if (!/^\d{6,8}$/.test(cleanOtp)) {
-        setErrorMessage('請先點擊「寄送驗證碼」並輸入信箱收到的 6 位數驗證碼');
+      const s2Err = validateRegisterStepTwo({ password, confirmPassword: registerConfirmPassword });
+      if (s2Err) {
+        setErrorMessage(s2Err);
         return;
       }
-      if (otpSentEmail && otpSentEmail !== normalizedTargetEmail) {
-        setErrorMessage('您變更了電子郵件地址，請為新信箱重新取得驗證碼');
+      const s3Err = validateRegisterStepThreeFormat({
+        email,
+        registerOtp,
+        otpSentEmail,
+        isDemoMode,
+      });
+      if (s3Err) {
+        setErrorMessage(s3Err);
         return;
       }
     }
@@ -369,6 +566,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             handleClose();
           }, 900);
         } else {
+          setErrorCode(response.error?.code || null);
           setErrorMessage(response.error?.message || '登入失敗，請確認帳號與密碼');
         }
       } else {
@@ -383,18 +581,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (response.success && response.data?.user) {
           setRegisterOtp('');
           setOtpSentEmail(null);
+          setOtpVerifiedEmail(null);
+          setRegisterCompleted(true);
           setSuccessMessage(
             selectedRoleType === 'teacher'
-              ? '信箱驗證通過且帳號已建立！即將為您開啟教師資格申請表單...'
-              : '信箱驗證通過，註冊成功並已自動登入！'
+              ? '信箱驗證通過且帳號已建立！您可立即填寫教師資格申請表單。'
+              : '信箱驗證通過，註冊成功並已自動建立安全連線！'
           );
           if (onSuccess) {
             onSuccess(response.data.user, { registeredRoleHint: selectedRoleType });
           }
-          timerRef.current = setTimeout(() => {
-            handleClose();
-          }, 900);
         } else {
+          setErrorCode(response.error?.code || null);
           setErrorMessage(response.error?.message || '註冊失敗，請稍後再試');
         }
       }
@@ -407,6 +605,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   if (!isOpen) return null;
+
+  const progressScale = computeRegisterProgressScale(registerStep, registerCompleted);
+  const passwordChecks = [
+    { label: '至少 9 個字元', ok: password.length >= 9 },
+    { label: '英文大寫 (A-Z)', ok: /[A-Z]/.test(password) },
+    { label: '英文小寫 (a-z)', ok: /[a-z]/.test(password) },
+    { label: '數字 (0-9)', ok: /[0-9]/.test(password) },
+  ];
 
   return (
     <div
@@ -423,7 +629,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '16px',
+        padding: '12px',
       }}
       onMouseDown={(e) => {
         mouseDownOnBackdropRef.current = e.target === e.currentTarget;
@@ -441,18 +647,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="card ctk-modal-panel-enter"
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          padding: '32px',
-          borderRadius: 'var(--radius-xl)',
-          position: 'relative',
-          boxShadow: 'var(--shadow-xl)',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          backgroundColor: '#FFFFFF',
-        }}
+        className="card ctk-modal-panel-enter ctk-auth-dialog"
       >
         {/* Close Button */}
         <button
@@ -461,8 +656,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           aria-label="關閉對話框"
           style={{
             position: 'absolute',
-            top: '20px',
-            right: '20px',
+            top: '16px',
+            right: '16px',
             width: '44px',
             height: '44px',
             minWidth: '44px',
@@ -482,8 +677,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </button>
 
         {/* Modal Header */}
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '16px', padding: '0 32px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
             <Sparkles size={14} color="var(--color-brand-gold)" />
             <span className="badge badge-gold">
               {currentMode === 'login' && '會員登入'}
@@ -496,53 +691,136 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <h2
             id="auth-modal-title"
             className="text-h3"
-            style={{ fontSize: '22px', marginBottom: '6px', color: 'var(--color-brand-charcoal)' }}
+            style={{ fontSize: '21px', marginBottom: '4px', color: 'var(--color-brand-charcoal)' }}
           >
             {currentMode === 'login' && '歡迎回到碼上學'}
-            {currentMode === 'register' && '開啟您的自主學習新篇章'}
+            {currentMode === 'register' &&
+              (registerCompleted ? '歡迎加入 CODE TO KNOW' : '開啟您的自主學習新篇章')}
             {currentMode === 'forgot-password' && '找回您的帳號密碼'}
             {currentMode === 'reset-password' && '設定新的安全密碼'}
           </h2>
 
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
             {currentMode === 'login' && '登入帳號以同步您的測驗題庫、歷程紀錄與 AI 思考鷹架'}
-            {currentMode === 'register' && '完成註冊即可享有完整的沉浸式程式題庫與 AI 解題引導'}
-            {currentMode === 'forgot-password' && '請輸入您註冊的電子郵件，我們將協助您恢復帳號存取'}
-            {currentMode === 'reset-password' && '請輸入系統寄送的重設代碼與欲更新的新密碼'}
+            {currentMode === 'register' &&
+              (registerCompleted
+                ? '電子郵件驗證通過，您的學習帳號與安全連線已準備就緒'
+                : REGISTER_STEPS[registerStep - 1].description)}
+            {currentMode === 'forgot-password' && '請輸入您註冊的電子郵件，系統將寄出安全重設指示'}
+            {currentMode === 'reset-password' && '輸入信件內的重設代碼或 6 位數 OTP 與新密碼'}
           </p>
         </div>
 
-        {/* Dynamic Loading View State or Form Content */}
+        {/* Loading View or Interactive Auth Stage */}
         {loading ? (
           <AuthLoadingView
             mode={currentMode}
-            onCancel={() => setLoading(false)}
+            onCancel={() => {
+              submitLockRef.current = false;
+              setLoading(false);
+            }}
             onRetry={() => {
+              submitLockRef.current = false;
               setLoading(false);
             }}
           />
         ) : (
-          <>
+          <div key={currentMode} className="ctk-auth-mode-stage">
+            {/* Segmented Mode Switcher between Login & Register */}
+            {(currentMode === 'login' || currentMode === 'register') && !registerCompleted && (
+              <div className="ctk-auth-mode-tabs" role="tablist" aria-label="登入或註冊模式切換">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentMode === 'login'}
+                  className={`ctk-auth-mode-tab ${currentMode === 'login' ? 'on' : ''}`}
+                  onClick={() => switchMode('login')}
+                >
+                  會員登入
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentMode === 'register'}
+                  className={`ctk-auth-mode-tab ${currentMode === 'register' ? 'on' : ''}`}
+                  onClick={() => switchMode('register', { step: registerStep })}
+                >
+                  免費註冊（4 步驟）
+                </button>
+              </div>
+            )}
+
+            {/* 4-Step Dynamic Progress Bar (Register Mode) */}
+            {currentMode === 'register' && (
+              <nav aria-label="註冊步驟進度" className="ctk-auth-step-progress">
+                <div className="ctk-auth-step-track" aria-hidden="true">
+                  <div
+                    className="ctk-auth-step-track-fill"
+                    style={{ '--ctk-step-scale': String(progressScale) } as React.CSSProperties}
+                  />
+                </div>
+                <div className="ctk-auth-step-list">
+                  {REGISTER_STEPS.map((item) => {
+                    const isDone = registerCompleted || item.step < registerStep;
+                    const isCurrent = !registerCompleted && item.step === registerStep;
+                    const nodeClasses = [
+                      'ctk-auth-step-node',
+                      isDone ? 'done' : '',
+                      isCurrent ? 'on' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    return (
+                      <button
+                        key={item.step}
+                        type="button"
+                        className={nodeClasses}
+                        disabled={!isDone || registerCompleted}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        aria-label={`步驟 ${item.step}：${item.label}${isDone ? '（已完成，點擊返回修改）' : isCurrent ? '（目前步驟）' : '（未完成）'}`}
+                        onClick={() => {
+                          if (isDone && !registerCompleted) {
+                            goToRegisterStep(item.step, 'back');
+                          }
+                        }}
+                      >
+                        <span className="ctk-auth-step-circle">
+                          {isDone ? (
+                            <span className="ctk-auth-step-check">
+                              <Check size={15} strokeWidth={2.8} />
+                            </span>
+                          ) : (
+                            item.step
+                          )}
+                        </span>
+                        <span className="ctk-auth-step-label">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
+
             {/* Demo Mode Notice & Quick Switch */}
-            {isDemoMode && (
+            {isDemoMode && !registerCompleted && (
               <div
                 style={{
                   backgroundColor: 'rgba(189, 167, 126, 0.12)',
                   border: '1px solid var(--border-gold)',
                   borderRadius: 'var(--radius-lg)',
-                  padding: '14px',
-                  marginBottom: '20px',
+                  padding: '12px 14px',
+                  marginBottom: '16px',
                   textAlign: 'left',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <Sparkles size={16} style={{ color: 'var(--color-brand-champagne-gold)', flexShrink: 0 }} />
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                  <Sparkles size={15} style={{ color: 'var(--color-brand-champagne-gold)', flexShrink: 0 }} />
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
                     GitHub Pages 公開展示模式
                   </span>
                 </div>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 10px 0' }}>
-                  本系統目前為前端靜態展示版，無後端伺服器與資料庫連線。請勿輸入真實個人密碼。您可以點擊下方按鈕以示範帳號即時體驗：
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.45, margin: '0 0 10px 0' }}>
+                  目前為純前端展示版，無真實資料庫與寄信連線，可使用下方示範帳號體驗：
                 </p>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button
@@ -552,19 +830,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       loginAsDemo('STUDENT');
                       handleClose();
                     }}
-                    style={{
-                      flex: 1,
-                      minWidth: '130px',
-                      minHeight: '44px',
-                      fontSize: '12px',
-                      padding: '8px 10px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                    }}
+                    style={{ flex: 1, minWidth: '128px', minHeight: '40px', fontSize: '12px', gap: '6px' }}
                   >
-                    <GraduationCap size={15} />
+                    <GraduationCap size={14} />
                     一鍵示範學員登入
                   </button>
                   <button
@@ -574,820 +842,1231 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       loginAsDemo('TEACHER');
                       handleClose();
                     }}
-                    style={{
-                      flex: 1,
-                      minWidth: '130px',
-                      minHeight: '44px',
-                      fontSize: '12px',
-                      padding: '8px 10px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                    }}
+                    style={{ flex: 1, minWidth: '128px', minHeight: '40px', fontSize: '12px', gap: '6px' }}
                   >
-                    <School size={15} />
+                    <School size={14} />
                     一鍵示範教師登入
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Production/Staging API Missing Notice (Strict: NO fake demo login when VITE_DEMO_MODE=false) */}
+            {/* Missing API Guard */}
             {isProductionApiMissing && !isDemoMode && (
               <div
                 style={{
-                  backgroundColor: '#FEF2F2',
+                  backgroundColor: 'var(--status-error-bg, #F8EFEF)',
                   border: '1px solid #FCA5A5',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '14px',
-                  marginBottom: '20px',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '12px 14px',
+                  marginBottom: '16px',
                   textAlign: 'left',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <AlertCircle size={16} style={{ color: '#B91C1C', flexShrink: 0 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <AlertCircle size={15} color="var(--status-error, #A24B46)" />
                   <span style={{ fontSize: '13px', fontWeight: 700, color: '#991B1B' }}>
                     尚未設定後端 API 連線位址
                   </span>
                 </div>
                 <p style={{ fontSize: '12px', color: '#7F1D1D', lineHeight: 1.5, margin: 0 }}>
-                  此環境已停用示範模式（<code>VITE_DEMO_MODE=false</code>），但尚未設定有效的 <code>VITE_API_URL</code>，因此目前無法註冊或登入。請管理員完成後端 API 部署與環境變數設定後再試。
+                  此環境已停用展示模式，請確認 <code>VITE_API_URL</code> 已正確設定後再試。
                 </p>
               </div>
             )}
 
-        {/* Role Type Tabs (only visible on login and register) */}
-        {(currentMode === 'login' || currentMode === 'register') && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-            <button
-              type="button"
-              onClick={() => setSelectedRoleType('student')}
-              aria-pressed={selectedRoleType === 'student'}
-              style={{
-                padding: '12px',
-                borderRadius: 'var(--radius-md)',
-                border:
-                  selectedRoleType === 'student'
-                    ? '2px solid var(--color-brand-deep-slate)'
-                    : '1px solid var(--border-default)',
-                backgroundColor: selectedRoleType === 'student' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
-                textAlign: 'center',
-                cursor: 'pointer',
-                transition: 'all var(--duration-fast) var(--ease-out)',
-              }}
-            >
-              <GraduationCap
-                size={20}
-                color={selectedRoleType === 'student' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
-                style={{ margin: '0 auto 4px auto' }}
-              />
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是學習者</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>練習題庫與思考引導</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedRoleType('teacher')}
-              aria-pressed={selectedRoleType === 'teacher'}
-              style={{
-                padding: '12px',
-                borderRadius: 'var(--radius-md)',
-                border:
-                  selectedRoleType === 'teacher'
-                    ? '2px solid var(--color-brand-deep-slate)'
-                    : '1px solid var(--border-default)',
-                backgroundColor: selectedRoleType === 'teacher' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
-                textAlign: 'center',
-                cursor: 'pointer',
-                transition: 'all var(--duration-fast) var(--ease-out)',
-              }}
-            >
-              <School
-                size={20}
-                color={selectedRoleType === 'teacher' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
-                style={{ margin: '0 auto 4px auto' }}
-              />
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是教育者</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>班級管理與教學分析</div>
-            </button>
-          </div>
-        )}
-
-        {/* Educator Role Notice */}
-        {selectedRoleType === 'teacher' && (currentMode === 'login' || currentMode === 'register') && (
-          <div
-            style={{
-              padding: '10px 14px',
-              backgroundColor: 'rgba(189, 167, 126, 0.15)',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '12px',
-              color: 'var(--color-brand-gold-text)',
-              marginBottom: '16px',
-              lineHeight: 1.5,
-              border: '1px solid rgba(189, 167, 126, 0.35)',
-            }}
-          >
-            ✦ <strong>教育者帳號說明</strong>：為保障教學品質與班級安全，教育者採審核制。請先註冊/登入一般帳號後，至「教師專區」填寫申請資料由管理員核准！
-          </div>
-        )}
-
-        {/* Error Feedback Alert */}
-        {errorMessage && (
-          <div
-            role="alert"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 14px',
-              backgroundColor: '#FDF2F2',
-              color: '#991B1B',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '13px',
-              marginBottom: '16px',
-              border: '1px solid #FCA5A5',
-            }}
-          >
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {/* Success Feedback Alert */}
-        {successMessage && (
-          <div
-            role="alert"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 14px',
-              backgroundColor: '#F0FDF4',
-              color: '#166534',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '13px',
-              marginBottom: '16px',
-              border: '1px solid #86EFAC',
-            }}
-          >
-            <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
-            <span>{successMessage}</span>
-          </div>
-        )}
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* ========================================================== */}
-          {/* 1. Register Mode: Display Name Input                       */}
-          {/* ========================================================== */}
-          {currentMode === 'register' && (
-            <>
-              <div>
-                <label
-                  htmlFor="auth-display-name"
-                  style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '4px',
-                  }}
-                >
-                  您的姓名或暱稱 <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <input
-                  id="auth-display-name"
-                  type="text"
-                  placeholder="支持中英文與原住民族姓名（2-50 字）"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    height: '42px',
-                    padding: '0 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    backgroundColor: '#FFFFFF',
-                    color: 'var(--text-primary)',
-                    fontSize: '14px',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label
-                    htmlFor="auth-gender"
-                    style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-                  >
-                    性別
-                  </label>
-                  <select
-                    id="auth-gender"
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
-                    style={{
-                      width: '100%',
-                      height: '40px',
-                      padding: '0 10px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      backgroundColor: '#FFFFFF',
-                      fontSize: '13px',
-                    }}
-                  >
-                    <option value="UNDISCLOSED">不公開</option>
-                    <option value="MALE">男生</option>
-                    <option value="FEMALE">女生</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="auth-birthday"
-                    style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-                  >
-                    生日（選填）
-                  </label>
-                  <input
-                    id="auth-birthday"
-                    type="date"
-                    value={birthday}
-                    onChange={(e) => setBirthday(e.target.value)}
-                    style={{
-                      width: '100%',
-                      height: '40px',
-                      padding: '0 10px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      backgroundColor: '#FFFFFF',
-                      fontSize: '13px',
-                    }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ========================================================== */}
-          {/* 2. Login / Register / Forgot Password: Email Input         */}
-          {/* ========================================================== */}
-          {currentMode !== 'reset-password' && (
-            <div>
-              <label
-                htmlFor="auth-email"
-                style={{
-                  display: 'block',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)',
-                  marginBottom: '4px',
-                }}
-              >
-                電子郵件 <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  id="auth-email"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    height: '42px',
-                    padding: '0 14px 0 38px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    backgroundColor: '#FFFFFF',
-                    color: 'var(--text-primary)',
-                    fontSize: '14px',
-                    outline: 'none',
-                  }}
-                />
-                <Mail
-                  size={16}
-                  color="var(--text-muted)"
-                  style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================== */}
-          {/* 3. Login / Register: Password Input + Visibility Toggle    */}
-          {/* ========================================================== */}
-          {(currentMode === 'login' || currentMode === 'register') && (
-            <div>
+            {/* Error Alert */}
+            {errorMessage && (
               <div
+                role="alert"
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '4px',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  padding: '10px 14px',
+                  backgroundColor: 'var(--status-error-bg, #FDF2F2)',
+                  color: '#991B1B',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '13px',
+                  marginBottom: '14px',
+                  border: '1px solid #FCA5A5',
                 }}
               >
-                <label
-                  htmlFor="auth-password"
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  密碼 <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                {currentMode === 'login' && (
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                  <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <span>{errorMessage}</span>
+                </div>
+                {currentMode === 'login' && errorCode === 'EMAIL_NOT_VERIFIED' && (
                   <button
                     type="button"
-                    onClick={() => switchMode('forgot-password')}
+                    className="btn btn-outline btn-sm"
+                    onClick={() => switchMode('register', { step: 3 })}
+                    style={{ alignSelf: 'flex-start', minHeight: '34px', fontSize: '12px' }}
+                  >
+                    前往信箱 OTP 驗證完成帳號啟用
+                  </button>
+                )}
+                {currentMode === 'register' &&
+                  registerStep === 4 &&
+                  (errorCode === 'CODE_EXPIRED' ||
+                    errorCode === 'INVALID_CODE' ||
+                    errorCode === 'CODE_ALREADY_USED' ||
+                    errorCode === 'CODE_MAX_ATTEMPTS_EXCEEDED') && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => goToRegisterStep(3, 'back')}
+                      style={{ alignSelf: 'flex-start', minHeight: '34px', fontSize: '12px' }}
+                    >
+                      返回步驟 3 重新取得驗證碼
+                    </button>
+                  )}
+              </div>
+            )}
+
+            {/* Success Alert */}
+            {successMessage && !registerCompleted && (
+              <div
+                role="alert"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                  padding: '10px 14px',
+                  backgroundColor: 'var(--status-success-bg, #EAF3EF)',
+                  color: '#166534',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '13px',
+                  marginBottom: '14px',
+                  border: '1px solid #86EFAC',
+                }}
+              >
+                <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{successMessage}</span>
+              </div>
+            )}
+
+            {/* Registration Completed Celebration State */}
+            {currentMode === 'register' && registerCompleted ? (
+              <div
+                className="ctk-auth-step-panel"
+                data-direction="forward"
+                style={{
+                  padding: '20px 18px',
+                  borderRadius: 'var(--radius-lg)',
+                  backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                  border: '1px solid var(--border-default, #D9E2EA)',
+                  textAlign: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    width: '52px',
+                    height: '52px',
+                    margin: '0 auto 12px',
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--color-brand-sage-light, #EBF2EE)',
+                    color: 'var(--color-brand-sage, #5A7D6C)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ShieldCheck size={28} />
+                </div>
+                <h3 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                  帳號建立與信箱驗證已完成
+                </h3>
+                <p style={{ margin: '0 0 18px', fontSize: '13px', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+                  {successMessage || '歡迎加入 CODE TO KNOW｜碼上學！您現在已登入並可開始自主學習。'}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleClose}
+                    style={{ width: '100%', minHeight: '44px' }}
+                  >
+                    {selectedRoleType === 'teacher' ? '前往填寫教師資格申請表單' : '立即進入學習平台'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {/* ========================================================== */}
+                {/* REGISTER MULTI-STEP PANELS (Steps 1 – 4)                   */}
+                {/* ========================================================== */}
+                {currentMode === 'register' && registerStep === 1 && (
+                  <div
+                    key="reg-step-1"
+                    className="ctk-auth-step-panel"
+                    data-direction={stepDirection}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  >
+                    {/* Role Type Cards */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRoleType('student')}
+                        aria-pressed={selectedRoleType === 'student'}
+                        style={{
+                          padding: '10px',
+                          borderRadius: 'var(--radius-md)',
+                          border:
+                            selectedRoleType === 'student'
+                              ? '2px solid var(--color-brand-deep-slate)'
+                              : '1px solid var(--border-default)',
+                          backgroundColor: selectedRoleType === 'student' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
+                          textAlign: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <GraduationCap
+                          size={19}
+                          color={selectedRoleType === 'student' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
+                          style={{ margin: '0 auto 4px auto' }}
+                        />
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是學習者</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>題庫練習與 AI 引導</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRoleType('teacher')}
+                        aria-pressed={selectedRoleType === 'teacher'}
+                        style={{
+                          padding: '10px',
+                          borderRadius: 'var(--radius-md)',
+                          border:
+                            selectedRoleType === 'teacher'
+                              ? '2px solid var(--color-brand-deep-slate)'
+                              : '1px solid var(--border-default)',
+                          backgroundColor: selectedRoleType === 'teacher' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
+                          textAlign: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <School
+                          size={19}
+                          color={selectedRoleType === 'teacher' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
+                          style={{ margin: '0 auto 4px auto' }}
+                        />
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是教育者</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>班級管理與教學分析</div>
+                      </button>
+                    </div>
+
+                    {selectedRoleType === 'teacher' && (
+                      <div
+                        style={{
+                          padding: '9px 12px',
+                          backgroundColor: 'rgba(189, 167, 126, 0.14)',
+                          borderRadius: 'var(--radius-sm)',
+                          fontSize: '12px',
+                          color: 'var(--color-brand-gold-text)',
+                          lineHeight: 1.5,
+                          border: '1px solid rgba(189, 167, 126, 0.35)',
+                        }}
+                      >
+                        ✦ <strong>教育者帳號說明</strong>：註冊並完成信箱 OTP 驗證後，系統將自動引導您送出教師認證申請審核。
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="auth-display-name"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        您的姓名或暱稱 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <input
+                        id="auth-display-name"
+                        type="text"
+                        placeholder="支持中英文與原住民族姓名（2-50 字）"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        required
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 14px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          backgroundColor: '#FFFFFF',
+                          color: 'var(--text-primary)',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-email"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        電子郵件 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-email"
+                          type="email"
+                          placeholder="name@example.com（將作為接收 OTP 驗證信箱）"
+                          value={email}
+                          onChange={(e) => handleEmailChange(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 14px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            color: 'var(--text-primary)',
+                            fontSize: '14px',
+                          }}
+                        />
+                        <Mail
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <div>
+                        <label
+                          htmlFor="auth-gender"
+                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                        >
+                          性別
+                        </label>
+                        <select
+                          id="auth-gender"
+                          value={gender}
+                          onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
+                          style={{
+                            width: '100%',
+                            height: '40px',
+                            padding: '0 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            fontSize: '13px',
+                          }}
+                        >
+                          <option value="UNDISCLOSED">不公開</option>
+                          <option value="MALE">男生</option>
+                          <option value="FEMALE">女生</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="auth-birthday"
+                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                        >
+                          生日（選填）
+                        </label>
+                        <input
+                          id="auth-birthday"
+                          type="date"
+                          value={birthday}
+                          onChange={(e) => setBirthday(e.target.value)}
+                          style={{
+                            width: '100%',
+                            height: '40px',
+                            padding: '0 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            fontSize: '13px',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="ctk-auth-step-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => void handleStepNext()}
+                        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      >
+                        <span>下一步：設定密碼</span>
+                        <ArrowRight size={16} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {currentMode === 'register' && registerStep === 2 && (
+                  <div
+                    key="reg-step-2"
+                    className="ctk-auth-step-panel"
+                    data-direction={stepDirection}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  >
+                    <div
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                        border: '1px solid var(--border-default)',
+                        fontSize: '12px',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      註冊信箱：<strong>{email.trim().toLowerCase() || '尚未填寫'}</strong>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-password"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        密碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder="至少 9 碼，含大寫、小寫英文字母與數字"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 44px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            color: 'var(--text-primary)',
+                            fontSize: '14px',
+                          }}
+                        />
+                        <Lock
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
+                          style={{
+                            position: 'absolute',
+                            right: '2px',
+                            top: 0,
+                            bottom: 0,
+                            width: '44px',
+                            minWidth: '44px',
+                            minHeight: '44px',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 1fr',
+                          gap: '4px 10px',
+                          marginTop: '8px',
+                          fontSize: '11.5px',
+                        }}
+                      >
+                        {passwordChecks.map((rule) => (
+                          <div
+                            key={rule.label}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              color: rule.ok ? '#166534' : 'var(--text-muted)',
+                              fontWeight: rule.ok ? 600 : 400,
+                            }}
+                          >
+                            <Check size={12} />
+                            <span>{rule.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-register-confirm-password"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        確認密碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-register-confirm-password"
+                          type={showRegisterConfirmPassword ? 'text' : 'password'}
+                          placeholder="請再次輸入相同密碼"
+                          value={registerConfirmPassword}
+                          onChange={(e) => setRegisterConfirmPassword(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 44px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            color: 'var(--text-primary)',
+                            fontSize: '14px',
+                          }}
+                        />
+                        <Lock
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegisterConfirmPassword(!showRegisterConfirmPassword)}
+                          aria-label={showRegisterConfirmPassword ? '隱藏確認密碼' : '顯示確認密碼'}
+                          style={{
+                            position: 'absolute',
+                            right: '2px',
+                            top: 0,
+                            bottom: 0,
+                            width: '44px',
+                            minWidth: '44px',
+                            minHeight: '44px',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {showRegisterConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="ctk-auth-step-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => goToRegisterStep(1, 'back')}
+                        style={{ minWidth: '100px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                      >
+                        <ArrowLeft size={15} />
+                        <span>上一步</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => void handleStepNext()}
+                        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      >
+                        <span>下一步：信箱驗證</span>
+                        <ArrowRight size={16} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {currentMode === 'register' && registerStep === 3 && (
+                  <div
+                    key="reg-step-3"
+                    className="ctk-auth-step-panel"
+                    data-direction={stepDirection}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  >
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                        border: '1px solid var(--border-default)',
+                        fontSize: '12.5px',
+                        color: 'var(--text-secondary)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span>
+                        驗證信箱：<strong>{email.trim().toLowerCase() || '尚未填寫'}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => goToRegisterStep(1, 'back')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          color: 'var(--color-brand-deep-slate)',
+                          fontWeight: 700,
+                          fontSize: '12px',
+                          textDecoration: 'underline',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        更換信箱
+                      </button>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-register-otp"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        信箱 6 位數驗證碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <input
+                          id="auth-register-otp"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pattern="[0-9]{6,8}"
+                          maxLength={8}
+                          required
+                          aria-required="true"
+                          aria-describedby="auth-register-otp-help"
+                          placeholder="請輸入 6 位數驗證碼"
+                          value={registerOtp}
+                          onChange={(e) => {
+                            setOtpVerifiedEmail(null);
+                            setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 8));
+                          }}
+                          style={{
+                            flex: '1 1 150px',
+                            minWidth: '140px',
+                            height: '44px',
+                            padding: '0 14px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            color: 'var(--text-primary)',
+                            fontSize: '16px',
+                            fontWeight: 700,
+                            letterSpacing: '3px',
+                            fontFamily: 'var(--font-mono)',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={otpSending || otpCooldown > 0 || otpVerifying || loading}
+                          aria-busy={otpSending}
+                          onClick={() => void handleSendRegisterOtp()}
+                          style={{ whiteSpace: 'nowrap', minHeight: '44px', flexShrink: 0 }}
+                        >
+                          {otpCooldown > 0
+                            ? `重新寄送 (${otpCooldown}s)`
+                            : otpSending
+                              ? '寄送中...'
+                              : otpSentEmail
+                                ? '重新寄送驗證碼'
+                                : '寄送驗證碼'}
+                        </button>
+                      </div>
+                      <p
+                        id="auth-register-otp-help"
+                        style={{
+                          margin: '6px 0 0',
+                          fontSize: '12px',
+                          lineHeight: 1.5,
+                          color:
+                            otpSentEmail && otpSentEmail === email.trim().toLowerCase()
+                              ? '#166534'
+                              : 'var(--text-muted)',
+                        }}
+                      >
+                        {otpSentEmail && otpSentEmail === email.trim().toLowerCase()
+                          ? `✓ 驗證碼已派送至 ${otpSentEmail}（15 分鐘內有效），輸入後請點擊「下一步」。`
+                          : '點擊「寄送驗證碼」後，系統將透過官方 Email Service 與 Gmail 寄出 6 位數一次性驗證碼。'}
+                      </p>
+                    </div>
+
+                    <div className="ctk-auth-step-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        disabled={otpVerifying}
+                        onClick={() => goToRegisterStep(2, 'back')}
+                        style={{ minWidth: '100px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                      >
+                        <ArrowLeft size={15} />
+                        <span>上一步</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={otpVerifying || otpSending}
+                        aria-busy={otpVerifying}
+                        onClick={() => void handleStepNext()}
+                        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      >
+                        {otpVerifying ? <Loader2 size={16} className="animate-spin" /> : null}
+                        <span>{otpVerifying ? '正在核對驗證碼...' : '下一步：確認資料'}</span>
+                        {!otpVerifying && <ArrowRight size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {currentMode === 'register' && registerStep === 4 && (
+                  <div
+                    key="reg-step-4"
+                    className="ctk-auth-step-panel"
+                    data-direction={stepDirection}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                  >
+                    <div
+                      style={{
+                        padding: '14px 16px',
+                        borderRadius: 'var(--radius-md)',
+                        backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                        border: '1px solid var(--border-default)',
+                        fontSize: '13px',
+                        lineHeight: 1.75,
+                        color: 'var(--color-brand-charcoal)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <ShieldCheck size={16} color="var(--color-brand-sage, #5A7D6C)" />
+                        <span>註冊資料總覽確認</span>
+                      </div>
+                      <div>
+                        <strong>學習身份：</strong>
+                        {selectedRoleType === 'teacher' ? '教育者（註冊後送出審核）' : '學習者'}
+                      </div>
+                      <div>
+                        <strong>姓名／暱稱：</strong>
+                        {displayName.trim() || '未填寫'}
+                      </div>
+                      <div>
+                        <strong>電子郵件：</strong>
+                        {email.trim().toLowerCase()}{' '}
+                        {otpVerifiedEmail === email.trim().toLowerCase() && (
+                          <span style={{ color: '#166534', fontWeight: 700 }}>（✓ 驗證碼已核驗）</span>
+                        )}
+                      </div>
+                      <div>
+                        <strong>性別／生日：</strong>
+                        {gender === 'MALE' ? '男生' : gender === 'FEMALE' ? '女生' : '不公開'}
+                        {birthday.trim() ? ` · ${birthday.trim()}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="ctk-auth-step-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        disabled={loading}
+                        onClick={() => goToRegisterStep(3, 'back')}
+                        style={{ minWidth: '100px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                      >
+                        <ArrowLeft size={15} />
+                        <span>上一步</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={loading}
+                        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                      >
+                        {loading && <Loader2 size={16} className="animate-spin" />}
+                        <span>完成註冊 · 確認建立帳號</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ========================================================== */}
+                {/* LOGIN / FORGOT PASSWORD / RESET PASSWORD MODES             */}
+                {/* ========================================================== */}
+                {currentMode === 'login' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '2px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoleType('student')}
+                      aria-pressed={selectedRoleType === 'student'}
+                      style={{
+                        padding: '10px',
+                        borderRadius: 'var(--radius-md)',
+                        border:
+                          selectedRoleType === 'student'
+                            ? '2px solid var(--color-brand-deep-slate)'
+                            : '1px solid var(--border-default)',
+                        backgroundColor: selectedRoleType === 'student' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <GraduationCap
+                        size={19}
+                        color={selectedRoleType === 'student' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
+                        style={{ margin: '0 auto 4px auto' }}
+                      />
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是學習者</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>同步題庫與學習進度</div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoleType('teacher')}
+                      aria-pressed={selectedRoleType === 'teacher'}
+                      style={{
+                        padding: '10px',
+                        borderRadius: 'var(--radius-md)',
+                        border:
+                          selectedRoleType === 'teacher'
+                            ? '2px solid var(--color-brand-deep-slate)'
+                            : '1px solid var(--border-default)',
+                        backgroundColor: selectedRoleType === 'teacher' ? 'var(--color-brand-ice-slate)' : '#FFFFFF',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <School
+                        size={19}
+                        color={selectedRoleType === 'teacher' ? 'var(--color-brand-deep-slate)' : 'var(--text-muted)'}
+                        style={{ margin: '0 auto 4px auto' }}
+                      />
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>我是教育者</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>班級管理與組卷批改</div>
+                    </button>
+                  </div>
+                )}
+
+                {(currentMode === 'login' || currentMode === 'forgot-password') && (
+                  <div>
+                    <label
+                      htmlFor="auth-email"
+                      style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                    >
+                      電子郵件 <span style={{ color: '#DC2626' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 14px 0 38px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          backgroundColor: '#FFFFFF',
+                          color: 'var(--text-primary)',
+                          fontSize: '14px',
+                        }}
+                      />
+                      <Mail
+                        size={16}
+                        color="var(--text-muted)"
+                        style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {currentMode === 'login' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <label htmlFor="auth-password" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        密碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => switchMode('forgot-password')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          fontSize: '12px',
+                          color: 'var(--color-brand-deep-slate)',
+                          cursor: 'pointer',
+                          fontWeight: 600,
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        忘記密碼？
+                      </button>
+                    </div>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        id="auth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="請輸入登入密碼"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 44px 0 38px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          backgroundColor: '#FFFFFF',
+                          color: 'var(--text-primary)',
+                          fontSize: '14px',
+                        }}
+                      />
+                      <Lock
+                        size={16}
+                        color="var(--text-muted)"
+                        style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
+                        style={{
+                          position: 'absolute',
+                          right: '2px',
+                          top: 0,
+                          bottom: 0,
+                          width: '44px',
+                          minWidth: '44px',
+                          minHeight: '44px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: 'var(--text-muted)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {currentMode === 'reset-password' && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="auth-reset-email"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        帳號電子郵件（使用 6 位數驗證碼重設時必填）
+                      </label>
+                      <input
+                        id="auth-reset-email"
+                        type="email"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 14px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="auth-reset-token"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        重設代碼 (Token / OTP) <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-reset-token"
+                          type="text"
+                          placeholder="請輸入信件重設代碼或 6 位數驗證碼"
+                          value={resetToken}
+                          onChange={(e) => setResetToken(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 14px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            fontSize: '14px',
+                            fontFamily: 'var(--font-mono)',
+                          }}
+                        />
+                        <KeyRound
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="auth-new-password"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        新密碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-new-password"
+                          type={showNewPassword ? 'text' : 'password'}
+                          placeholder="至少 9 碼，含英文大寫、小寫與數字"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 44px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            fontSize: '14px',
+                          }}
+                        />
+                        <Lock
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          aria-label={showNewPassword ? '隱藏新密碼' : '顯示新密碼'}
+                          style={{
+                            position: 'absolute',
+                            right: '2px',
+                            top: 0,
+                            bottom: 0,
+                            width: '44px',
+                            minWidth: '44px',
+                            minHeight: '44px',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="auth-confirm-password"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        再次確認新密碼 <span style={{ color: '#DC2626' }}>*</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="auth-confirm-password"
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          placeholder="請再次輸入相同的新密碼"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            height: '42px',
+                            padding: '0 44px 0 38px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            fontSize: '14px',
+                          }}
+                        />
+                        <Lock
+                          size={16}
+                          color="var(--text-muted)"
+                          style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          aria-label={showConfirmPassword ? '隱藏確認密碼' : '顯示確認密碼'}
+                          style={{
+                            position: 'absolute',
+                            right: '2px',
+                            top: 0,
+                            bottom: 0,
+                            width: '44px',
+                            minWidth: '44px',
+                            minHeight: '44px',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {currentMode !== 'register' && (
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={loading}
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      marginTop: '6px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    {loading && <Loader2 size={16} className="animate-spin" />}
+                    <span>
+                      {currentMode === 'login' && '立即登入'}
+                      {currentMode === 'forgot-password' && '發送重設密碼說明'}
+                      {currentMode === 'reset-password' && '確認更新密碼'}
+                    </span>
+                  </button>
+                )}
+              </form>
+            )}
+
+            {/* Footer Mode Navigation */}
+            {!registerCompleted && (
+              <div
+                style={{
+                  textAlign: 'center',
+                  marginTop: '18px',
+                  paddingTop: '14px',
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                {currentMode === 'login' && (
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+                    還沒有碼上學帳號？{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register', { step: 1 })}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--color-brand-deep-slate)',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                        padding: 0,
+                      }}
+                    >
+                      立即免費註冊
+                    </button>
+                  </p>
+                )}
+
+                {currentMode === 'register' && (
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+                    已經是碼上學學員？{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--color-brand-deep-slate)',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                        padding: 0,
+                      }}
+                    >
+                      直接登入帳號
+                    </button>
+                  </p>
+                )}
+
+                {currentMode === 'forgot-password' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('reset-password')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--color-brand-deep-slate)',
+                        fontWeight: 600,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      我已收到重設代碼或驗證碼？前往重設密碼
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--text-muted)',
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <ArrowLeft size={14} />
+                      <span>返回登入</span>
+                    </button>
+                  </div>
+                )}
+
+                {currentMode === 'reset-password' && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
                     style={{
                       background: 'none',
                       border: 'none',
-                      padding: 0,
-                      fontSize: '12px',
                       color: 'var(--color-brand-deep-slate)',
-                      cursor: 'pointer',
                       fontWeight: 600,
-                      textDecoration: 'underline',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
                     }}
                   >
-                    忘記密碼？
+                    <ArrowLeft size={14} />
+                    <span>返回登入</span>
                   </button>
                 )}
               </div>
-
-              <div style={{ position: 'relative' }}>
-                <input
-                  id="auth-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder={currentMode === 'register' ? '至少 9 碼，含大寫、小寫英文字母與數字' : '請輸入登入密碼'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    height: '42px',
-                    padding: '0 40px 0 38px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    backgroundColor: '#FFFFFF',
-                    color: 'var(--text-primary)',
-                    fontSize: '14px',
-                    outline: 'none',
-                  }}
-                />
-                <Lock
-                  size={16}
-                  color="var(--text-muted)"
-                  style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
-                  style={{
-                    position: 'absolute',
-                    right: '4px',
-                    top: '0',
-                    bottom: '0',
-                    width: '44px',
-                    height: '100%',
-                    minWidth: '44px',
-                    minHeight: '44px',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0',
-                  }}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {currentMode === 'register' && (
-            <div>
-              <label
-                htmlFor="auth-register-otp"
-                style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-              >
-                信箱 6 位數驗證碼 <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <input
-                  id="auth-register-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6,8}"
-                  maxLength={8}
-                  required
-                  aria-required="true"
-                  aria-describedby="auth-register-otp-help"
-                  placeholder="請輸入 6 位數 Email 驗證碼"
-                  value={registerOtp}
-                  onChange={(e) => setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  style={{
-                    flex: '1 1 160px',
-                    minWidth: '150px',
-                    height: '42px',
-                    padding: '0 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    backgroundColor: '#FFFFFF',
-                    color: 'var(--text-primary)',
-                    fontSize: '14px',
-                    letterSpacing: '2px',
-                    fontFamily: 'var(--font-mono)',
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={otpSending || otpCooldown > 0 || loading}
-                  aria-busy={otpSending}
-                  onClick={() => void handleSendRegisterOtp()}
-                  style={{ whiteSpace: 'nowrap', minHeight: '42px', flexShrink: 0 }}
-                >
-                  {otpCooldown > 0
-                    ? `重新寄送 (${otpCooldown}s)`
-                    : otpSending
-                      ? '寄送中...'
-                      : otpSentEmail
-                        ? '重新寄送驗證碼'
-                        : '寄送驗證碼'}
-                </button>
-              </div>
-              <p
-                id="auth-register-otp-help"
-                style={{
-                  margin: '6px 0 0',
-                  fontSize: '12px',
-                  lineHeight: 1.5,
-                  color:
-                    otpSentEmail && otpSentEmail === email.trim().toLowerCase()
-                      ? '#166534'
-                      : 'var(--text-muted)',
-                }}
-              >
-                {otpSentEmail && otpSentEmail === email.trim().toLowerCase()
-                  ? `✓ 驗證碼已派送至 ${otpSentEmail}（15 分鐘內有效，請填寫後建立帳號）`
-                  : '請先填寫上方電子郵件並點擊「寄送驗證碼」，完成 Gmail / 信箱 OTP 驗證後始可建立帳號。'}
-              </p>
-            </div>
-          )}
-
-          {/* ========================================================== */}
-          {/* 4. Reset Password: Token/OTP & New Passwords               */}
-          {/* ========================================================== */}
-          {currentMode === 'reset-password' && (
-            <>
-              <div>
-                <label
-                  htmlFor="auth-reset-email"
-                  style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-                >
-                  帳號電子郵件（若輸入 6 位數驗證碼重設則必填）
-                </label>
-                <input
-                  id="auth-reset-email"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={{
-                    width: '100%',
-                    height: '40px',
-                    padding: '0 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-default)',
-                    fontSize: '14px',
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="auth-reset-token"
-                  style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '4px',
-                  }}
-                >
-                  重設代碼 (Token) <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="auth-reset-token"
-                    type="text"
-                    placeholder="請貼上您在信件或系統中收到的重設代碼"
-                    value={resetToken}
-                    onChange={(e) => setResetToken(e.target.value)}
-                    required
-                    style={{
-                      width: '100%',
-                      height: '42px',
-                      padding: '0 14px 0 38px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      backgroundColor: '#FFFFFF',
-                      color: 'var(--text-primary)',
-                      fontSize: '14px',
-                      outline: 'none',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                  />
-                  <KeyRound
-                    size={16}
-                    color="var(--text-muted)"
-                    style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="auth-new-password"
-                  style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '4px',
-                  }}
-                >
-                  新密碼 <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="auth-new-password"
-                    type={showNewPassword ? 'text' : 'password'}
-                    placeholder="至少 9 碼，包含英文大寫、小寫與數字"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                    style={{
-                      width: '100%',
-                      height: '42px',
-                      padding: '0 40px 0 38px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      backgroundColor: '#FFFFFF',
-                      color: 'var(--text-primary)',
-                      fontSize: '14px',
-                      outline: 'none',
-                    }}
-                  />
-                  <Lock
-                    size={16}
-                    color="var(--text-muted)"
-                    style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    aria-label={showNewPassword ? '隱藏新密碼' : '顯示新密碼'}
-                    style={{
-                    position: 'absolute',
-                    right: '4px',
-                    top: '0',
-                    bottom: '0',
-                    width: '44px',
-                    height: '100%',
-                    minWidth: '44px',
-                    minHeight: '44px',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0',
-                    }}
-                  >
-                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="auth-confirm-password"
-                  style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    marginBottom: '4px',
-                  }}
-                >
-                  再次確認新密碼 <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="auth-confirm-password"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="請再次輸入相同的新密碼"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                    style={{
-                      width: '100%',
-                      height: '42px',
-                      padding: '0 40px 0 38px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      backgroundColor: '#FFFFFF',
-                      color: 'var(--text-primary)',
-                      fontSize: '14px',
-                      outline: 'none',
-                    }}
-                  />
-                  <Lock
-                    size={16}
-                    color="var(--text-muted)"
-                    style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    aria-label={showConfirmPassword ? '隱藏確認密碼' : '顯示確認密碼'}
-                    style={{
-                    position: 'absolute',
-                    right: '4px',
-                    top: '0',
-                    bottom: '0',
-                    width: '44px',
-                    height: '100%',
-                    minWidth: '44px',
-                    minHeight: '44px',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0',
-                    }}
-                  >
-                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Submit Action Button */}
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={loading}
-            style={{
-              width: '100%',
-              height: '44px',
-              marginTop: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.75 : 1,
-            }}
-          >
-            {loading && <Loader2 size={16} className="animate-spin" />}
-            <span>
-              {currentMode === 'login' && '立即登入'}
-              {currentMode === 'register' && '確認建立帳號'}
-              {currentMode === 'forgot-password' && '發送重設密碼說明'}
-              {currentMode === 'reset-password' && '確認更新密碼'}
-            </span>
-          </button>
-        </form>
-
-        {/* Footer Navigation Links */}
-        <div
-          style={{
-            textAlign: 'center',
-            marginTop: '20px',
-            paddingTop: '16px',
-            borderTop: '1px solid var(--border-subtle)',
-          }}
-        >
-          {currentMode === 'login' && (
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-              還沒有碼上學帳號？{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--color-brand-deep-slate)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                  padding: 0,
-                }}
-              >
-                立即免費註冊
-              </button>
-            </p>
-          )}
-
-          {currentMode === 'register' && (
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-              已經是碼上學學員？{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--color-brand-deep-slate)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                  padding: 0,
-                }}
-              >
-                直接登入帳號
-              </button>
-            </p>
-          )}
-
-          {currentMode === 'forgot-password' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => switchMode('reset-password')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--color-brand-deep-slate)',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}
-              >
-                我已收到重設代碼？前往重設密碼
-              </button>
-
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <ArrowLeft size={14} />
-                <span>返回登入</span>
-              </button>
-            </div>
-          )}
-
-          {currentMode === 'reset-password' && (
-            <button
-              type="button"
-              onClick={() => switchMode('login')}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--color-brand-deep-slate)',
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <ArrowLeft size={14} />
-              <span>返回登入</span>
-            </button>
-          )}
-        </div>
-      </>
-    )}
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
