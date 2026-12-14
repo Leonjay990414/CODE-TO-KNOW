@@ -2,6 +2,7 @@ import { app } from './app.js';
 import { env, resolveEnvironmentIdentitySummary } from './config/env.js';
 import { prisma, drainDatabasePool, verifyDatabaseConnectionWithRetry } from './config/database.js';
 import { persistentEmailService } from './services/persistent-email.service.js';
+import { runStartupAdminBootstrapIfEnabled } from './modules/auth/admin-bootstrap.service.js';
 import { logSafeError } from './utils/redaction.js';
 
 let emailQueueSweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -44,9 +45,10 @@ export const server = app.listen(env.PORT, () => {
   console.log(`===============================================`);
   startEmailQueueWorker();
   if (env.NODE_ENV !== 'test') {
-    void verifyDatabaseConnectionWithRetry({ maxAttempts: 3, baseDelayMs: 500 }).then((probe) => {
+    void verifyDatabaseConnectionWithRetry({ maxAttempts: 3, baseDelayMs: 500 }).then(async (probe) => {
       if (probe.connected) {
         console.log(`[DATABASE] PostgreSQL connectivity verified (attempts=${probe.attempts}).`);
+        await runStartupAdminBootstrapIfEnabled(env);
       } else {
         console.error(
           `[DATABASE] Initial connectivity probe failed after ${probe.attempts} attempts; continuing with degraded/recovery mode.`

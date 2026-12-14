@@ -186,6 +186,17 @@ const envSchema = z.object({
   SYNC_SHARED_SECRET: optionalTrimmedString,
 
   SYNC_PEER_API_URL: optionalTrimmedString,
+
+  ADMIN_BOOTSTRAP_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : Boolean(v)),
+    z.boolean().default(false)
+  ),
+
+  ADMIN_BOOTSTRAP_EMAIL: optionalLowerTrimmedString,
+
+  ADMIN_BOOTSTRAP_PASSWORD: optionalTrimmedString,
+
+  ADMIN_BOOTSTRAP_DISPLAY_NAME: optionalTrimmedString,
 });
 
 const parsed = envSchema.safeParse(process.env);
