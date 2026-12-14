@@ -93,7 +93,7 @@ export const Hero: React.FC = () => {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', marginBottom: 'var(--space-10)' }}>
               <a
                 href="#user-guide"
-                className="btn btn-primary btn-lg btn-mobile-full btn-nowrap"
+                className="btn btn-primary btn-lg btn-mobile-full btn-nowrap ctk-btn-shine"
                 onClick={(e) => {
                   e.preventDefault();
                   goToUserGuide();

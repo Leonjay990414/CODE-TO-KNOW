@@ -329,20 +329,20 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
   // Handle postMessage navigation from sandboxed iframe
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'C2K_SANDBOX_NAVIGATION') {
-        const { href } = event.data;
-        if (!href) return;
-        const targetClean = String(href).split('?')[0].split('#')[0].replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
-        const matchedKey = Object.keys(project.files).find(
-          (k) =>
-            k.toLowerCase() === targetClean.toLowerCase() ||
-            k.toLowerCase().endsWith('/' + targetClean.toLowerCase()) ||
-            targetClean.toLowerCase().endsWith('/' + k.toLowerCase())
-        );
-        if (matchedKey && isHtmlFilePath(matchedKey)) {
-          setPreviewPath(matchedKey);
-          setRefreshKey((k) => k + 1);
-        }
+      if (event.origin !== 'null' && event.origin !== window.location.origin) return;
+      if (!event.source || !event.data || event.data.type !== 'C2K_SANDBOX_NAVIGATION') return;
+      const { href } = event.data;
+      if (typeof href !== 'string' || !href || href.length > 260) return;
+      const targetClean = href.split('?')[0].split('#')[0].replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+      const matchedKey = Object.keys(project.files).find(
+        (k) =>
+          k.toLowerCase() === targetClean.toLowerCase() ||
+          k.toLowerCase().endsWith('/' + targetClean.toLowerCase()) ||
+          targetClean.toLowerCase().endsWith('/' + k.toLowerCase())
+      );
+      if (matchedKey && isHtmlFilePath(matchedKey)) {
+        setPreviewPath(matchedKey);
+        setRefreshKey((k) => k + 1);
       }
     };
 

@@ -236,36 +236,56 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
 
       {/* Infrastructure Health Summary Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-        <div className="card" style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onNavigateSection('system')}>
-          <Server size={18} color={s.apiHealthStatus === 'healthy' ? '#2E7D32' : '#C62828'} />
+        <button
+          type="button"
+          className="card interactive-card"
+          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => onNavigateSection('system')}
+        >
+          <Server size={18} color={s.apiHealthStatus === 'healthy' ? '#2E7D32' : '#C62828'} aria-hidden="true" />
           <div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>系統 API 健康狀態</div>
-            <div style={{ fontSize: '14px', fontWeight: 700 }}>{s.apiHealthStatus.toUpperCase()}</div>
+            <div style={{ fontSize: '12px', color: '#566573' }}>系統 API 健康狀態</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#26343D' }}>{s.apiHealthStatus.toUpperCase()}</div>
           </div>
-        </div>
-        <div className="card" style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onNavigateSection('database')}>
-          <Database size={18} color={s.databaseStatus === 'connected' ? '#2E7D32' : '#C62828'} />
+        </button>
+        <button
+          type="button"
+          className="card interactive-card"
+          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => onNavigateSection('database')}
+        >
+          <Database size={18} color={s.databaseStatus === 'connected' ? '#2E7D32' : '#C62828'} aria-hidden="true" />
           <div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>PostgreSQL 連線</div>
-            <div style={{ fontSize: '14px', fontWeight: 700 }}>
+            <div style={{ fontSize: '12px', color: '#566573' }}>PostgreSQL 連線</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#26343D' }}>
               {s.databaseStatus} {s.databaseLatencyMs !== null ? `(${s.databaseLatencyMs} ms)` : ''}
             </div>
           </div>
-        </div>
-        <div className="card" style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onNavigateSection('email')}>
-          <Mail size={18} color="#7C663D" />
+        </button>
+        <button
+          type="button"
+          className="card interactive-card"
+          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => onNavigateSection('email')}
+        >
+          <Mail size={18} color="#7C663D" aria-hidden="true" />
           <div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>GAS 郵件服務狀態</div>
-            <div style={{ fontSize: '14px', fontWeight: 700 }}>{s.gasServiceState}</div>
+            <div style={{ fontSize: '12px', color: '#566573' }}>GAS 郵件服務狀態</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#26343D' }}>{s.gasServiceState}</div>
           </div>
-        </div>
-        <div className="card" style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => onNavigateSection('system')}>
-          <ShieldAlert size={18} color={s.pendingSystemAlertsCount > 0 ? '#D97706' : '#5A7D6C'} />
+        </button>
+        <button
+          type="button"
+          className="card interactive-card"
+          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => onNavigateSection('system')}
+        >
+          <ShieldAlert size={18} color={s.pendingSystemAlertsCount > 0 ? '#D97706' : '#5A7D6C'} aria-hidden="true" />
           <div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>待處理系統警示</div>
-            <div style={{ fontSize: '14px', fontWeight: 700 }}>{s.pendingSystemAlertsCount} 筆</div>
+            <div style={{ fontSize: '12px', color: '#566573' }}>待處理系統警示</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#26343D' }}>{s.pendingSystemAlertsCount} 筆</div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Real Data Charts (honest "資料不足" when empty) */}

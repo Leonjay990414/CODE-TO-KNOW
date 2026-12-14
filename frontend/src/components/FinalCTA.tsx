@@ -56,7 +56,7 @@ export const FinalCTA: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className="btn btn-gold btn-lg btn-mobile-full"
+                className="btn btn-gold btn-lg btn-mobile-full ctk-btn-shine"
                 onClick={() => openAuth('register')}
               >
                 <span>立即免費開始學習</span>

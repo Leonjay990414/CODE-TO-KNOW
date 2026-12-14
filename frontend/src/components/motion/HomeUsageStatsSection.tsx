@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   BookOpen,
-  LogIn,
+  UserCheck,
   RefreshCw,
   Users,
   Eye,
   BarChart3,
   AlertCircle,
+  Compass,
 } from 'lucide-react';
 import {
   publicStatsApi,
@@ -83,7 +84,7 @@ const SERIES_OPTIONS: Array<{ key: TimelineSeriesKey; label: string; color: stri
   { key: 'learning', label: '學習使用', color: '#526B7B' },
   { key: 'visits', label: '訪問次數', color: '#BDA77E' },
   { key: 'logins', label: '成功登入', color: '#5A7D6C' },
-  { key: 'newMembers', label: '新增會員', color: '#8FA9B8' },
+  { key: 'newMembers', label: '新增會員', color: '#4F6D7A' },
 ];
 
 interface HomeUsageStatsSectionProps {
@@ -100,6 +101,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hoveredBucketKey, setHoveredBucketKey] = useState<string | null>(null);
+  const [hoveredBreakdownLabel, setHoveredBreakdownLabel] = useState<string | null>(null);
 
   const loadStats = useCallback(
     async (targetRange: PublicStatsRange, isManualRefresh = false) => {
@@ -156,8 +158,8 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
       { label: '學科單題練習', value: stats.learningBreakdown.theoryUnits, color: '#526B7B' },
       { label: '全真模擬測驗', value: stats.learningBreakdown.mockExams, color: '#BDA77E' },
       { label: '術科題組實作', value: stats.learningBreakdown.practicalTasks, color: '#5A7D6C' },
-      { label: 'AI 學習助教對話', value: stats.learningBreakdown.aiSessions, color: '#8FA9B8' },
-      { label: '教材資源開啟', value: stats.learningBreakdown.resourceViews, color: '#6E7F8D' },
+      { label: 'AI 學習助教對話', value: stats.learningBreakdown.aiSessions, color: '#4F6D7A' },
+      { label: '教材資源開啟', value: stats.learningBreakdown.resourceViews, color: '#7C663D' },
     ];
     return items.map((item) => ({
       ...item,
@@ -170,9 +172,28 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
     return Math.max(...breakdownRows.map((row) => row.percent));
   }, [breakdownRows, stats]);
 
-  const ringRadius = 46;
+  const ringRadius = 44;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashOffset = ringCircumference * (1 - topSharePercent / 100);
+  const donutSegments = useMemo(() => {
+    const total = breakdownRows.reduce((sum, r) => sum + Math.max(0, r.value), 0);
+    if (total <= 0) return [];
+    const gapLen = breakdownRows.filter((r) => r.value > 0).length > 1 ? 3 : 0;
+    let cumulative = 0;
+    return breakdownRows
+      .filter((r) => r.value > 0)
+      .map((row) => {
+        const rawArc = (row.value / total) * ringCircumference;
+        const arcLength = Math.max(2, rawArc - gapLen);
+        const offset = -cumulative;
+        cumulative += rawArc;
+        return {
+          ...row,
+          arcLength,
+          offset,
+        };
+      });
+  }, [breakdownRows, ringCircumference]);
+
   const rangeIndex = Math.max(0, RANGE_OPTIONS.findIndex((opt) => opt.value === range));
 
   const metricCards = stats
@@ -181,32 +202,40 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
           id: 'online',
           label: '目前在線人數',
           value: stats.onlineUsersCount,
-          hint: `近 ${stats.windowMinutes} 分鐘活躍（已帳號與分頁去重）`,
+          hint: `近 ${stats.windowMinutes} 分鐘活躍（在線會員 ${stats.onlineMembersCount ?? 0} 位）`,
           icon: <span className="ctk-online-dot" data-testid="online-pulse-dot" />,
           accent: '#5A7D6C',
+        },
+        {
+          id: 'members',
+          label: '累計註冊會員數',
+          value: stats.registeredMembersCount,
+          hint: '資料庫實有之啟用會員帳號',
+          icon: <Users size={16} color="#526B7B" />,
+          accent: '#526B7B',
+        },
+        {
+          id: 'unique-visitors',
+          label: '累計不重複訪客數',
+          value: stats.uniqueVisitorsCount ?? stats.totalVisitsCount,
+          hint: '依匿名識別去重計算（不與瀏覽次數混用）',
+          icon: <Compass size={16} color="#4F6D7A" />,
+          accent: '#4F6D7A',
         },
         {
           id: 'visits',
           label: '累計訪問次數',
           value: stats.totalVisitsCount,
           hint: `已過濾爬蟲與 ${stats.visitDedupeMinutes} 分鐘重複進入`,
-          icon: <Eye size={16} color="#BDA77E" />,
-          accent: '#BDA77E',
+          icon: <Eye size={16} color="#7C663D" />,
+          accent: '#7C663D',
         },
         {
-          id: 'members',
-          label: '累計註冊會員數',
-          value: stats.registeredMembersCount,
-          hint: '已完成信箱驗證之有效會員',
-          icon: <Users size={16} color="#526B7B" />,
-          accent: '#526B7B',
-        },
-        {
-          id: 'logins',
-          label: '累計成功登入次數',
-          value: stats.totalSuccessfulLoginsCount,
-          hint: '僅累計真實密碼驗證通過之登入',
-          icon: <LogIn size={16} color="#5A7D6C" />,
+          id: 'learning-users',
+          label: '實際使用學習人數',
+          value: stats.uniqueLearningUsersCount ?? 0,
+          hint: '實質產生練習、模擬考或教材互動之會員',
+          icon: <UserCheck size={16} color="#5A7D6C" />,
           accent: '#5A7D6C',
         },
         {
@@ -335,7 +364,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
             data-testid="home-stats-loading"
             className="ctk-stats-metric-grid"
           >
-            {Array.from({ length: 5 }, (_, idx) => (
+            {Array.from({ length: 6 }, (_, idx) => (
               <div
                 key={idx}
                 style={{
@@ -346,7 +375,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                   minHeight: '118px',
                 }}
               >
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#8FA9B8' }}>載入真實統計中…</div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: '#526B7B' }}>載入真實統計中…</div>
               </div>
             ))}
           </div>
@@ -420,7 +449,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                   >
                     <OdometerNumber value={item.value} />
                   </div>
-                  <div style={{ fontSize: '11.5px', color: '#6E7F8D', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: '11.5px', color: '#566573', lineHeight: 1.45 }}>
                     {item.hint}
                   </div>
                 </div>
@@ -477,7 +506,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                               ? `1.5px solid ${opt.color}`
                               : '1px solid rgba(217, 210, 196, 0.85)',
                           backgroundColor: seriesKey === opt.key ? '#FAF8F2' : '#FFFFFF',
-                          color: seriesKey === opt.key ? '#26343D' : '#6E7F8D',
+                          color: seriesKey === opt.key ? '#26343D' : '#526B7B',
                           fontSize: '12px',
                           fontWeight: seriesKey === opt.key ? 700 : 500,
                           cursor: 'pointer',
@@ -521,7 +550,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                           style={{
                             fontSize: '11px',
                             fontWeight: 700,
-                            color: isHovered ? '#26343D' : '#6E7F8D',
+                            color: isHovered ? '#26343D' : '#526B7B',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
@@ -548,7 +577,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                   })}
                 </div>
                 {maxTimelineValue === 0 && (
-                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#8FA9B8' }}>
+                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#566573' }}>
                     此時間區間目前尚無{activeSeriesMeta.label}紀錄（顯示真實 0 值）。
                   </p>
                 )}
@@ -572,35 +601,42 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                   <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#26343D' }}>
                     學習模組實務使用分佈
                   </h3>
-                  <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#6E7F8D' }}>
+                  <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#566573' }}>
                     僅計算真實練習、考試、AI 問答與教材閱讀次數，純開啟首頁不計入。
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-                  <div style={{ position: 'relative', width: '112px', height: '112px', flexShrink: 0 }}>
-                    <svg viewBox="0 0 112 112" width="112" height="112" aria-label={`主要學習模組佔比 ${topSharePercent}%`}>
+                  <div style={{ position: 'relative', width: '116px', height: '116px', flexShrink: 0 }}>
+                    <svg viewBox="0 0 116 116" width="116" height="116" aria-label={`學習模組分段圓餅圖，主力佔比 ${topSharePercent}%`}>
                       <circle
-                        cx="56"
-                        cy="56"
+                        cx="58"
+                        cy="58"
                         r={ringRadius}
                         fill="none"
                         stroke="#EBE5D8"
-                        strokeWidth="10"
+                        strokeWidth="12"
                       />
-                      <circle
-                        cx="56"
-                        cy="56"
-                        r={ringRadius}
-                        fill="none"
-                        stroke="#526B7B"
-                        strokeWidth="10"
-                        strokeLinecap="round"
-                        strokeDasharray={ringCircumference}
-                        strokeDashoffset={ringDashOffset}
-                        transform="rotate(-90 56 56)"
-                        className="ctk-circle-progress-ring"
-                      />
+                      {donutSegments.map((seg) => {
+                        const isFocused = hoveredBreakdownLabel === null || hoveredBreakdownLabel === seg.label;
+                        return (
+                          <circle
+                            key={seg.label}
+                            cx="58"
+                            cy="58"
+                            r={ringRadius}
+                            fill="none"
+                            stroke={seg.color}
+                            strokeWidth={hoveredBreakdownLabel === seg.label ? '14' : '11.5'}
+                            strokeLinecap="round"
+                            strokeDasharray={`${seg.arcLength} ${ringCircumference}`}
+                            strokeDashoffset={seg.offset}
+                            transform="rotate(-90 58 58)"
+                            style={{ opacity: isFocused ? 1 : 0.35 }}
+                            className="ctk-circle-progress-ring ctk-donut-segment"
+                          />
+                        );
+                      })}
                     </svg>
                     <div
                       style={{
@@ -615,7 +651,7 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                       <span style={{ fontSize: '18px', fontWeight: 800, color: '#26343D', fontVariantNumeric: 'tabular-nums' }}>
                         {topSharePercent}%
                       </span>
-                      <span style={{ fontSize: '10.5px', color: '#6E7F8D' }}>主力佔比</span>
+                      <span style={{ fontSize: '10.5px', color: '#526B7B' }}>主力佔比</span>
                     </div>
                   </div>
 
@@ -623,12 +659,18 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                     {breakdownRows.map((row) => (
                       <div
                         key={row.label}
+                        onMouseEnter={() => setHoveredBreakdownLabel(row.label)}
+                        onMouseLeave={() => setHoveredBreakdownLabel(null)}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           fontSize: '12.5px',
                           color: '#26343D',
+                          padding: '2px 6px',
+                          borderRadius: '6px',
+                          backgroundColor: hoveredBreakdownLabel === row.label ? '#FAF8F2' : 'transparent',
+                          transition: 'background-color 180ms ease',
                         }}
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
@@ -651,8 +693,13 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
                   </div>
                 </div>
 
-                <div style={{ fontSize: '11.5px', color: '#8FA9B8', textAlign: 'right' }}>
-                  統計時間：{new Date(stats.updatedAt).toLocaleString('zh-TW')}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '11.5px', color: '#566573' }}>
+                  <span>
+                    累計成功登入次數：<strong style={{ color: '#26343D' }}>{stats.totalSuccessfulLoginsCount.toLocaleString('zh-TW')}</strong> 次
+                  </span>
+                  <span>
+                    統計時間：{new Date(stats.updatedAt).toLocaleString('zh-TW')}
+                  </span>
                 </div>
               </div>
             </div>

@@ -275,10 +275,16 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             backgroundColor: 'rgba(15, 23, 42, 0.45)',
           }}
         >
-          <aside style={{ width: '270px', backgroundColor: '#FFFFFF', height: '100%' }}>
+          <aside style={{ width: 'min(270px, 85vw)', backgroundColor: '#FFFFFF', height: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 10px 0' }}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMobileDrawerOpen(false)}>
-                <X size={18} />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label="關閉管理後台選單"
+                onClick={() => setMobileDrawerOpen(false)}
+                style={{ minWidth: '44px', minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             {renderSidebarContent()}

@@ -6357,9 +6357,12 @@ export interface PublicLearningBreakdown {
 export interface PublicUsageStats {
   range: PublicStatsRange;
   onlineUsersCount: number;
+  onlineMembersCount?: number;
+  uniqueVisitorsCount?: number;
   totalVisitsCount: number;
   registeredMembersCount: number;
   totalSuccessfulLoginsCount: number;
+  uniqueLearningUsersCount?: number;
   totalLearningActionsCount: number;
   learningBreakdown: PublicLearningBreakdown;
   timeline: PublicStatsTimelinePoint[];

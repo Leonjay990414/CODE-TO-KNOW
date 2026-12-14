@@ -4,6 +4,7 @@ import { authenticate, optionalAuthenticate } from '../../middleware/authenticat
 import { requireRoles } from '../../middleware/authorize.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
+import { sandboxPreviewRateLimiter } from '../../middleware/rate-limiter.js';
 import {
   AdminResourceIdParamSchema,
   AssetKeyParamSchema,
@@ -197,6 +198,7 @@ resourceRoutes.get(
 // Ephemeral null-origin CSP-isolated sandbox preview (supports index.html, index.htm, CSS, JS, images, nested folders)
 resourceRoutes.post(
   '/sandbox-preview',
+  sandboxPreviewRateLimiter,
   validateBody(SandboxPreviewBodySchema),
   (req, res, next) => resourceController.createSandboxPreview(req, res, next)
 );

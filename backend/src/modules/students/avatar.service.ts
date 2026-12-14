@@ -134,7 +134,7 @@ export class AvatarService {
     const [, userSeg, fileId, ext] = m;
     const absPath = path.resolve(getAvatarStorageRoot(), userSeg, `${fileId}.${ext.toLowerCase()}`);
     const root = getAvatarStorageRoot();
-    if (!absPath.startsWith(root)) {
+    if (!absPath.startsWith(`${root}${path.sep}`)) {
       throw new ForbiddenError('禁止存取路徑外檔案');
     }
     try {

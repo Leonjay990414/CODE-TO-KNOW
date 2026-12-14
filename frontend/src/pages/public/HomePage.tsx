@@ -13,16 +13,10 @@ import { AuthModal } from '../../components/AuthModal';
 import { TeacherApplyModal } from '../../components/TeacherApplyModal';
 import {
   StaggeredCoreModulesSection,
-  FocusCarouselSection,
   BorderSpotlightSection,
-  LiquidGlassFlipSection,
   BentoLearningShowcaseSection,
-  BentoGridExpandSection,
   GentleFadeUpGroup,
-  SplitDoorsRevealSection,
   HeroAuroraStage,
-  BrandMarqueeSection,
-  ImageFilledBannerSection,
   HomeUsageStatsSection,
   CardFileTestimonialsSection,
 } from '../../components/motion';
@@ -94,21 +88,15 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
           </HeroAuroraStage>
         </div>
 
-        <BrandMarqueeSection />
-
         <StaggeredCoreModulesSection />
 
         <div className="fade-in-section">
           <BrandStory />
         </div>
 
-        <FocusCarouselSection />
-
         <div className="fade-in-section">
           <LearningExperience />
         </div>
-
-        <BentoGridExpandSection />
 
         <BorderSpotlightSection />
 
@@ -116,21 +104,15 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
           <AIScaffoldingDemo />
         </div>
 
-        <LiquidGlassFlipSection />
+        <HomeUsageStatsSection />
 
-        <SplitDoorsRevealSection />
-
-        <ImageFilledBannerSection />
+        <CardFileTestimonialsSection />
 
         <div className="fade-in-section">
           <StudentTeacherDual
             onOpenTeacherApply={handleTeacherApplyClick}
           />
         </div>
-
-        <HomeUsageStatsSection />
-
-        <CardFileTestimonialsSection />
 
         <GentleFadeUpGroup>
           <div data-gentle-item="">

@@ -26,6 +26,8 @@ import { errorHandler } from '../src/middleware/error-handler.js';
 import { resolveSafeCookieDomain, resolveEffectiveCookieSameSite, env } from '../src/config/env.js';
 import { standaloneEmailServiceClient } from '../src/services/email-service-client.js';
 import { verificationCodeService } from '../src/modules/auth/verification-code.service.js';
+import { avatarService } from '../src/modules/students/avatar.service.js';
+import { sandboxPreviewRateLimiter } from '../src/middleware/rate-limiter.js';
 
 describe('Auth, Email Service URL, Cross-Site Cookie & Schema Drift Hardening', () => {
   const originalEmailUrl = env.EMAIL_SERVICE_URL;
@@ -178,5 +180,19 @@ describe('Auth, Email Service URL, Cross-Site Cookie & Schema Drift Hardening', 
     } finally {
       await new Promise<void>((resolve) => mockServer.close(() => resolve()));
     }
+  });
+
+  it('enforces sandboxPreviewRateLimiter and strict avatar path-separator boundary', async () => {
+    expect(typeof sandboxPreviewRateLimiter).toBe('function');
+    const fsSync = await import('node:fs');
+    const pathMod = await import('node:path');
+    const routesSrc = fsSync.readFileSync(
+      pathMod.resolve(__dirname, '../src/modules/resources/resource.routes.ts'),
+      'utf-8'
+    );
+    expect(routesSrc).toContain('sandboxPreviewRateLimiter');
+
+    await expect(avatarService.readAvatarFile('../../etc/passwd')).rejects.toThrow();
+    await expect(avatarService.readAvatarFile('user1--00000000-0000-0000-0000-000000000000.svg')).rejects.toThrow();
   });
 });

@@ -20,6 +20,7 @@ import {
 import { authApi, User, isProductionApiMissing } from '../services/api';
 import { AuthModalMode, useAuth } from '../context/AuthContext';
 import { AuthLoadingView } from './AuthLoadingView';
+import { SuccessCheckmark } from './motion/InteractiveControls';
 
 export type RegistrationStepNumber = 1 | 2 | 3 | 4;
 
@@ -1561,6 +1562,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                                spellCheck={false}
                                 pattern="[0-9]*"
                                 maxLength={idx === 0 ? OTP_DIGIT_COUNT : 1}
                                 required={idx === 0}
@@ -1704,8 +1706,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         color: 'var(--color-brand-charcoal)',
                       }}
                     >
-                      <div style={{ fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <ShieldCheck size={16} color="var(--color-brand-sage, #5A7D6C)" />
+                      <div style={{ fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <SuccessCheckmark size={20} label="完成郵件與資料核驗" />
                         <span>註冊資料總覽確認</span>
                       </div>
                       <div>

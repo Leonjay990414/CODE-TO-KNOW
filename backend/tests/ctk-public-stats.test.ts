@@ -234,4 +234,53 @@ describe('Public Usage Stats API & Telemetry Engine (CTK-REAL-STATS)', () => {
     expect(res.body.data.recorded).toBe(true);
     expect(prismaMock.auditLog.create.mock.calls[0][0].data.userId).toBe('user-99');
   });
+
+  it('distinguishes onlineMembersCount, uniqueVisitorsCount, and uniqueLearningUsersCount with zero PII', async () => {
+    const now = new Date();
+    prismaMock.auditLog.findMany
+      .mockResolvedValueOnce([
+        { userId: 'member-1', action: 'SITE_HEARTBEAT', details: JSON.stringify({ visitorRef: 'v1' }), createdAt: now },
+        { userId: null, action: 'SITE_VISIT', details: JSON.stringify({ visitorRef: 'v-guest' }), createdAt: now },
+      ])
+      .mockResolvedValueOnce([{ action: 'SITE_VISIT', createdAt: now }])
+      // 3rd auditLog.findMany call: all SITE_VISIT rows for uniqueVisitorsCount
+      .mockResolvedValueOnce([
+        { userId: 'member-1', details: JSON.stringify({ visitorRef: 'v1' }) },
+        { userId: 'member-1', details: JSON.stringify({ visitorRef: 'v1' }) },
+        { userId: null, details: JSON.stringify({ visitorRef: 'v-guest' }) },
+        { userId: null, details: JSON.stringify({ visitorRef: 'v-guest-2' }) },
+      ]);
+
+    prismaMock.session.findMany
+      .mockResolvedValueOnce([{ userId: 'member-1' }])
+      .mockResolvedValueOnce([]);
+    prismaMock.auditLog.count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+    prismaMock.user.count.mockResolvedValueOnce(10);
+
+    // First Promise.all timeline rows (use empty) -> second Promise.all distinct learner userIds
+    prismaMock.unitProgress.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: 'member-1' }, { userId: 'member-2' }]);
+    prismaMock.examAttempt.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: 'member-2' }, { userId: 'member-3' }]);
+    prismaMock.practicalProgress.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: 'member-1' }]);
+    prismaMock.aIChatSession.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: 'member-4' }]);
+    prismaMock.resourceAccessLog.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: 'member-3' }, { userId: null }]);
+
+    const res = await request(app).get('/api/public/stats?range=day');
+    expect(res.status).toBe(200);
+    const data = res.body.data;
+    expect(data.onlineUsersCount).toBe(2);
+    expect(data.onlineMembersCount).toBe(1);
+    expect(data.uniqueVisitorsCount).toBe(3); // v1 + v-guest + v-guest-2
+    expect(data.totalVisitsCount).toBe(4);
+    expect(data.uniqueLearningUsersCount).toBe(4); // member-1..4 deduplicated
+  });
 });

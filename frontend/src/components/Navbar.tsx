@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell } from 'lucide-react';
+import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell, Search } from 'lucide-react';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { useSharedLayout } from '../context/SharedLayoutContext';
@@ -481,7 +481,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                     }}
                   >
                     <span>實戰與進度</span>
-                    <span style={{ fontSize: '11px', opacity: 0.75 }}>{toolsDropdownOpen ? '▴' : '▾'}</span>
+                    <span className={`ctk-dropdown-caret ${toolsDropdownOpen ? 'is-open' : ''}`} aria-hidden="true">▾</span>
                   </button>
                 );
               })()}
@@ -490,6 +490,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                 <div
                   role="menu"
                   aria-label="實戰工具與學習進度選單"
+                  className="ctk-dropdown-panel"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 10px)',
@@ -506,15 +507,17 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                     gap: '2px',
                   }}
                 >
-                  {toolsNavLinks.map((item) => {
+                  {toolsNavLinks.map((item, idx) => {
                     const active = isLinkActive(item.href);
                     return (
                       <a
                         key={item.href}
                         href={item.href}
                         role="menuitem"
+                        className="ctk-dropdown-item"
                         onClick={(e) => handleNavClick(e, item.href)}
                         style={{
+                          ['--i' as string]: String(idx),
                           padding: '9px 12px',
                           borderRadius: '8px',
                           fontSize: '14px',
@@ -541,9 +544,38 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
           {/* Action CTAs / User Auth Info */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, minWidth: 0 }} className="desktop-only-cta">
+            {/* Quick Jump Command Palette Trigger (Ctrl/⌘ + K) */}
+            <button
+              type="button"
+              data-testid="navbar-command-trigger"
+              className="ctk-tooltip-host"
+              onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-command-palette'))}
+              style={{
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '999px',
+                height: '36px',
+                padding: '0 10px',
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+                color: 'var(--color-brand-deep-slate)',
+                backgroundColor: 'var(--surface-sunken)',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+              aria-label="快速跳轉學習模組 (Ctrl/⌘ + K)"
+            >
+              <Search size={14} aria-hidden="true" />
+              <span style={{ fontSize: '11px', opacity: 0.78 }}>⌘K</span>
+              <span className="ctk-tooltip-pop" role="tooltip">快速跳轉模組 (Ctrl/⌘+K)</span>
+            </button>
+
             {/* In-App Notification Center Bell */}
             <button
               type="button"
+              className="ctk-tooltip-host"
               onClick={() => setIsNotificationOpen(true)}
               style={{
                 position: 'relative',
@@ -562,9 +594,9 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                 backgroundColor: 'var(--surface-sunken)',
               }}
               aria-label={`站內通知中心 (${unreadCount} 則未讀)`}
-              title={`站內通知中心 (${unreadCount} 則未讀)`}
             >
-              <Bell size={16} />
+              <Bell size={16} aria-hidden="true" />
+              <span className="ctk-tooltip-pop" role="tooltip">通知中心 ({unreadCount})</span>
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -785,6 +817,18 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
           }}
           onClick={(e) => e.stopPropagation()}
         >
+          <button
+            type="button"
+            className="btn btn-outline btn-mobile-full"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              window.dispatchEvent(new CustomEvent('ctk:open-command-palette'));
+            }}
+            style={{ minHeight: '44px', justifyContent: 'center', marginBottom: '4px' }}
+          >
+            <Search size={15} aria-hidden="true" />
+            <span>快速搜尋與跳轉模組 (⌘K)</span>
+          </button>
           {navLinks.map((item, idx) => {
             const active = isLinkActive(item.href);
             return (

@@ -5,7 +5,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { AuthModal, applyOtpBoxInput } from '../src/components/AuthModal';
 import { AuthProvider } from '../src/context/AuthContext';
-import { HomeUsageStatsSection, CardFileTestimonialsSection } from '../src/components/motion';
+import {
+  HomeUsageStatsSection,
+  CardFileTestimonialsSection,
+  AnimatedCheckbox,
+  ToggleSwitch,
+  HoldToConfirmButton,
+  SuccessCheckmark,
+  CommandPalette,
+} from '../src/components/motion';
+import { Navbar } from '../src/components/Navbar';
+import { NavigationProvider } from '../src/context/NavigationContext';
 import { TopLoadingBar } from '../src/components/common/TopLoadingBar';
 import type { PublicUsageStats } from '../src/services/api';
 
@@ -64,9 +74,12 @@ describe('CODE TO KNOW Motion System, 6-Box OTP & Real Home Usage Stats Suite', 
     const sampleStats: PublicUsageStats = {
       range: 'day',
       onlineUsersCount: 7,
+      onlineMembersCount: 5,
+      uniqueVisitorsCount: 168,
       totalVisitsCount: 245,
       registeredMembersCount: 54,
       totalSuccessfulLoginsCount: 118,
+      uniqueLearningUsersCount: 39,
       totalLearningActionsCount: 312,
       learningBreakdown: {
         theoryUnits: 120,
@@ -91,25 +104,73 @@ describe('CODE TO KNOW Motion System, 6-Box OTP & Real Home Usage Stats Suite', 
 
     const html = renderToStaticMarkup(<HomeUsageStatsSection initialStats={sampleStats} />);
     expect(html).toContain('目前在線人數');
+    expect(html).toContain('累計不重複訪客數');
     expect(html).toContain('累計訪問次數');
     expect(html).toContain('累計註冊會員數');
+    expect(html).toContain('實際使用學習人數');
     expect(html).toContain('累計成功登入次數');
     expect(html).toContain('累計學習使用次數');
     expect(html).toContain('data-testid="online-pulse-dot"');
     expect(html).toContain('ctk-segmented-control');
     expect(html).toContain('ctk-bar-chart-bar');
     expect(html).toContain('ctk-circle-progress-ring');
+    expect(html).toContain('ctk-donut-segment');
+    expect(html).toContain('168');
     expect(html).toContain('312');
     expect(html).toContain('12/14');
   });
 
-  it('renders CardFileTestimonialsSection with factual platform specs and zero fabricated testimonials', () => {
+  it('renders CardFileTestimonialsSection as wooden drawer with staggered tabs, pause control, and zero fake stars', () => {
     const html = renderToStaticMarkup(<CardFileTestimonialsSection />);
     expect(html).toContain('CARD FILE 模組檔案夾');
     expect(html).toContain('學科單題練習與結構化解析');
     expect(html).toContain('ctk-cardfile-deck');
+    expect(html).toContain('ctk-cardfile-drawer-shell');
+    expect(html).toContain('ctk-cardfile-nameplate');
+    expect(html).toContain('ctk-cardfile-tab-ear');
+    expect(html).toContain('data-testid="cardfile-autoplay-toggle"');
     expect(html).toContain('非虛構展示');
     expect(html).not.toContain('★★★★★');
+  });
+
+  it('renders InteractiveControls (AnimatedCheckbox, ToggleSwitch, HoldToConfirmButton, SuccessCheckmark) and role-safe CommandPalette', () => {
+    const controlsHtml = renderToStaticMarkup(
+      <>
+        <AnimatedCheckbox id="chk-a" checked={true} onChange={vi.fn()} ariaLabel="測試勾選" />
+        <ToggleSwitch checked={true} onChange={vi.fn()} label="只看未完成" testId="sw-1" />
+        <HoldToConfirmButton label="長按清除" onConfirm={vi.fn()} testId="hold-1" />
+        <SuccessCheckmark size={20} label="完成" />
+      </>
+    );
+    expect(controlsHtml).toContain('ctk-checkbox-wrap is-checked');
+    expect(controlsHtml).toContain('role="switch"');
+    expect(controlsHtml).toContain('aria-checked="true"');
+    expect(controlsHtml).toContain('ctk-hold-btn');
+    expect(controlsHtml).toContain('ctk-success-mark');
+
+    const guestPaletteHtml = renderToStaticMarkup(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigateHash={vi.fn()} userRoles={[]} />
+    );
+    expect(guestPaletteHtml).toContain('command-palette-dialog');
+    expect(guestPaletteHtml).toContain('網頁設計丙級學科題庫');
+    expect(guestPaletteHtml).not.toContain('中央管理與系統維運後台');
+    expect(guestPaletteHtml).not.toContain('教師教學與班級管理中心');
+
+    const adminPaletteHtml = renderToStaticMarkup(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigateHash={vi.fn()} userRoles={['PLATFORM_ADMIN']} />
+    );
+    expect(adminPaletteHtml).toContain('中央管理與系統維運後台');
+    expect(adminPaletteHtml).toContain('教師教學與班級管理中心');
+
+    const navHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <Navbar />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(navHtml).toContain('navbar-command-trigger');
+    expect(navHtml).toContain('ctk-dropdown-caret');
   });
 
   it('renders TopLoadingBar and declares all new animations under prefers-reduced-motion', () => {
@@ -126,6 +187,44 @@ describe('CODE TO KNOW Motion System, 6-Box OTP & Real Home Usage Stats Suite', 
     expect(reducedSection).toContain('.ctk-circle-progress-ring');
     expect(reducedSection).toContain('.ctk-top-loading-bar');
     expect(reducedSection).toContain('.ctk-cardfile-card');
+    expect(reducedSection).toContain('.ctk-command-panel');
+    expect(reducedSection).toContain('.ctk-switch-thumb');
+    expect(reducedSection).toContain('.ctk-checkbox-path');
+    expect(reducedSection).toContain('.ctk-dropdown-panel');
     expect(motionCss).not.toMatch(/\.btn[^{]*\{[^}]*transition:\s*all/);
+  });
+
+  it('enforces postMessage origin and source checks in PracticalSandboxPage', () => {
+    const sandboxCode = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/student/practical/PracticalSandboxPage.tsx'),
+      'utf-8'
+    );
+    expect(sandboxCode).toContain("event.origin !== 'null' && event.origin !== window.location.origin");
+    expect(sandboxCode).toContain('!event.source');
+  });
+
+  it('enforces accessible contrast, semantic buttons, and focus-visible rules across Admin & Home refinements', () => {
+    const adminOverviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminOverviewPanel.tsx'),
+      'utf-8'
+    );
+    const adminLayoutSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminLayout.tsx'),
+      'utf-8'
+    );
+    const motionCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/motion.css'),
+      'utf-8'
+    );
+    const statsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/motion/HomeUsageStatsSection.tsx'),
+      'utf-8'
+    );
+
+    expect(adminOverviewSrc).not.toContain('<div className="card" style={{ padding: \'14px 16px\', backgroundColor: \'#FFFFFF\', display: \'flex\', alignItems: \'center\', gap: \'10px\' }} onClick=');
+    expect(adminOverviewSrc).toContain('className="card interactive-card"');
+    expect(adminLayoutSrc).toContain('aria-label="關閉管理後台選單"');
+    expect(motionCss).toContain('.ctk-otp-box:focus-visible');
+    expect(statsSrc).not.toContain("color: '#8FA9B8'");
   });
 });

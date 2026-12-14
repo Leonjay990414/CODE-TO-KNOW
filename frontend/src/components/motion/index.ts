@@ -7,3 +7,4 @@ export * from './InteractiveMotions';
 export * from './HomeExtraVisionMotions';
 export * from './HomeUsageStatsSection';
 export * from './CardFileTestimonialsSection';
+export * from './InteractiveControls';

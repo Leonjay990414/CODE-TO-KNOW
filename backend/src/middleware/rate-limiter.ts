@@ -115,3 +115,16 @@ export const teacherDocumentUploadRateLimiter = rateLimit({
   ),
   skip: () => env.NODE_ENV === 'test',
 });
+
+export const sandboxPreviewRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  max: env.NODE_ENV === 'production' ? 20 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'sandboxPreviewRateLimiter',
+    'TOO_MANY_REQUESTS',
+    '沙盒完整頁面預覽建立過於頻繁，請稍後再試'
+  ),
+  skip: () => env.NODE_ENV === 'test',
+});

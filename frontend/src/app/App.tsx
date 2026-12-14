@@ -11,7 +11,11 @@ import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
 import { useRouteSeo } from '../hooks/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { CurtainTransitionOverlay } from '../components/motion';
+import {
+  CurtainTransitionOverlay,
+  CommandPalette,
+  installGlobalRipple,
+} from '../components/motion';
 import { TopLoadingBar } from '../components/common/TopLoadingBar';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { authApi, publicStatsApi, systemApi, isDemoMode, isProductionApiMissing } from '../services/api';
@@ -375,6 +379,7 @@ export const AppContent: React.FC = () => {
     message: '',
   });
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const lastStatusFetchedAtRef = React.useRef<number>(0);
   const visitSentRef = React.useRef<boolean>(false);
   const lastHeartbeatAtRef = React.useRef<number>(0);
@@ -400,6 +405,25 @@ export const AppContent: React.FC = () => {
       visitorIdRef.current = fallback;
       return fallback;
     }
+  }, []);
+
+  useEffect(() => {
+    const cleanupRipple = installGlobalRipple();
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    const onPaletteOpenEvent = () => setCommandPaletteOpen(true);
+
+    window.addEventListener('keydown', onGlobalKey);
+    window.addEventListener('ctk:open-command-palette', onPaletteOpenEvent);
+    return () => {
+      cleanupRipple();
+      window.removeEventListener('keydown', onGlobalKey);
+      window.removeEventListener('ctk:open-command-palette', onPaletteOpenEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -434,6 +458,25 @@ export const AppContent: React.FC = () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [getVisitorId, route.page]);
+
+  useEffect(() => {
+    const cleanupRipple = installGlobalRipple();
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    const onPaletteOpenEvent = () => setCommandPaletteOpen(true);
+
+    window.addEventListener('keydown', onGlobalKey);
+    window.addEventListener('ctk:open-command-palette', onPaletteOpenEvent);
+    return () => {
+      cleanupRipple();
+      window.removeEventListener('keydown', onGlobalKey);
+      window.removeEventListener('ctk:open-command-palette', onPaletteOpenEvent);
+    };
+  }, []);
 
   useEffect(() => {
     if (isDemoMode || isProductionApiMissing) return;
@@ -914,6 +957,14 @@ export const AppContent: React.FC = () => {
           renderCurrentPage()
         )}
       </ErrorBoundary>
+
+      {/* Global Quick Jump Command Palette (Ctrl/⌘ + K) */}
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigateHash={(hash) => navigate(hash)}
+        userRoles={user?.roles || []}
+      />
 
       {/* Global Central Authentication Modal (Login / Register / Forgot Password / Reset Password) */}
       <AuthModal

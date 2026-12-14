@@ -25,6 +25,7 @@ import {
 } from '../../utils/resourceLearningIdb';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
 import { PracticalTimerWidget } from '../../components/resources/PracticalTimerWidget';
+import { AnimatedCheckbox, ToggleSwitch } from '../../components/motion';
 
 interface PracticalChecklistPageProps {
   taskNumber: number;
@@ -341,25 +342,23 @@ export const PracticalChecklistPage: React.FC<PracticalChecklistPageProps> = ({
             </div>
 
             {/* Filter Strip */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', paddingTop: '12px', borderTop: '1px solid var(--border-default)' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-default)' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'center' }}>
                 <span style={{ fontSize: '13px', fontWeight: 700, color: '#526B7B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <Filter size={14} /> 檢視篩選：
                 </span>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${onlyIncomplete ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setOnlyIncomplete((v) => !v)}
-                >
-                  只顯示未完成項目 ({checklistDefs.length - completedCount})
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${onlyCoreFatal ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setOnlyCoreFatal((v) => !v)}
-                >
-                  只看高風險扣分規準
-                </button>
+                <ToggleSwitch
+                  checked={onlyIncomplete}
+                  onChange={setOnlyIncomplete}
+                  label={`只顯示未完成項目 (${checklistDefs.length - completedCount})`}
+                  testId="checklist-toggle-incomplete"
+                />
+                <ToggleSwitch
+                  checked={onlyCoreFatal}
+                  onChange={setOnlyCoreFatal}
+                  label="只看高風險扣分規準"
+                  testId="checklist-toggle-fatal"
+                />
               </div>
 
               <button
@@ -393,19 +392,11 @@ export const PracticalChecklistPage: React.FC<PracticalChecklistPageProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <input
+                    <AnimatedCheckbox
                       id={`chk-${item.itemKey}`}
-                      type="checkbox"
                       checked={st.isChecked}
-                      onChange={(e) => void persistChecklistItem(item.itemKey, e.target.checked, st.note)}
-                      style={{
-                        width: '20px',
-                        height: '20px',
-                        marginTop: '3px',
-                        accentColor: '#3D6B58',
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                      }}
+                      onChange={(nextChecked) => void persistChecklistItem(item.itemKey, nextChecked, st.note)}
+                      ariaLabel={`標記完成：${item.title}`}
                     />
 
                     <div style={{ flex: 1, minWidth: 0 }}>

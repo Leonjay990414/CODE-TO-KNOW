@@ -24,9 +24,12 @@ export interface LearningBreakdown {
 export interface PublicUsageStats {
   range: StatsRange;
   onlineUsersCount: number;
+  onlineMembersCount: number;
+  uniqueVisitorsCount: number;
   totalVisitsCount: number;
   registeredMembersCount: number;
   totalSuccessfulLoginsCount: number;
+  uniqueLearningUsersCount: number;
   totalLearningActionsCount: number;
   learningBreakdown: LearningBreakdown;
   timeline: StatsTimelinePoint[];
@@ -447,12 +450,76 @@ class PublicStatsService {
     const totalLearningActionsCount =
       theoryUnits + mockExams + practicalTasks + aiSessions + resourceViews;
 
+    const onlineMembersCount = Array.from(onlineActorKeys).filter((key) =>
+      key.startsWith('u:')
+    ).length;
+
+    const [
+      allVisitLogs,
+      unitLearners,
+      examLearners,
+      practicalLearners,
+      aiLearners,
+      resourceLearners,
+    ] = await Promise.all([
+      prisma.auditLog.findMany({
+        where: { action: 'SITE_VISIT' },
+        select: { details: true, userId: true },
+      }),
+      prisma.unitProgress.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
+      prisma.examAttempt.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
+      prisma.practicalProgress.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
+      prisma.aIChatSession.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
+      prisma.resourceAccessLog.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
+    ]);
+
+    const uniqueVisitorKeys = new Set<string>();
+    for (const row of allVisitLogs) {
+      const ref = parseDetailsVisitorRef(row.details);
+      if (ref) {
+        uniqueVisitorKeys.add(`v:${ref}`);
+      } else if (row.userId) {
+        uniqueVisitorKeys.add(`u:${row.userId}`);
+      }
+    }
+
+    const uniqueLearningUserIds = new Set<string>();
+    for (const row of [
+      ...unitLearners,
+      ...examLearners,
+      ...practicalLearners,
+      ...aiLearners,
+      ...resourceLearners,
+    ]) {
+      if (row.userId) {
+        uniqueLearningUserIds.add(row.userId);
+      }
+    }
+
     const payload: PublicUsageStats = {
       range,
       onlineUsersCount: onlineActorKeys.size,
+      onlineMembersCount,
+      uniqueVisitorsCount: uniqueVisitorKeys.size,
       totalVisitsCount,
       registeredMembersCount,
       totalSuccessfulLoginsCount,
+      uniqueLearningUsersCount: uniqueLearningUserIds.size,
       totalLearningActionsCount,
       learningBreakdown: {
         theoryUnits,

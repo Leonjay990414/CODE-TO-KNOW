@@ -15,7 +15,7 @@ export const BrandStory: React.FC = () => {
             從代碼的嚴謹邏輯，通往知識的真正自由
           </h2>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)', color: 'var(--text-secondary)' }}>
-            在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但獨立思考與融會貫通的能力卻更顯珍貴。「碼上學」以此為原點誕生。
+            在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但<mark className="ctk-highlighter-mark">獨立思考與融會貫通</mark>的能力卻更顯珍貴。「碼上學」以此為原點誕生。
           </p>
         </div>
 
