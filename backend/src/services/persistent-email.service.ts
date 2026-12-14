@@ -28,6 +28,22 @@ import {
 } from './email.provider.js';
 import { logAuditEvent } from '../utils/audit.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors.js';
+import {
+  standaloneEmailServiceClient,
+  StandaloneEmailDispatchInput,
+} from './email-service-client.js';
+
+const STANDALONE_RELAY_TEMPLATES = new Set<string>([
+  'VERIFICATION_CODE',
+  'VERIFY_EMAIL',
+  'PASSWORD_RESET',
+  'PASSWORD_RESET_SUCCESS',
+  'SECURITY_ALERT',
+  'TEACHER_APPLICATION_SUBMITTED',
+  'TEACHER_REVIEW_RESULT',
+  'ADMIN_NOTIFICATION',
+  'SYSTEM_ANNOUNCEMENT',
+]);
 
 const SENSITIVE_KEY_PATTERN =
   /token|password|secret|authorization|cookie|verifyurl|reseturl|actionurl|actionpath|webhook/i;
@@ -158,6 +174,7 @@ export class PersistentEmailService {
   private mandatoryReserve: number;
   private emailEnvironmentOverride?: string;
   private testRecipientAllowlistOverride?: string;
+  private hasCustomProviderOverride: boolean;
 
   constructor(deps?: {
     prisma?: typeof defaultPrisma;
@@ -169,6 +186,7 @@ export class PersistentEmailService {
   }) {
     this.prismaClient = deps?.prisma ?? defaultPrisma;
     this.provider = deps?.provider ?? defaultEmailProvider;
+    this.hasCustomProviderOverride = Boolean(deps?.provider);
     this.dailySoftLimit = deps?.dailySoftLimit ?? env.EMAIL_DAILY_SOFT_LIMIT;
     this.mandatoryReserve = deps?.mandatoryReserve ?? env.EMAIL_MANDATORY_RESERVE;
     this.emailEnvironmentOverride = deps?.emailEnvironment;
@@ -204,9 +222,13 @@ export class PersistentEmailService {
 
   public setProvider(provider: EmailProvider): void {
     this.provider = provider;
+    this.hasCustomProviderOverride = true;
   }
 
   public getProviderName(): string {
+    if (!this.hasCustomProviderOverride && standaloneEmailServiceClient.isConfigured()) {
+      return 'GAS_GMAIL';
+    }
     if (this.provider instanceof GasEmailProvider) return 'GAS_GMAIL';
     if (this.provider instanceof GmailOAuthEmailProvider) return 'GMAIL_OAUTH';
     if (this.provider instanceof MockEmailProvider) return 'MOCK';
@@ -217,6 +239,7 @@ export class PersistentEmailService {
 
   private isExternalTemplateProvider(): boolean {
     return (
+      (!this.hasCustomProviderOverride && standaloneEmailServiceClient.isConfigured()) ||
       this.provider instanceof GasEmailProvider ||
       this.provider instanceof GmailOAuthEmailProvider
     );
@@ -690,6 +713,48 @@ export class PersistentEmailService {
       where: { id: notification.id },
       data: { status: 'SENDING' },
     });
+
+    // Dispatch via standalone EMAIL SERVICE when configured (unified relay for all 6 notification categories)
+    if (
+      !this.hasCustomProviderOverride &&
+      standaloneEmailServiceClient.isConfigured() &&
+      STANDALONE_RELAY_TEMPLATES.has(notification.templateCode)
+    ) {
+      const attemptJobId = buildAttemptJobId(queueItem.jobId, attemptNumber);
+      const relayRes = await standaloneEmailServiceClient.dispatchTemplate({
+        userId: (notification as { userId?: string | null }).userId ?? null,
+        recipientEmail: notification.recipientEmail,
+        templateCode: notification.templateCode as StandaloneEmailDispatchInput['templateCode'],
+        subject: notification.subject,
+        isMandatory: notification.isMandatory,
+        dedupeKey: `ctk_pes:${attemptJobId}`,
+        variables,
+      });
+
+      const gasMappedStatus: GasDispatchResponse['status'] =
+        relayRes.status === 'ACCEPTED_BY_GAS'
+          ? 'ACCEPTED_BY_GAS'
+          : relayRes.status === 'QUOTA_EXCEEDED'
+            ? 'QUOTA_EXCEEDED'
+            : relayRes.status === 'REJECTED_SIGNATURE'
+              ? 'REJECTED_SIGNATURE'
+              : relayRes.retryable
+                ? 'RETRY_SCHEDULED'
+                : 'FAILED';
+
+      return this.finalizeGasResult(notification, queueItem, attemptNumber, attemptJobId, {
+        ok: relayRes.ok,
+        status: gasMappedStatus,
+        jobId: attemptJobId,
+        executionId: relayRes.executionId,
+        httpStatus: relayRes.httpStatus,
+        remainingDailyQuota: relayRes.remainingDailyQuota ?? null,
+        latencyMs: relayRes.latencyMs ?? 0,
+        errorCode: relayRes.errorCode ?? undefined,
+        errorMessage: relayRes.message,
+        retryable: Boolean(relayRes.retryable),
+      });
+    }
 
     // Dispatch via active provider
     if (this.provider instanceof DisabledEmailProvider) {

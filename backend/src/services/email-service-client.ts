@@ -11,11 +11,26 @@ export interface StandaloneEmailDispatchInput {
     | 'PASSWORD_RESET_SUCCESS'
     | 'SECURITY_ALERT'
     | 'TEACHER_APPLICATION_SUBMITTED'
-    | 'TEACHER_REVIEW_RESULT';
+    | 'TEACHER_REVIEW_RESULT'
+    | 'ADMIN_NOTIFICATION'
+    | 'SYSTEM_ANNOUNCEMENT';
   subject?: string;
   isMandatory?: boolean;
   dedupeKey: string;
   variables: Record<string, string | number | boolean>;
+}
+
+export interface StandaloneEmailDispatchResult {
+  ok: boolean;
+  status: string;
+  attempts: number;
+  executionId?: string;
+  httpStatus?: number;
+  remainingDailyQuota?: number | null;
+  latencyMs?: number;
+  retryable?: boolean;
+  errorCode?: string | null;
+  message?: string;
 }
 
 export class StandaloneEmailServiceClient {
@@ -59,25 +74,33 @@ export class StandaloneEmailServiceClient {
   public async dispatchTemplate(
     input: StandaloneEmailDispatchInput,
     opts?: { timeoutMs?: number; maxAttempts?: number; retryDelayMs?: number }
-  ): Promise<{ ok: boolean; status: string; attempts: number; errorCode?: string | null; message?: string }> {
+  ): Promise<StandaloneEmailDispatchResult> {
     const baseUrl = this.getBaseUrl();
     const apiKey = env.EMAIL_SERVICE_API_KEY;
     if (!baseUrl || !apiKey) {
-      return { ok: false, status: 'NOT_CONFIGURED', attempts: 0, errorCode: 'EMAIL_SERVICE_NOT_CONFIGURED' };
+      return {
+        ok: false,
+        status: 'NOT_CONFIGURED',
+        attempts: 0,
+        retryable: false,
+        errorCode: 'EMAIL_SERVICE_NOT_CONFIGURED',
+      };
     }
 
     const timeoutMs = opts?.timeoutMs ?? 10_000;
     const maxAttempts = Math.max(1, Math.min(opts?.maxAttempts ?? 2, 3));
     const retryDelayMs = opts?.retryDelayMs ?? 250;
 
-    let lastResult: { ok: boolean; status: string; attempts: number; errorCode?: string | null; message?: string } = {
+    let lastResult: StandaloneEmailDispatchResult = {
       ok: false,
       status: 'NETWORK_ERROR',
       attempts: 0,
+      retryable: true,
       errorCode: 'NETWORK_ERROR',
     };
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const startedAt = Date.now();
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -91,28 +114,50 @@ export class StandaloneEmailServiceClient {
           signal: controller.signal,
         });
 
+        const latencyMs = Date.now() - startedAt;
         const parsed = (await res.json().catch(() => ({}))) as {
           success?: boolean;
-          data?: { log?: { status?: string; errorCode?: string | null } };
+          data?: {
+            log?: {
+              status?: string;
+              errorCode?: string | null;
+              gasExecutionId?: string | null;
+              remainingDailyQuota?: number | null;
+            };
+          };
           error?: { code?: string; message?: string };
         };
-        if (res.ok && parsed.success) {
+        const logStatus = parsed.data?.log?.status;
+        if (res.ok && parsed.success && logStatus === 'ACCEPTED_BY_GAS') {
           return {
             ok: true,
-            status: parsed.data?.log?.status || 'ACCEPTED_BY_GAS',
+            status: 'ACCEPTED_BY_GAS',
             attempts: attempt,
+            executionId: parsed.data?.log?.gasExecutionId ?? undefined,
+            httpStatus: res.status,
+            remainingDailyQuota: parsed.data?.log?.remainingDailyQuota ?? null,
+            latencyMs,
+            retryable: false,
           };
         }
 
-        const errStatus = parsed.data?.log?.status || `HTTP_${res.status}`;
+        const errStatus = logStatus || `HTTP_${res.status}`;
+        const retryable =
+          res.status >= 500 ||
+          res.status === 429 ||
+          errStatus === 'RETRY_SCHEDULED' ||
+          errStatus === 'QUOTA_EXCEEDED';
         lastResult = {
           ok: false,
           status: errStatus,
           attempts: attempt,
+          httpStatus: res.status,
+          remainingDailyQuota: parsed.data?.log?.remainingDailyQuota ?? null,
+          latencyMs,
+          retryable,
           errorCode: parsed.error?.code || parsed.data?.log?.errorCode || 'DISPATCH_FAILED',
           message: redactStringSecrets(parsed.error?.message || `HTTP ${res.status}`),
         };
-        const retryable = res.status >= 500 || res.status === 429;
         if (!retryable || attempt >= maxAttempts) {
           return lastResult;
         }
@@ -122,6 +167,8 @@ export class StandaloneEmailServiceClient {
           ok: false,
           status: isAbort ? 'TIMEOUT' : 'NETWORK_ERROR',
           attempts: attempt,
+          latencyMs: Date.now() - startedAt,
+          retryable: true,
           errorCode: isAbort ? 'TIMEOUT' : 'NETWORK_ERROR',
           message: redactStringSecrets(err instanceof Error ? err.message : 'Email service request failed'),
         };

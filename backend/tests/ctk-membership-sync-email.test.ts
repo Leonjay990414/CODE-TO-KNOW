@@ -377,4 +377,111 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
       globalThis.fetch = origFetch;
     }
   });
+
+  it('routes PersistentEmailService notifications through standalone EMAIL SERVICE when configured across all categories', async () => {
+    const { PersistentEmailService } = await import('../src/services/persistent-email.service.js');
+    const { standaloneEmailServiceClient } = await import('../src/services/email-service-client.js');
+    const { env } = await import('../src/config/env.js');
+
+    const dispatched: Array<{ templateCode: string; to: string }> = [];
+    const dispatchSpy = vi
+      .spyOn(standaloneEmailServiceClient, 'dispatchTemplate')
+      .mockImplementation(async (input) => {
+        dispatched.push({ templateCode: input.templateCode, to: input.recipientEmail });
+        return {
+          ok: true,
+          status: 'ACCEPTED_BY_GAS',
+          attempts: 1,
+          executionId: 'exec-unified-001',
+          httpStatus: 200,
+          remainingDailyQuota: 88,
+          latencyMs: 18,
+          retryable: false,
+        };
+      });
+
+    const mockPrisma: any = {
+      emailTemplate: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      emailNotification: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }) => {
+          const { queueItem: queueNested, ...rest } = data;
+          return {
+            id: 'notif-unified-1',
+            ...rest,
+            queueItem: queueNested?.create
+              ? { id: 'queue-unified-1', maxAttempts: 4, ...queueNested.create }
+              : { id: 'queue-unified-1', jobId: 'job-unified-1', maxAttempts: 4 },
+          };
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      emailQueue: {
+        create: vi.fn().mockImplementation(async ({ data }) => ({
+          id: 'queue-unified-1',
+          maxAttempts: data.maxAttempts ?? 4,
+          ...data,
+        })),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      emailDeliveryLog: {
+        count: vi.fn().mockResolvedValue(0),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({}),
+      },
+      notificationPreference: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    };
+
+    const origUrl = env.EMAIL_SERVICE_URL;
+    const origKey = env.EMAIL_SERVICE_API_KEY;
+    try {
+      (env as any).EMAIL_SERVICE_URL = 'https://email-service.example.invalid/api';
+      (env as any).EMAIL_SERVICE_API_KEY = 'svc-secret-key-for-unit-test-only';
+      const pes = new PersistentEmailService({ prisma: mockPrisma });
+      expect(pes.getProviderName()).toBe('GAS_GMAIL');
+
+      for (const tc of [
+        'VERIFY_EMAIL',
+        'PASSWORD_RESET',
+        'SECURITY_ALERT',
+        'TEACHER_APPLICATION_SUBMITTED',
+        'TEACHER_REVIEW_RESULT',
+        'SYSTEM_ANNOUNCEMENT',
+      ] as const) {
+        const res = await pes.notifySafely({
+          userId: 'u-unified-1',
+          recipientEmail: 'learner@school.edu.tw',
+          templateCode: tc,
+          persistedPayload: {
+            displayName: '測試會員',
+            title: '系統通知',
+            summary: '通知測試',
+            decision: 'APPROVED',
+            schoolName: '示範高中',
+            actionPath: '/#hero',
+          },
+          dedupeKey: `unified:${tc}`,
+        });
+        expect(res?.status).toBe('SENT_TO_GAS');
+        expect(res?.attemptStatus).toBe('ACCEPTED_BY_GAS');
+      }
+
+      expect(dispatchSpy).toHaveBeenCalledTimes(6);
+      expect(dispatched.map((d) => d.templateCode)).toEqual([
+        'VERIFY_EMAIL',
+        'PASSWORD_RESET',
+        'SECURITY_ALERT',
+        'TEACHER_APPLICATION_SUBMITTED',
+        'TEACHER_REVIEW_RESULT',
+        'SYSTEM_ANNOUNCEMENT',
+      ]);
+    } finally {
+      (env as any).EMAIL_SERVICE_URL = origUrl;
+      (env as any).EMAIL_SERVICE_API_KEY = origKey;
+    }
+  });
 });
