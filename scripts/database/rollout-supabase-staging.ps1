@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     CODE TO KNOW - Safe End-to-End Supabase STAGING Migration, Storage & RLS Rollout Script
 .DESCRIPTION
@@ -42,6 +42,7 @@ $BucketSqlPath = Join-Path $PSScriptRoot 'supabase_staging_teacher_storage_bucke
 $RlsSqlPath = Join-Path $PSScriptRoot 'supabase_staging_least_privilege_rls.sql'
 $Mig4Path = Join-Path $BackendDir 'prisma\migrations\20261203120000_add_ctk_email_01_notification_module\migration.sql'
 $Mig5Path = Join-Path $BackendDir 'prisma\migrations\20261204000000_add_teacher_verification_batch02\migration.sql'
+$Mig15Path = Join-Path $BackendDir 'prisma\migrations\20261214000000_membership_upgrade_and_bidirectional_sync\migration.sql'
 
 function ConvertFrom-SecureStringPlain([Security.SecureString]$Secure) {
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
@@ -123,7 +124,7 @@ if ($StagingWebOrigin -match 'code-to-know-web\.onrender\.com') {
     throw '[AUTH-03 BLOCKED] Refusing to use Production static site origin for Staging.'
 }
 
-foreach ($requiredFile in @($CaCertPath, $BackupScriptPath, $BucketSqlPath, $RlsSqlPath, $Mig4Path, $Mig5Path)) {
+foreach ($requiredFile in @($CaCertPath, $BackupScriptPath, $BucketSqlPath, $RlsSqlPath, $Mig4Path, $Mig5Path, $Mig15Path)) {
     if (-not (Test-Path $requiredFile)) {
         throw "Missing required rollout file: $requiredFile"
     }

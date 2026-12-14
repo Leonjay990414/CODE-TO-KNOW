@@ -193,6 +193,12 @@ BEGIN
   IF to_regclass('public."SecurityEvent"') IS NOT NULL THEN
     REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."SecurityEvent" FROM app_runtime;
   END IF;
+  IF to_regclass('public."ProfileChangeLog"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."ProfileChangeLog" FROM app_runtime;
+  END IF;
+  IF to_regclass('public."SyncAuditLog"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."SyncAuditLog" FROM app_runtime;
+  END IF;
 END $$;
 
 -- 7. Reusable idempotent RLS & isolation synchronization function for future migrations
@@ -237,7 +243,7 @@ BEGIN
       EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM authenticated', r.tablename);
     END IF;
 
-    IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog', 'ResourceAccessLog', 'SecurityEvent') THEN
+    IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog', 'ResourceAccessLog', 'SecurityEvent', 'ProfileChangeLog', 'SyncAuditLog') THEN
       EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM app_runtime', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_rw" ON public.%I', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_audit_select" ON public.%I', r.tablename);

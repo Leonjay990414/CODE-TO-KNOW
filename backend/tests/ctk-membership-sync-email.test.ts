@@ -207,4 +207,174 @@ describe('CTK Membership Upgrade, Avatar Security & Bidirectional Sync Suite', (
     expect(dryRunRes.diffs[0].conflictFields).toContain('displayName');
     expect(dryRunRes.diffs[1].action).toBe('BLOCKED_SECURITY');
   });
+
+  it('enforces OTP expiry, resend cooldown, max attempts lockout, Argon2id special symbols, Teacher RBAC, and Email client retry/timeout', async () => {
+    const { VerificationCodeService } = await import('../src/modules/auth/verification-code.service.js');
+    const { hashPassword } = await import('../src/utils/password.js');
+    const { StandaloneEmailServiceClient } = await import('../src/services/email-service-client.js');
+    const { env } = await import('../src/config/env.js');
+
+    // Special symbols allowed alongside >=9 upper+lower+digit and hashes to native Argon2id
+    expect(
+      registerSchema.safeParse({
+        email: 'faculty@university.edu.tw',
+        password: 'Valid#9@Pass!_$%',
+        displayName: '陳老師',
+      }).success
+    ).toBe(true);
+    const argonHash = await hashPassword('Valid#9@Pass!_$%');
+    expect(argonHash.startsWith('$argon2id$')).toBe(true);
+    expect(await verifyPassword('Valid#9@Pass!_$%', argonHash)).toBe(true);
+
+    // Resend cooldown active blocks immediate re-issue when not bypassing cooldown
+    const vService = new VerificationCodeService();
+    vi.spyOn((prisma as any).verificationChallenge, 'findFirst').mockResolvedValue({
+      id: 'ch-recent',
+      createdAt: new Date(Date.now() - 10_000),
+    });
+    await expect(
+      vService.issueChallenge({
+        targetEmail: 'cooldown@school.edu.tw',
+        purpose: 'REGISTER',
+      })
+    ).rejects.toThrow(/過於頻繁/);
+
+    // Expired OTP rejected cleanly
+    vi.spyOn((prisma as any).verificationChallenge, 'findFirst').mockResolvedValue({
+      id: 'ch-expired',
+      targetEmail: 'expired@school.edu.tw',
+      purpose: 'PASSWORD_RESET',
+      codeHash: 'deadbeef',
+      expiresAt: new Date(Date.now() - 5_000),
+      attempts: 0,
+      maxAttempts: 5,
+      usedAt: null,
+    });
+    await expect(
+      vService.verifyAndConsumeChallenge({
+        targetEmail: 'expired@school.edu.tw',
+        purpose: 'PASSWORD_RESET',
+        code: '123456',
+      })
+    ).rejects.toThrow(/過期/);
+
+    // Wrong OTP increments attempts and rejects
+    const updateSpy = vi.spyOn((prisma as any).verificationChallenge, 'update').mockResolvedValue({});
+    vi.spyOn((prisma as any).verificationChallenge, 'findFirst').mockResolvedValue({
+      id: 'ch-wrong',
+      targetEmail: 'wrong@school.edu.tw',
+      purpose: 'PASSWORD_RESET',
+      codeHash: 'deadbeef',
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      maxAttempts: 5,
+      usedAt: null,
+    });
+    await expect(
+      vService.verifyAndConsumeChallenge({
+        targetEmail: 'wrong@school.edu.tw',
+        purpose: 'PASSWORD_RESET',
+        code: '999999',
+      })
+    ).rejects.toThrow();
+    expect(updateSpy).toHaveBeenCalled();
+
+    // Max attempts reached locks challenge cleanly
+    vi.spyOn((prisma as any).verificationChallenge, 'findFirst').mockResolvedValue({
+      id: 'ch-locked',
+      targetEmail: 'locked@school.edu.tw',
+      purpose: 'PASSWORD_RESET',
+      codeHash: 'deadbeef',
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 5,
+      maxAttempts: 5,
+      usedAt: null,
+    });
+    await expect(
+      vService.verifyAndConsumeChallenge({
+        targetEmail: 'locked@school.edu.tw',
+        purpose: 'PASSWORD_RESET',
+        code: '123456',
+      })
+    ).rejects.toThrow(/次數已達上限/);
+
+    // TEACHER role rejected with 403 from admin-only /api/sync/status
+    vi.spyOn(prisma.session, 'findUnique').mockResolvedValue({
+      id: 'sess-teacher-1',
+      userId: 'user-teacher-1',
+      tokenHash: hashToken('tok-teacher-1'),
+      expiresAt: new Date(Date.now() + 3600_000),
+      revokedAt: null,
+      user: {
+        id: 'user-teacher-1',
+        email: 'teacher@school.edu.tw',
+        displayName: 'Teacher One',
+        status: 'ACTIVE',
+        deletedAt: null,
+        mustChangePassword: false,
+        roles: [{ role: { name: 'TEACHER' } }],
+      },
+    } as any);
+    const app = createApp();
+    const teacherSyncRes = await request(app)
+      .get('/api/sync/status')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-teacher-1`]);
+    expect(teacherSyncRes.status).toBe(403);
+
+    // StandaloneEmailServiceClient retries 5xx -> succeeds on 2nd attempt, and maps timeout abort cleanly
+    const origUrl = env.EMAIL_SERVICE_URL;
+    const origKey = env.EMAIL_SERVICE_API_KEY;
+    const origFetch = globalThis.fetch;
+    try {
+      (env as any).EMAIL_SERVICE_URL = 'https://email-service.example.invalid/api';
+      (env as any).EMAIL_SERVICE_API_KEY = 'svc-secret-key-for-unit-test-only';
+      const client = new StandaloneEmailServiceClient();
+      let calls = 0;
+      globalThis.fetch = vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response(JSON.stringify({ success: false, error: { message: 'Temporary 503' } }), { status: 503 });
+        }
+        return new Response(JSON.stringify({ success: true, data: { log: { status: 'ACCEPTED_BY_GAS' } } }), { status: 200 });
+      }) as any;
+
+      const retryRes = await client.dispatchTemplate(
+        {
+          recipientEmail: 'qa@school.edu.tw',
+          templateCode: 'VERIFICATION_CODE',
+          dedupeKey: 'retry-test-1',
+          variables: { verificationCode: '123456' },
+        },
+        { maxAttempts: 2, retryDelayMs: 1 }
+      );
+      expect(retryRes.ok).toBe(true);
+      expect(retryRes.attempts).toBe(2);
+
+      globalThis.fetch = vi.fn((_u, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('The operation was aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      }) as any;
+
+      const timeoutRes = await client.dispatchTemplate(
+        {
+          recipientEmail: 'qa@school.edu.tw',
+          templateCode: 'VERIFICATION_CODE',
+          dedupeKey: 'timeout-test-1',
+          variables: { verificationCode: '123456' },
+        },
+        { timeoutMs: 15, maxAttempts: 1, retryDelayMs: 0 }
+      );
+      expect(timeoutRes.ok).toBe(false);
+      expect(timeoutRes.errorCode).toBe('TIMEOUT');
+    } finally {
+      (env as any).EMAIL_SERVICE_URL = origUrl;
+      (env as any).EMAIL_SERVICE_API_KEY = origKey;
+      globalThis.fetch = origFetch;
+    }
+  });
 });

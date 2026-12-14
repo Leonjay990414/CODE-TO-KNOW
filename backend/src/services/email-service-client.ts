@@ -57,54 +57,87 @@ export class StandaloneEmailServiceClient {
   }
 
   public async dispatchTemplate(
-    input: StandaloneEmailDispatchInput
-  ): Promise<{ ok: boolean; status: string; errorCode?: string | null; message?: string }> {
+    input: StandaloneEmailDispatchInput,
+    opts?: { timeoutMs?: number; maxAttempts?: number; retryDelayMs?: number }
+  ): Promise<{ ok: boolean; status: string; attempts: number; errorCode?: string | null; message?: string }> {
     const baseUrl = this.getBaseUrl();
     const apiKey = env.EMAIL_SERVICE_API_KEY;
     if (!baseUrl || !apiKey) {
-      return { ok: false, status: 'NOT_CONFIGURED', errorCode: 'EMAIL_SERVICE_NOT_CONFIGURED' };
+      return { ok: false, status: 'NOT_CONFIGURED', attempts: 0, errorCode: 'EMAIL_SERVICE_NOT_CONFIGURED' };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10_000);
-    try {
-      const res = await fetch(`${baseUrl}/email/dispatch`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-service-api-key': apiKey,
-        },
-        body: JSON.stringify(input),
-        signal: controller.signal,
-      });
+    const timeoutMs = opts?.timeoutMs ?? 10_000;
+    const maxAttempts = Math.max(1, Math.min(opts?.maxAttempts ?? 2, 3));
+    const retryDelayMs = opts?.retryDelayMs ?? 250;
 
-      const parsed = (await res.json().catch(() => ({}))) as {
-        success?: boolean;
-        data?: { log?: { status?: string; errorCode?: string | null } };
-        error?: { code?: string; message?: string };
-      };
-      if (!res.ok || !parsed.success) {
-        return {
+    let lastResult: { ok: boolean; status: string; attempts: number; errorCode?: string | null; message?: string } = {
+      ok: false,
+      status: 'NETWORK_ERROR',
+      attempts: 0,
+      errorCode: 'NETWORK_ERROR',
+    };
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${baseUrl}/email/dispatch`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-service-api-key': apiKey,
+          },
+          body: JSON.stringify(input),
+          signal: controller.signal,
+        });
+
+        const parsed = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          data?: { log?: { status?: string; errorCode?: string | null } };
+          error?: { code?: string; message?: string };
+        };
+        if (res.ok && parsed.success) {
+          return {
+            ok: true,
+            status: parsed.data?.log?.status || 'ACCEPTED_BY_GAS',
+            attempts: attempt,
+          };
+        }
+
+        const errStatus = parsed.data?.log?.status || `HTTP_${res.status}`;
+        lastResult = {
           ok: false,
-          status: parsed.data?.log?.status || `HTTP_${res.status}`,
+          status: errStatus,
+          attempts: attempt,
           errorCode: parsed.error?.code || parsed.data?.log?.errorCode || 'DISPATCH_FAILED',
           message: redactStringSecrets(parsed.error?.message || `HTTP ${res.status}`),
         };
+        const retryable = res.status >= 500 || res.status === 429;
+        if (!retryable || attempt >= maxAttempts) {
+          return lastResult;
+        }
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        lastResult = {
+          ok: false,
+          status: isAbort ? 'TIMEOUT' : 'NETWORK_ERROR',
+          attempts: attempt,
+          errorCode: isAbort ? 'TIMEOUT' : 'NETWORK_ERROR',
+          message: redactStringSecrets(err instanceof Error ? err.message : 'Email service request failed'),
+        };
+        if (attempt >= maxAttempts) {
+          return lastResult;
+        }
+      } finally {
+        clearTimeout(timer);
       }
-      return {
-        ok: true,
-        status: parsed.data?.log?.status || 'ACCEPTED_BY_GAS',
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        status: 'NETWORK_ERROR',
-        errorCode: err instanceof Error && err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR',
-        message: redactStringSecrets(err instanceof Error ? err.message : 'Email service request failed'),
-      };
-    } finally {
-      clearTimeout(timer);
+
+      if (retryDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, retryDelayMs * attempt));
+      }
     }
+
+    return lastResult;
   }
 }
 

@@ -344,6 +344,74 @@ async function main() {
       `newTables=${expectedNewTables.length - missingNewTables.length}/7, missing=${JSON.stringify(missingNewTables)}, rlsMissing=${JSON.stringify(rlsMissingOnNew)}, batch02Cols=${batch02ColsRes.rows.length}/2, appendOnly=[${appendOnlySummary}]`
     );
 
+    // 10. Migration #15 (Membership Upgrade + Option B Bidirectional Sync) 完整性、RLS 與擴充 Append-Only
+    const mig15ColsRes = await client.query(
+      `SELECT table_name || '.' || column_name AS col
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND (
+           (table_name = 'User' AND column_name IN ('gender', 'birthday', 'avatarType', 'avatarPresetId', 'syncVersion', 'lastOriginEnv')) OR
+           (table_name = 'UserProfile' AND column_name = 'syncVersion') OR
+           (table_name = 'TeacherApplication' AND column_name = 'syncVersion')
+         )
+       ORDER BY 1`
+    );
+    const mig15TablesRes = await client.query(
+      `SELECT tablename, rowsecurity
+       FROM pg_tables
+       WHERE schemaname = 'public'
+         AND tablename IN (
+           'VerificationChallenge', 'ProfileChangeLog', 'SyncOutboxEvent',
+           'SyncInboxReceipt', 'SyncConflictQueue', 'SyncWatermark', 'SyncAuditLog'
+         )
+       ORDER BY tablename`
+    );
+    const mig15Map = new Map<string, boolean>(
+      mig15TablesRes.rows.map((r) => [String(r.tablename), Boolean(r.rowsecurity)])
+    );
+    const expectedMig15Tables = [
+      'VerificationChallenge',
+      'ProfileChangeLog',
+      'SyncOutboxEvent',
+      'SyncInboxReceipt',
+      'SyncConflictQueue',
+      'SyncWatermark',
+      'SyncAuditLog',
+    ];
+    const missingMig15Tables = expectedMig15Tables.filter((t) => !mig15Map.has(t));
+    const rlsMissingMig15 = expectedMig15Tables.filter((t) => mig15Map.get(t) === false);
+
+    let mig15AppendOnlyOk = false;
+    let mig15AppendSummary = 'skipped (tables not yet migrated)';
+    if (missingMig15Tables.length === 0) {
+      const mig15PrivRes = await client.query(
+        `SELECT
+           t.tbl,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'SELECT') AS sel,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'INSERT') AS ins,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'UPDATE') AS upd,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'DELETE') AS del,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'TRUNCATE') AS trc
+         FROM (VALUES ('ProfileChangeLog'), ('SyncAuditLog')) AS t(tbl)`
+      );
+      mig15AppendOnlyOk = mig15PrivRes.rows.every(
+        (r) => r.sel && r.ins && !r.upd && !r.del && !r.trc
+      );
+      mig15AppendSummary = mig15PrivRes.rows
+        .map((r) => `${r.tbl}(sel=${r.sel},ins=${r.ins},upd=${r.upd},del=${r.del},trc=${r.trc})`)
+        .join('; ');
+    }
+
+    record(
+      'DB-10',
+      'Migration #15 會員升級與 Option B 雙向同步結構、RLS 與 Append-Only 稽核表',
+      mig15ColsRes.rows.length === 8 &&
+        missingMig15Tables.length === 0 &&
+        rlsMissingMig15.length === 0 &&
+        mig15AppendOnlyOk,
+      `matchedCols=${mig15ColsRes.rows.length}/8, tables=${expectedMig15Tables.length - missingMig15Tables.length}/7, missing=${JSON.stringify(missingMig15Tables)}, rlsMissing=${JSON.stringify(rlsMissingMig15)}, appendOnly=[${mig15AppendSummary}]`
+    );
+
     const failed = checks.filter((item) => !item.passed);
     console.log('\n=============================================================================');
     console.log(`  驗證總結：${checks.length} 項｜通過：${checks.length - failed.length} 項｜失敗：${failed.length} 項`);
