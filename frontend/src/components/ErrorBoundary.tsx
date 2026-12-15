@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { trackSystemError } from '../utils/firstPartyAnalytics';
 
 export type ErrorBoundaryLevel = 'global' | 'route' | 'component';
 
@@ -78,6 +79,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     };
 
     const isDev = import.meta.env.MODE !== 'production';
+    trackSystemError(
+      `error_boundary_${safeErrorMeta.level}`,
+      typeof window !== 'undefined' ? (window.location.hash || '#error') : '#error',
+      safeErrorMeta.name
+    );
 
     if (isDev) {
       console.error(

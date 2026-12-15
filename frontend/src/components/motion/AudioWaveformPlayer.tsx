@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { trackAudioPlayback } from '../../utils/firstPartyAnalytics';
 import {
   AlertCircle,
   Download,
@@ -161,8 +162,10 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
       setLoading(true);
       await el.play();
       setPlaying(true);
+      trackAudioPlayback('audio_waveform_player', typeof window !== 'undefined' ? (window.location.hash || '#audio') : '#audio', true);
     } catch (err) {
       setPlaying(false);
+      trackAudioPlayback('audio_waveform_player', typeof window !== 'undefined' ? (window.location.hash || '#audio') : '#audio', false, el.error?.code ? `MEDIA_ERR_${el.error.code}` : 'PLAYBACK_ERROR');
       const msg = err instanceof Error ? err.message : '';
       if (msg && msg.toLowerCase().includes('abort')) {
         setAudioError('瀏覽器中斷播放請求，請再試一次。');

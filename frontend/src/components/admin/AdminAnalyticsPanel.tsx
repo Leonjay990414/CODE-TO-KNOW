@@ -229,11 +229,17 @@ export const AdminAnalyticsPanel: React.FC = () => {
                   ? '目前無錯誤紀錄'
                   : data.errorTrends.map((e) => `${e.date}: ${e.count}`).join('；')}
               </div>
-              <div style={{ fontSize: '13px', color: '#334155' }}>
+              <div style={{ fontSize: '13px', color: '#334155', marginBottom: '8px' }}>
                 <strong>學習功能趨勢：</strong>
                 {data.learningTrends.length === 0
                   ? '目前無學習趨勢事件'
                   : data.learningTrends.map((l) => `${l.featureKey} (${l.count})`).join('、')}
+              </div>
+              <div style={{ fontSize: '13px', color: '#334155' }}>
+                <strong>Cookie 同意狀態分布：</strong>
+                {data.consentStats.length === 0
+                  ? '尚無後端同意紀錄'
+                  : data.consentStats.map((c) => `${c.status}: ${c.count}`).join('、')}
               </div>
             </div>
           </div>
