@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router } from 'express';
 import { authController } from './auth.controller.js';
 import { validateBody } from '../../middleware/validate.js';
 import {
@@ -15,35 +15,8 @@ import {
   confirmEmailChangeSchema,
   changePasswordSchema,
 } from './auth.schema.js';
-import { authenticate, SESSION_COOKIE_NAME } from '../../middleware/authenticate.js';
-import { prisma } from '../../config/database.js';
-import { hashToken } from '../../utils/tokens.js';
+import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
 import { authRateLimiter, emailResendRateLimiter } from '../../middleware/rate-limiter.js';
-
-async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction) {
-  try {
-    const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
-    if (rawToken && typeof rawToken === 'string') {
-      const tokenHash = hashToken(rawToken);
-      const session = await prisma.session.findUnique({
-        where: { tokenHash },
-        include: { user: { include: { roles: { include: { role: true } } } } },
-      });
-      if (session && !session.revokedAt && session.expiresAt > new Date() && session.user && !session.user.deletedAt) {
-        req.sessionId = session.id;
-        req.user = {
-          id: session.user.id,
-          email: session.user.email,
-          displayName: session.user.displayName,
-          roles: session.user.roles.map((r) => r.role.name),
-        };
-      }
-    }
-  } catch {
-    // non-fatal for optional endpoints
-  }
-  next();
-}
 
 const router = Router();
 

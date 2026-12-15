@@ -1,0 +1,345 @@
+{
+  "id": "ctk-rag-socratic-flow-v2",
+  "name": "CODE TO KNOW 2.0 — CTK RAG + Ollama Qwen2.5 Socratic Tutor",
+  "description": "Importable Langflow pipeline connecting ChatInput -> CTK RAG Retrieval -> Ollama (Qwen2.5) -> Socratic Prompt -> ChatOutput for 勞動部 17300 網頁設計丙級與共同科目蘇格拉底引導。",
+  "is_component": false,
+  "endpoint_name": "ctk-socratic-rag",
+  "data": {
+    "nodes": [
+      {
+        "id": "ChatInput-1",
+        "type": "genericNode",
+        "position": { "x": 80, "y": 240 },
+        "data": {
+          "id": "ChatInput-1",
+          "type": "ChatInput",
+          "node": {
+            "display_name": "Chat Input",
+            "description": "Receives student prompt and optional code context.",
+            "base_classes": ["Message"],
+            "output_types": ["Message"],
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "message",
+                "display_name": "Message"
+              }
+            ],
+            "template": {
+              "_type": "Component",
+              "input_value": {
+                "type": "str",
+                "required": false,
+                "placeholder": "輸入 17300 學科／術科問題或貼上局部 HTML/CSS...",
+                "show": true,
+                "multiline": true,
+                "value": "",
+                "display_name": "Text"
+              },
+              "sender": {
+                "type": "str",
+                "value": "User",
+                "show": false
+              },
+              "sender_name": {
+                "type": "str",
+                "value": "Student",
+                "show": false
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "CTK-RAG-Retrieval-1",
+        "type": "genericNode",
+        "position": { "x": 420, "y": 240 },
+        "data": {
+          "id": "CTK-RAG-Retrieval-1",
+          "type": "CustomComponent",
+          "node": {
+            "display_name": "CTK RAG Retrieval",
+            "description": "Queries CODE TO KNOW backend GET /api/ai/rag-search for 17300 & common theory citations and practical pitfall guides.",
+            "base_classes": ["Message"],
+            "output_types": ["Message"],
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "rag_context_message",
+                "display_name": "Grounded Prompt"
+              }
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "from langflow.custom import Component\nfrom langflow.io import MessageTextInput, StrInput, IntInput, Output\nfrom langflow.schema.message import Message\nimport urllib.request, urllib.parse, json\n\nclass CtkRagRetrievalComponent(Component):\n    display_name = 'CTK RAG Retrieval'\n    description = 'Fetches grounded citations from CODE TO KNOW local RAG endpoint.'\n    inputs = [\n        MessageTextInput(name='query_message', display_name='Student Query'),\n        StrInput(name='ctk_api_base', display_name='CTK API Base URL', value='http://127.0.0.1:3001'),\n        IntInput(name='top_k', display_name='Top K Citations', value=4),\n    ]\n    outputs = [\n        Output(display_name='Grounded Prompt', name='rag_context_message', method='retrieve'),\n    ]\n\n    def retrieve(self) -> Message:\n        query_text = getattr(self.query_message, 'text', str(self.query_message or '')).strip()\n        citations_block = '（無檢索到外部參考資料，請僅依既有規格引導）'\n        try:\n            url = f\"{self.ctk_api_base.rstrip('/')}/api/ai/rag-search?q={urllib.parse.quote(query_text)}&limit={self.top_k}\"\n            with urllib.request.urlopen(url, timeout=3) as resp:\n                payload = json.loads(resp.read().decode('utf-8'))\n                results = payload.get('data', {}).get('results', [])\n                if results:\n                    citations_block = '\\n'.join(\n                        f\"- [{r.get('sourceType')}] {r.get('title')}: {r.get('snippet')}\" for r in results\n                    )\n        except Exception:\n            pass\n        combined = (\n            f\"【學生提問】\\n{query_text}\\n\\n\"\n            f\"【CODE TO KNOW 本地知識庫 RAG 參考依據】\\n{citations_block}\\n\\n\"\n            \"請以繁體中文回答，嚴守四階段蘇格拉底引導原則，不直接代寫完整作業解答。\"\n        )\n        return Message(text=combined)\n"
+              },
+              "query_message": {
+                "type": "Message",
+                "required": true,
+                "show": true,
+                "display_name": "Student Query",
+                "input_types": ["Message"],
+                "value": ""
+              },
+              "ctk_api_base": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "display_name": "CTK API Base URL",
+                "value": "http://127.0.0.1:3001"
+              },
+              "top_k": {
+                "type": "int",
+                "required": false,
+                "show": true,
+                "display_name": "Top K Citations",
+                "value": 4
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "Ollama-Qwen25-1",
+        "type": "genericNode",
+        "position": { "x": 780, "y": 240 },
+        "data": {
+          "id": "Ollama-Qwen25-1",
+          "type": "OllamaModel",
+          "node": {
+            "display_name": "Ollama (Qwen2.5)",
+            "description": "Local Ollama inference using qwen2.5:7b for grounded Traditional Chinese educational guidance.",
+            "base_classes": ["LanguageModel", "Message"],
+            "output_types": ["Message"],
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "text_output",
+                "display_name": "Model Response"
+              }
+            ],
+            "template": {
+              "_type": "Component",
+              "base_url": {
+                "type": "str",
+                "required": true,
+                "show": true,
+                "display_name": "Base URL",
+                "value": "http://127.0.0.1:11434"
+              },
+              "model_name": {
+                "type": "str",
+                "required": true,
+                "show": true,
+                "display_name": "Model Name",
+                "value": "qwen2.5:7b"
+              },
+              "temperature": {
+                "type": "float",
+                "required": false,
+                "show": true,
+                "display_name": "Temperature",
+                "value": 0.3
+              },
+              "system_message": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "display_name": "System Message",
+                "value": "你是 CODE TO KNOW（碼上學）的 AI 學習教練，專精勞動部 17300 網頁設計丙級（題組一至五）與 90006-90011 共同科目。請全程使用繁體中文，僅根據提供之 RAG 參考脈絡進行蘇格拉底式思考引導，禁止直接產出整份題組完整解答。"
+              },
+              "input_value": {
+                "type": "Message",
+                "required": true,
+                "show": true,
+                "display_name": "Input",
+                "input_types": ["Message"],
+                "value": ""
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "Socratic-Prompt-1",
+        "type": "genericNode",
+        "position": { "x": 1140, "y": 240 },
+        "data": {
+          "id": "Socratic-Prompt-1",
+          "type": "Prompt",
+          "node": {
+            "display_name": "Socratic Prompt",
+            "description": "Enforces 4-stage Socratic scaffolding, anti-cheating guardrails, and clear checkpoint questions.",
+            "base_classes": ["Message"],
+            "output_types": ["Message"],
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "prompt",
+                "display_name": "Socratic Output"
+              }
+            ],
+            "template": {
+              "_type": "Component",
+              "template": {
+                "type": "prompt",
+                "required": true,
+                "show": true,
+                "display_name": "Template",
+                "value": "【蘇格拉底引導檢核輸出】\n{model_reply}\n\n---\n下一步自我檢查：請先對照題組尺寸/路徑規範或題幹關鍵字，試著說明你觀察到的差異。"
+              },
+              "model_reply": {
+                "type": "Message",
+                "required": true,
+                "show": true,
+                "display_name": "model_reply",
+                "input_types": ["Message"],
+                "value": ""
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ChatOutput-1",
+        "type": "genericNode",
+        "position": { "x": 1480, "y": 240 },
+        "data": {
+          "id": "ChatOutput-1",
+          "type": "ChatOutput",
+          "node": {
+            "display_name": "Chat Output",
+            "description": "Returns final Socratic response to CODE TO KNOW frontend.",
+            "base_classes": ["Message"],
+            "output_types": ["Message"],
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "message",
+                "display_name": "Message"
+              }
+            ],
+            "template": {
+              "_type": "Component",
+              "input_value": {
+                "type": "Message",
+                "required": true,
+                "show": true,
+                "display_name": "Text",
+                "input_types": ["Message"],
+                "value": ""
+              },
+              "sender": {
+                "type": "str",
+                "value": "Machine",
+                "show": false
+              },
+              "sender_name": {
+                "type": "str",
+                "value": "CODE TO KNOW AI",
+                "show": false
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-chatinput-to-ctkrag",
+        "source": "ChatInput-1",
+        "target": "CTK-RAG-Retrieval-1",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-1œ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œquery_messageœ,œidœ:œCTK-RAG-Retrieval-1œ,œinputTypesœ:[œMessageœ],œtypeœ:œMessageœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatInput",
+            "id": "ChatInput-1",
+            "name": "message",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "query_message",
+            "id": "CTK-RAG-Retrieval-1",
+            "inputTypes": ["Message"],
+            "type": "Message"
+          }
+        }
+      },
+      {
+        "id": "edge-ctkrag-to-ollama",
+        "source": "CTK-RAG-Retrieval-1",
+        "target": "Ollama-Qwen25-1",
+        "sourceHandle": "{œdataTypeœ:œCustomComponentœ,œidœ:œCTK-RAG-Retrieval-1œ,œnameœ:œrag_context_messageœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œOllama-Qwen25-1œ,œinputTypesœ:[œMessageœ],œtypeœ:œMessageœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "CustomComponent",
+            "id": "CTK-RAG-Retrieval-1",
+            "name": "rag_context_message",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "Ollama-Qwen25-1",
+            "inputTypes": ["Message"],
+            "type": "Message"
+          }
+        }
+      },
+      {
+        "id": "edge-ollama-to-socratic",
+        "source": "Ollama-Qwen25-1",
+        "target": "Socratic-Prompt-1",
+        "sourceHandle": "{œdataTypeœ:œOllamaModelœ,œidœ:œOllama-Qwen25-1œ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œmodel_replyœ,œidœ:œSocratic-Prompt-1œ,œinputTypesœ:[œMessageœ],œtypeœ:œMessageœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "OllamaModel",
+            "id": "Ollama-Qwen25-1",
+            "name": "text_output",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "model_reply",
+            "id": "Socratic-Prompt-1",
+            "inputTypes": ["Message"],
+            "type": "Message"
+          }
+        }
+      },
+      {
+        "id": "edge-socratic-to-chatoutput",
+        "source": "Socratic-Prompt-1",
+        "target": "ChatOutput-1",
+        "sourceHandle": "{œdataTypeœ:œPromptœ,œidœ:œSocratic-Prompt-1œ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-1œ,œinputTypesœ:[œMessageœ],œtypeœ:œMessageœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "Prompt",
+            "id": "Socratic-Prompt-1",
+            "name": "prompt",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "ChatOutput-1",
+            "inputTypes": ["Message"],
+            "type": "Message"
+          }
+        }
+      }
+    ],
+    "viewport": { "x": 0, "y": 0, "zoom": 0.85 }
+  }
+}

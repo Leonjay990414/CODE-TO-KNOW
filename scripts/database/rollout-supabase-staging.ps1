@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     CODE TO KNOW - Safe End-to-End Supabase STAGING Migration, Storage & RLS Rollout Script
 .DESCRIPTION

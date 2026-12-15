@@ -36,7 +36,7 @@ export interface ModelOwnershipEntry {
 }
 
 /**
- * Exhaustive ownership & access-scope inventory for all 36 Prisma models in backend/prisma/schema.prisma.
+ * Exhaustive ownership & access-scope inventory for all 81 Prisma models in backend/prisma/schema.prisma.
  * Avoids assuming every table has a direct `userId` column and records explicit API implementation state.
  */
 export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = [
@@ -65,10 +65,10 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
 
   // 4. Student Learning Progress (5 Models)
   { model: 'CertificationEnrollment', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
-  { model: 'UnitProgress', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'UnitProgress', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Aggregated per-subject progress in StudentService.getProgressAnalytics (/api/student/progress-analytics) & WeaknessDiagnosisService' },
   { model: 'WrongQuestionRecord', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Wrong question notebook with mastery state machine (/api/wrong-questions)' },
   { model: 'QuestionBookmark', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Student question bookmarks & personal study notes (/api/student/bookmarks)' },
-  { model: 'StudyTimeLog', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'StudyTimeLog', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN support read', apiStatus: 'IMPLEMENTED', notes: 'Recorded and aggregated via POST/GET /api/student/study-time in StudentService' },
 
   // 5. Teacher & Class Management (4 Models)
   { model: 'TeacherProfile', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN moderate via /api/admin/teachers/:id', apiStatus: 'IMPLEMENTED', notes: 'Owner read/edit via GET/PATCH /api/teachers/profile; strict userId binding' },
@@ -90,7 +90,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   // 8. AI Coach & Scaffolding (3 Models)
   { model: 'AIChatSession', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'IMPLEMENTED', notes: 'Student AI Socratic guidance sessions (/api/ai/sessions) in OFFLINE_RULES mode' },
   { model: 'AIChatMessage', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'session.userId (via AIChatSession)', adminOverride: 'Optional ADMIN moderation read', apiStatus: 'IMPLEMENTED', notes: 'Owned via sessionId -> AIChatSession.userId (/api/ai/sessions/:id/messages)' },
-  { model: 'StudentWeaknessAnalysis', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / class teacher authorized analytics', apiStatus: 'NOT_IMPLEMENTED', notes: 'No HTTP module implemented yet' },
+  { model: 'StudentWeaknessAnalysis', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / class teacher authorized analytics', apiStatus: 'IMPLEMENTED', notes: 'Weakness diagnosis snapshots & recalculation via /api/student/weakness-analysis* in WeaknessDiagnosisService' },
 
   // 9. Platform Email Notifications & Delivery Audit (CTK-EMAIL-01 - 5 Models)
   { model: 'EmailTemplate', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (admin template catalog)', adminOverride: 'ADMIN / PLATFORM_ADMIN manage', apiStatus: 'IMPLEMENTED', notes: 'Managed via /api/admin/email/templates; allowlisted against GAS templates' },

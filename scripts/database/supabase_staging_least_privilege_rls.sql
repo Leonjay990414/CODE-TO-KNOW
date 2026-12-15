@@ -6,9 +6,11 @@
 --      both superuser creation failures on Hosted Supabase and blanket RLS bypass risk.
 --   2. PostgREST Defense-in-Depth: Revokes ALL privileges on `public` tables from
 --      `PUBLIC`, `anon`, and `authenticated`, AND enables RLS on all public business tables
---      (currently 43 models) with ZERO policies for `anon`/`authenticated`.
+--      (currently 81 models across 16 migrations) with ZERO policies for `anon`/`authenticated`.
 --   3. Scoped RLS Policies: Explicitly grants RLS policies ONLY `TO app_runtime`.
---   4. Triple Append-Only Enforcement (`AuditLog`, `EmailDeliveryLog`, `TeacherApplicationReviewLog`):
+--   4. Double Append-Only Enforcement (`AuditLog`, `EmailDeliveryLog`, `TeacherApplicationReviewLog`,
+--      `ResourceAccessLog`, `SecurityEvent`, `ProfileChangeLog`, `SyncAuditLog`, `QuestionRevision`,
+--      `HtmlMaterialRevision`, `DeploymentLog`, `analytics_retention_logs`):
 --      - Layer 1 (Table ACL): REVOKE UPDATE, DELETE, TRUNCATE FROM app_runtime.
 --      - Layer 2 (RLS Policy): ONLY `FOR SELECT` and `FOR INSERT` policies exist on
 --        append-only audit tables (ZERO UPDATE/DELETE policies).
@@ -111,6 +113,7 @@ GRANT USAGE ON SCHEMA public TO app_runtime;
 DO $$
 DECLARE
   r RECORD;
+  v_is_append_only BOOLEAN;
 BEGIN
   FOR r IN
     SELECT tablename FROM pg_tables WHERE schemaname = 'public'
@@ -177,7 +180,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE migration_admin IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 6. AuditLog, EmailDeliveryLog, TeacherApplicationReviewLog & ResourceAccessLog Table ACL: strict Append-Only (INSERT + SELECT only)
+-- 6. AuditLog & Append-Only Audit Tables Table ACL: strict Append-Only (INSERT + SELECT only)
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."AuditLog" FROM app_runtime;
 DO $$
 BEGIN
@@ -199,6 +202,18 @@ BEGIN
   IF to_regclass('public."SyncAuditLog"') IS NOT NULL THEN
     REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."SyncAuditLog" FROM app_runtime;
   END IF;
+  IF to_regclass('public."QuestionRevision"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."QuestionRevision" FROM app_runtime;
+  END IF;
+  IF to_regclass('public."HtmlMaterialRevision"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."HtmlMaterialRevision" FROM app_runtime;
+  END IF;
+  IF to_regclass('public."DeploymentLog"') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public."DeploymentLog" FROM app_runtime;
+  END IF;
+  IF to_regclass('public.analytics_retention_logs') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.analytics_retention_logs FROM app_runtime;
+  END IF;
 END $$;
 
 -- 7. Reusable idempotent RLS & isolation synchronization function for future migrations
@@ -209,6 +224,7 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
   r RECORD;
+  v_is_append_only BOOLEAN;
 BEGIN
   -- Isolate _prisma_migrations completely from app_runtime
   IF to_regclass('public._prisma_migrations') IS NOT NULL THEN
@@ -243,7 +259,14 @@ BEGIN
       EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM authenticated', r.tablename);
     END IF;
 
+    v_is_append_only := false;
     IF r.tablename IN ('AuditLog', 'EmailDeliveryLog', 'TeacherApplicationReviewLog', 'ResourceAccessLog', 'SecurityEvent', 'ProfileChangeLog', 'SyncAuditLog') THEN
+      v_is_append_only := true;
+    ELSIF r.tablename IN ('QuestionRevision', 'HtmlMaterialRevision', 'DeploymentLog', 'analytics_retention_logs') THEN
+      v_is_append_only := true;
+    END IF;
+
+    IF v_is_append_only THEN
       EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM app_runtime', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_rw" ON public.%I', r.tablename);
       EXECUTE format('DROP POLICY IF EXISTS "app_runtime_audit_select" ON public.%I', r.tablename);

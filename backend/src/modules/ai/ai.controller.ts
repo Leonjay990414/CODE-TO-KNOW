@@ -1,13 +1,41 @@
 import { Request, Response, NextFunction } from 'express';
 import { aiService } from './ai.service.js';
 import { requireActor } from '../../utils/ownership.js';
+import { AiAskInput, AiRagSearchQueryInput } from './ai.schema.js';
 
 export class AiController {
-  getStatus(_req: Request, res: Response, next: NextFunction) {
+  async getStatus(_req: Request, res: Response, next: NextFunction) {
     try {
+      const status = await aiService.getServiceStatus();
       return res.status(200).json({
         success: true,
-        data: aiService.getServiceStatus(),
+        data: status,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  ragSearch(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = req.query as unknown as AiRagSearchQueryInput;
+      const result = aiService.ragSearch(query.q, query.limit);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async ask(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = req.user ? { id: req.user.id, roles: req.user.roles } : null;
+      const result = await aiService.askAssistant(actor, req.body as AiAskInput);
+      return res.status(200).json({
+        success: true,
+        data: result,
       });
     } catch (err) {
       return next(err);

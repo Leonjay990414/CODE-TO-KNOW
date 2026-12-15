@@ -133,10 +133,11 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
 /**
  * Optional authentication middleware: if session exists and is valid, attaches user; does not reject if absent.
+ * Enforces the same account status guard (deleted/suspended/disabled) as `authenticate`.
  */
 export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction) {
   const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
-  if (!rawToken) {
+  if (!rawToken || typeof rawToken !== 'string') {
     return next();
   }
 
@@ -157,7 +158,18 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
       },
     });
 
-    if (session && !session.revokedAt && new Date() <= session.expiresAt && !session.user.deletedAt) {
+    const isAccountBlocked =
+      !session?.user ||
+      (session.user.deletedAt !== null && session.user.deletedAt !== undefined) ||
+      session.user.status === 'SUSPENDED' ||
+      session.user.status === 'DISABLED';
+
+    if (
+      session &&
+      !session.revokedAt &&
+      Date.now() <= new Date(session.expiresAt).getTime() &&
+      !isAccountBlocked
+    ) {
       req.user = {
         id: session.user.id,
         email: session.user.email,

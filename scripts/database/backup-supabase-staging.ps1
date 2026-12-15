@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     CODE TO KNOW - Independent Supabase STAGING PostgreSQL 17 Logical Backup & Verification Script
 .DESCRIPTION

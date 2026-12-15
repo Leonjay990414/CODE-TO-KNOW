@@ -2,7 +2,7 @@
  * CTK-EMAIL-01｜CODE TO KNOW Google Apps Script Mail Relay — Template Engine
  *
  * Security invariants:
- * - Strictly allowlists 8 official template codes; NEVER accepts arbitrary raw HTML from callers.
+ * - Strictly allowlists 11 official template codes; NEVER accepts arbitrary raw HTML from callers.
  * - Escapes all dynamic text variables against HTML/XSS injection.
  * - Strips CRLF characters from headers/subjects to prevent header injection.
  * - Locks every CTA link strictly to CTK_ALLOWED_ORIGIN + validated relative actionPath.
@@ -21,6 +21,10 @@ var CTK_ALLOWED_TEMPLATES = {
     mandatory: true,
     defaultSubject: '[碼上學 CODE TO KNOW] 密碼重設要求通知',
   },
+  PASSWORD_RESET_SUCCESS: {
+    mandatory: true,
+    defaultSubject: '[碼上學 CODE TO KNOW] 密碼已成功更新通知',
+  },
   SECURITY_ALERT: {
     mandatory: true,
     defaultSubject: '[碼上學 CODE TO KNOW] 帳號安全異動通知',
@@ -32,6 +36,10 @@ var CTK_ALLOWED_TEMPLATES = {
   TEACHER_REVIEW_RESULT: {
     mandatory: true,
     defaultSubject: '[碼上學 CODE TO KNOW] 教師資格審核結果通知',
+  },
+  ADMIN_NOTIFICATION: {
+    mandatory: true,
+    defaultSubject: '[碼上學 CODE TO KNOW] 管理員系統通知',
   },
   SYSTEM_ANNOUNCEMENT: {
     mandatory: false,
@@ -273,6 +281,24 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
       break;
     }
 
+    case 'PASSWORD_RESET_SUCCESS': {
+      var resetSuccessPath = vars.actionPath ? vars.actionPath : '/#hero';
+      var resetSuccessUrl = buildSafeActionUrl(allowedOrigin, resetSuccessPath);
+      if (!resetSuccessUrl) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
+      title = '密碼已成功更新';
+      ctaLabel = '前往碼上學平台';
+      ctaUrl = resetSuccessUrl;
+      bodyHtml =
+        '<p>親愛的 ' + displayName + ' 您好：</p>' +
+        '<p>您的密碼已完成更新，請使用新密碼登入系統。若此操作非您本人執行，請立即聯繫系統管理員。</p>';
+      textBody =
+        '親愛的 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
+        '您的 碼上學 CODE TO KNOW 密碼已成功更新。';
+      break;
+    }
+
     case 'SECURITY_ALERT': {
       var eventType = escapeHtml(vars.eventType || '帳號安全設定異動');
       var occurredAt = escapeHtml(vars.occurredAt || new Date().toISOString());
@@ -329,6 +355,27 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
         '親愛的 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
         '您的教師資格申請審核結果：' + String(vars.decisionLabel || '審核完成') +
         '\n審核備註：' + String(vars.reviewNote || '') + '\n';
+      break;
+    }
+
+    case 'ADMIN_NOTIFICATION': {
+      var adminPath = vars.actionPath ? vars.actionPath : '/#admin';
+      var adminUrl = buildSafeActionUrl(allowedOrigin, adminPath);
+      if (!adminUrl) {
+        throw new Error('INVALID_ACTION_PATH');
+      }
+      var adminTitle = escapeHtml(vars.title || '管理員系統通知');
+      var adminMessage = escapeHtml(vars.message || vars.summary || '系統有一項待處理的管理員通知。');
+      title = adminTitle;
+      ctaLabel = '開啟管理後台';
+      ctaUrl = adminUrl;
+      bodyHtml =
+        '<p>管理員 ' + displayName + ' 您好：</p>' +
+        '<p>' + adminMessage + '</p>';
+      textBody =
+        '管理員 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
+        String(vars.title || '管理員系統通知') + '\n' +
+        String(vars.message || vars.summary || '系統有一項待處理的管理員通知。') + '\n';
       break;
     }
 

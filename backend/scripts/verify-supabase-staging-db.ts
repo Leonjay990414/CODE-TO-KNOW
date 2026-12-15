@@ -412,6 +412,59 @@ async function main() {
       `matchedCols=${mig15ColsRes.rows.length}/8, tables=${expectedMig15Tables.length - missingMig15Tables.length}/7, missing=${JSON.stringify(missingMig15Tables)}, rlsMissing=${JSON.stringify(rlsMissingMig15)}, appendOnly=[${mig15AppendSummary}]`
     );
 
+    // 11. Migration #16 (First-Party Cookie Consent & Privacy-Preserving Analytics) 完整性、RLS 與 Append-Only 稽核表
+    const mig16TablesRes = await client.query(
+      `SELECT tablename, rowsecurity
+       FROM pg_tables
+       WHERE schemaname = 'public'
+         AND tablename IN (
+           'cookie_consents',
+           'analytics_events',
+           'analytics_daily_summaries',
+           'analytics_retention_logs'
+         )
+       ORDER BY tablename`
+    );
+    const mig16Map = new Map<string, boolean>(
+      mig16TablesRes.rows.map((r) => [String(r.tablename), Boolean(r.rowsecurity)])
+    );
+    const expectedMig16Tables = [
+      'cookie_consents',
+      'analytics_events',
+      'analytics_daily_summaries',
+      'analytics_retention_logs',
+    ];
+    const missingMig16Tables = expectedMig16Tables.filter((t) => !mig16Map.has(t));
+    const rlsMissingMig16 = expectedMig16Tables.filter((t) => mig16Map.get(t) === false);
+
+    let mig16AppendOnlyOk = false;
+    let mig16AppendSummary = 'skipped (tables not yet migrated)';
+    if (missingMig16Tables.length === 0) {
+      const mig16PrivRes = await client.query(
+        `SELECT
+           t.tbl,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'SELECT') AS sel,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'INSERT') AS ins,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'UPDATE') AS upd,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'DELETE') AS del,
+           has_table_privilege('app_runtime', format('public.%I', t.tbl), 'TRUNCATE') AS trc
+         FROM (VALUES ('analytics_retention_logs')) AS t(tbl)`
+      );
+      mig16AppendOnlyOk = mig16PrivRes.rows.every(
+        (r) => r.sel && r.ins && !r.upd && !r.del && !r.trc
+      );
+      mig16AppendSummary = mig16PrivRes.rows
+        .map((r) => `${r.tbl}(sel=${r.sel},ins=${r.ins},upd=${r.upd},del=${r.del},trc=${r.trc})`)
+        .join('; ');
+    }
+
+    record(
+      'DB-11',
+      'Migration #16 First-Party Cookie 同意與匿名分析資料表、RLS 與保留稽核 Append-Only',
+      missingMig16Tables.length === 0 && rlsMissingMig16.length === 0 && mig16AppendOnlyOk,
+      `tables=${expectedMig16Tables.length - missingMig16Tables.length}/4, missing=${JSON.stringify(missingMig16Tables)}, rlsMissing=${JSON.stringify(rlsMissingMig16)}, appendOnly=[${mig16AppendSummary}]`
+    );
+
     const failed = checks.filter((item) => !item.passed);
     console.log('\n=============================================================================');
     console.log(`  驗證總結：${checks.length} 項｜通過：${checks.length - failed.length} 項｜失敗：${failed.length} 項`);

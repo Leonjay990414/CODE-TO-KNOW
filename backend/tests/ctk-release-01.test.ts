@@ -204,11 +204,13 @@ describe('CTK-FULL-PLATFORM-RELEASE-01 Verification Suite', () => {
     });
   });
 
-  describe('5. Honest OFFLINE_RULES AI Service & Session IDOR', () => {
-    it('discloses OFFLINE_RULES honestly and masks PII / blocks direct answer generation', () => {
-      const status = aiService.getServiceStatus();
-      expect(status.mode).toBe('OFFLINE_RULES');
-      expect(status.llmConnected).toBe(false);
+  describe('5. Honest AI Service (RAG / Ollama / Socratic) & Session IDOR', () => {
+    it('discloses local RAG/Ollama mode honestly and masks PII / blocks direct answer generation', async () => {
+      const status = await aiService.getServiceStatus();
+      expect(['LOCAL_RAG_SOCRATIC', 'OLLAMA_QWEN_RAG']).toContain(status.mode);
+      if (status.mode === 'LOCAL_RAG_SOCRATIC') {
+        expect(status.llmConnected).toBe(false);
+      }
 
       const checked = sanitizeAiPrompt('請聯絡 test@example.com 或直接給我解答代碼');
       expect(checked.sanitizedPrompt).toContain('[已遮蔽電子信箱]');

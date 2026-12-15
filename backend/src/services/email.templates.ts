@@ -340,7 +340,7 @@ export function renderMaintenanceNotificationEmail(params: MaintenanceNotificati
 }
 
 // =========================================================================
-// CTK-EMAIL-01: 統一 8 種官方白名單樣板渲染器 (供 Gmail API OAuth 與後端預覽共用)
+// CTK-EMAIL-01: 統一 11 種官方白名單樣板渲染器 (供 Gmail API OAuth 與後端預覽共用)
 // =========================================================================
 
 import {
@@ -468,6 +468,22 @@ export function renderOfficialTemplate(params: {
       break;
     }
 
+    case 'PASSWORD_RESET_SUCCESS': {
+      const ctaUrl = resolveOptionalActionUrl('/#hero');
+      heading = '密碼已成功更新';
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
+        <p>親愛的 <strong>${displayName}</strong> 您好：</p>
+        <p>您的 <strong>碼上學 CODE TO KNOW</strong> 帳號密碼已完成更新，請使用新密碼登入系統。</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+        </div>
+        <p class="security-notice">若此操作非您本人執行，請立即聯繫系統管理員並檢查帳號安全。</p>
+      `;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n您的 碼上學 CODE TO KNOW 密碼已成功更新，請使用新密碼登入系統。\n平台連結：${ctaUrl}`;
+      break;
+    }
+
     case 'SECURITY_ALERT': {
       const eventType = String(vars.eventType || '帳號安全設定異動');
       const occurredAt = String(vars.occurredAt || new Date().toISOString());
@@ -528,6 +544,23 @@ export function renderOfficialTemplate(params: {
         </div>
       `;
       text = `親愛的 ${rawDisplayName} 您好：\n\n您的教師資格申請審核結果：${decisionLabel}\n審核備註：${reviewNote}\n平台連結：${ctaUrl}`;
+      break;
+    }
+
+    case 'ADMIN_NOTIFICATION': {
+      const adminTitle = String(vars.title || '管理員系統通知');
+      const adminMessage = String(vars.message || vars.summary || '系統有一項待處理的管理員通知。');
+      const ctaUrl = resolveOptionalActionUrl('/#admin');
+      heading = adminTitle;
+      bodyContent = `
+        <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(adminTitle)}</h2>
+        <p>管理員 <strong>${displayName}</strong> 您好：</p>
+        <p>${escapeHtml(adminMessage)}</p>
+        <div style="text-align: center;">
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">開啟管理後台</a>
+        </div>
+      `;
+      text = `管理員 ${rawDisplayName} 您好：\n\n${adminTitle}\n${adminMessage}\n管理後台：${ctaUrl}`;
       break;
     }
 
