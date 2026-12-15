@@ -3585,9 +3585,21 @@
 .ctk-circular-progress-label span { font-size: 10px; color: #64748B; }
 
 .ctk-scramble-decode { font-family: var(--font-mono, monospace); cursor: pointer; }
-.ctk-split-text-hover { display: inline-flex; flex-wrap: wrap; }
-.ctk-split-char { display: inline-block; transition: transform 0.22s ease, color 0.22s ease; }
-.ctk-split-text-hover:hover .ctk-split-char { transform: translateY(-2px); color: #7C663D; }
+.ctk-split-text-hover { display: inline-flex; flex-wrap: wrap; justify-content: center; }
+.ctk-split-char { display: inline-block; transition: transform 0.22s ease, opacity 0.22s ease; }
+.ctk-split-text-hover:hover .ctk-split-char { transform: translateY(-2px); }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
 
 .ctk-zoom-through-text { animation: ctkZoomReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes ctkZoomReveal {

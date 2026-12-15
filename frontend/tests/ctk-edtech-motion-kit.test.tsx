@@ -72,6 +72,7 @@ import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
 import { UserGuidePage } from '../src/pages/public/UserGuidePage';
+import { FinalCTA } from '../src/components/FinalCTA';
 import { AdminAnalyticsPanel } from '../src/components/admin/AdminAnalyticsPanel';
 import { canTrackFirstPartyEvent, trackPageView } from '../src/utils/firstPartyAnalytics';
 import { AuthProvider } from '../src/context/AuthContext';
@@ -420,5 +421,18 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(guideHtml).toContain('使用指南');
     expect(guideHtml).toContain('瀏覽證照學習中心');
     expect(guideHtml).toContain('直接看五大術科題組教學');
+
+    const finalCtaHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <FinalCTA />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(finalCtaHtml).toContain('LEARN BEYOND LIMITS // 學無止境');
+    expect(finalCtaHtml).toContain('data-testid="final-cta-stack"');
+    expect(finalCtaHtml).toContain('data-testid="final-cta-actions"');
+    expect(finalCtaHtml).toContain('立即免費開始學習');
+    expect(finalCtaHtml).toContain('閱讀平台使用指南');
   });
 });
