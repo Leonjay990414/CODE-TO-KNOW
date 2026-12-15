@@ -3860,3 +3860,66 @@
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   UserGuidePage Editorial Text Reveal + Parallax + CTA Hover
+   ========================================================================== */
+.ctk-guide-mask-clip {
+  display: block;
+  overflow: hidden;
+}
+
+.ctk-guide-mask-line {
+  display: block;
+  will-change: transform, opacity;
+}
+
+.ctk-guide-hero-parallax {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.ctk-guide-hero-watermark {
+  position: absolute;
+  right: clamp(12px, 4vw, 48px);
+  top: 10px;
+  font-size: clamp(3.5rem, 11vw, 8.5rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(143, 169, 184, 0.11);
+  line-height: 1;
+  user-select: none;
+}
+
+.ctk-guide-hero-ring {
+  position: absolute;
+  right: 8%;
+  bottom: -48px;
+  width: 220px;
+  height: 220px;
+  border-radius: 999px;
+  border: 1px solid rgba(189, 167, 126, 0.28);
+}
+
+.ctk-guide-cta-btn {
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ctk-guide-cta-btn:hover,
+.ctk-guide-cta-btn:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(38, 52, 61, 0.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctk-guide-mask-line,
+  .ctk-guide-cta-btn,
+  .ctk-guide-hero-parallax {
+    transform: none !important;
+    transition: none !important;
+  }
+}

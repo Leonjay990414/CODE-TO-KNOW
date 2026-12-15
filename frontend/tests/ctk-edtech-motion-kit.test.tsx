@@ -71,6 +71,7 @@ import {
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
+import { UserGuidePage } from '../src/pages/public/UserGuidePage';
 import { AdminAnalyticsPanel } from '../src/components/admin/AdminAnalyticsPanel';
 import { canTrackFirstPartyEvent, trackPageView } from '../src/utils/firstPartyAnalytics';
 import { AuthProvider } from '../src/context/AuthContext';
@@ -404,5 +405,20 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(scrollHtml).toContain('data-testid="ctk-outline-text"');
     expect(scrollHtml).toContain('data-testid="ctk-scroll-reveal"');
     expect(scrollHtml).toContain('data-testid="ctk-tilt-card"');
+
+    const guideHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <UserGuidePage />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(guideHtml).toContain('data-testid="guide-hero-editorial"');
+    expect(guideHtml).toContain('data-guide-mask-line');
+    expect(guideHtml).toContain('data-guide-desc');
+    expect(guideHtml).toContain('data-guide-cta');
+    expect(guideHtml).toContain('使用指南');
+    expect(guideHtml).toContain('瀏覽證照學習中心');
+    expect(guideHtml).toContain('直接看五大術科題組教學');
   });
 });

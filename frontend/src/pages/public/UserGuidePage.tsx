@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ensureGsapRegistered,
+  gsap,
+  useIsCoarsePointer,
+  usePrefersReducedMotion,
+} from '../../utils/motion';
 import {
   ArrowRight,
   Award,
@@ -107,6 +113,69 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
   const [activeSection, setActiveSection] = useState<string>('guide-01');
   const [previewGroupIndex, setPreviewGroupIndex] = useState<number>(0);
   const [previewPracticalMode, setPreviewPracticalMode] = useState<'lesson' | 'practice' | 'challenge' | 'check'>('lesson');
+  const heroRef = useRef<HTMLElement | null>(null);
+  const parallaxBgRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const isCoarse = useIsCoarsePointer();
+
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return;
+
+    if (reducedMotion) {
+      heroEl
+        .querySelectorAll<HTMLElement>('[data-guide-badge], [data-guide-mask-line], [data-guide-desc], [data-guide-cta]')
+        .forEach((node) => {
+          node.style.opacity = '1';
+          node.style.transform = 'none';
+        });
+      return;
+    }
+
+    ensureGsapRegistered();
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+      tl.fromTo(
+        '[data-guide-badge]',
+        { y: 10, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.42, ease: 'power2.out', clearProps: 'transform,opacity' }
+      )
+        .fromTo(
+          '[data-guide-mask-line]',
+          { yPercent: 110, opacity: 0 },
+          { yPercent: 0, opacity: 1, duration: 0.72, stagger: 0.1, ease: 'power3.out', clearProps: 'transform,opacity' },
+          '-=0.22'
+        )
+        .fromTo(
+          '[data-guide-desc]',
+          { y: 18, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.68, ease: 'power2.out', clearProps: 'transform,opacity' },
+          '-=0.38'
+        )
+        .fromTo(
+          '[data-guide-cta]',
+          { y: 14, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.54, stagger: 0.09, ease: 'power2.out', clearProps: 'transform,opacity' },
+          '-=0.36'
+        );
+
+      if (parallaxBgRef.current && !isCoarse) {
+        gsap.to(parallaxBgRef.current, {
+          yPercent: 14,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroEl,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.5,
+          },
+        });
+      }
+    }, heroRef);
+
+    return () => ctx.revert();
+  }, [reducedMotion, isCoarse]);
 
   const scrollToSection = (sectionId: string) => {
     setActiveSection(sectionId);
@@ -125,15 +194,32 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
       <main style={{ flex: 1 }}>
         {/* Hero Banner */}
         <section
+          ref={heroRef}
+          data-testid="guide-hero-editorial"
           style={{
+            position: 'relative',
+            overflow: 'hidden',
             background: 'linear-gradient(135deg, #F5F2EA 0%, #ECE8DD 55%, #E4EBEF 100%)',
             borderBottom: '1px solid var(--border-subtle)',
             padding: 'clamp(28px, 4vw, 52px) 0',
           }}
         >
-          <div className="container">
+          {/* Low-amplitude Decorative Parallax Layer */}
+          <div
+            ref={parallaxBgRef}
+            aria-hidden="true"
+            className="ctk-guide-hero-parallax"
+          >
+            <span className="ctk-guide-hero-watermark">GUIDE</span>
+            <span className="ctk-guide-hero-ring" />
+          </div>
+
+          <div className="container" style={{ position: 'relative', zIndex: 1 }}>
             <div style={{ maxWidth: '880px' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
+              <div
+                data-guide-badge=""
+                style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '14px' }}
+              >
                 <span className="badge badge-gold">
                   <HelpCircle size={13} color="#7C663D" />
                   <span>USER GUIDE // 使用指南</span>
@@ -142,14 +228,21 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
               </div>
 
               <h1 className="guide-hero-h1">
-                <span className="guide-hero-lead">使用指南</span>
-                <span className="guide-hero-sub">
-                  如何開始在 <span className="guide-nowrap">CODE TO KNOW</span>{' '}
-                  <span className="guide-nowrap">有效學習</span>
+                <span className="ctk-guide-mask-clip">
+                  <span data-guide-mask-line="" className="guide-hero-lead ctk-guide-mask-line">
+                    使用指南
+                  </span>
+                </span>
+                <span className="ctk-guide-mask-clip">
+                  <span data-guide-mask-line="" className="guide-hero-sub ctk-guide-mask-line">
+                    如何開始在 <span className="guide-nowrap">CODE TO KNOW</span>{' '}
+                    <span className="guide-nowrap">有效學習</span>
+                  </span>
                 </span>
               </h1>
 
               <p
+                data-guide-desc=""
                 style={{
                   fontSize: '16px',
                   lineHeight: 1.75,
@@ -164,7 +257,8 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  data-guide-cta=""
+                  className="btn btn-primary ctk-guide-cta-btn"
                   onClick={() => (user ? navigate('#resources') : openAuth('register'))}
                 >
                   <span>{user ? '立即前往數位教材中心' : '免費註冊並開始學習'}</span>
@@ -172,7 +266,8 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                 </button>
                 <button
                   type="button"
-                  className="btn btn-outline"
+                  data-guide-cta=""
+                  className="btn btn-outline ctk-guide-cta-btn"
                   onClick={() => navigate('#certifications')}
                 >
                   <Award size={16} color="var(--color-brand-gold)" />
@@ -180,7 +275,8 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  data-guide-cta=""
+                  className="btn btn-ghost ctk-guide-cta-btn"
                   onClick={() => scrollToSection('guide-05')}
                 >
                   <Compass size={16} />
