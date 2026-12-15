@@ -2230,6 +2230,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
           </div>
         )}
+
+        <div
+          style={{
+            marginTop: '14px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--border-subtle, #E2E8F0)',
+            textAlign: 'center',
+            fontSize: '12px',
+            color: 'var(--text-muted, #64748B)',
+            lineHeight: 1.5,
+          }}
+        >
+          登入或註冊即表示您同意平台之{' '}
+          <a
+            href="#privacy"
+            onClick={() => onClose()}
+            style={{ color: 'var(--color-brand-deep-slate, #334155)', fontWeight: 600, textDecoration: 'underline' }}
+          >
+            隱私權政策
+          </a>
+          、{' '}
+          <a
+            href="#security"
+            onClick={() => onClose()}
+            style={{ color: 'var(--color-brand-deep-slate, #334155)', fontWeight: 600, textDecoration: 'underline' }}
+          >
+            資訊安全中心
+          </a>
+          與{' '}
+          <a
+            href="#terms"
+            onClick={() => onClose()}
+            style={{ color: 'var(--color-brand-deep-slate, #334155)', fontWeight: 600, textDecoration: 'underline' }}
+          >
+            服務條款
+          </a>
+          。
+        </div>
       </div>
     </div>
   );

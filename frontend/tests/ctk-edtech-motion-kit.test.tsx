@@ -8,21 +8,26 @@ import {
   BottomSheet,
   ConnectedSteps,
   CookieBanner,
+  COOKIE_CONSENT_POLICY_VERSION,
   COOKIE_CONSENT_STORAGE_KEY,
   DirectionFillButton,
   DonutChartSegments,
   DrawHighlight,
   FlowingConnectors,
+  getCookieConsentRecord,
   GradientFlowText,
   HeadlineSwap,
   LetterHoverBounce,
   LinkPreviewPopover,
   RangeSliderBubble,
+  saveCookieConsentPreference,
   SegmentedControl,
   SpotlightCard,
   TimelineDraw,
 } from '../src/components/motion/EdTechMotionKit';
 import { Navbar } from '../src/components/Navbar';
+import { Footer } from '../src/components/Footer';
+import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
 import { AuthProvider } from '../src/context/AuthContext';
 import { NavigationProvider } from '../src/context/NavigationContext';
 
@@ -52,15 +57,67 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(motionCss).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
-  it('renders CookieBanner with persistent consent options and key constant', () => {
+  it('renders CookieBanner with persistent consent options, custom toggle, and key constants', () => {
     const html = renderToStaticMarkup(<CookieBanner />);
-    if (typeof window === 'undefined') {
-      expect(COOKIE_CONSENT_STORAGE_KEY).toBe('ctk_cookie_consent_v1');
-    } else {
+    expect(COOKIE_CONSENT_STORAGE_KEY).toBe('ctk_cookie_consent_v1');
+    expect(COOKIE_CONSENT_POLICY_VERSION).toBe('2026-12-15');
+
+    if (typeof window !== 'undefined') {
       expect(html).toContain('ctk-cookie-banner');
-      expect(html).toContain('僅用必要 Cookie');
+      expect(html).toContain('自訂設定');
+      expect(html).toContain('只用必要');
       expect(html).toContain('全部接受');
+
+      const record = saveCookieConsentPreference(false);
+      expect(record.essential).toBe(true);
+      expect(record.preferences).toBe(false);
+      expect(record.level).toBe('essential');
+      expect(record.version).toBe(COOKIE_CONSENT_POLICY_VERSION);
+      expect(getCookieConsentRecord()?.preferences).toBe(false);
     }
+  });
+
+  it('renders LegalNoticePage privacy & security center tabs and Footer Cookie settings trigger', () => {
+    const privacyHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <LegalNoticePage initialTab="privacy" />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(privacyHtml).toContain('碼上學｜隱私與資訊安全中心');
+    expect(privacyHtml).toContain('OFFLINE_RULES');
+    expect(privacyHtml).toContain('llmConnected: false');
+    expect(privacyHtml).toContain('code_to_know_session');
+    expect(privacyHtml).toContain('XSRF-TOKEN');
+    expect(privacyHtml).toContain('ctk_cookie_consent_v1');
+    expect(privacyHtml).toContain('開啟浮動 Cookie 設定橫幅');
+
+    const securityHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <LegalNoticePage initialTab="security" />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(securityHtml).toContain('資訊安全防護架構');
+    expect(securityHtml).toContain('Argon2id / bcryptjs');
+    expect(securityHtml).toContain('RBAC');
+    expect(securityHtml).toContain('尚未建置');
+    expect(securityHtml).toContain('contact@codetoknow.edu');
+
+    const footerHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <Footer />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(footerHtml).toContain('data-testid="footer-cookie-settings-btn"');
+    expect(footerHtml).toContain('Cookie 偏好設定');
+    expect(footerHtml).toContain('資訊安全中心');
+    expect(footerHtml).toContain('contact@codetoknow.edu');
+    expect(footerHtml).toContain('codetoknow.notification@gmail.com');
   });
 
   it('renders SegmentedControl, BeforeAfterSlider, and BottomSheet cleanly with accessible attributes', () => {

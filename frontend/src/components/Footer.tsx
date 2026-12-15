@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { FeedbackModal } from './FeedbackModal';
 import { CTK_BUILD_INFO } from '../utils/buildVersion';
+import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 
 export const Footer: React.FC = () => {
   const { user } = useAuth();
@@ -139,6 +140,43 @@ export const Footer: React.FC = () => {
             >
               隱私權政策
             </a>
+            <a
+              href="#security"
+              onClick={(e) => {
+                e.preventDefault();
+                goToLegalNotice('security');
+              }}
+              className="footer-legal-link"
+              style={{
+                color: 'var(--color-brand-sand)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+                padding: '2px 4px',
+                borderRadius: '4px',
+                transition: 'color 0.15s ease, background-color 0.15s ease',
+              }}
+            >
+              資訊安全中心
+            </a>
+            <button
+              type="button"
+              data-testid="footer-cookie-settings-btn"
+              onClick={() => openCookieSettingsBanner()}
+              className="footer-legal-link"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--color-brand-sand)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+                padding: '2px 4px',
+                borderRadius: '4px',
+                fontSize: '12px',
+                transition: 'color 0.15s ease, background-color 0.15s ease',
+              }}
+            >
+              Cookie 偏好設定
+            </button>
             <a
               href="#terms"
               onClick={(e) => {
