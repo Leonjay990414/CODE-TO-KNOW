@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckSquare, Sparkles, BarChart3, Layers, ArrowUpRight } from 'lucide-react';
 import { BeforeAfterSlider } from './motion/EdTechMotionKit';
+import { ScrollTextReveal } from './motion/ScrollVisualUpgrades';
 
 export const LearningExperience: React.FC = () => {
   const [activeTab, setActiveTab] = useState<number>(0);
@@ -49,9 +50,11 @@ export const LearningExperience: React.FC = () => {
           <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: 'var(--space-2)' }}>
             LEARNING ECOSYSTEM // 平台核心模組
           </span>
-          <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
-            學習開新頁，程式玩出新境界
-          </h2>
+          <ScrollTextReveal>
+            <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
+              學習開新頁，程式玩出新境界
+            </h2>
+          </ScrollTextReveal>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
             從數位教材閱讀、題庫演練、術科沙盒查核到個人進度追蹤，陪你循序準備網頁設計丙級檢定。
           </p>

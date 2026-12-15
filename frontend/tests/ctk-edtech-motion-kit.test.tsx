@@ -61,6 +61,13 @@ import {
   ZigzagCascade,
   ZoomThroughText,
 } from '../src/components/motion/ExtendedMotionKit';
+import {
+  OutlineTextReveal,
+  ScrollMarqueeText,
+  ScrollReadingProgressBar,
+  ScrollTextReveal,
+  TiltSpotlightCard,
+} from '../src/components/motion/ScrollVisualUpgrades';
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
@@ -378,5 +385,24 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     for (const tid of expectedTestIds) {
       expect(extHtml).toContain(`data-testid="${tid}"`);
     }
+
+    const scrollHtml = renderToStaticMarkup(
+      <div>
+        <ScrollMarqueeText />
+        <OutlineTextReveal />
+        <ScrollTextReveal>
+          <h2>Reveal Heading</h2>
+        </ScrollTextReveal>
+        <TiltSpotlightCard>
+          <span>Tilt Card</span>
+        </TiltSpotlightCard>
+        <ScrollReadingProgressBar />
+      </div>
+    );
+    expect(scrollHtml).toContain('data-testid="ctk-scroll-marquee-text"');
+    expect(scrollHtml).toContain('ctk-scroll-marquee-outline');
+    expect(scrollHtml).toContain('data-testid="ctk-outline-text"');
+    expect(scrollHtml).toContain('data-testid="ctk-scroll-reveal"');
+    expect(scrollHtml).toContain('data-testid="ctk-tilt-card"');
   });
 });

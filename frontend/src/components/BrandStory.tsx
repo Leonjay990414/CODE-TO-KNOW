@@ -1,6 +1,7 @@
 import React from 'react';
 import { Compass, Code2, Brain } from 'lucide-react';
 import { ConnectedSteps, SpotlightCard } from './motion/EdTechMotionKit';
+import { ScrollTextReveal } from './motion/ScrollVisualUpgrades';
 
 export const BrandStory: React.FC = () => {
   return (
@@ -12,9 +13,11 @@ export const BrandStory: React.FC = () => {
           <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: 'var(--space-2)' }}>
             BRAND PHILOSOPHY // 品牌理念
           </span>
-          <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
-            從代碼的嚴謹邏輯，通往知識的真正自由
-          </h2>
+          <ScrollTextReveal>
+            <h2 className="text-h2" style={{ marginBottom: 'var(--space-4)' }}>
+              從代碼的嚴謹邏輯，通往知識的真正自由
+            </h2>
+          </ScrollTextReveal>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)', color: 'var(--text-secondary)' }}>
             在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但<mark className="ctk-highlighter-mark">獨立思考與融會貫通</mark>的能力卻更顯珍貴。「碼上學」以此為原點誕生。
           </p>

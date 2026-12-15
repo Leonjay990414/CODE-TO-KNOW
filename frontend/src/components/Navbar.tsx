@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell, Search } from 'lucide-react';
 import { ExpandingSearch, SpeedDialFab } from './motion/ExtendedMotionKit';
+import { ScrollReadingProgressBar } from './motion/ScrollVisualUpgrades';
 import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
@@ -332,6 +333,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
   return (
     <>
+      <ScrollReadingProgressBar />
       <header className={`glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 125 }}>
         <div
           className="nav-inner-container"

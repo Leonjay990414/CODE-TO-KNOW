@@ -21,6 +21,8 @@ import {
   CardFileTestimonialsSection,
   TextCorridor,
   ZoomThroughText,
+  ScrollMarqueeText,
+  OutlineTextReveal,
 } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
@@ -103,11 +105,15 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
           ]}
         />
 
+        <ScrollMarqueeText />
+
         <div className="fade-in-section">
           <ZoomThroughText>
             <BrandStory />
           </ZoomThroughText>
         </div>
+
+        <OutlineTextReveal lines={['CODE TO KNOW', 'LEARN BEYOND LIMITS']} />
 
         <div className="fade-in-section">
           <LearningExperience />

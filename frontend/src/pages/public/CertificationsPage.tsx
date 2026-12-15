@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
-import { CardInfoSlideUp, FocusDimGrid } from '../../components/motion';
+import { CardInfoSlideUp, FocusDimGrid, GentleFadeUpGroup, TiltSpotlightCard } from '../../components/motion';
 import { EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
@@ -468,15 +468,21 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
         </section>
 
         <section className="container" style={{ marginBottom: '32px' }}>
-          <FocusDimGrid>
-            <CardInfoSlideUp
-              title="17300 網頁設計丙級完整路線"
-              summary="學科 1,124 題 × 五大術科沙盒 × 模擬測驗"
-              detail="點擊進入證照詳情頁，檢視完整考科比重與練習進度。"
-              actionLabel="進入 17300 專區"
-              onAction={() => goToCertificationDetail('web-design-c')}
-            />
-          </FocusDimGrid>
+          <GentleFadeUpGroup>
+            <div data-gentle-item="">
+              <FocusDimGrid>
+                <TiltSpotlightCard>
+                  <CardInfoSlideUp
+                    title="17300 網頁設計丙級完整路線"
+                    summary="學科 1,124 題 × 五大術科沙盒 × 模擬測驗"
+                    detail="點擊進入證照詳情頁，檢視完整考科比重與練習進度。"
+                    actionLabel="進入 17300 專區"
+                    onAction={() => goToCertificationDetail('web-design-c')}
+                  />
+                </TiltSpotlightCard>
+              </FocusDimGrid>
+            </div>
+          </GentleFadeUpGroup>
         </section>
       </main>
 
