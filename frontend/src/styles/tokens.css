@@ -33,7 +33,7 @@
   /* 文字階層 */
   --text-primary: var(--color-brand-charcoal);
   --text-secondary: var(--color-brand-deep-slate);
-  --text-muted: #6C7F8C;
+  --text-muted: #566875;
   --text-disabled: #A5B3BC;
   --text-inverted: var(--color-brand-ivory);
   --text-gold: var(--color-brand-gold-text);

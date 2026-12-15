@@ -725,7 +725,7 @@ export const WebBuilderPage: React.FC = () => {
                   borderRadius: '6px',
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: revealedHints >= currentLevel.hints.length ? '#94A3B8' : '#92400E',
+                  color: revealedHints >= currentLevel.hints.length ? 'var(--color-brand-deep-slate)' : '#92400E',
                   cursor: revealedHints >= currentLevel.hints.length ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -848,7 +848,7 @@ export const WebBuilderPage: React.FC = () => {
                   backgroundColor: '#F8FAFC',
                   border: '2px dashed #CBD5E1',
                   borderRadius: '8px',
-                  color: '#94A3B8',
+                  color: 'var(--color-brand-deep-slate)',
                   fontSize: '13px',
                 }}
               >
@@ -1058,7 +1058,7 @@ export const WebBuilderPage: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#94A3B8',
+                    color: 'var(--color-brand-deep-slate)',
                     fontSize: '13px',
                   }}
                 >
@@ -1178,9 +1178,8 @@ export const WebBuilderPage: React.FC = () => {
 
               {/* Stats */}
               <div
+                className="ctk-grid-2-responsive"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
                   gap: '12px',
                   padding: '12px',
                   backgroundColor: '#F8FAFC',

@@ -771,7 +771,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               )}
 
               {/* Mode & Strategy Selection */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
+              <div className="ctk-grid-2-responsive" style={{ gap: '16px', marginBottom: '28px' }}>
                 <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
                     1. 測驗時限配置：
@@ -1081,11 +1081,10 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   </span>
                 </div>
 
-                {/* Grid with 8 columns */}
+                {/* Responsive Question Palette Grid */}
                 <div
+                  className="ctk-exam-palette-grid"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(8, 1fr)',
                     gap: '4px',
                     maxHeight: '340px',
                     overflowY: 'auto',

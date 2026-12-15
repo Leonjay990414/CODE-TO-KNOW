@@ -166,7 +166,7 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
           <span style={{ color: '#7C663D', fontWeight: 600, fontSize: '13px' }}>
             難度：{moduleData.difficulty}
           </span>
-          <span style={{ color: '#8FA9B8', fontSize: '13px' }}>
+          <span style={{ color: 'var(--color-brand-deep-slate)', fontSize: '13px' }}>
             預估實作時間：{moduleData.estimatedMinutes} 分鐘
           </span>
         </div>
@@ -291,8 +291,8 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
             <div style={{ backgroundColor: '#26343D', borderRadius: '8px', padding: '16px', color: '#FAF8F2', fontFamily: 'monospace', fontSize: '13px', lineHeight: 1.8 }}>
               <div style={{ color: '#BDA77E', fontWeight: 700, marginBottom: '6px' }}>📁 webXX/ (網站主目錄)</div>
               {moduleData.module3_SiteArchitecture.fileTree.map((item, idx) => (
-                <div key={idx} style={{ paddingLeft: '16px', display: 'flex', gap: '16px' }}>
-                  <span style={{ color: '#8FA9B8', minWidth: '160px' }}>├── {item.path}</span>
+                <div key={idx} style={{ paddingLeft: '16px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+                  <span style={{ color: '#CBD5E1', minWidth: '160px' }}>├── {item.path}</span>
                   <span style={{ color: '#CBD5E1' }}>// {item.purpose}</span>
                 </div>
               ))}
@@ -310,26 +310,28 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
               目錄規範：{moduleData.module4_Preparation.directorySpec}
             </div>
             <div style={{ fontWeight: 600, color: '#26343D', marginBottom: '8px' }}>官方素材檔案檢核表</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', marginTop: '10px' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '2px solid #D9D2C4', textAlign: 'left' }}>
-                  <th style={{ padding: '8px' }}>檔案名稱</th>
-                  <th style={{ padding: '8px' }}>類型</th>
-                  <th style={{ padding: '8px' }}>用途說明</th>
-                  <th style={{ padding: '8px' }}>官方出處</th>
-                </tr>
-              </thead>
-              <tbody>
-                {moduleData.module4_Preparation.assets.map((asset, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                    <td style={{ padding: '8px', fontFamily: 'monospace', fontWeight: 600, color: '#2D4E5E' }}>{asset.filename}</td>
-                    <td style={{ padding: '8px', color: '#526B7B' }}>{asset.category}</td>
-                    <td style={{ padding: '8px', color: '#26343D' }}>{asset.purpose}</td>
-                    <td style={{ padding: '8px', color: '#8FA9B8' }}>{asset.officialSource}</td>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', marginTop: '10px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '2px solid #D9D2C4', textAlign: 'left' }}>
+                    <th style={{ padding: '8px' }}>檔案名稱</th>
+                    <th style={{ padding: '8px' }}>類型</th>
+                    <th style={{ padding: '8px' }}>用途說明</th>
+                    <th style={{ padding: '8px' }}>官方出處</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {moduleData.module4_Preparation.assets.map((asset, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '8px', fontFamily: 'monospace', fontWeight: 600, color: '#2D4E5E' }}>{asset.filename}</td>
+                      <td style={{ padding: '8px', color: '#526B7B' }}>{asset.category}</td>
+                      <td style={{ padding: '8px', color: '#26343D' }}>{asset.purpose}</td>
+                      <td style={{ padding: '8px', color: 'var(--color-brand-deep-slate)' }}>{asset.officialSource}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -431,24 +433,26 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
             <p style={{ fontSize: '14px', color: '#526B7B', lineHeight: 1.6, marginBottom: '20px' }}>
               {moduleData.module7_CssDeepDive.content}
             </p>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '2px solid #D9D2C4', textAlign: 'left' }}>
-                  <th style={{ padding: '8px' }}>選擇器 (Selector)</th>
-                  <th style={{ padding: '8px' }}>屬性設定 (Properties)</th>
-                  <th style={{ padding: '8px' }}>用途與考點目的</th>
-                </tr>
-              </thead>
-              <tbody>
-                {moduleData.module7_CssDeepDive.rules.map((r, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                    <td style={{ padding: '8px', fontFamily: 'monospace', color: '#5A7D6C', fontWeight: 600 }}>{r.selector}</td>
-                    <td style={{ padding: '8px', fontFamily: 'monospace', color: '#26343D' }}>{r.properties}</td>
-                    <td style={{ padding: '8px', color: '#526B7B' }}>{r.purpose}</td>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '2px solid #D9D2C4', textAlign: 'left' }}>
+                    <th style={{ padding: '8px' }}>選擇器 (Selector)</th>
+                    <th style={{ padding: '8px' }}>屬性設定 (Properties)</th>
+                    <th style={{ padding: '8px' }}>用途與考點目的</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {moduleData.module7_CssDeepDive.rules.map((r, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '8px', fontFamily: 'monospace', color: '#5A7D6C', fontWeight: 600 }}>{r.selector}</td>
+                      <td style={{ padding: '8px', fontFamily: 'monospace', color: '#26343D' }}>{r.properties}</td>
+                      <td style={{ padding: '8px', color: '#526B7B' }}>{r.purpose}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

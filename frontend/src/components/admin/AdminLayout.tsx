@@ -39,30 +39,36 @@ export interface AdminNavItem {
 }
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { key: 'overview', label: '01. 管理總覽', group: '總覽與帳號', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin' },
-  { key: 'users', label: '02. 使用者管理', group: '總覽與帳號', icon: Users, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/users' },
-  { key: 'teachers', label: '03. 教師資格審核', group: '總覽與帳號', icon: UserCheck, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/teachers' },
-  { key: 'students', label: '04. 學生管理', group: '總覽與帳號', icon: GraduationCap, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/students' },
+  // 1. 總覽與治理
+  { key: 'overview', label: '01. 管理總覽', group: '總覽與治理', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin' },
+  { key: 'analytics', label: '第一方網站分析', group: '總覽與治理', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/analytics' },
+  { key: 'announcements', label: '公告管理', group: '總覽與治理', icon: Bell, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/announcements' },
+  { key: 'audit-logs', label: '13. 操作稽核紀錄', group: '總覽與治理', icon: FileSearch, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/audit-logs' },
 
-  { key: 'classes', label: '05. 班級與教學', group: '教學與學習監控', icon: School, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/classes' },
-  { key: 'questions', label: '06. 題庫與教材', group: '教學與學習監控', icon: BookOpen, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/questions' },
-  { key: 'pdf-links', label: 'PDF 題目定位管理', group: '教學與學習監控', icon: Layers, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/pdf-links' },
-  { key: 'html-materials', label: 'HTML 教材與獨立連結', group: '教學與學習監控', icon: FileCode2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/html-materials' },
-  { key: 'learning', label: '07. 學習歷程監控', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/learning' },
-  { key: 'analytics', label: '第一方網站分析', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/analytics' },
-  { key: 'standards', label: '課綱發布管控', group: '教學與學習監控', icon: Award, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/standards' },
+  // 2. 會員與權限
+  { key: 'users', label: '02. 使用者管理', group: '會員與權限', icon: Users, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/users' },
+  { key: 'teachers', label: '03. 教師資格審核', group: '會員與權限', icon: UserCheck, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/teachers' },
+  { key: 'students', label: '04. 學生管理', group: '會員與權限', icon: GraduationCap, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/students' },
+  { key: 'roles', label: '15. 角色與權限', group: '會員與權限', icon: KeyRound, allowedRoles: ['PLATFORM_ADMIN'], hash: '#admin/roles' },
 
-  { key: 'ai', label: '08. AI 服務管理', group: '平台服務與通知', icon: Bot, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/ai' },
-  { key: 'email', label: '09. 郵件與通知', group: '平台服務與通知', icon: Mail, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/email' },
-  { key: 'announcements', label: '公告管理', group: '平台服務與通知', icon: Bell, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/announcements' },
-  { key: 'game-configs', label: '遊戲學習參數', group: '平台服務與通知', icon: Gamepad2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/game-configs' },
+  // 3. 教學與題庫
+  { key: 'classes', label: '05. 班級與模擬考管理', group: '教學與題庫', icon: School, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/classes' },
+  { key: 'questions', label: '06. 題庫與教材', group: '教學與題庫', icon: BookOpen, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/questions' },
+  { key: 'standards', label: '術科實作與課綱管控', group: '教學與題庫', icon: Award, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/standards' },
+  { key: 'learning', label: '07. 學習歷程監控', group: '教學與題庫', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/learning' },
+  { key: 'game-configs', label: '遊戲學習參數', group: '教學與題庫', icon: Gamepad2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/game-configs' },
 
-  { key: 'system', label: '10. 系統健康監控', group: '維運、資安與權限', icon: Activity, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/system' },
-  { key: 'database', label: '11. 資料庫監控', group: '維運、資安與權限', icon: Database, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/database' },
-  { key: 'security', label: '12. 資安監控中心', group: '維運、資安與權限', icon: ShieldAlert, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/security' },
-  { key: 'audit-logs', label: '13. 操作稽核紀錄', group: '維運、資安與權限', icon: FileSearch, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/audit-logs' },
-  { key: 'settings', label: '14. 系統設定', group: '維運、資安與權限', icon: Settings, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/settings' },
-  { key: 'roles', label: '15. 角色與權限', group: '維運、資安與權限', icon: KeyRound, allowedRoles: ['PLATFORM_ADMIN'], hash: '#admin/roles' },
+  // 4. 資源與音訊PDF
+  { key: 'pdf-links', label: 'PDF 題目定位與音訊資源', group: '資源與音訊PDF', icon: Layers, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/pdf-links' },
+  { key: 'html-materials', label: 'HTML 教材與獨立連結', group: '資源與音訊PDF', icon: FileCode2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/html-materials' },
+
+  // 5. AI 與系統維運
+  { key: 'ai', label: '08. AI 服務管理', group: 'AI 與系統維運', icon: Bot, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/ai' },
+  { key: 'email', label: '09. 郵件與通知', group: 'AI 與系統維運', icon: Mail, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/email' },
+  { key: 'system', label: '10. 系統健康監控', group: 'AI 與系統維運', icon: Activity, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/system' },
+  { key: 'database', label: '11. 資料庫監控', group: 'AI 與系統維運', icon: Database, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/database' },
+  { key: 'security', label: '12. 資安監控中心', group: 'AI 與系統維運', icon: ShieldAlert, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/security' },
+  { key: 'settings', label: '14. 系統設定', group: 'AI 與系統維運', icon: Settings, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/settings' },
 ];
 
 interface AdminLayoutProps {

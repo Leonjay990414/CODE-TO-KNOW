@@ -5787,10 +5787,38 @@ export async function uploadUserPdfWithProgress(
 }
 
 export interface AiServiceStatusResponse {
-  mode: 'OFFLINE_RULES' | string;
+  mode: 'OFFLINE_RULES' | 'LOCAL_RAG_SOCRATIC' | 'OLLAMA_QWEN_RAG' | string;
   provider: string;
   llmConnected: boolean;
+  ollamaReachable?: boolean;
+  qwenModelReady?: boolean;
+  ollamaModel?: string;
+  langflowConfigured?: boolean;
+  ragCorpusCount?: number;
   supportsPersistence: boolean;
+  disclaimerZh: string;
+}
+
+export interface AiRagCitation {
+  id: string;
+  sourceType: 'THEORY_QUESTION' | 'PRACTICAL_RULE' | 'RESOURCE_CATALOG' | string;
+  title: string;
+  snippet: string;
+  score: number;
+  subjectCode?: string;
+  taskNumber?: number;
+}
+
+export interface AiAskResponse {
+  mode: 'LOCAL_RAG_SOCRATIC' | 'OLLAMA_QWEN_RAG' | string;
+  provider: string;
+  model: string | null;
+  llmConnected: boolean;
+  hasCheatingIntent: boolean;
+  scaffoldingStage: number;
+  answer: string;
+  citations: AiRagCitation[];
+  snippetFindings: string[];
   disclaimerZh: string;
 }
 
@@ -5815,6 +5843,26 @@ export interface AiChatMessageItem {
 export const aiApi = {
   getStatus: async () => {
     return request<AiServiceStatusResponse>('/ai/status', { method: 'GET' });
+  },
+
+  ragSearch: async (query: string, limit = 5) => {
+    const qs = new URLSearchParams({ q: query, limit: String(limit) });
+    return request<{ corpusCount: number; results: AiRagCitation[] }>(`/ai/rag-search?${qs.toString()}`, {
+      method: 'GET',
+    });
+  },
+
+  ask: async (payload: {
+    prompt: string;
+    assistantRole?: 'RESOURCE_TUTOR' | 'QUESTION_EXPLAINER' | 'CODE_HELPER' | 'WRONG_COACH' | 'LEARNING_ANALYST' | 'GENERAL_ASSISTANT';
+    stage?: 1 | 2 | 3 | 4;
+    codeSnippet?: string;
+    contextId?: string | null;
+  }) => {
+    return request<AiAskResponse>('/ai/ask', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   listSessions: async () => {

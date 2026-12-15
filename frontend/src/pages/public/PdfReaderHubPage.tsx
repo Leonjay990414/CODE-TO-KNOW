@@ -538,7 +538,7 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
                         <div style={{ fontWeight: 700, color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.title}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--color-brand-deep-slate)' }}>
                           上次閱讀：第 {r.lastPage} / {r.totalPages || '--'} 頁
                         </div>
                       </button>
@@ -577,7 +577,7 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
                             <div style={{ fontSize: '12px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {up.pdfResource?.title || up.originalFileName}
                             </div>
-                            <div style={{ fontSize: '10px', color: '#64748B' }}>
+                            <div style={{ fontSize: '10px', color: 'var(--color-brand-deep-slate)' }}>
                               {formatBytes(up.fileSizeBytes)} · {up.visibility}
                             </div>
                           </button>
@@ -613,7 +613,7 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
                           <div style={{ fontSize: '12px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {g.title}
                           </div>
-                          <div style={{ fontSize: '10px', color: '#64748B' }}>
+                          <div style={{ fontSize: '10px', color: 'var(--color-brand-deep-slate)' }}>
                             本機檔 · {formatBytes(g.fileSizeBytes)}
                           </div>
                         </button>

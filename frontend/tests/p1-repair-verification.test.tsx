@@ -120,7 +120,7 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
       expect(html).toContain('href="#feedback"');
       expect(html).toContain('意見回饋');
 
-      expect(html).toContain('href="mailto:contact@codetoknow.edu"');
+      expect(html).toContain('href="mailto:codetoknow.notification@gmail.com"');
       expect(html).toContain('codetoknow.notification@gmail.com');
     });
 
@@ -139,7 +139,7 @@ describe('CODE TO KNOW｜P1 Issue Repair & Full Verification Suite (P1-REPAIR-20
       expect(html).toContain('AI 鷹架教學展示版');
 
       // Verify Mandatory Transparency Text
-      expect(html).toContain('目前使用本機教學規則提供學習引導，雲端 AI 服務仍在整合中。');
+      expect(html).toContain('支援 17300 教材 RAG 檢索與 4 階蘇格拉底引導');
       expect(html).toContain('展示版運行中');
 
       // Verify Stepper Status Indicator contains demo/rule-based indicator

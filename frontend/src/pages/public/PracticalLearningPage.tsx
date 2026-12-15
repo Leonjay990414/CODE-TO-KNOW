@@ -17,6 +17,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { DrawYourSvgPad, HorizontalScrollStrip, ZigzagCascade } from '../../components/motion';
+import { ConfirmDialog } from '../../components/motion/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { OFFICIAL_PRACTICAL_TASKS, PracticalTaskDetail } from '../../data/practicalTasksData';
@@ -72,6 +73,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
   const [progress, setProgress] = useState<PracticalTaskProgress>(() => {
     return getPracticalProgress(userId, activeTaskId, selectedVersion);
   });
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false);
 
   // Re-read progress whenever active task, version or user changes, and sync with DB
   useEffect(() => {
@@ -136,10 +138,13 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
   };
 
   const handleResetProgress = () => {
-    if (window.confirm(`確定要重設【${activeCurriculum.name}】的學習進度與查核表紀錄嗎？`)) {
-      const reset = resetPracticalProgress(userId, activeTaskId, selectedVersion);
-      setProgress(reset);
-    }
+    setIsResetConfirmOpen(true);
+  };
+
+  const confirmResetProgress = () => {
+    const reset = resetPracticalProgress(userId, activeTaskId, selectedVersion);
+    setProgress(reset);
+    setIsResetConfirmOpen(false);
   };
 
   return (
@@ -198,8 +203,49 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
           </div>
         </section>
 
+        {/* Guest Preview vs Member Cloud Sync Boundary */}
+        <div className="container" style={{ marginTop: '16px' }}>
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              backgroundColor: user ? '#F0FDF4' : '#FAF8F2',
+              border: `1px solid ${user ? '#BBF7D0' : '#D9D2C4'}`,
+              fontSize: '13px',
+              color: user ? '#166534' : 'var(--color-brand-charcoal)',
+            }}
+          >
+            <span>
+              {user ? (
+                <>
+                  <strong>會員雲端同步模式：</strong>已登入為「{user.displayName}」，術科學習步驟與查核表進度將同步儲存至個人帳號。
+                </>
+              ) : (
+                <>
+                  <strong>訪客試用預覽模式：</strong>您目前可免費瀏覽官方 5 大術科題組與示範沙盒，進度僅暫存於本機瀏覽器；登入會員後即可跨裝置雲端保存。
+                </>
+              )}
+            </span>
+            {!user && (
+              <button
+                type="button"
+                className="btn btn-outline btn-xs"
+                onClick={() => openAuth('login')}
+              >
+                登入同步學習進度
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* 模式切換器：13大模組互動實作 vs 規範查核 */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="container" style={{ marginTop: '14px' }}>
           <div style={{ display: 'inline-flex', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', gap: '4px', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -218,7 +264,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                 fontSize: '13px',
               }}
             >
-              <Sparkles size={15} color={viewMode === 'interactive' ? '#5A7D6C' : '#8FA9B8'} />
+              <Sparkles size={15} color={viewMode === 'interactive' ? '#5A7D6C' : 'var(--color-brand-deep-slate)'} />
               <span>五大題組 13 大標準教學模組與沙盒 (正式版)</span>
             </button>
             <button
@@ -238,7 +284,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                 fontSize: '13px',
               }}
             >
-              <FileCheck size={15} color={viewMode === 'spec' ? '#26343D' : '#8FA9B8'} />
+              <FileCheck size={15} color={viewMode === 'spec' ? '#26343D' : 'var(--color-brand-deep-slate)'} />
               <span>官方考綱規準與素材清冊 (查核版)</span>
             </button>
           </div>
@@ -823,6 +869,17 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
       </div>
     </section>
   </main>
+
+      <ConfirmDialog
+        isOpen={isResetConfirmOpen}
+        title="重設術科學習進度"
+        description={`確定要重設【${activeCurriculum.name}】的學習進度與查核表紀錄嗎？此操作將清除本機已完成步驟勾選。`}
+        confirmLabel="確認重設"
+        cancelLabel="取消"
+        danger
+        onConfirm={confirmResetProgress}
+        onCancel={() => setIsResetConfirmOpen(false)}
+      />
 
       <Footer />
     </div>

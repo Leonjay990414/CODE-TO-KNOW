@@ -9,8 +9,9 @@ import { AuthModal } from '../components/AuthModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
 import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
-import { useRouteSeo } from '../hooks/useRouteSeo';
+import { useRouteSeo } from '../utils/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { AiAssistantDrawer } from '../components/AiAssistantDrawer';
 import {
   CurtainTransitionOverlay,
   CommandPalette,
@@ -461,25 +462,6 @@ export const AppContent: React.FC = () => {
   }, [getVisitorId, route.page]);
 
   useEffect(() => {
-    const cleanupRipple = installGlobalRipple();
-    const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen((open) => !open);
-      }
-    };
-    const onPaletteOpenEvent = () => setCommandPaletteOpen(true);
-
-    window.addEventListener('keydown', onGlobalKey);
-    window.addEventListener('ctk:open-command-palette', onPaletteOpenEvent);
-    return () => {
-      cleanupRipple();
-      window.removeEventListener('keydown', onGlobalKey);
-      window.removeEventListener('ctk:open-command-palette', onPaletteOpenEvent);
-    };
-  }, []);
-
-  useEffect(() => {
     if (isDemoMode || isProductionApiMissing) return;
     let active = true;
     const fetchStatus = (force = false) => {
@@ -725,21 +707,6 @@ export const AppContent: React.FC = () => {
             </Suspense>
           </ProtectedRoute>
         );
-      case 'system-ops':
-        return (
-          <ProtectedRoute
-            requiredRoles={['SYSTEM_OPERATOR', 'ADMIN', 'PLATFORM_ADMIN']}
-            pageTitle="系統營運與維運後台 (System Ops Console)"
-            onOpenTeacherApply={handleOpenTeacherApply}
-          >
-            <Suspense fallback={<PageLoadingFallback />}>
-              <AdminDashboardPage
-                initialSection="system"
-                onOpenTeacherApply={handleOpenTeacherApply}
-              />
-            </Suspense>
-          </ProtectedRoute>
-        );
       case 'import-system':
         return (
           <ProtectedRoute
@@ -966,6 +933,9 @@ export const AppContent: React.FC = () => {
         onNavigateHash={(hash) => navigate(hash)}
         userRoles={user?.roles || []}
       />
+
+      {/* Global Sitewide AI Assistant Drawer (Ctrl/⌘ + J or ctk:open-ai-assistant) */}
+      <AiAssistantDrawer />
 
       {/* Global Central Authentication Modal (Login / Register / Forgot Password / Reset Password) */}
       <AuthModal

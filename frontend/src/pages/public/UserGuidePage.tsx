@@ -270,7 +270,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                   className="btn btn-outline ctk-guide-cta-btn"
                   onClick={() => navigate('#certifications')}
                 >
-                  <Award size={16} color="var(--color-brand-gold)" />
+                  <Award size={16} color="var(--color-brand-gold-text)" />
                   <span>瀏覽證照學習中心</span>
                 </button>
                 <button
@@ -362,7 +362,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                             gap: '8px',
                           }}
                         >
-                          <span style={{ color: 'var(--color-brand-gold)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>
+                          <span style={{ color: 'var(--color-brand-gold-text)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>
                             {item.num}
                           </span>
                           <span>{item.title}</span>

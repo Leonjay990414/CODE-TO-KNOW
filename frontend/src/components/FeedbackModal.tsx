@@ -161,7 +161,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#BDA77E',
+                color: 'var(--color-brand-gold-text)',
               }}
             >
               <MessageSquarePlus size={20} />
@@ -180,7 +180,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
               <p
                 style={{
                   fontSize: '12px',
-                  color: '#8FA9B8',
+                  color: 'var(--color-brand-deep-slate)',
                   margin: '2px 0 0 0',
                 }}
               >
@@ -195,7 +195,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
               background: 'none',
               border: 'none',
               cursor: 'pointer',
-              color: '#8FA9B8',
+              color: 'var(--color-brand-deep-slate)',
               padding: '10px',
               width: '44px',
               height: '44px',
@@ -392,7 +392,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                       <Star size={24} fill={star <= rating ? '#BDA77E' : 'none'} />
                     </button>
                   ))}
-                  <span style={{ fontSize: '13px', color: '#8FA9B8', marginLeft: '6px' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--color-brand-deep-slate)', marginLeft: '6px' }}>
                     {rating} / 5 分
                   </span>
                 </div>

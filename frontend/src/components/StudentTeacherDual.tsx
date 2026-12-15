@@ -188,22 +188,22 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <div style={{ backgroundColor: '#FFFFFF', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600 }}>資料結構：單向鏈結串列的反轉</div>
+                      <div style={{ fontSize: '13px', fontWeight: 600 }}>104301 術科版面：1024px 置中與無水平捲軸</div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>今日目標 · 已完成 80%</div>
                     </div>
                     <span className="badge badge-success">進行中</span>
                   </div>
                   <div style={{ backgroundColor: '#FFFFFF', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600 }}>演算法思考：雙指針法與滑動窗口</div>
+                      <div style={{ fontSize: '13px', fontWeight: 600 }}>核心實作：HTML5 框架目標與 CSS 置中排版</div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>AI 助教已就緒 · 4 階提示待啟用</div>
                     </div>
                     <span className="badge badge-gold">可領取微光</span>
                   </div>
                   <div style={{ backgroundColor: '#FFFFFF', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600 }}>期中模擬測驗：計算機架構全真模擬</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>限時 60 分鐘 · 倒數防作弊模式</div>
+                      <div style={{ fontSize: '13px', fontWeight: 600 }}>學科全真模擬：17300 丙級 80 題限時檢定</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>限時 100 分鐘 · 及格門檻 60 分</div>
                     </div>
                     <span className="badge badge-neutral">待排程</span>
                   </div>
@@ -276,7 +276,7 @@ export const StudentTeacherDual: React.FC<StudentTeacherDualProps> = ({ onOpenTe
                 <div style={{ backgroundColor: '#FFFFFF', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)' }}>
                   <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '8px' }}>高頻錯題診斷提醒 (示範情境)</div>
                   <div style={{ fontSize: '12px', color: 'var(--status-error)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>⚠ 題號 #42「指標記憶體位址存取」答錯率高達 46%，建議課堂專題覆盤。</span>
+                    <span>⚠ 題組 104301「HTML5 框架目標與 CSS 置中排版」答錯率達 46%，建議課堂示範覆盤。</span>
                   </div>
                 </div>
               </div>

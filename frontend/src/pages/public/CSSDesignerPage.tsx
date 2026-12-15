@@ -273,7 +273,7 @@ export const CSSDesignerPage: React.FC<CSSDesignerPageProps> = ({ onOpenTeacherA
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
             <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-brand-gold-text)' }}>
-              NT$ 0 <span style={{ fontSize: '11px', fontWeight: 400, color: '#94A3B8' }}>(公益免費)</span>
+              NT$ 0 <span style={{ fontSize: '11px', fontWeight: 400, color: 'var(--color-brand-deep-slate)' }}>(公益免費)</span>
             </span>
             <button
               type="button"

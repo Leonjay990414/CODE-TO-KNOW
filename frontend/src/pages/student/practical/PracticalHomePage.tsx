@@ -102,7 +102,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: '12px', color: '#8FA9B8', fontWeight: 600, marginBottom: '4px' }}>全站術科實作進度</div>
+            <div style={{ fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 600, marginBottom: '4px' }}>全站術科實作進度</div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: '#5A7D6C', marginBottom: '8px' }}>
               {overallPercent}%
             </div>
@@ -126,7 +126,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
       {/* 五大題組卡片網格 */}
       <div style={{ marginBottom: '24px' }}>
         <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#26343D', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={20} color="#BDA77E" />
+          <Layers size={20} color="var(--color-brand-gold-text)" />
           <span>五大正式題組學習路徑</span>
         </h2>
 
@@ -188,7 +188,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
                     {moduleData.theme}
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '12px', color: '#8FA9B8', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '12px', color: 'var(--color-brand-deep-slate)', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <Clock size={14} />
                       <span>{moduleData.estimatedMinutes} 分鐘</span>
@@ -280,7 +280,7 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
                     }}
                     title="進入雙欄 HTML Sandbox 編輯並預覽"
                   >
-                    <Code2 size={13} color="#BDA77E" />
+                    <Code2 size={13} color="var(--color-brand-gold-text)" />
                     <span>沙盒</span>
                   </button>
 

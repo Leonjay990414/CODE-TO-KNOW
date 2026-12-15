@@ -7,11 +7,26 @@ import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 
 export const Footer: React.FC = () => {
   const { user } = useAuth();
-  const { goToLegalNotice } = useNavigation();
+  const { route, navigate, goToLegalNotice } = useNavigation();
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const canAccessTeacherConsole = Boolean(
     user?.roles?.some((r) => r === 'TEACHER' || r === 'ADMIN')
   );
+
+  const handleSectionAnchorClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string
+  ) => {
+    e.preventDefault();
+    if (route.page !== 'home') {
+      navigate('home');
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 140);
+      return;
+    }
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
     <footer style={{ backgroundColor: 'var(--color-brand-charcoal)', color: 'var(--color-brand-sand)', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-12)', borderTop: '1px solid rgba(82, 107, 123, 0.2)' }}>
@@ -32,13 +47,30 @@ export const Footer: React.FC = () => {
                 </svg>
               </div>
               <div>
-                <div style={{ fontSize: '18px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.1 }}>碼上學</div>
-                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '2px', color: 'var(--color-brand-gold)' }}>CODE TO KNOW</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.1 }}>碼上學</span>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: '999px',
+                      backgroundColor: 'rgba(189, 167, 126, 0.2)',
+                      color: 'var(--color-brand-gold)',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    2.0
+                  </span>
+                </div>
+                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '2px', color: 'var(--color-brand-gold)', marginTop: '2px' }}>
+                  CODE TO KNOW 2.0
+                </div>
               </div>
             </div>
 
-            <p style={{ fontSize: '13px', color: 'var(--color-brand-slate)', lineHeight: 1.8, marginBottom: '16px', maxWidth: '320px' }}>
-              碼上學｜CODE TO KNOW 專注於網頁設計丙級（17300）學科題庫、五大術科實作沙盒與自主學習追蹤，實踐「自主學習 × 知識創造的未來」。
+            <p style={{ fontSize: '13px', color: 'var(--color-brand-slate)', lineHeight: 1.8, marginBottom: '14px', maxWidth: '320px' }}>
+              碼上學｜CODE TO KNOW 2.0 專注於網頁設計丙級（17300）學科題庫、五大術科實作沙盒、全站 RAG AI 學習助教與自主學習追蹤，實踐「自主學習 × 知識創造的未來」。
             </p>
             <div style={{ fontSize: '12px', color: 'var(--color-brand-gold)', fontStyle: 'italic' }}>
               碼上學，學無止境。｜Learn Beyond Limits.
@@ -51,12 +83,12 @@ export const Footer: React.FC = () => {
               平台核心
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-              <li><a href="#hero" className="footer-link">首頁總覽</a></li>
+              <li><a href="#hero" onClick={(e) => handleSectionAnchorClick(e, 'hero')} className="footer-link">首頁總覽</a></li>
               <li><a href="#user-guide" className="footer-link">使用指南（如何開始學習）</a></li>
-              <li><a href="#story" className="footer-link">品牌教育理念</a></li>
-              <li><a href="#experience" className="footer-link">學習體驗系統</a></li>
-              <li><a href="#ai-learning" className="footer-link">AI 分階段引導</a></li>
-              <li><a href="#dual-audience" className="footer-link">師生雙端架構</a></li>
+              <li><a href="#story" onClick={(e) => handleSectionAnchorClick(e, 'story')} className="footer-link">品牌教育理念</a></li>
+              <li><a href="#experience" onClick={(e) => handleSectionAnchorClick(e, 'experience')} className="footer-link">學習體驗系統</a></li>
+              <li><a href="#ai-learning" onClick={(e) => handleSectionAnchorClick(e, 'ai-learning')} className="footer-link">AI 分階段引導</a></li>
+              <li><a href="#dual-audience" onClick={(e) => handleSectionAnchorClick(e, 'dual-audience')} className="footer-link">師生雙端架構</a></li>
             </ul>
           </div>
 
@@ -77,7 +109,7 @@ export const Footer: React.FC = () => {
               {canAccessTeacherConsole ? (
                 <li><a href="#teacher" className="footer-link">教師班級教學後台</a></li>
               ) : (
-                <li><a href="#dual-audience" className="footer-link">師生雙端與教師申請說明</a></li>
+                <li><a href="#dual-audience" onClick={(e) => handleSectionAnchorClick(e, 'dual-audience')} className="footer-link">師生雙端與教師申請說明</a></li>
               )}
             </ul>
           </div>
@@ -91,13 +123,17 @@ export const Footer: React.FC = () => {
               歡迎學校、培訓單位或教育合作夥伴洽詢教學解決方案。
             </p>
             <div style={{ fontSize: '13px', color: 'var(--color-brand-sand)', marginBottom: '8px' }}>
-              網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" className="footer-link" style={{ textDecoration: 'underline' }}>contact@codetoknow.edu</a>
+              官方聯絡與系統通知信箱：
+              <a
+                href="mailto:codetoknow.notification@gmail.com"
+                className="footer-link"
+                style={{ textDecoration: 'underline', wordBreak: 'break-all' }}
+              >
+                codetoknow.notification@gmail.com
+              </a>
             </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--color-brand-slate)', marginBottom: '8px' }}>
-              系統通知寄件帳號：codetoknow.notification@gmail.com
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--color-brand-slate)', marginTop: '16px' }}>
-              符合 WCAG 2.1 AA 無障礙標準
+            <div style={{ fontSize: '12px', color: 'var(--color-brand-slate)', marginTop: '12px' }}>
+              CODE TO KNOW 2.0 Edition · 符合 WCAG 2.1 AA 無障礙標準
             </div>
           </div>
 
@@ -106,7 +142,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Copyright & Legal Notice */}
         <div style={{ paddingTop: 'var(--space-8)', borderTop: '1px solid rgba(82, 107, 123, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', fontSize: '12px', color: 'var(--color-brand-slate)' }}>
           <div>
-            © {new Date().getFullYear()} 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW). All rights reserved.
+            © {new Date().getFullYear()} 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW 2.0). All rights reserved.
             <span
               data-testid="ctk-build-version"
               title={CTK_BUILD_INFO.builtAt ? `建置時間：${CTK_BUILD_INFO.builtAt}` : undefined}

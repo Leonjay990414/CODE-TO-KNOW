@@ -134,7 +134,7 @@ export const PracticalLessonPage: React.FC<PracticalLessonPageProps> = ({
               cursor: 'pointer',
             }}
           >
-            <Code2 size={15} color="#BDA77E" />
+            <Code2 size={15} color="var(--color-brand-gold-text)" />
             <span>開啟程式沙盒</span>
           </button>
         </div>
@@ -154,7 +154,7 @@ export const PracticalLessonPage: React.FC<PracticalLessonPageProps> = ({
           <div style={{ fontSize: '13px', fontWeight: 700, color: '#5A7D6C' }}>
             {moduleData.title}・步驟 {currentStepIndex + 1} / {steps.length}
           </div>
-          <div style={{ fontSize: '12px', color: '#8FA9B8' }}>
+          <div style={{ fontSize: '12px', color: 'var(--color-brand-deep-slate)' }}>
             已完成 {progress.completedSteps.length} / {steps.length} 步驟
           </div>
         </div>
@@ -442,7 +442,8 @@ export const PracticalLessonPage: React.FC<PracticalLessonPageProps> = ({
             backgroundColor: '#FFFFFF',
             border: '1px solid #CBD5E0',
             borderRadius: '6px',
-            color: currentStepIndex === 0 ? '#94A3B8' : '#26343D',
+            color: currentStepIndex === 0 ? 'var(--color-brand-deep-slate)' : '#26343D',
+            opacity: currentStepIndex === 0 ? 0.72 : 1,
             cursor: currentStepIndex === 0 ? 'not-allowed' : 'pointer',
             fontSize: '13px',
             fontWeight: 600,
@@ -463,7 +464,7 @@ export const PracticalLessonPage: React.FC<PracticalLessonPageProps> = ({
             backgroundColor: currentStepIndex === steps.length - 1 ? '#E2E8F0' : '#5A7D6C',
             border: 'none',
             borderRadius: '6px',
-            color: currentStepIndex === steps.length - 1 ? '#94A3B8' : '#FFFFFF',
+            color: currentStepIndex === steps.length - 1 ? 'var(--color-brand-deep-slate)' : '#FFFFFF',
             cursor: currentStepIndex === steps.length - 1 ? 'not-allowed' : 'pointer',
             fontSize: '13px',
             fontWeight: 600,

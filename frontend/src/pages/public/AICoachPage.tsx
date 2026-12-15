@@ -9,12 +9,20 @@ import {
   Tag,
   Lightbulb,
   Code2,
+  Database,
+  Search,
+  Cpu,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { aiApi, isDemoMode } from '../../services/api';
+import {
+  aiApi,
+  isDemoMode,
+  AiServiceStatusResponse,
+  AiRagCitation,
+} from '../../services/api';
 import { sanitizeAndCheckPrompt } from '../../utils/aiSafetyFilter';
 import { lintExamCode, CodeLintAnalysisResult } from '../../utils/codeLintRuleEngine';
 import {
@@ -49,6 +57,8 @@ interface ChatMessage {
   categoryName?: string;
   guidingQuestion?: string;
   nextStep?: string;
+  citations?: AiRagCitation[];
+  providerLabel?: string;
 }
 
 const COACH_SCENARIOS: CoachScenario[] = [
@@ -103,6 +113,28 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
   const [safetyNotice, setSafetyNotice] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
+  const [aiStatus, setAiStatus] = useState<AiServiceStatusResponse | null>(null);
+  const [ragQuery, setRagQuery] = useState<string>('');
+  const [ragResults, setRagResults] = useState<AiRagCitation[]>([]);
+  const [ragCorpusCount, setRagCorpusCount] = useState<number | null>(null);
+  const [isSearchingRag, setIsSearchingRag] = useState<boolean>(false);
+
+  useEffect(() => {
+    let mounted = true;
+    aiApi
+      .getStatus()
+      .then((res) => {
+        if (!mounted || !res?.success || !res.data) return;
+        setAiStatus(res.data);
+        if (typeof res.data.ragCorpusCount === 'number') {
+          setRagCorpusCount(res.data.ragCorpusCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticatedUser) {
@@ -121,6 +153,26 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
       mounted = false;
     };
   }, [isAuthenticatedUser]);
+
+  const handleRagSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = ragQuery.trim();
+    if (!q || isSearchingRag) return;
+    setIsSearchingRag(true);
+    try {
+      const res = await aiApi.ragSearch(q, 4);
+      if (res.success && res.data) {
+        setRagResults(res.data.results || []);
+        if (typeof res.data.corpusCount === 'number') {
+          setRagCorpusCount(res.data.corpusCount);
+        }
+      }
+    } catch {
+      setRagResults([]);
+    } finally {
+      setIsSearchingRag(false);
+    }
+  };
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: 'user', text: COACH_SCENARIOS[0].studentQuery },
@@ -222,6 +274,70 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
     setMessages((prev) => [...prev, { role: 'user', text: userText }]);
     setIsGenerating(true);
 
+    // 1. Try grounded 17300 RAG + Socratic endpoint (available to both guests & members)
+    try {
+      const askRes = await aiApi.ask({
+        prompt: userText,
+        assistantRole: snippetToCheck ? 'CODE_HELPER' : 'RESOURCE_TUTOR',
+        stage: targetStage,
+        codeSnippet: snippetToCheck || undefined,
+      });
+
+      if (askRes.success && askRes.data?.answer) {
+        const data = askRes.data;
+        if (isAuthenticatedUser) {
+          // Persist user & assistant turn in session history asynchronously
+          (async () => {
+            try {
+              let sessionId = activeSessionId;
+              if (!sessionId) {
+                const created = await aiApi.createSession({
+                  contextType: snippetToCheck ? 'CODE_DEBUG' : 'PRACTICAL_STEP',
+                  title: userText.slice(0, 48),
+                });
+                if (created.success && created.data?.session) {
+                  sessionId = created.data.session.id;
+                  setActiveSessionId(sessionId);
+                }
+              }
+              if (sessionId) {
+                await aiApi.sendMessage(sessionId, {
+                  prompt: userText,
+                  codeSnippet: snippetToCheck || undefined,
+                  stage: targetStage,
+                });
+              }
+            } catch {
+              // Non-blocking persistence sync
+            }
+          })();
+        }
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'ai',
+            text: data.answer,
+            stage: (data.scaffoldingStage as ScaffoldingStage) || targetStage,
+            source: data.llmConnected ? 'DEMO' : 'OFFLINE',
+            categoryName: `${cat.nameZh} · ${data.mode}`,
+            providerLabel: data.model ? `${data.provider} (${data.model})` : data.provider,
+            citations: data.citations || [],
+            guidingQuestion:
+              data.snippetFindings && data.snippetFindings.length > 0
+                ? data.snippetFindings.join('；')
+                : safetyCheck.enforceSocraticMode
+                ? '請依上述 17300 教材線索先嘗試修正，再與教練核對思考脈絡。'
+                : undefined,
+          },
+        ]);
+        setIsGenerating(false);
+        return;
+      }
+    } catch {
+      // Fall through to authenticated session or local offline rules
+    }
+
     if (isAuthenticatedUser) {
       try {
         let sessionId = activeSessionId;
@@ -307,11 +423,18 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                   <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Sparkles size={12} color="#7C663D" />
-                    <span>AI 鷹架教學展示版</span>
+                    <span>CODE TO KNOW 2.0 · RAG + 蘇格拉底鷹架</span>
                   </span>
                   <span className="badge badge-neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <ShieldCheck size={12} color="#2E7D32" />
-                    <span>引導引擎：本機離線教學規則</span>
+                    <Cpu size={12} color={aiStatus?.ollamaReachable ? '#15803D' : '#526B7B'} />
+                    <span>
+                      Ollama：{aiStatus?.ollamaReachable ? '已連線' : '離線備援'}
+                      {aiStatus?.qwenModelReady ? ` · ${aiStatus.ollamaModel || 'Qwen'} 就緒` : ''}
+                    </span>
+                  </span>
+                  <span className="badge badge-neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <Database size={12} color="#526B7B" />
+                    <span>17300 RAG 語料：{ragCorpusCount ?? aiStatus?.ragCorpusCount ?? 0} 筆</span>
                   </span>
                   <span className="badge badge-neutral">
                     <span>Prompt {AIS_009_PROMPT_METADATA.version}</span>
@@ -368,9 +491,12 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               </span>
             </div>
             <div style={{ fontSize: '13px', lineHeight: 1.7, color: 'var(--text-secondary, #526B7B)' }}>
-              <strong>補充說明：</strong>目前使用本機教學規則提供學習引導，雲端 AI 服務仍在整合中。
+              <strong>引擎狀態：</strong>
+              {aiStatus
+                ? `${aiStatus.provider}（${aiStatus.mode}）— ${aiStatus.disclaimerZh}`
+                : '支援 17300 教材 RAG 檢索與 4 階蘇格拉底引導；若本地 LLM 離線將自動切換至離線教學規則引擎。'}
             </div>
-            <div style={{ fontSize: '12px', lineHeight: 1.6, color: 'var(--text-muted, #8FA9B8)', borderTop: '1px solid rgba(217, 226, 234, 0.6)', paddingTop: '8px' }}>
+            <div style={{ fontSize: '12px', lineHeight: 1.6, color: 'var(--color-brand-deep-slate, #526B7B)', borderTop: '1px solid rgba(217, 226, 234, 0.6)', paddingTop: '8px' }}>
               教育核心精神：AI 不應取代學生的獨立思考。CODE TO KNOW 4 階學習鷹架透過「觀念聚焦 → 思考破題 → 邊界提點 → 完整解構」的層遞啟發，陪伴你親自寫出正確解法。
             </div>
           </div>
@@ -432,6 +558,60 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     );
                   })}
                 </div>
+              </div>
+
+              {/* 17300 RAG Knowledge Search */}
+              <div className="card" style={{ padding: '18px', marginBottom: '20px' }}>
+                <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Search size={15} color="var(--color-brand-deep-slate)" />
+                  <span>17300 RAG 知識即時檢索</span>
+                </h4>
+                <form onSubmit={handleRagSearch} style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                  <input
+                    type="text"
+                    value={ragQuery}
+                    onChange={(e) => setRagQuery(e.target.value)}
+                    placeholder="搜尋考規、題庫或扣分規則..."
+                    aria-label="搜尋 17300 教材知識庫"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border-default)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <button type="submit" className="btn btn-outline btn-xs" disabled={isSearchingRag}>
+                    {isSearchingRag ? '檢索中' : '檢索'}
+                  </button>
+                </form>
+                {ragResults.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                    {ragResults.map((cit) => (
+                      <button
+                        key={cit.id}
+                        type="button"
+                        onClick={() => setCustomQuery(`請說明「${cit.title}」的考點與實作注意事項`)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--border-subtle)',
+                          backgroundColor: 'var(--surface-sunken)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                          [{cit.sourceType}] {cit.title}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          {cit.snippet.slice(0, 80)}...
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Scaffolding Stage Explanation */}
@@ -552,11 +732,30 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                                 fontWeight: 600,
                               }}
                             >
-                              {m.source === 'DEMO' ? 'DEMO 示範' : 'OFFLINE 備援'}
+                              {m.providerLabel ? m.providerLabel : m.source === 'DEMO' ? 'DEMO 示範' : 'OFFLINE 備援'}
                             </span>
                           </div>
                         )}
-                        <div>{m.text}</div>
+                        <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+
+                        {isAi && m.citations && m.citations.length > 0 && (
+                          <div style={{ marginTop: '10px', padding: '10px 12px', backgroundColor: '#FFFFFF', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '12px' }}>
+                            <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <ShieldCheck size={13} color="#15803D" />
+                              <span>17300 RAG 引用來源 ({m.citations.length})</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              {m.citations.map((c) => (
+                                <div key={c.id} style={{ padding: '6px 8px', backgroundColor: 'var(--surface-sunken)', borderRadius: '4px' }}>
+                                  <div style={{ fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                                    {c.title} <span style={{ fontWeight: 500, color: 'var(--color-brand-deep-slate)' }}>({c.sourceType})</span>
+                                  </div>
+                                  <div style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: '2px' }}>{c.snippet}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Guiding Question or Next Step */}
                         {isAi && m.guidingQuestion && (

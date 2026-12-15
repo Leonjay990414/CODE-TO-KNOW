@@ -95,6 +95,18 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     }
   }, [isOpen, user]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !user) return null;
 
   const handleSendOtp = async (
@@ -421,7 +433,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="ctk-grid-2-responsive" style={{ gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>性別</label>
                   <select
@@ -481,7 +493,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="ctk-grid-2-responsive" style={{ gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>學習階段 / 教育程度</label>
                   <input
@@ -527,7 +539,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           <div style={{ display: 'grid', gap: '16px' }}>
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '10px' }}>選擇系統預設頭像</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              <div className="ctk-grid-3-responsive" style={{ gap: '10px' }}>
                 {presets.map((p) => {
                   const active = user.avatarType !== 'UPLOAD' && selectedPreset === p.id;
                   return (

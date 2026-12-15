@@ -575,12 +575,12 @@ const PrivacyPolicyContent: React.FC = () => {
           未成年人使用本平台應由法定代理人或學校師長陪同指導。本平台絕不將學生個人資料轉作任何外部商業廣告或行銷推播用途。
         </p>
         <p style={{ margin: 0, fontSize: '14px', color: '#475569' }}>
-          受理說明：為確保帳號身分核對與稽核安全，本平台目前尚未開放前端一鍵自動永久刪除帳號；如需提出正式個資調閱或帳號刪除申請，請透過公開聯絡信箱 <a href="mailto:contact@codetoknow.edu" style={{ color: '#1E293B', fontWeight: 600 }}>contact@codetoknow.edu</a> 聯繫平台管理團隊。
+          受理說明：為確保帳號身分核對與稽核安全，本平台目前尚未開放前端一鍵自動永久刪除帳號；如需提出正式個資調閱或帳號刪除申請，請透過唯一官方指定信箱 <a href="mailto:codetoknow.notification@gmail.com" style={{ color: '#1E293B', fontWeight: 600 }}>codetoknow.notification@gmail.com</a> 聯繫平台管理團隊。
         </p>
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        網站公開聯絡信箱：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>（系統自動通知專用寄件信箱為 <code>codetoknow.notification@gmail.com</code>）｜詳細書面政策請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
+        官方指定聯絡與通知信箱：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>｜詳細書面政策請參閱 <code>docs/legal/PRIVACY_POLICY.md</code>。
       </div>
     </div>
   );
@@ -653,8 +653,8 @@ const SecurityCenterContent: React.FC = () => {
         <div style={{ fontSize: '13.5px', color: '#78350F', lineHeight: 1.65 }}>
           <strong>誠實揭露與安全邊界說明：</strong>
           本平台目前<strong>尚未建置</strong> 24/7 自動化 SOC 安全監控中心、全自動異地備份排程系統或前端自助永久刪除帳號功能；相關維運備份與異常處置仍由系統管理員依標準作業程序定期執行。若您發現任何安全弱點或異常行為，請立即來信{' '}
-          <a href="mailto:contact@codetoknow.edu" style={{ color: '#78350F', fontWeight: 700, textDecoration: 'underline' }}>
-            contact@codetoknow.edu
+          <a href="mailto:codetoknow.notification@gmail.com" style={{ color: '#78350F', fontWeight: 700, textDecoration: 'underline' }}>
+            codetoknow.notification@gmail.com
           </a>{' '}
           通報，我們將優先進行風險評估與修補。
         </div>
@@ -975,7 +975,7 @@ const TermsOfServiceContent: React.FC = () => {
       </div>
 
       <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '16px', fontSize: '13px', color: '#64748B' }}>
-        網站聯絡信箱：<a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: '#334155' }}><code>contact@codetoknow.edu</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
+        官方指定聯絡信箱：<a href="mailto:codetoknow.notification@gmail.com" style={{ textDecoration: 'underline', color: '#334155' }}><code>codetoknow.notification@gmail.com</code></a>｜詳細完整條款請參閱 <code>docs/legal/TERMS_OF_SERVICE.md</code>。
       </div>
     </div>
   );
@@ -1059,7 +1059,7 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Q5. 忘記密碼、收不到系統信件或遇到系統錯誤怎麼辦？',
-    a: '若於註冊驗證、教師申請通知或重設密碼時未收到由系統自動通知信箱 codetoknow.notification@gmail.com 寄出的信件，請先檢查垃圾信件匣；有任何帳戶、建議或平台問題，歡迎透過頁尾「意見回饋」或來信至網站公開聯絡信箱 contact@codetoknow.edu 與我們聯繫。',
+    a: '若於註冊驗證、教師申請通知或重設密碼時未收到由官方指定信箱 codetoknow.notification@gmail.com 寄出的信件，請先檢查垃圾信件匣；有任何帳戶、建議或平台問題，歡迎透過頁尾「意見回饋」或來信至 codetoknow.notification@gmail.com 與我們聯繫。',
   },
 ];
 

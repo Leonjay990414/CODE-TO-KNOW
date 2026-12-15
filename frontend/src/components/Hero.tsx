@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Sparkles, BookOpen, CheckCircle2, ChevronRight, Terminal, Award } from 'lucide-react';
+import { ArrowRight, Sparkles, BookOpen, CheckCircle2, ChevronRight, Terminal, Award, Bot } from 'lucide-react';
 import { useNavigation } from '../context/NavigationContext';
 import {
   DrawHighlight,
@@ -80,11 +80,48 @@ export const Hero: React.FC = () => {
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
               <span className="badge badge-gold">
                 <Sparkles size={12} color="#7C663D" />
-                <span>碼上學｜CODE TO KNOW · 學習開新頁，程式玩出新境界</span>
+                <span>碼上學｜CODE TO KNOW 2.0 · 學習開新頁，程式玩出新境界</span>
               </span>
               <span className="badge badge-neutral">
                 <LetterHoverBounce text="碼上學，學無止境。｜Learn Beyond Limits." />
               </span>
+            </div>
+
+            {/* CODE TO KNOW 2.0 Quick Banner & Sitewide AI Assistant Entry */}
+            <div
+              data-testid="hero-v2-banner"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+                padding: '10px 14px',
+                marginBottom: 'var(--space-4)',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                border: '1px solid rgba(189, 167, 126, 0.42)',
+                boxShadow: 'var(--shadow-subtle)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <span className="badge badge-slate" style={{ fontSize: '10.5px', fontWeight: 700 }}>
+                  2.0 全站升級
+                </span>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
+                  全站 RAG 蘇格拉底 AI 助教與智慧 PDF 工作台已就緒
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="hero-v2-ai-entry"
+                className="btn btn-gold btn-sm"
+                onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
+                style={{ fontSize: '12px', fontWeight: 700, padding: '0 12px', flexShrink: 0 }}
+              >
+                <Bot size={14} aria-hidden="true" />
+                <span>呼叫 AI 助教 (⌘J)</span>
+              </button>
             </div>
 
             <div style={{ marginBottom: 'var(--space-4)' }}>
@@ -228,7 +265,7 @@ export const Hero: React.FC = () => {
                 <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px' }}>
                   體驗 AI 分階段引導（點擊階梯切換提示深淺）：
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                <div className="ctk-grid-3-responsive" style={{ gap: '8px' }}>
                   {scaffoldingSteps.map((item) => (
                     <button
                       key={item.step}

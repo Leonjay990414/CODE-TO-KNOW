@@ -46,6 +46,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation, AdminSectionKey } from '../../context/NavigationContext';
 import {
   adminApi,
+  aiApi,
+  AiServiceStatusResponse,
   announcementsApi,
   AnnouncementItem,
   AdminTeacherApplicationWithUser,
@@ -81,10 +83,28 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     isOpsOnly && initialSection === 'overview' ? 'system' : initialSection
   );
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [liveAiStatus, setLiveAiStatus] = useState<AiServiceStatusResponse | null>(null);
 
   useEffect(() => {
     setSection(isOpsOnly && initialSection === 'overview' ? 'system' : initialSection);
   }, [initialSection, isOpsOnly]);
+
+  useEffect(() => {
+    if (section !== 'ai' && section !== 'system' && section !== 'database') return;
+    if (typeof aiApi?.getStatus !== 'function') return;
+    let mounted = true;
+    aiApi
+      .getStatus()
+      .then((res) => {
+        if (mounted && res?.success && res.data) {
+          setLiveAiStatus(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [section]);
 
   const mapSectionToLegacyTab = (
     sec: AdminSectionKey
@@ -1102,10 +1122,75 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             <AdminClassesAndLearningPanel mode={section} />
           )}
 
-          {section === 'ai' && <AdminAiGovernancePanel />}
+          {section === 'ai' && (
+            <div>
+              <div
+                className="card ctk-grid-2-responsive"
+                style={{
+                  padding: '16px 20px',
+                  marginBottom: '16px',
+                  gap: '12px',
+                  backgroundColor: '#FAF8F2',
+                  border: '1px solid #D9D2C4',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-gold-text)' }}>
+                    2.0 AI 引擎即時健康探針 (aiApi.getStatus)
+                  </div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#26343D', marginTop: '4px' }}>
+                    模式：{liveAiStatus?.mode || '偵測中 / 離線備援'} · Ollama：{liveAiStatus?.ollamaReachable ? '已連線' : '未連線'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--color-brand-deep-slate)', marginTop: '2px' }}>
+                    模型：{liveAiStatus?.ollamaModel || 'Qwen'}（{liveAiStatus?.qwenModelReady ? '模型就緒' : '使用規則備援'}）｜ RAG 語料：{liveAiStatus?.ragCorpusCount ?? 0} 筆
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                    儲存同步架構提示
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px', lineHeight: 1.5 }}>
+                    AI 對話與學習剖析記錄同步至 PostgreSQL 17；訪客端預覽採本機規則與 IndexedDB 暫存。
+                  </div>
+                </div>
+              </div>
+              <AdminAiGovernancePanel />
+            </div>
+          )}
 
           {(section === 'system' || section === 'database') && (
-            <AdminSystemAndDatabasePanel focusDb={section === 'database'} />
+            <div>
+              <div
+                className="card ctk-grid-2-responsive"
+                style={{
+                  padding: '16px 20px',
+                  marginBottom: '16px',
+                  gap: '12px',
+                  backgroundColor: '#F8FAFC',
+                  border: '1px solid #D9E2EA',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                    儲存與資源雙軌同步狀態
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#26343D', marginTop: '4px', lineHeight: 1.5 }}>
+                    PostgreSQL 17 主庫負責題庫、考卷、批註與審核稽核；PDF/音訊二進位資源採 Object Storage / 本機 IndexedDB 快取雙軌同步。
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-gold-text)' }}>
+                    AI 服務引擎同步概況
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#26343D', marginTop: '4px' }}>
+                    {liveAiStatus
+                      ? `${liveAiStatus.provider} (${liveAiStatus.mode}) · 語料庫 ${liveAiStatus.ragCorpusCount ?? 0} 筆`
+                      : '正在讀取 AI 服務端點狀態...'}
+                  </div>
+                </div>
+              </div>
+              <AdminSystemAndDatabasePanel focusDb={section === 'database'} />
+            </div>
           )}
 
           {section === 'security' && <AdminSecurityMonitorPanel />}
@@ -1206,7 +1291,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                     {loadingApps && (
                       <div className="card" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'spin 0.8s linear infinite' }} />
+                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'ctk-spin 0.8s linear infinite' }} />
                         <span>正在載入教師申請列表...</span>
                       </div>
                     )}
@@ -1827,7 +1912,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                     {loadingAudit && (
                       <div className="card" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'spin 0.8s linear infinite' }} />
+                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'ctk-spin 0.8s linear infinite' }} />
                         <span>正在讀取系統防篡改安全日誌...</span>
                       </div>
                     )}
@@ -1971,7 +2056,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                     {loadingHealth && (
                       <div className="card" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'spin 0.8s linear infinite' }} />
+                        <div style={{ width: '24px', height: '24px', border: '3px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', margin: '0 auto 12px auto', animation: 'ctk-spin 0.8s linear infinite' }} />
                         <span>正在檢測後端系統與資料庫連線健康度...</span>
                       </div>
                     )}
@@ -2808,7 +2893,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                       />
                                     </div>
 
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                                    <div className="ctk-grid-2-responsive" style={{ gap: '8px' }}>
                                       <div>
                                         <label style={{ fontSize: '12px', fontWeight: 600 }}>關卡數</label>
                                         <input

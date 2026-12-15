@@ -79,6 +79,67 @@ export type AnnotationTool =
   | 'eraser'
   | 'box-draw';
 
+export type PdfViewMode = 'continuous' | 'single';
+
+export interface PdfSearchHit {
+  page: number;
+  matchIndexOnPage: number;
+  charIndex: number;
+  excerpt: string;
+}
+
+/**
+ * Find ALL occurrences of `query` across all extracted PDF pages (not just first hit per page).
+ */
+export function findAllPdfTextHits(
+  pages: Array<{ page: number; text: string }>,
+  query: string
+): PdfSearchHit[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const hits: PdfSearchHit[] = [];
+
+  for (const entry of pages) {
+    const normalized = entry.text.replace(/\s+/g, ' ');
+    const lower = normalized.toLowerCase();
+    let searchFrom = 0;
+    let matchIdxOnPage = 0;
+
+    while (searchFrom <= lower.length - q.length) {
+      const idx = lower.indexOf(q, searchFrom);
+      if (idx === -1) break;
+      const start = Math.max(0, idx - 22);
+      const end = Math.min(normalized.length, idx + q.length + 38);
+      hits.push({
+        page: entry.page,
+        matchIndexOnPage: matchIdxOnPage,
+        charIndex: idx,
+        excerpt: normalized.slice(start, end),
+      });
+      matchIdxOnPage += 1;
+      searchFrom = idx + Math.max(1, q.length);
+    }
+  }
+
+  return hits;
+}
+
+/**
+ * Determine which page numbers should be listed in the viewport based on view mode.
+ */
+export function getPagesToRender(
+  viewMode: PdfViewMode,
+  pageNumber: number,
+  numPages: number
+): number[] {
+  if (numPages <= 0) return [];
+  if (viewMode === 'single') {
+    const clamped = Math.min(numPages, Math.max(1, pageNumber));
+    return [clamped];
+  }
+  return Array.from({ length: numPages }, (_, i) => i + 1);
+}
+
 export interface PageStudyState {
   strokes: ResourceAnnotationStroke[];
   personalNote: string;
@@ -171,6 +232,9 @@ interface PdfPageCanvasProps {
   onUpdatePageState: (p: number, updater: (prev: PageStudyState) => PageStudyState, recordUndo?: boolean) => void;
   onDimensionsMeasured: (p: number, cssW: number, cssH: number) => void;
   onPageTextExtracted: (p: number, excerpt: string, hasTextLayer: boolean) => void;
+  searchQuery?: string;
+  pageSearchHitCount?: number;
+  isActiveSearchHitPage?: boolean;
 }
 
 const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
@@ -192,6 +256,9 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   onUpdatePageState,
   onDimensionsMeasured,
   onPageTextExtracted,
+  searchQuery,
+  pageSearchHitCount = 0,
+  isActiveSearchHitPage = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
@@ -326,6 +393,26 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     }
     drawStrokesOnCanvasContext(ctx, cssSize.width, cssSize.height, strokesToRender);
   }, [cssSize, pageState.strokes, showAnnotations, draftTick]);
+
+  // Highlight matching text spans in the rendered text layer when searchQuery is active
+  useEffect(() => {
+    const container = textLayerRef.current;
+    if (!container) return;
+    const q = (searchQuery || '').trim().toLowerCase();
+    const spans = container.querySelectorAll('span');
+    spans.forEach((sp) => {
+      const text = (sp.textContent || '').toLowerCase();
+      if (q && text.includes(q)) {
+        sp.style.backgroundColor = isActiveSearchHitPage
+          ? 'rgba(245, 158, 11, 0.42)'
+          : 'rgba(189, 167, 126, 0.30)';
+        sp.style.borderRadius = '2px';
+      } else {
+        sp.style.backgroundColor = '';
+        sp.style.borderRadius = '';
+      }
+    });
+  }, [searchQuery, isActiveSearchHitPage, cssSize]);
 
   const getNormalizedPoint = (e: React.PointerEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -527,6 +614,35 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
             zIndex: 4,
           }}
         >
+          {pageSearchHitCount > 0 && (
+            <div
+              data-testid={`pdf-search-overlay-page-${pageNum}`}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                border: isActiveSearchHitPage ? '2px solid #D97706' : '1px dashed rgba(217, 119, 6, 0.55)',
+                backgroundColor: isActiveSearchHitPage ? 'rgba(245, 158, 11, 0.06)' : 'rgba(245, 158, 11, 0.03)',
+                pointerEvents: 'none',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '8px',
+                  right: '8px',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  backgroundColor: isActiveSearchHitPage ? '#B45309' : '#FEF3C7',
+                  color: isActiveSearchHitPage ? '#FFFFFF' : '#92400E',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
+                }}
+              >
+                符合搜尋 {pageSearchHitCount} 處
+              </span>
+            </div>
+          )}
           {pageLinks
             .filter((lnk) => lnk.verificationStatus !== 'REJECTED')
             .map((lnk) => {
@@ -708,6 +824,8 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
   const pageSlotRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const suppressScrollObserverRef = useRef<number>(0);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartScaleRef = useRef<number>(1.15);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -715,6 +833,7 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(Math.max(1, initialPage));
   const [jumpValue, setJumpValue] = useState<string>(String(Math.max(1, initialPage)));
+  const [viewMode, setViewMode] = useState<PdfViewMode>('continuous');
   const [scale, setScale] = useState<number>(1.15);
   const [fitMode, setFitMode] = useState<'width' | 'page' | 'manual'>('width');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -732,7 +851,7 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
   // Search & Text Extraction State
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [searching, setSearching] = useState<boolean>(false);
-  const [searchHits, setSearchHits] = useState<Array<{ page: number; excerpt: string }>>([]);
+  const [searchHits, setSearchHits] = useState<PdfSearchHit[]>([]);
   const [currentHitIdx, setCurrentHitIdx] = useState<number>(0);
   const [pageTextHints, setPageTextHints] = useState<Record<number, string>>({});
   const [pageHasTextMap, setPageHasTextMap] = useState<Record<number, boolean>>({});
@@ -883,6 +1002,62 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
     }
     return scale;
   }, [fitMode, viewportSize, basePageSize, scale]);
+
+  // Escape key closes open modals, menus, and drawers cleanly
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (unsavedPromptAction) {
+        e.preventDefault();
+        setUnsavedPromptAction(null);
+        return;
+      }
+      if (confirmClearAllOpen) {
+        e.preventDefault();
+        setConfirmClearAllOpen(false);
+        return;
+      }
+      if (exportPreviewState) {
+        e.preventDefault();
+        setExportPreviewState(null);
+        return;
+      }
+      if (draftBoxPending) {
+        e.preventDefault();
+        setDraftBoxPending(null);
+        return;
+      }
+      if (downloadMenuOpen) {
+        e.preventDefault();
+        setDownloadMenuOpen(false);
+        return;
+      }
+      if (showNoteDrawer) {
+        e.preventDefault();
+        setShowNoteDrawer(false);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [unsavedPromptAction, confirmClearAllOpen, exportPreviewState, draftBoxPending, downloadMenuOpen, showNoteDrawer]);
+
+  // Ctrl/Cmd + Wheel zoom inside PDF viewport
+  useEffect(() => {
+    const vp = scrollViewportRef.current;
+    if (!vp) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      setFitMode('manual');
+      setScale((prev) => {
+        const base = fitMode === 'manual' ? prev : effectiveScale;
+        return Math.min(2.2, Math.max(0.5, Number((base + delta).toFixed(2))));
+      });
+    };
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', onWheel);
+  }, [fitMode, effectiveScale]);
 
   // Auto-discover paired audio from catalog if not explicitly provided
   useEffect(() => {
@@ -1321,6 +1496,10 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
       suppressScrollObserverRef.current = Date.now() + 450;
 
       const vp = scrollViewportRef.current;
+      if (viewMode === 'single') {
+        if (vp) vp.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        return;
+      }
       const slot = pageSlotRefs.current[clamped];
       if (vp && slot) {
         vp.scrollTo({
@@ -1329,7 +1508,7 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
         });
       }
     },
-    [numPages]
+    [numPages, viewMode]
   );
 
   // Sync page when initialPage / restoredReadingPage / linked question page arrives
@@ -1348,7 +1527,7 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
   // Track visible page accurately during continuous vertical scrolling
   useEffect(() => {
     const vp = scrollViewportRef.current;
-    if (!vp || loading || authRequired || numPages <= 0) return;
+    if (!vp || loading || authRequired || numPages <= 0 || viewMode === 'single') return;
 
     const handleScroll = () => {
       if (Date.now() < suppressScrollObserverRef.current) return;
@@ -1418,7 +1597,7 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
     if (!q || !doc) return;
     setSearching(true);
     try {
-      const hits: Array<{ page: number; excerpt: string }> = [];
+      const pageTexts: Array<{ page: number; text: string }> = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const page = await doc.getPage(p);
         const tc = await page.getTextContent();
@@ -1426,13 +1605,9 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
           .map((it) => ('str' in it ? it.str : ''))
           .join(' ')
           .replace(/\s+/g, ' ');
-        const idx = text.toLowerCase().indexOf(q);
-        if (idx >= 0) {
-          const start = Math.max(0, idx - 22);
-          const end = Math.min(text.length, idx + q.length + 38);
-          hits.push({ page: p, excerpt: text.slice(start, end) });
-        }
+        pageTexts.push({ page: p, text });
       }
+      const hits = findAllPdfTextHits(pageTexts, q);
       setSearchHits(hits);
       setCurrentHitIdx(0);
       if (hits.length > 0) {
@@ -2047,6 +2222,53 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
           >
             <ChevronRight size={14} />
           </button>
+
+          {/* View Mode Toggle: Continuous Scroll vs Single Page */}
+          <div
+            role="group"
+            aria-label="閱讀排版模式"
+            style={{
+              display: 'inline-flex',
+              borderRadius: '6px',
+              border: '1px solid #CBD5E1',
+              overflow: 'hidden',
+              marginLeft: '4px',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('continuous')}
+              aria-pressed={viewMode === 'continuous'}
+              style={{
+                padding: '4px 9px',
+                fontSize: '12px',
+                fontWeight: viewMode === 'continuous' ? 700 : 500,
+                backgroundColor: viewMode === 'continuous' ? '#26343D' : '#FFFFFF',
+                color: viewMode === 'continuous' ? '#FFFFFF' : '#475569',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              連續捲動
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('single')}
+              aria-pressed={viewMode === 'single'}
+              style={{
+                padding: '4px 9px',
+                fontSize: '12px',
+                fontWeight: viewMode === 'single' ? 700 : 500,
+                backgroundColor: viewMode === 'single' ? '#26343D' : '#FFFFFF',
+                color: viewMode === 'single' ? '#FFFFFF' : '#475569',
+                border: 'none',
+                borderLeft: '1px solid #CBD5E1',
+                cursor: 'pointer',
+              }}
+            >
+              單頁檢視
+            </button>
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -2061,9 +2283,51 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
           >
             <ZoomOut size={13} />
           </button>
-          <span style={{ fontSize: '12px', fontWeight: 600, minWidth: '52px', textAlign: 'center' }}>
-            {Math.round(effectiveScale * 100)}%
-          </span>
+          <select
+            aria-label="縮放比例預設"
+            value={
+              fitMode === 'width'
+                ? 'fit-width'
+                : fitMode === 'page'
+                  ? 'fit-page'
+                  : [0.75, 1, 1.25, 1.5].includes(Number(scale.toFixed(2)))
+                    ? String(Number(scale.toFixed(2)))
+                    : 'custom'
+            }
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === 'fit-width') {
+                setFitMode('width');
+              } else if (v === 'fit-page') {
+                setFitMode('page');
+              } else if (v !== 'custom') {
+                const parsed = Number(v);
+                if (!Number.isNaN(parsed)) {
+                  setFitMode('manual');
+                  setScale(parsed);
+                }
+              }
+            }}
+            style={{
+              padding: '4px 8px',
+              fontSize: '12px',
+              fontWeight: 600,
+              borderRadius: '6px',
+              border: '1px solid #CBD5E1',
+              backgroundColor: '#FFFFFF',
+              color: '#1E293B',
+            }}
+          >
+            <option value="fit-width">適合寬度</option>
+            <option value="fit-page">適合整頁</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            {fitMode === 'manual' && ![0.75, 1, 1.25, 1.5].includes(Number(scale.toFixed(2))) && (
+              <option value="custom">{Math.round(effectiveScale * 100)}%</option>
+            )}
+          </select>
           <button
             type="button"
             className="btn btn-outline btn-sm"
@@ -2074,20 +2338,6 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
             aria-label="放大"
           >
             <ZoomIn size={13} />
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${fitMode === 'width' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setFitMode('width')}
-          >
-            符合寬度
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${fitMode === 'page' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setFitMode('page')}
-          >
-            符合整頁
           </button>
           <button
             type="button"
@@ -2298,17 +2548,45 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
                 {searching ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
               </button>
               {searchHits.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    const nextIdx = (currentHitIdx + 1) % searchHits.length;
-                    setCurrentHitIdx(nextIdx);
-                    scrollToPage(searchHits[nextIdx].page, true);
-                  }}
-                >
-                  {currentHitIdx + 1}/{searchHits.length}
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    aria-label="上一個搜尋結果"
+                    onClick={() => {
+                      const prevIdx = (currentHitIdx - 1 + searchHits.length) % searchHits.length;
+                      setCurrentHitIdx(prevIdx);
+                      scrollToPage(searchHits[prevIdx].page, true);
+                    }}
+                  >
+                    <ChevronLeft size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    data-testid="pdf-search-hit-indicator"
+                    onClick={() => {
+                      const nextIdx = (currentHitIdx + 1) % searchHits.length;
+                      setCurrentHitIdx(nextIdx);
+                      scrollToPage(searchHits[nextIdx].page, true);
+                    }}
+                    title={searchHits[currentHitIdx]?.excerpt || ''}
+                  >
+                    {currentHitIdx + 1} / {searchHits.length}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    aria-label="下一個搜尋結果"
+                    onClick={() => {
+                      const nextIdx = (currentHitIdx + 1) % searchHits.length;
+                      setCurrentHitIdx(nextIdx);
+                      scrollToPage(searchHits[nextIdx].page, true);
+                    }}
+                  >
+                    <ChevronRight size={12} />
+                  </button>
+                </div>
               )}
             </form>
           </div>
@@ -2393,10 +2671,28 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
           minWidth: 0,
         }}
       >
-        {/* Continuous Scrollable PDF Viewport */}
+        {/* Continuous Scrollable / Single-Page PDF Viewport */}
         <div
           ref={scrollViewportRef}
           data-testid="pdf-continuous-scroll-viewport"
+          onTouchStart={(e) => {
+            if (activeTool !== 'view' || e.touches.length !== 2) return;
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            pinchStartDistRef.current = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+            pinchStartScaleRef.current = effectiveScale;
+          }}
+          onTouchMove={(e) => {
+            if (activeTool !== 'view' || e.touches.length !== 2 || !pinchStartDistRef.current) return;
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+            const ratio = dist / Math.max(1, pinchStartDistRef.current);
+            const nextScale = Math.min(2.2, Math.max(0.5, Number((pinchStartScaleRef.current * ratio).toFixed(2))));
+            setFitMode('manual');
+            setScale(nextScale);
+          }}
+          onTouchEnd={() => {
+            pinchStartDistRef.current = null;
+          }}
           style={{
             flex: '1 1 auto',
             minWidth: 0,
@@ -2480,14 +2776,17 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
                 gap: '16px',
               }}
             >
-              {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => {
-                const shouldRender = Boolean(activeDoc && renderedPageSet.has(p));
+              {getPagesToRender(viewMode, pageNumber, numPages).map((p) => {
+                const shouldRender = Boolean(activeDoc && (viewMode === 'single' || renderedPageSet.has(p)));
                 const measured = measuredPageSizes[p];
                 const estW = measured?.width || Math.floor(basePageSize.width * effectiveScale);
                 const estH = measured?.height || Math.floor(basePageSize.height * effectiveScale);
                 const pState = pageStates[p] || EMPTY_PAGE_STATE;
                 const isCurrent = p === pageNumber;
                 const pLinks = activeLinksSorted.filter((l) => l.pageNumber === p);
+                const pHits = searchHits.filter((h) => h.page === p);
+                const activeHit = searchHits[currentHitIdx];
+                const isActiveSearchPage = Boolean(activeHit && activeHit.page === p);
 
                 return (
                   <div
@@ -2552,10 +2851,22 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
                         onUpdatePageState={updatePageState}
                         onDimensionsMeasured={handleDimensionsMeasured}
                         onPageTextExtracted={handlePageTextExtracted}
+                        searchQuery={searchTerm}
+                        pageSearchHitCount={pHits.length}
+                        isActiveSearchHitPage={isActiveSearchPage}
                       />
                     ) : (
                       <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`跳至第 ${p} 頁`}
                         onClick={() => scrollToPage(p, true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            scrollToPage(p, true);
+                          }
+                        }}
                         style={{
                           width: `${estW}px`,
                           height: `${estH}px`,
@@ -2565,12 +2876,12 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: '#64748B',
+                          color: '#526B7B',
                           fontSize: '12px',
                           cursor: 'pointer',
                         }}
                       >
-                        第 {p} 頁（捲動至此處自動渲染）
+                        第 {p} 頁（點擊或捲動至此處自動渲染）
                       </div>
                     )}
                   </div>

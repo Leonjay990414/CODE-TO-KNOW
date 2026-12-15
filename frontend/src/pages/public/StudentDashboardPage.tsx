@@ -39,6 +39,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
 
   const userId = user?.id || 'guest-anonymous';
   const [dashboardData, setDashboardData] = useState<StudentDashboardResponse | null>(null);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const [wrongStats, setWrongStats] = useState(() => getWrongQuestionsStats(userId));
@@ -52,6 +53,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
   // Fetch real database records from studentApi
   useEffect(() => {
     let isMounted = true;
+    setIsLoadingDashboard(true);
 
     studentApi
       .getDashboard()
@@ -60,13 +62,18 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         if (res.success && res.data) {
           setDashboardData(res.data);
         } else {
+          setDashboardData(null);
           // Graceful fallback to local storage
           refreshLocalDashboardData();
         }
       })
       .catch(() => {
         if (!isMounted) return;
+        setDashboardData(null);
         refreshLocalDashboardData();
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingDashboard(false);
       });
 
     studentApi
@@ -114,6 +121,24 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         const pB = getPracticalProgress(userId, taskId, 'B');
         return (pA.completedSteps && pA.completedSteps.length > 0) || (pB.completedSteps && pB.completedSteps.length > 0);
       }).length;
+
+  const progressPercent = isLoadingDashboard
+    ? 0
+    : dashboardData
+    ? Math.min(
+        100,
+        Math.round(
+          (dashboardData.overview.startedPracticalTasksCount / 5) * 50 +
+            (dashboardData.overview.totalExamsTaken > 0 ? 50 : 0)
+        )
+      )
+    : Math.min(
+        100,
+        Math.round(
+          (practicalStartedCount / 5) * 50 +
+            (mockExamHistory.length > 0 ? 50 : 0)
+        )
+      );
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
@@ -211,6 +236,19 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent('ctk:open-ai-assistant', { detail: { role: 'LEARNING_ANALYST' } })
+                    )
+                  }
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Sparkles size={14} />
+                  <span>AI 學習分析師</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
                   onClick={goToLearningProgress}
                 >
                   檢視詳細學習數據
@@ -254,8 +292,18 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     </h2>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>距離正式檢定</div>
-                    <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-brand-gold-text)' }}>剩餘 28 天</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>近次模擬考成績</div>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-brand-gold-text)' }}>
+                      {isLoadingDashboard
+                        ? '載入中…'
+                        : dashboardData
+                        ? dashboardData.overview.recentScore !== null
+                          ? `${dashboardData.overview.recentScore} 分`
+                          : '0 次測驗'
+                        : mockExamHistory.length > 0
+                        ? `${mockExamHistory[0].score ?? 0} 分`
+                        : '0 次測驗'}
+                    </div>
                   </div>
                 </div>
 
@@ -263,31 +311,33 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
                     <span>整體準備進度</span>
                     <strong style={{ color: 'var(--color-brand-deep-slate)' }}>
-                      {dashboardData
-                        ? `${Math.round(
-                            ((dashboardData.overview.startedPracticalTasksCount / 5) * 50) +
-                            (dashboardData.overview.totalExamsTaken > 0 ? 50 : 0)
-                          )}%`
-                        : '45%'}
+                      {isLoadingDashboard ? '載入中…' : `${progressPercent}%`}
                     </strong>
                   </div>
-                  <div className="progress-track">
+                  {isLoadingDashboard && !dashboardData ? (
                     <div
-                      className="progress-bar"
+                      aria-label="載入學習進度中"
                       style={{
-                        width: dashboardData
-                          ? `${Math.round(
-                              ((dashboardData.overview.startedPracticalTasksCount / 5) * 50) +
-                              (dashboardData.overview.totalExamsTaken > 0 ? 50 : 0)
-                            )}%`
-                          : '45%',
+                        height: '10px',
+                        borderRadius: '999px',
+                        backgroundColor: 'var(--color-brand-ice-slate)',
+                        opacity: 0.7,
                       }}
                     />
-                  </div>
+                  ) : (
+                    <div className="progress-track">
+                      <div
+                        className="progress-bar"
+                        style={{
+                          width: `${progressPercent}%`,
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* 4 Action Shortcuts */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="ctk-grid-2-responsive" style={{ gap: '12px' }}>
                   <button
                     type="button"
                     onClick={() => goToTheoryPractice('web-design-c')}
@@ -307,7 +357,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     <div>
                       <div style={{ fontSize: '14px', fontWeight: 700 }}>繼續學科練習</div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                        已作答 275 / 605 題
+                        官方 605 題庫 ｜ 待複習 {dashboardData ? dashboardData.wrongStats.unresolved : wrongStats.unresolvedCount} 題
                       </div>
                     </div>
                   </button>

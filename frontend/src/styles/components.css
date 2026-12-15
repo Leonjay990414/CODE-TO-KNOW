@@ -263,6 +263,10 @@
   font-size: var(--font-size-base);
 }
 
+.btn-nowrap {
+  white-space: nowrap;
+}
+
 @media (max-width: 480px) {
   .btn,
   .btn-sm,
@@ -513,13 +517,13 @@
 }
 
 /* ==========================================================================
-   Animation: Scroll Fade-In Observer
+   Animation: Scroll Fade-In Observer (canonical definition)
    ========================================================================== */
 .fade-in-section {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity var(--duration-page) var(--ease-out),
-              transform var(--duration-page) var(--ease-out);
+  transform: translateY(var(--motion-displacement-md));
+  transition: opacity var(--dur-slow) var(--ease-enter),
+              transform var(--dur-slow) var(--ease-enter);
   will-change: opacity, transform;
 }
 
@@ -787,8 +791,55 @@
   margin-bottom: 28px;
 }
 
-.btn-nowrap {
-  white-space: nowrap;
+/* ==========================================================================
+   CODE TO KNOW 2.0 Standardized Responsive Grid Utilities
+   ========================================================================== */
+.ctk-grid-2-responsive {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+@media (max-width: 767px) {
+  .ctk-grid-2-responsive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ctk-grid-3-responsive {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ctk-grid-3-responsive {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .ctk-grid-3-responsive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ctk-exam-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .ctk-exam-palette-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 400px) {
+  .ctk-exam-palette-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .editor-dual-grid {
@@ -854,16 +905,6 @@
 /* ==========================================================================
    Interactive Cards & Focus States (web-design-guidelines)
    ========================================================================== */
-.card {
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-}
-
-.interactive-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-elevated, var(--shadow-md, 0 4px 12px rgba(38, 52, 61, 0.06)));
-  border-color: var(--color-brand-muted-slate, var(--color-brand-slate, #8FA9B8));
-}
-
 .btn:focus-visible,
 .filter-pill:focus-visible,
 .interactive-card:focus-visible,
@@ -885,13 +926,6 @@ textarea:focus-visible {
 /* ==========================================================================
    Micro-interactions, Tactile Buttons & Dynamic Experience (Tokens Driven)
    ========================================================================== */
-.btn {
-  transition: transform var(--dur-fast) var(--ease-standard),
-              background-color var(--dur-fast) var(--ease-standard),
-              border-color var(--dur-fast) var(--ease-standard),
-              box-shadow var(--dur-fast) var(--ease-standard);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) {
     transform: translateY(-1px);
@@ -911,17 +945,18 @@ button:disabled {
   opacity: 0.6;
 }
 
-/* Card hover dynamics */
-.card,
+/* Card hover dynamics (single canonical interactive-card definition) */
 .interactive-card {
+  cursor: pointer;
   transition: transform var(--dur-base) var(--ease-standard),
               box-shadow var(--dur-base) var(--ease-standard),
-              border-color var(--dur-base) var(--ease-standard);
+              border-color var(--dur-base) var(--ease-standard),
+              background-color var(--dur-base) var(--ease-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .interactive-card:hover {
-    transform: translateY(-4px);
+    transform: translateY(-3px);
     box-shadow: var(--shadow-lg);
     border-color: var(--color-brand-slate);
   }
@@ -992,52 +1027,6 @@ input:focus, select:focus, textarea:focus {
 input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--focus-ring-color, var(--color-brand-deep-slate));
   outline-offset: 1px;
-}
-
-/* Toast message transition */
-.toast-container {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: var(--z-index-toast);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  pointer-events: none;
-}
-
-.toast-item {
-  pointer-events: auto;
-  animation: toastSlideIn var(--dur-base) var(--ease-enter) forwards;
-  box-shadow: var(--shadow-lg);
-  border-radius: var(--radius-md);
-  padding: 12px 18px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-default);
-}
-
-@keyframes toastSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(var(--motion-displacement-md)) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Section scroll reveal */
-.fade-in-section {
-  opacity: 0;
-  transform: translateY(var(--motion-displacement-md));
-  transition: opacity var(--dur-slow) var(--ease-enter), transform var(--dur-slow) var(--ease-enter);
-  will-change: opacity, transform;
-}
-
-.fade-in-section.is-visible {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 /* Stagger item entrance */
@@ -1209,11 +1198,93 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 .text-balance {
   text-wrap: balance;
+  word-break: keep-all;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+  text-align: left;
 }
 
 .text-natural-break {
   word-break: keep-all;
   overflow-wrap: break-word;
+}
+
+/* Safe-area helpers for notched phones & mobile bottom docks */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Foldable outer screens (<= 374px) */
+@media (max-width: 374px) {
+  .container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+/* Mobile Bottom Quick-Nav Bar (<= 767px) */
+.ctk-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .ctk-mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 120;
+    background-color: rgba(250, 248, 242, 0.94);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border-top: 1px solid rgba(82, 107, 123, 0.16);
+    box-shadow: 0 -4px 18px rgba(38, 52, 61, 0.08);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+  }
+
+  .ctk-mobile-bottom-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+
+  .ctk-mobile-bottom-nav-btn.is-active {
+    color: var(--color-brand-charcoal);
+    background-color: rgba(189, 167, 126, 0.18);
+    font-weight: 700;
+  }
+
+  .ctk-mobile-bottom-nav-btn.is-ai {
+    color: var(--color-brand-gold-text);
+  }
+
+  .ctk-speed-dial {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* ==========================================================================

@@ -110,7 +110,7 @@ export const GameAchievementsModal: React.FC<GameAchievementsModalProps> = ({
 
   const renderBadgeIcon = (iconName: string, color: string, isUnlocked: boolean) => {
     const size = 24;
-    const effectiveColor = isUnlocked ? color : '#94A3B8';
+    const effectiveColor = isUnlocked ? color : 'var(--color-brand-deep-slate)';
 
     switch (iconName) {
       case 'Compass':
@@ -297,7 +297,7 @@ export const GameAchievementsModal: React.FC<GameAchievementsModalProps> = ({
         {/* Badges List */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
           {filteredAchievements.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 16px', color: '#94A3B8' }}>
+            <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--color-brand-deep-slate)' }}>
               <Lock size={36} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
               <div style={{ fontSize: '14px', fontWeight: 600 }}>暫無符合條件的成就</div>
               <div style={{ fontSize: '12px', marginTop: '4px' }}>前往各遊戲進行挑戰，即可點亮專屬徽章！</div>

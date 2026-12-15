@@ -1,6 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell, Search } from 'lucide-react';
-import { ExpandingSearch, SpeedDialFab } from './motion/ExtendedMotionKit';
+import {
+  ArrowRight,
+  User as UserIcon,
+  LogOut,
+  School,
+  ShieldAlert,
+  Bell,
+  Search,
+  Bot,
+  Home,
+  BookOpen,
+  Code2,
+  FolderOpen,
+} from 'lucide-react';
+import { SpeedDialFab } from './motion/ExtendedMotionKit';
 import { ScrollReadingProgressBar } from './motion/ScrollVisualUpgrades';
 import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
@@ -278,7 +291,8 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
         route.page === 'resource-hub' ||
         route.page === 'theory-resources' ||
         route.page === 'practical-resources' ||
-        route.page === 'practical-checklist'
+        route.page === 'practical-checklist' ||
+        route.page === 'pdf-reader'
       );
     }
     if (itemHref === '#certifications') {
@@ -369,16 +383,33 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
               <span className="brand-name-zh">碼上學</span>
               <span className="brand-divider" aria-hidden="true" />
               <span className="brand-name-en">CODE TO KNOW</span>
+              <span
+                className="badge badge-gold"
+                data-testid="navbar-v2-badge"
+                style={{
+                  marginLeft: '4px',
+                  fontSize: '10px',
+                  padding: '2px 6px',
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1,
+                  minHeight: '18px',
+                }}
+                title="CODE TO KNOW 2.0 升級版"
+              >
+                2.0
+              </span>
               {isDemoMode && (
                 <span
-                  className="badge badge-gold"
+                  className="badge badge-slate"
                   style={{
-                    marginLeft: '8px',
+                    marginLeft: '4px',
                     fontSize: '10px',
                     padding: '2px 6px',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
                     lineHeight: 1,
+                    minHeight: '18px',
                   }}
                   title="GitHub Pages 公開展示模式"
                 >
@@ -548,7 +579,40 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
           {/* Action CTAs / User Auth Info */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, minWidth: 0 }} className="desktop-only-cta">
-            <ExpandingSearch onSearchNavigate={(targetHash) => navigate(targetHash)} />
+            {/* Sitewide AI Assistant Drawer Trigger (Ctrl/⌘ + J) */}
+            <button
+              type="button"
+              data-testid="navbar-ai-assistant-trigger"
+              className="ctk-tooltip-host"
+              onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
+              style={{
+                border: '1px solid rgba(189, 167, 126, 0.45)',
+                borderRadius: '999px',
+                height: '36px',
+                padding: '0 11px',
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+                color: 'var(--color-brand-gold-text, #7C663D)',
+                backgroundColor: 'rgba(189, 167, 126, 0.14)',
+                fontSize: '12px',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+              }}
+              aria-label="開啟全站 AI 學習助教抽屜 (Ctrl/⌘ + J)"
+            >
+              <Bot size={14} aria-hidden="true" />
+              <span>AI 助教</span>
+              <span
+                className="ctk-tooltip-pop ctk-tooltip-pop--bottom"
+                role="tooltip"
+              >
+                全站 AI 助教 (Ctrl/⌘+J)
+              </span>
+            </button>
+
             {/* Quick Jump Command Palette Trigger (Ctrl/⌘ + K) */}
             <button
               type="button"
@@ -835,10 +899,29 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-outline btn-mobile-full"
+              className="btn btn-outline"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'));
+              }}
+              style={{
+                flex: 1,
+                minHeight: '44px',
+                justifyContent: 'center',
+                borderColor: 'rgba(189, 167, 126, 0.55)',
+                backgroundColor: 'rgba(189, 167, 126, 0.12)',
+                color: 'var(--color-brand-gold-text)',
+              }}
+            >
+              <Bot size={15} aria-hidden="true" />
+              <span>AI 助教 (⌘J)</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
               onClick={() => {
                 setMobileMenuOpen(false);
                 window.dispatchEvent(new CustomEvent('ctk:open-command-palette'));
@@ -911,7 +994,16 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
               {user ? (
                 <>
                   <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => { setMobileMenuOpen(false); navigate('#student'); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setMobileMenuOpen(false);
+                        navigate('#student');
+                      }
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1175,11 +1267,66 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
       />
       <SpeedDialFab
         actions={[
+          { label: '全站 AI 助教 (⌘J)', onClick: () => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant')) },
           { label: '快速跳轉 (⌘K)', onClick: () => window.dispatchEvent(new CustomEvent('ctk:open-command-palette')) },
           { label: '平台使用指南', onClick: () => navigate('#user-guide') },
           { label: 'Cookie 偏好設定', onClick: () => openCookieSettingsBanner() },
         ]}
       />
+
+      {/* Mobile Bottom Quick-Nav Bar (<= 767px) */}
+      <nav
+        aria-label="行動版快速導覽列"
+        data-testid="mobile-bottom-nav"
+        className="ctk-mobile-bottom-nav"
+      >
+        <button
+          type="button"
+          className={`ctk-mobile-bottom-nav-btn ${route.page === 'home' ? 'is-active' : ''}`}
+          onClick={() => navigate('#hero')}
+          aria-label="首頁"
+        >
+          <Home size={18} aria-hidden="true" />
+          <span>首頁</span>
+        </button>
+        <button
+          type="button"
+          className={`ctk-mobile-bottom-nav-btn ${route.page === 'theory-practice' ? 'is-active' : ''}`}
+          onClick={() => navigate('#theory')}
+          aria-label="題庫"
+        >
+          <BookOpen size={18} aria-hidden="true" />
+          <span>題庫</span>
+        </button>
+        <button
+          type="button"
+          className={`ctk-mobile-bottom-nav-btn ${route.page === 'practical-learning' || route.page === 'student-practical' ? 'is-active' : ''}`}
+          onClick={() => navigate('#practical')}
+          aria-label="術科"
+        >
+          <Code2 size={18} aria-hidden="true" />
+          <span>術科</span>
+        </button>
+        <button
+          type="button"
+          className={`ctk-mobile-bottom-nav-btn ${isLinkActive('#resources') ? 'is-active' : ''}`}
+          onClick={() => navigate('#resources')}
+          aria-label="教材"
+        >
+          <FolderOpen size={18} aria-hidden="true" />
+          <span>教材</span>
+        </button>
+        <button
+          type="button"
+          className="ctk-mobile-bottom-nav-btn is-ai"
+          data-testid="mobile-bottom-ai-btn"
+          onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
+          aria-label="AI 助教"
+        >
+          <Bot size={18} aria-hidden="true" />
+          <span>AI 助教</span>
+        </button>
+      </nav>
     </>
   );
 };

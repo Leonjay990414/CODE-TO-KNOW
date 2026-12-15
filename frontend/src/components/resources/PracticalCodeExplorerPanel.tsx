@@ -41,7 +41,7 @@ function highlightCodeLine(line: string, ext: string): React.ReactNode {
       if (!tok) return null;
       if (tok.startsWith('<!--')) {
         return (
-          <span key={i} style={{ color: '#64748B', fontStyle: 'italic' }}>
+          <span key={i} style={{ color: '#94A3B8', fontStyle: 'italic' }}>
             {tok}
           </span>
         );
@@ -81,7 +81,7 @@ function highlightCodeLine(line: string, ext: string): React.ReactNode {
 
   // CSS / JS tokenizer: comments, strings, selectors/keywords
   if (line.trim().startsWith('/*') || line.trim().startsWith('*') || line.trim().startsWith('//')) {
-    return <span style={{ color: '#64748B', fontStyle: 'italic' }}>{line}</span>;
+    return <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>{line}</span>;
   }
 
   const subTokens = line.split(/("[^"]*"|'[^']*'|`[^`]*`|\b(?:function|const|let|var|return|document|querySelectorAll|addEventListener|forEach|px|calc|url|important)\b)/g);
@@ -570,7 +570,7 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
                           minWidth: '44px',
                           textAlign: 'right',
                           padding: '0 10px 0 8px',
-                          color: '#64748B',
+                          color: '#94A3B8',
                           userSelect: 'none',
                           verticalAlign: 'top',
                           borderRight: '1px solid #1E293B',

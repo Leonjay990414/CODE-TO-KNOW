@@ -70,7 +70,7 @@ export const HtmlMaterialViewerPage: React.FC<HtmlMaterialViewerPageProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FileCode2 size={18} color="#526B7B" />
               <div>
-                <div style={{ fontWeight: 700, fontSize: '16px' }}>{meta ? meta.title : `HTML 教材 (${slug})`}</div>
+                <h1 style={{ fontWeight: 700, fontSize: '16px', margin: 0 }}>{meta ? meta.title : `HTML 教材 (${slug})`}</h1>
                 {meta?.description && <div style={{ fontSize: '12px', color: '#64748B' }}>{meta.description}</div>}
               </div>
             </div>

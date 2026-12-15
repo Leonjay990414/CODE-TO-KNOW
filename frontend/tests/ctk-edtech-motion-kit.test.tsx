@@ -198,7 +198,7 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(securityHtml).toContain('Argon2id / bcryptjs');
     expect(securityHtml).toContain('RBAC');
     expect(securityHtml).toContain('尚未建置');
-    expect(securityHtml).toContain('contact@codetoknow.edu');
+    expect(securityHtml).toContain('codetoknow.notification@gmail.com');
 
     const footerHtml = renderToStaticMarkup(
       <AuthProvider>
@@ -211,7 +211,6 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(footerHtml).toContain('Cookie 偏好設定');
     expect(footerHtml).toContain('Cookie 政策');
     expect(footerHtml).toContain('資訊安全中心');
-    expect(footerHtml).toContain('contact@codetoknow.edu');
     expect(footerHtml).toContain('codetoknow.notification@gmail.com');
   });
 

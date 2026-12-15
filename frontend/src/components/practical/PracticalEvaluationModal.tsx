@@ -15,7 +15,7 @@
  * - 完美符合 CODE TO KNOW 品牌設計規範（暖象牙白、青苔綠、香檳金、深板岩灰）。
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   CheckCircle2,
@@ -64,6 +64,18 @@ export const PracticalEvaluationModal: React.FC<PracticalEvaluationModalProps> =
 }) => {
   const [filterSeverity, setFilterSeverity] = useState<string>('ALL');
   const [expandedRuleId, setExpandedRuleId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -646,7 +658,7 @@ export const PracticalEvaluationModal: React.FC<PracticalEvaluationModalProps> =
                         border: '1px solid',
                         borderColor: filterSeverity === btn.key ? '#5A7D6C' : '#E2E8F0',
                         backgroundColor: filterSeverity === btn.key ? '#EBF2EE' : '#FFFFFF',
-                        color: filterSeverity === btn.key ? '#5A7D6C' : '#64748B',
+                        color: filterSeverity === btn.key ? '#5A7D6C' : 'var(--color-brand-deep-slate)',
                         fontSize: '11px',
                         fontWeight: filterSeverity === btn.key ? 700 : 500,
                         cursor: 'pointer',
@@ -677,7 +689,16 @@ export const PracticalEvaluationModal: React.FC<PracticalEvaluationModalProps> =
                     >
                       {/* 規則標題摘要列 */}
                       <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
                         onClick={() => setExpandedRuleId(isExpanded ? null : rule.ruleId)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setExpandedRuleId(isExpanded ? null : rule.ruleId);
+                          }
+                        }}
                         style={{
                           padding: '10px 14px',
                           display: 'flex',

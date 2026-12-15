@@ -1799,7 +1799,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="ctk-grid-2-responsive" style={{ gap: '12px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
                         及格分數門檻 (分)
@@ -2460,7 +2460,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             </div>
 
             {/* Main Assignment Workspace Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '24px' }}>
+            <div className="ctk-grid-2-responsive" style={{ gap: '24px' }}>
               {/* Left Column: New Task Assignment Form */}
               <div className="card" style={{ padding: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
@@ -2712,7 +2712,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
                           {isEditing ? (
                             <div style={{ marginTop: '12px', padding: '12px', backgroundColor: 'var(--surface-sunken)', borderRadius: '4px' }}>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                              <div className="ctk-grid-2-responsive" style={{ gap: '10px', marginBottom: '10px' }}>
                                 <div>
                                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '2px' }}>
                                     調整星級門檻：
@@ -3116,7 +3116,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                         該學員尚未完成任何全真模擬測驗。
                       </div>
                     ) : (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                      <div className="ctk-grid-3-responsive" style={{ gap: '10px' }}>
                         <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '10px', borderRadius: '4px', textAlign: 'center' }}>
                           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>測驗次數</div>
                           <div style={{ fontSize: '16px', fontWeight: 700 }}>{selectedStudentProgress.exams.totalTaken} 次</div>
@@ -3142,7 +3142,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '8px', color: 'var(--color-brand-deep-slate)' }}>
                       錯題本掌握度
                     </h4>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                    <div className="ctk-grid-3-responsive" style={{ gap: '10px' }}>
                       <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '10px', borderRadius: '4px', textAlign: 'center' }}>
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>累計收錄錯題</div>
                         <div style={{ fontSize: '15px', fontWeight: 700 }}>{selectedStudentProgress.wrongQuestions.total} 題</div>
