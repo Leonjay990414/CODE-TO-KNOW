@@ -17,6 +17,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { StatCard } from '../../components/common';
+import { BarChartGrow, CircularProgressRing, PickerWheel } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -987,6 +988,34 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
             </div>
           </div>
         )}
+
+        <section className="container" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+          <div style={{ padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <CircularProgressRing percent={highestExamScore ?? 0} label="最高模考" />
+            <div style={{ flex: 1 }}>
+              <BarChartGrow
+                title="學習領域掌握指標"
+                items={[
+                  { label: '模擬考最高分', value: Math.round(highestExamScore ?? 0), max: 100 },
+                  { label: '術科完成比例', value: Math.min(100, Math.round(practicalTasksVA * 20)), max: 100, color: '#526B7B' },
+                ]}
+              />
+            </div>
+          </div>
+          <PickerWheel
+            title="每日學習排程目標設定"
+            selectedId={typeof window !== 'undefined' ? (window.localStorage.getItem('ctk_daily_goal_min') || '30') : '30'}
+            items={[
+              { id: '15', label: '15 分鐘／日' },
+              { id: '30', label: '30 分鐘／日' },
+              { id: '45', label: '45 分鐘／日' },
+              { id: '60', label: '60 分鐘／日' },
+            ]}
+            onSelect={(id) => {
+              try { window.localStorage.setItem('ctk_daily_goal_min', id); } catch { /* ignore */ }
+            }}
+          />
+        </section>
       </main>
 
       <Footer />

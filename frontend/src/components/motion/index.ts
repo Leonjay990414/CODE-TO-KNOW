@@ -9,3 +9,4 @@ export * from './HomeUsageStatsSection';
 export * from './CardFileTestimonialsSection';
 export * from './InteractiveControls';
 export * from './EdTechMotionKit';
+export * from './ExtendedMotionKit';

@@ -19,6 +19,8 @@ import {
   HeroAuroraStage,
   HomeUsageStatsSection,
   CardFileTestimonialsSection,
+  TextCorridor,
+  ZoomThroughText,
 } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 
@@ -90,8 +92,21 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
 
         <StaggeredCoreModulesSection />
 
+        <TextCorridor
+          items={[
+            '17300 網頁設計丙級',
+            'HTML5 語意結構',
+            'CSS3 Flexbox & Grid',
+            '五大術科實作沙盒',
+            '1,124 道官方學科題庫',
+            '四階引導思考訓練',
+          ]}
+        />
+
         <div className="fade-in-section">
-          <BrandStory />
+          <ZoomThroughText>
+            <BrandStory />
+          </ZoomThroughText>
         </div>
 
         <div className="fade-in-section">

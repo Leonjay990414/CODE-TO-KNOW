@@ -7,6 +7,11 @@ import {
   HeadlineSwap,
   LetterHoverBounce,
 } from './motion/EdTechMotionKit';
+import {
+  ParticleNetworkCanvas,
+  ScrambleDecodeText,
+  ShineSweepButton,
+} from './motion/ExtendedMotionKit';
 
 export const Hero: React.FC = () => {
   const [activeHintStep, setActiveHintStep] = useState<number>(1);
@@ -38,6 +43,7 @@ export const Hero: React.FC = () => {
 
   return (
     <section id="hero" style={{ position: 'relative', overflow: 'hidden', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-20)' }}>
+      <ParticleNetworkCanvas nodeCount={24} />
       {/* Background Decorative Soft Gradients */}
       <div
         style={{
@@ -152,6 +158,13 @@ export const Hero: React.FC = () => {
                 <BookOpen size={16} />
                 <span>了解平台功能</span>
               </a>
+
+              <ShineSweepButton
+                type="button"
+                onClick={() => navigate('#certifications/web-design-c/theory')}
+              >
+                <ScrambleDecodeText text="17300" /> 題庫立即練
+              </ShineSweepButton>
             </div>
 
             {/* Trust Metrics / Micro Badges */}

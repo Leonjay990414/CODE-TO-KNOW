@@ -27,6 +27,40 @@ import {
   SpotlightCard,
   TimelineDraw,
 } from '../src/components/motion/EdTechMotionKit';
+import {
+  BarChartGrow,
+  CardInfoSlideUp,
+  CircularProgressRing,
+  ConfettiBurst,
+  DrawYourSvgPad,
+  ExpandingSearch,
+  FileDropUpload,
+  FloatingLabelInput,
+  FocusDimGrid,
+  FoldingCard,
+  HoldToRecordVoiceNote,
+  HorizontalScrollStrip,
+  LiquidRadioGroup,
+  LongPressQuickMenu,
+  NeonGlowButton,
+  NumberSlam,
+  ParticleNetworkCanvas,
+  PasswordStrengthMeter,
+  PickerWheel,
+  PunchZoomCard,
+  ScrambleDecodeText,
+  ScratchRevealCard,
+  ShineSweepButton,
+  SignaturePad,
+  SlideToConfirm,
+  SpeedDialFab,
+  SplitTextHover,
+  TagInput,
+  TextCorridor,
+  WordPulseGrid,
+  ZigzagCascade,
+  ZoomThroughText,
+} from '../src/components/motion/ExtendedMotionKit';
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
@@ -267,5 +301,82 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     expect(html).toContain('ctk-link-preview-card');
     expect(html).toContain('ctk-dir-fill-btn');
     expect(html).toContain('ctk-range-bubble');
+  });
+
+  it('renders all ExtendedMotionKit 74-effect primitives cleanly with accessible attributes', () => {
+    const extHtml = renderToStaticMarkup(
+      <div>
+        <ParticleNetworkCanvas />
+        <BarChartGrow items={[{ label: 'HTML', value: 80 }]} />
+        <CircularProgressRing percent={75} label="熟練度" />
+        <ScrambleDecodeText text="17300" />
+        <SplitTextHover text="CODE TO KNOW" />
+        <ZoomThroughText><span>Zoom</span></ZoomThroughText>
+        <NumberSlam value={100} />
+        <WordPulseGrid words={[{ id: 'html', label: 'HTML5' }]} />
+        <TextCorridor items={['17300', 'HTML5']} />
+        <NeonGlowButton type="button">CTA</NeonGlowButton>
+        <ShineSweepButton type="button">Shine</ShineSweepButton>
+        <SlideToConfirm label="確認" onConfirm={vi.fn()} />
+        <LiquidRadioGroup name="mode" value="a" options={[{ value: 'a', label: 'A' }]} onChange={vi.fn()} />
+        <FocusDimGrid><div>Card</div></FocusDimGrid>
+        <CardInfoSlideUp title="T" summary="S" detail="D" />
+        <ZigzagCascade items={[{ id: '1', title: 'T1', subtitle: 'S1' }]} />
+        <FoldingCard title="Hint" preview="Preview" content={<span>Body</span>} />
+        <PunchZoomCard><span>ZoomCard</span></PunchZoomCard>
+        <HorizontalScrollStrip><div>Item</div></HorizontalScrollStrip>
+        <ScratchRevealCard revealText="解析" />
+        <PickerWheel items={[{ id: '30', label: '30m' }]} selectedId="30" onSelect={vi.fn()} />
+        <SignaturePad />
+        <HoldToRecordVoiceNote />
+        <DrawYourSvgPad />
+        <FloatingLabelInput id="fl-1" label="備註" defaultValue="" />
+        <PasswordStrengthMeter password="Abcd1234!" />
+        <TagInput tags={['17300']} onChange={vi.fn()} />
+        <FileDropUpload onValidFile={vi.fn()} />
+        <ConfettiBurst active label="達標" />
+        <LongPressQuickMenu actions={[{ label: 'Open', onClick: vi.fn() }]}><span>Item</span></LongPressQuickMenu>
+        <SpeedDialFab actions={[{ label: 'Guide', onClick: vi.fn() }]} />
+        <ExpandingSearch onSearchNavigate={vi.fn()} />
+      </div>
+    );
+
+    const expectedTestIds = [
+      'ctk-particle-network',
+      'ctk-bar-chart-grow',
+      'ctk-circular-progress',
+      'ctk-scramble-decode',
+      'ctk-split-text-hover',
+      'ctk-zoom-through-text',
+      'ctk-number-slam',
+      'ctk-word-pulse-grid',
+      'ctk-text-corridor',
+      'ctk-neon-glow-btn',
+      'ctk-shine-sweep-btn',
+      'ctk-slide-confirm',
+      'ctk-liquid-radio',
+      'ctk-focus-dim-grid',
+      'ctk-card-slide-up',
+      'ctk-zigzag-cascade',
+      'ctk-folding-card',
+      'ctk-punch-zoom',
+      'ctk-horizontal-scroll',
+      'ctk-scratch-reveal',
+      'ctk-picker-wheel',
+      'ctk-signature-writing',
+      'ctk-hold-to-record',
+      'ctk-draw-your-svg',
+      'ctk-floating-label',
+      'ctk-password-strength',
+      'ctk-tag-input',
+      'ctk-file-drop-upload',
+      'ctk-confetti-burst',
+      'ctk-long-press-menu',
+      'ctk-speed-dial-fab',
+      'ctk-expanding-search',
+    ];
+    for (const tid of expectedTestIds) {
+      expect(extHtml).toContain(`data-testid="${tid}"`);
+    }
   });
 });

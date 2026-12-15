@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { PunchZoomCard } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -957,6 +958,14 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
         }}
         userId={userId}
       />
+
+      <div className="container" style={{ marginBottom: '24px' }}>
+        <PunchZoomCard>
+          <div style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', fontSize: '13px', color: '#475569' }}>
+            <strong>遊戲化學習提示：</strong>完成任一互動關卡後，可在右上方「成就徽章」查看解鎖紀錄與學習積分。
+          </div>
+        </PunchZoomCard>
+      </div>
 
       <Footer />
     </div>

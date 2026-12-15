@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { ConfettiBurst, NumberSlam, SlideToConfirm } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { examApi, GeneratedExamResponse } from '../../services/api';
@@ -1538,9 +1539,27 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   {isSubmitting ? '正在核算成績...' : '確認結算成績'}
                 </button>
               </div>
+              <div style={{ marginTop: '12px' }}>
+                <SlideToConfirm
+                  label="滑動確認立即交卷（或按右側鍵盤鈕）"
+                  confirmedLabel="已送出交卷"
+                  onConfirm={handleSubmitExam}
+                  disabled={isSubmitting}
+                />
+              </div>
             </div>
           </div>
         )}
+
+        <div className="container" style={{ marginTop: '16px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ fontSize: '13px', color: '#475569' }}>
+            模擬測驗及格門檻：<NumberSlam value="60" label="及格分數" /> 分（滿分 100 分）
+          </div>
+          <ConfettiBurst
+            active={Boolean(session?.isSubmitted && (session?.score ?? 0) >= (session?.passingScore ?? 60))}
+            label="模擬考及格達標！"
+          />
+        </div>
       </main>
 
       <Footer />

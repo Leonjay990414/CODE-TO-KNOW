@@ -38,7 +38,7 @@ import {
 } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
-import { MasonryAssetGallery, AudioWaveformPlayer } from '../../components/motion';
+import { MasonryAssetGallery, AudioWaveformPlayer, LongPressQuickMenu } from '../../components/motion';
 import { PracticalAnswerPreviewPanel } from '../../components/resources/PracticalAnswerPreviewPanel';
 import { PracticalHotspotDiagram } from '../../components/resources/PracticalHotspotDiagram';
 import { PracticalAssetComparisonPanel } from '../../components/resources/PracticalAssetComparisonPanel';
@@ -463,7 +463,20 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
           </div>
         </main>
 
-        <Footer />
+        <div className="container" style={{ marginBottom: '20px' }}>
+        <LongPressQuickMenu
+          actions={[
+            { label: '前往術科練習', onClick: () => navigate('#student/practical') },
+            { label: '開啟教材中心總覽', onClick: () => navigate('#resources') },
+          ]}
+        >
+          <div style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', fontSize: '13px', color: '#334155' }}>
+            長按此區（或點擊右側「快速選單」）可快速切換至術科練習或教材中心總覽。
+          </div>
+        </LongPressQuickMenu>
+      </div>
+
+      <Footer />
       </div>
     );
   }
@@ -1184,6 +1197,19 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
           </div>
         </div>
       )}
+
+      <div className="container" style={{ marginBottom: '20px' }}>
+        <LongPressQuickMenu
+          actions={[
+            { label: '前往術科練習', onClick: () => navigate('#student/practical') },
+            { label: '開啟教材中心總覽', onClick: () => navigate('#resources') },
+          ]}
+        >
+          <div style={{ padding: '12px 14px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', fontSize: '13px', color: '#334155' }}>
+            長按此區（或點擊右側「快速選單」）可快速切換至術科練習或教材中心總覽。
+          </div>
+        </LongPressQuickMenu>
+      </div>
 
       <Footer />
     </div>

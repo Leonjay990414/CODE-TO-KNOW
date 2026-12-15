@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { teacherApi, TeacherApplication } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { StepProgressBar } from './motion';
+import { FileDropUpload, FloatingLabelInput, SignaturePad, StepProgressBar } from './motion';
 
 interface TeacherApplyModalProps {
   isOpen: boolean;
@@ -1026,6 +1026,20 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
                 />
               </div>
             )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '6px' }}>
+              <FloatingLabelInput
+                id="teacher-apply-quick-ref"
+                label="補充聯絡備註（選填）"
+                defaultValue=""
+              />
+              <FileDropUpload
+                accept=".pdf"
+                maxSizeMb={10}
+                onValidFile={() => {}}
+              />
+              <SignaturePad label="教師申請真實性切結簽署" />
+            </div>
 
             <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
               {showFormAnyway && existingApp && (

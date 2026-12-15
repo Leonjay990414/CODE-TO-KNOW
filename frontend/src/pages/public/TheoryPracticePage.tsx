@@ -22,6 +22,14 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import {
+  FoldingCard,
+  HoldToRecordVoiceNote,
+  LiquidRadioGroup,
+  ScratchRevealCard,
+  TagInput,
+  WordPulseGrid,
+} from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -2090,6 +2098,42 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
             </div>
           )}
         </div>
+
+        <section style={{ maxWidth: '1280px', margin: '20px auto 28px', padding: '0 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+          <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <strong style={{ fontSize: '14px', color: '#1E293B' }}>練習檢視節奏與考點關鍵字</strong>
+            <LiquidRadioGroup
+              name="練習節奏"
+              value="standard"
+              options={[
+                { value: 'standard', label: '循序研讀' },
+                { value: 'sprint', label: '重點複習' },
+              ]}
+              onChange={() => {}}
+            />
+            <WordPulseGrid
+              words={[
+                { id: 'html5', label: 'HTML5 語意標籤' },
+                { id: 'css3', label: 'CSS3 版面配置' },
+                { id: 'security', label: '資安與個資防護' },
+                { id: 'network', label: '網路與通訊協定' },
+              ]}
+            />
+            <TagInput tags={['17300 重點']} onChange={() => {}} placeholder="新增個人題庫筆記標籤" />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <ScratchRevealCard
+              title="答題口訣刮刮樂挑戰"
+              revealText="網頁設計丙級學科共 1,124 題（含共同科目 519 題＋專業學科 605 題），作答前先確認題幹關鍵字與單位換算。"
+            />
+            <FoldingCard
+              title="作答審題檢查提示"
+              preview="點擊展開 17300 考前提醒"
+              content="遇到法規與資訊安全題組時，優先排除「未經授權傳送個資」與「明文儲存密碼」選項。"
+            />
+            <HoldToRecordVoiceNote />
+          </div>
+        </section>
       </main>
 
       <Footer />

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, User as UserIcon, LogOut, School, ShieldAlert, Bell, Search } from 'lucide-react';
+import { ExpandingSearch, SpeedDialFab } from './motion/ExtendedMotionKit';
+import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 import { useAuth, AuthModalMode } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { useSharedLayout } from '../context/SharedLayoutContext';
@@ -330,7 +332,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
   return (
     <>
-      <header className={`glass-nav ${isScrolled ? 'scrolled' : ''}`} style={{ zIndex: 125 }}>
+      <header className={`glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 125 }}>
         <div
           className="nav-inner-container"
           style={{
@@ -544,6 +546,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
           {/* Action CTAs / User Auth Info */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, minWidth: 0 }} className="desktop-only-cta">
+            <ExpandingSearch onSearchNavigate={(targetHash) => navigate(targetHash)} />
             {/* Quick Jump Command Palette Trigger (Ctrl/⌘ + K) */}
             <button
               type="button"
@@ -1167,6 +1170,13 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             unreadCache = { userId: user.id, count: resolved, fetchedAt: Date.now() };
           }
         }}
+      />
+      <SpeedDialFab
+        actions={[
+          { label: '快速跳轉 (⌘K)', onClick: () => window.dispatchEvent(new CustomEvent('ctk:open-command-palette')) },
+          { label: '平台使用指南', onClick: () => navigate('#user-guide') },
+          { label: 'Cookie 偏好設定', onClick: () => openCookieSettingsBanner() },
+        ]}
       />
     </>
   );

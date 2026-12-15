@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
+import { NeonGlowButton, SplitTextHover } from './motion/ExtendedMotionKit';
 
 export const FinalCTA: React.FC = () => {
   const { openAuth } = useAuth();
@@ -46,7 +47,7 @@ export const FinalCTA: React.FC = () => {
             </div>
 
             <h2 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.75rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.3, marginBottom: 'var(--space-4)', letterSpacing: '-0.02em' }}>
-              學習開新頁，程式玩出新境界
+              <SplitTextHover text="學習開新頁，程式玩出新境界" />
             </h2>
 
             <p style={{ fontSize: 'var(--font-size-md)', color: 'var(--color-brand-sand)', lineHeight: 1.8, marginBottom: 'var(--space-8)' }}>
@@ -54,14 +55,14 @@ export const FinalCTA: React.FC = () => {
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
-              <button
+              <NeonGlowButton
                 type="button"
-                className="btn btn-gold btn-lg btn-mobile-full ctk-btn-shine"
+                className="btn-mobile-full"
                 onClick={() => openAuth('register')}
               >
                 <span>立即免費開始學習</span>
-                <ArrowRight size={16} />
-              </button>
+                <ArrowRight size={16} style={{ marginLeft: '6px', verticalAlign: 'middle' }} />
+              </NeonGlowButton>
               <button
                 type="button"
                 className="btn btn-outline btn-lg btn-mobile-full"

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BarChart3, RefreshCw, ShieldAlert, Trash2, Volume2 } from 'lucide-react';
 import { getCsrfToken } from '../../services/api';
+import { BarChartGrow } from '../motion';
 
 interface AdminAnalyticsSummaryData {
   days: 1 | 7 | 30;
@@ -190,13 +191,12 @@ export const AdminAnalyticsPanel: React.FC = () => {
               {data.topPages.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>目前區間尚無已同意的頁面瀏覽事件。</p>
               ) : (
-                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#334155' }}>
-                  {data.topPages.map((row) => (
-                    <li key={row.pagePath} style={{ marginBottom: '4px' }}>
-                      <code>{row.pagePath}</code> — <strong>{row.count}</strong> 次
-                    </li>
-                  ))}
-                </ul>
+                <BarChartGrow
+                  items={data.topPages.map((row) => ({
+                    label: row.pagePath,
+                    value: row.count,
+                  }))}
+                />
               )}
             </div>
 
