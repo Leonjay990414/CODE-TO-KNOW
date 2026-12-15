@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     CODE TO KNOW - Safe End-to-End Supabase STAGING Migration, Storage & RLS Rollout Script
 .DESCRIPTION
@@ -62,7 +62,7 @@ function Invoke-StagingPsqlFile([string]$SqlFilePath, [string]$PgPlainPassword, 
     $caName = [System.IO.Path]::GetFileName($caFull)
     $pgUser = "postgres.${ProjectRef}"
 
-    $containerCmd = "tr -d '\r' | { read -r PGPASSWORD; export PGPASSWORD; exec psql -v ON_ERROR_STOP=1 -h $PoolerHost -p 5432 -U $pgUser -d postgres -f /sql/$sqlName; }"
+    $containerCmd = "tr -d '\r' | { IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -v ON_ERROR_STOP=1 -h $PoolerHost -p 5432 -U $pgUser -d postgres -f /sql/$sqlName; }"
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'docker'
@@ -164,7 +164,7 @@ try {
     Remove-Item Env:STAGING_APP_RUNTIME_PASSWORD -ErrorAction SilentlyContinue
 
     # Interactive masked Staging postgres password (used ONLY for Steps 1-3, scrubbed immediately after)
-    $pgSec = Read-Host "1. Enter Supabase STAGING 'postgres' password (hidden input)" -AsSecureString
+    $pgSec = Read-Host "1. Enter Supabase STAGING 'postgres.${ProjectRef}' password (hidden input)" -AsSecureString
     $pgPlain = (ConvertFrom-SecureStringPlain $pgSec).TrimEnd("`r", "`n")
     if ([string]::IsNullOrWhiteSpace($pgPlain)) { throw 'Staging postgres password cannot be empty.' }
 

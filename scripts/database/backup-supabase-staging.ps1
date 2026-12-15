@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     CODE TO KNOW - Independent Supabase STAGING PostgreSQL 17 Logical Backup & Verification Script
 .DESCRIPTION
@@ -185,7 +185,7 @@ if ($DryRun) {
 $plainPass = $null
 try {
     if ($null -eq $PasswordSecure) {
-        Write-Host "`nEnter Supabase STAGING '${DbUserPrefix}' password (hidden input, never logged):" -ForegroundColor Yellow
+        Write-Host "`nEnter Supabase STAGING 'postgres.${ProjectRef}' password (hidden input, never logged):" -ForegroundColor Yellow
         $PasswordSecure = Read-Host -Prompt 'Staging DB Password' -AsSecureString
     }
     if ($null -eq $PasswordSecure -or $PasswordSecure.Length -eq 0) {
@@ -204,7 +204,7 @@ try {
     $pgUser = "${DbUserPrefix}.${ProjectRef}"
     Write-Host "[2/3] Running pg_dump -Fc against Staging ($pgUser @ ${PoolerHost}:5432, verify-full)..." -ForegroundColor Yellow
 
-    $containerCmd = "tr -d '\r' | { read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -h $PoolerHost -p 5432 -U $pgUser -d postgres -Fc --no-owner --no-acl -f /backups/$dumpFileName; }"
+    $containerCmd = "tr -d '\r' | { IFS= read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -h $PoolerHost -p 5432 -U $pgUser -d postgres -Fc --no-owner --no-acl -f /backups/$dumpFileName; }"
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'docker'
