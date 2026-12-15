@@ -1812,3 +1812,76 @@ model SyncAuditLog {
   @@index([peerEnv, createdAt])
 }
 
+// ---------------------------------------------------------------------------
+// First-Party Cookie Consent & Privacy-Preserving Usage Analytics (CTK-COOKIE-01)
+// ---------------------------------------------------------------------------
+
+model CookieConsent {
+  id                       String   @id @default(uuid())
+  consentClientId          String?  @db.VarChar(64)
+  userId                   String?  @db.VarChar(64)
+  consentVersion           String   @db.VarChar(32)
+  essentialAccepted        Boolean  @default(true)
+  analyticsAccepted        Boolean  @default(false)
+  preferenceAccepted       Boolean  @default(false)
+  learningInsightsAccepted Boolean  @default(false)
+  status                   String   @default("GRANTED") @db.VarChar(24) // GRANTED | PARTIAL | ESSENTIAL_ONLY | WITHDRAWN
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([consentVersion, createdAt])
+  @@index([status, createdAt])
+  @@map("cookie_consents")
+}
+
+model AnalyticsEvent {
+  id              String   @id @default(uuid())
+  eventType       String   @db.VarChar(48) // page_view | feature_use | navigation_flow | operation_outcome | audio_playback | system_error | learning_trend
+  consentCategory String   @db.VarChar(32) // CTK_ANALYTICS | CTK_LEARNING_INSIGHTS
+  featureKey      String   @db.VarChar(96)
+  pagePath        String   @db.VarChar(160)
+  outcome         String   @default("SUCCESS") @db.VarChar(16) // SUCCESS | FAILURE
+  deviceCategory  String   @default("desktop") @db.VarChar(16) // desktop | mobile | tablet
+  durationMs      Int?
+  errorCode       String?  @db.VarChar(64)
+  anonymousHash   String?  @db.VarChar(64)
+  retentionUntil  DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@index([pagePath, createdAt])
+  @@index([retentionUntil])
+  @@map("analytics_events")
+}
+
+model AnalyticsDailySummary {
+  id             String   @id @default(uuid())
+  summaryDate    DateTime @db.Date
+  eventType      String   @db.VarChar(48)
+  featureKey     String   @db.VarChar(96)
+  pagePath       String   @db.VarChar(160)
+  deviceCategory String   @db.VarChar(16)
+  successCount   Int      @default(0)
+  failureCount   Int      @default(0)
+  totalCount     Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([summaryDate, eventType, featureKey, pagePath, deviceCategory])
+  @@index([summaryDate])
+  @@map("analytics_daily_summaries")
+}
+
+model AnalyticsRetentionLog {
+  id                 String   @id @default(uuid())
+  deletedEventsCount Int      @default(0)
+  cutoffDate         DateTime
+  executedBy         String   @db.VarChar(64)
+  note               String?  @db.VarChar(255)
+  createdAt          DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("analytics_retention_logs")
+}
+

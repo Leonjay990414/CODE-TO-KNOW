@@ -152,6 +152,12 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'SyncConflictQueue', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'entityId (version conflict)', adminOverride: 'PLATFORM_ADMIN / ADMIN resolve via /api/sync/conflicts/:id/resolve', apiStatus: 'IMPLEMENTED', notes: 'Stores version mismatches for explicit resolution instead of silent timestamp overwrite' },
   { model: 'SyncWatermark', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'peerEnv', adminOverride: 'PLATFORM_ADMIN / ADMIN read via /api/sync/status', apiStatus: 'IMPLEMENTED', notes: 'Tracks last pulled/pushed checkpoints for offline recovery' },
   { model: 'SyncAuditLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'actorUserId', adminOverride: 'PLATFORM_ADMIN / ADMIN read via /api/sync/status', apiStatus: 'IMPLEMENTED', notes: 'Records Dry-Run, Pull, Push & Rollback execution summaries' },
+
+  // 19. CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytics (4 Models)
+  { model: 'CookieConsent', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId (nullable anonymous consentClientId hash)', adminOverride: 'ADMIN aggregated consent breakdown via /api/admin/analytics/summary', apiStatus: 'IMPLEMENTED', notes: 'Stores versioned 4-category consent choices & withdrawal status without raw tokens' },
+  { model: 'AnalyticsEvent', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'anonymousHash (salted hash when consented; no raw PII)', adminOverride: 'ADMIN / PLATFORM_ADMIN read & retention purge via /api/admin/analytics/*', apiStatus: 'IMPLEMENTED', notes: 'Ingests consented page/feature/audio/error events with 90-day retentionUntil' },
+  { model: 'AnalyticsDailySummary', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'aggregated daily metrics (no userId)', adminOverride: 'ADMIN / PLATFORM_ADMIN read via /api/admin/analytics/summary', apiStatus: 'IMPLEMENTED', notes: 'Daily rolled-up counts by eventType, featureKey, pagePath & deviceCategory' },
+  { model: 'AnalyticsRetentionLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'executedBy (admin userId)', adminOverride: 'ADMIN / PLATFORM_ADMIN read & trigger via /api/admin/analytics/retention/purge', apiStatus: 'IMPLEMENTED', notes: 'Records data retention purge execution count & cutoffDate' },
 ] as const;
 
 /**

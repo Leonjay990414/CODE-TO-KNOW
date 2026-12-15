@@ -49,6 +49,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'pdf-links', label: 'PDF 題目定位管理', group: '教學與學習監控', icon: Layers, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/pdf-links' },
   { key: 'html-materials', label: 'HTML 教材與獨立連結', group: '教學與學習監控', icon: FileCode2, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/html-materials' },
   { key: 'learning', label: '07. 學習歷程監控', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/learning' },
+  { key: 'analytics', label: '第一方網站分析', group: '教學與學習監控', icon: BarChart3, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/analytics' },
   { key: 'standards', label: '課綱發布管控', group: '教學與學習監控', icon: Award, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN'], hash: '#admin/standards' },
 
   { key: 'ai', label: '08. AI 服務管理', group: '平台服務與通知', icon: Bot, allowedRoles: ['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR'], hash: '#admin/ai' },

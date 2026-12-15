@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import { trackPageView } from '../utils/firstPartyAnalytics';
 
 export type AppPage =
   | 'home'
@@ -52,7 +53,8 @@ export type AdminSectionKey =
   | 'game-configs'
   | 'standards'
   | 'html-materials'
-  | 'pdf-links';
+  | 'pdf-links'
+  | 'analytics';
 
 export interface RouteState {
   page: AppPage;
@@ -67,7 +69,7 @@ export interface RouteState {
   pdfReturnLabel?: string;
   practicalView?: 'home' | 'detail' | 'lesson' | 'sandbox' | 'resources';
   adminSection?: AdminSectionKey;
-  legalTab?: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security';
+  legalTab?: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' | 'cookies';
   hash: string;
 }
 
@@ -90,7 +92,7 @@ interface NavigationContextType {
   goToAdminDashboard: (section?: AdminSectionKey) => void;
   goToSystemOps: () => void;
   goToImportSystem: () => void;
-  goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security') => void;
+  goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' | 'cookies') => void;
   goToGameCenter: () => void;
   goToCodePuzzle: () => void;
   goToCSSDesigner: () => void;
@@ -121,6 +123,9 @@ export function parseHash(rawHash: string): RouteState {
   }
   if (hash === 'security' || hash === 'privacy-security' || hash === 'legal/security') {
     return { page: 'legal', legalTab: 'security', hash: rawHash };
+  }
+  if (hash === 'cookies' || hash === 'cookie-policy' || hash === 'legal/cookies') {
+    return { page: 'legal', legalTab: 'cookies', hash: rawHash };
   }
   if (hash === 'legal' || hash === 'ethics' || hash === 'legal/ethics' || hash === 'ai-ethics') {
     return { page: 'legal', legalTab: 'ethics', hash: rawHash };
@@ -290,6 +295,7 @@ export function parseHash(rawHash: string): RouteState {
       'standards',
       'html-materials',
       'pdf-links',
+      'analytics',
     ];
     const adminSection: AdminSectionKey = validSections.includes(slug as AdminSectionKey)
       ? (slug as AdminSectionKey)
@@ -372,6 +378,10 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
+  useEffect(() => {
+    trackPageView(route.hash || `#${route.page}`);
+  }, [route.page, route.hash]);
+
   const navigate = useCallback((targetHash: string) => {
     const normalized = targetHash.startsWith('#') ? targetHash : `#${targetHash}`;
     window.location.hash = normalized;
@@ -423,11 +433,13 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
   const goToSystemOps = useCallback(() => navigate('#ops'), [navigate]);
   const goToImportSystem = useCallback(() => navigate('#sources'), [navigate]);
 
-  const goToLegalNotice = useCallback((tab: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' = 'privacy') => {
+  const goToLegalNotice = useCallback((tab: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' | 'cookies' = 'privacy') => {
     if (tab === 'terms') {
       navigate('#terms');
     } else if (tab === 'security') {
       navigate('#security');
+    } else if (tab === 'cookies') {
+      navigate('#cookies');
     } else if (tab === 'ethics') {
       navigate('#legal');
     } else if (tab === 'faq') {

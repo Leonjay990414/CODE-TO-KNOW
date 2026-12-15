@@ -158,6 +158,24 @@ export const Footer: React.FC = () => {
             >
               資訊安全中心
             </a>
+            <a
+              href="#cookies"
+              onClick={(e) => {
+                e.preventDefault();
+                goToLegalNotice('cookies');
+              }}
+              className="footer-legal-link"
+              style={{
+                color: 'var(--color-brand-sand)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+                padding: '2px 4px',
+                borderRadius: '4px',
+                transition: 'color 0.15s ease, background-color 0.15s ease',
+              }}
+            >
+              Cookie 政策
+            </a>
             <button
               type="button"
               data-testid="footer-cookie-settings-btn"

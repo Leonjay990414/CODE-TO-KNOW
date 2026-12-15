@@ -772,15 +772,79 @@ export const RangeSliderBubble: React.FC<{
    15. CookieBanner (GSAP Elastic Entrance + Versioned Real Preference Store)
    ========================================================================== */
 export const COOKIE_CONSENT_STORAGE_KEY = 'ctk_cookie_consent_v1';
+export const COOKIE_ANALYTICS_CLIENT_ID_KEY = 'ctk_analytics_client_id';
 export const COOKIE_CONSENT_POLICY_VERSION = '2026-12-15';
-export type CookieConsentLevel = 'essential' | 'all';
+export type CookieConsentLevel = 'essential' | 'partial' | 'all';
 
 export interface CookieConsentRecord {
   version: string;
   level: CookieConsentLevel;
   essential: true;
+  analytics: boolean;
   preferences: boolean;
+  learningInsights: boolean;
+  withdrawn?: boolean;
   decidedAt: string;
+}
+
+export interface GranularCookieConsentInput {
+  analytics: boolean;
+  preferences: boolean;
+  learningInsights: boolean;
+  withdrawn?: boolean;
+}
+
+function getOrCreateAnalyticsClientId(): string | undefined {
+  try {
+    let cid = window.localStorage.getItem(COOKIE_ANALYTICS_CLIENT_ID_KEY);
+    if (!cid) {
+      cid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `ctk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(COOKIE_ANALYTICS_CLIENT_ID_KEY, cid);
+    }
+    return cid;
+  } catch {
+    return undefined;
+  }
+}
+
+function clearAnalyticsClientId(): void {
+  try {
+    window.localStorage.removeItem(COOKIE_ANALYTICS_CLIENT_ID_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function syncConsentToServer(record: CookieConsentRecord, clientId?: string): void {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  try {
+    const rawApiBase = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '/api';
+    const apiBase = rawApiBase.replace(/\/+$/, '');
+    const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/) : null;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (csrfMatch?.[1]) {
+      headers['x-csrf-token'] = decodeURIComponent(csrfMatch[1]);
+    }
+    void window.fetch(`${apiBase}/analytics/consent`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify({
+        consentVersion: record.version,
+        consentClientId: clientId,
+        analyticsAccepted: record.analytics,
+        preferenceAccepted: record.preferences,
+        learningInsightsAccepted: record.learningInsights,
+        withdrawn: Boolean(record.withdrawn),
+      }),
+    }).catch(() => {
+      // Non-blocking: local consent remains authoritative when offline/demo
+    });
+  } catch {
+    // Ignore sync errors
+  }
 }
 
 export function getCookieConsentRecord(): CookieConsentRecord | null {
@@ -792,17 +856,23 @@ export function getCookieConsentRecord(): CookieConsentRecord | null {
         version: COOKIE_CONSENT_POLICY_VERSION,
         level: raw,
         essential: true,
+        analytics: raw === 'all',
         preferences: raw === 'all',
+        learningInsights: raw === 'all',
         decidedAt: '',
       };
     }
     const parsed = JSON.parse(raw) as Partial<CookieConsentRecord>;
-    if (parsed && (parsed.level === 'essential' || parsed.level === 'all')) {
+    if (parsed && (parsed.level === 'essential' || parsed.level === 'partial' || parsed.level === 'all')) {
       return {
         version: typeof parsed.version === 'string' ? parsed.version : COOKIE_CONSENT_POLICY_VERSION,
         level: parsed.level,
         essential: true,
+        analytics: typeof parsed.analytics === 'boolean' ? parsed.analytics : parsed.level === 'all',
         preferences: Boolean(parsed.preferences),
+        learningInsights:
+          typeof parsed.learningInsights === 'boolean' ? parsed.learningInsights : parsed.level === 'all',
+        withdrawn: Boolean(parsed.withdrawn),
         decidedAt: typeof parsed.decidedAt === 'string' ? parsed.decidedAt : '',
       };
     }
@@ -816,21 +886,54 @@ export function getCookieConsentPreference(): CookieConsentLevel | null {
   return getCookieConsentRecord()?.level ?? null;
 }
 
-export function saveCookieConsentPreference(preferencesAccepted: boolean): CookieConsentRecord {
+export function saveGranularCookieConsent(input: GranularCookieConsentInput): CookieConsentRecord {
+  const analytics = input.withdrawn ? false : Boolean(input.analytics);
+  const preferences = input.withdrawn ? false : Boolean(input.preferences);
+  const learningInsights = input.withdrawn ? false : Boolean(input.learningInsights);
+
+  let level: CookieConsentLevel = 'essential';
+  if (analytics && preferences && learningInsights) {
+    level = 'all';
+  } else if (analytics || preferences || learningInsights) {
+    level = 'partial';
+  }
+
   const record: CookieConsentRecord = {
     version: COOKIE_CONSENT_POLICY_VERSION,
-    level: preferencesAccepted ? 'all' : 'essential',
+    level,
     essential: true,
-    preferences: preferencesAccepted,
+    analytics,
+    preferences,
+    learningInsights,
+    withdrawn: Boolean(input.withdrawn),
     decidedAt: new Date().toISOString(),
   };
+
+  let clientId: string | undefined;
+  if (analytics || learningInsights) {
+    clientId = getOrCreateAnalyticsClientId();
+  } else {
+    clearAnalyticsClientId();
+  }
+
   try {
     window.localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, JSON.stringify(record));
     window.dispatchEvent(new CustomEvent('ctk:cookie-consent-updated', { detail: record }));
   } catch {
     // Ignore storage quota errors
   }
+
+  syncConsentToServer(record, clientId);
   return record;
+}
+
+export function saveCookieConsentPreference(acceptAll: boolean): CookieConsentRecord {
+  return saveGranularCookieConsent({
+    analytics: acceptAll,
+    preferences: acceptAll,
+    learningInsights: acceptAll,
+    withdrawn: false,
+  });
 }
 
 export function openCookieSettingsBanner(): void {
@@ -846,7 +949,9 @@ export const CookieBanner: React.FC = () => {
         version: COOKIE_CONSENT_POLICY_VERSION,
         level: 'essential',
         essential: true,
+        analytics: false,
         preferences: false,
+        learningInsights: false,
         decidedAt: '',
       };
     }
@@ -854,7 +959,9 @@ export const CookieBanner: React.FC = () => {
   });
   const [forceOpen, setForceOpen] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState<boolean>(() => record?.analytics ?? true);
   const [prefEnabled, setPrefEnabled] = useState<boolean>(() => record?.preferences ?? true);
+  const [insightsEnabled, setInsightsEnabled] = useState<boolean>(() => record?.learningInsights ?? true);
   const [closing, setClosing] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const iconRef = useRef<HTMLDivElement | null>(null);
@@ -864,7 +971,9 @@ export const CookieBanner: React.FC = () => {
   useEffect(() => {
     const onOpenSettings = () => {
       const latest = getCookieConsentRecord();
+      setAnalyticsEnabled(latest?.analytics ?? true);
       setPrefEnabled(latest?.preferences ?? true);
+      setInsightsEnabled(latest?.learningInsights ?? true);
       setShowCustom(true);
       setClosing(false);
       setForceOpen(true);
@@ -907,8 +1016,8 @@ export const CookieBanner: React.FC = () => {
     return null;
   }
 
-  const handleSelect = (preferencesAccepted: boolean) => {
-    const next = saveCookieConsentPreference(preferencesAccepted);
+  const handleSave = (nextInput: GranularCookieConsentInput) => {
+    const next = saveGranularCookieConsent(nextInput);
     setClosing(true);
 
     const finalize = () => {
@@ -945,9 +1054,16 @@ export const CookieBanner: React.FC = () => {
           <Cookie size={20} color="var(--color-brand-gold-text)" />
         </div>
         <div className="ctk-cookie-copy">
-          <strong>Cookie 使用說明</strong>
+          <strong>Cookie 與第一方隱私偏好說明</strong>
           <p>
-            我們使用必要 Cookie 維持登入 Session 與 CSRF 防護（拒絕非必要 Cookie 不影響登入安全）。平台目前未使用第三方分析或廣告追蹤 Cookie。{' '}
+            我們使用必要 Cookie（<code>CTK Essential</code>）維持登入 Session 與 CSRF 防護，拒絕非必要項目不會影響登入或安全。平台不使用廣告追蹤 Cookie。{' '}
+            <a
+              href="#cookies"
+              onClick={() => setForceOpen(false)}
+              style={{ color: 'var(--color-brand-deep-slate)', textDecoration: 'underline', fontWeight: 600, marginRight: '8px' }}
+            >
+              Cookie 政策
+            </a>
             <a
               href="#privacy"
               onClick={() => setForceOpen(false)}
@@ -977,28 +1093,41 @@ export const CookieBanner: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#26343D' }}>
               <Lock size={13} color="var(--color-brand-sage)" aria-hidden="true" />
-              必要 Cookie（登入 Session / CSRF 防護）
+              CTK Essential（登入 Session / CSRF 防護）
             </span>
             <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--color-brand-sage)' }}>永遠啟用</span>
           </div>
-          <label
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer',
-              color: '#526B7B',
-            }}
-          >
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#526B7B' }}>
             <span>
-              <strong style={{ color: '#26343D' }}>功能與學習偏好</strong>（介面閱讀與進度偏好記憶）
+              <strong style={{ color: '#26343D' }}>CTK Analytics</strong>（第一方頁面瀏覽、音訊載入與錯誤統計，不含個資）
+            </span>
+            <input
+              type="checkbox"
+              checked={analyticsEnabled}
+              onChange={(e) => setAnalyticsEnabled(e.target.checked)}
+              aria-label="啟用 CTK Analytics 第一方網站分析"
+            />
+          </label>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#526B7B' }}>
+            <span>
+              <strong style={{ color: '#26343D' }}>CTK Preference</strong>（介面顯示與閱讀偏好記憶）
             </span>
             <input
               type="checkbox"
               checked={prefEnabled}
               onChange={(e) => setPrefEnabled(e.target.checked)}
-              aria-label="啟用功能與學習偏好記憶"
+              aria-label="啟用 CTK Preference 介面偏好"
+            />
+          </label>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#526B7B' }}>
+            <span>
+              <strong style={{ color: '#26343D' }}>CTK Learning Insights</strong>（學習功能整體使用趨勢統計）
+            </span>
+            <input
+              type="checkbox"
+              checked={insightsEnabled}
+              onChange={(e) => setInsightsEnabled(e.target.checked)}
+              aria-label="啟用 CTK Learning Insights 學習功能統計"
             />
           </label>
         </div>
@@ -1017,7 +1146,7 @@ export const CookieBanner: React.FC = () => {
         <button
           type="button"
           className="btn btn-outline btn-sm"
-          onClick={() => handleSelect(false)}
+          onClick={() => handleSave({ analytics: false, preferences: false, learningInsights: false })}
         >
           只用必要
         </button>
@@ -1025,7 +1154,13 @@ export const CookieBanner: React.FC = () => {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => handleSelect(prefEnabled)}
+            onClick={() =>
+              handleSave({
+                analytics: analyticsEnabled,
+                preferences: prefEnabled,
+                learningInsights: insightsEnabled,
+              })
+            }
           >
             <Check size={14} aria-hidden="true" />
             <span>儲存設定</span>
@@ -1034,7 +1169,7 @@ export const CookieBanner: React.FC = () => {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => handleSelect(true)}
+            onClick={() => handleSave({ analytics: true, preferences: true, learningInsights: true })}
           >
             <Check size={14} aria-hidden="true" />
             <span>全部接受</span>

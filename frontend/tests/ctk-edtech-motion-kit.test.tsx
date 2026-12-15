@@ -8,6 +8,7 @@ import {
   BottomSheet,
   ConnectedSteps,
   CookieBanner,
+  COOKIE_ANALYTICS_CLIENT_ID_KEY,
   COOKIE_CONSENT_POLICY_VERSION,
   COOKIE_CONSENT_STORAGE_KEY,
   DirectionFillButton,
@@ -21,6 +22,7 @@ import {
   LinkPreviewPopover,
   RangeSliderBubble,
   saveCookieConsentPreference,
+  saveGranularCookieConsent,
   SegmentedControl,
   SpotlightCard,
   TimelineDraw,
@@ -28,6 +30,8 @@ import {
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
+import { AdminAnalyticsPanel } from '../src/components/admin/AdminAnalyticsPanel';
+import { canTrackFirstPartyEvent, trackPageView } from '../src/utils/firstPartyAnalytics';
 import { AuthProvider } from '../src/context/AuthContext';
 import { NavigationProvider } from '../src/context/NavigationContext';
 
@@ -71,10 +75,57 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
       const record = saveCookieConsentPreference(false);
       expect(record.essential).toBe(true);
       expect(record.preferences).toBe(false);
+      expect(record.analytics).toBe(false);
+      expect(record.learningInsights).toBe(false);
       expect(record.level).toBe('essential');
       expect(record.version).toBe(COOKIE_CONSENT_POLICY_VERSION);
       expect(getCookieConsentRecord()?.preferences).toBe(false);
+      expect(canTrackFirstPartyEvent('page_view')).toBe(false);
+      expect(trackPageView('#home')).toEqual({ sent: false, reason: 'CONSENT_REQUIRED' });
+
+      const granted = saveGranularCookieConsent({
+        analytics: true,
+        preferences: false,
+        learningInsights: true,
+      });
+      expect(granted.level).toBe('partial');
+      expect(window.localStorage.getItem(COOKIE_ANALYTICS_CLIENT_ID_KEY)).toBeTruthy();
+      expect(canTrackFirstPartyEvent('page_view')).toBe(true);
+      expect(canTrackFirstPartyEvent('learning_trend')).toBe(true);
+
+      const withdrawn = saveGranularCookieConsent({
+        analytics: true,
+        preferences: true,
+        learningInsights: true,
+        withdrawn: true,
+      });
+      expect(withdrawn.withdrawn).toBe(true);
+      expect(withdrawn.analytics).toBe(false);
+      expect(window.localStorage.getItem(COOKIE_ANALYTICS_CLIENT_ID_KEY)).toBeNull();
+      expect(canTrackFirstPartyEvent('page_view')).toBe(false);
     }
+  });
+
+  it('renders standalone Cookie Policy tab, AdminAnalyticsPanel, and Footer Cookie Policy link', () => {
+    const cookiePolicyHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <LegalNoticePage initialTab="cookies" />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(cookiePolicyHtml).toContain('Cookie 政策與第一方同意管理');
+    expect(cookiePolicyHtml).toContain('CTK Essential');
+    expect(cookiePolicyHtml).toContain('CTK Analytics');
+    expect(cookiePolicyHtml).toContain('CTK Preference');
+    expect(cookiePolicyHtml).toContain('CTK Learning Insights');
+    expect(cookiePolicyHtml).toContain('IP 位址與伺服器日誌（與 Cookie 分開說明）');
+    expect(cookiePolicyHtml).toContain('撤回所有非必要同意');
+    expect(cookiePolicyHtml).not.toContain('TLS 256');
+
+    const analyticsPanelHtml = renderToStaticMarkup(<AdminAnalyticsPanel />);
+    expect(analyticsPanelHtml).toContain('data-testid="admin-analytics-panel"');
+    expect(analyticsPanelHtml).toContain('第一方 Cookie 與網站使用分析儀表板');
   });
 
   it('renders LegalNoticePage privacy & security center tabs and Footer Cookie settings trigger', () => {
@@ -115,6 +166,7 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
     );
     expect(footerHtml).toContain('data-testid="footer-cookie-settings-btn"');
     expect(footerHtml).toContain('Cookie 偏好設定');
+    expect(footerHtml).toContain('Cookie 政策');
     expect(footerHtml).toContain('資訊安全中心');
     expect(footerHtml).toContain('contact@codetoknow.edu');
     expect(footerHtml).toContain('codetoknow.notification@gmail.com');

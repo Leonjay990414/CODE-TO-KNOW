@@ -24,10 +24,11 @@ import {
   getCookieConsentRecord,
   openCookieSettingsBanner,
   saveCookieConsentPreference,
+  saveGranularCookieConsent,
   type CookieConsentRecord,
 } from '../../components/motion/EdTechMotionKit';
 
-export type LegalTab = 'privacy' | 'security' | 'terms' | 'ethics' | 'faq';
+export type LegalTab = 'privacy' | 'security' | 'cookies' | 'terms' | 'ethics' | 'faq';
 
 interface LegalNoticePageProps {
   initialTab?: LegalTab;
@@ -55,6 +56,8 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
       window.location.hash = '#privacy';
     } else if (tab === 'security') {
       window.location.hash = '#security';
+    } else if (tab === 'cookies') {
+      window.location.hash = '#cookies';
     } else if (tab === 'terms') {
       window.location.hash = '#terms';
     } else if (tab === 'faq') {
@@ -197,6 +200,32 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
 
             <button
               role="tab"
+              aria-selected={activeTab === 'cookies'}
+              onClick={() => handleTabChange('cookies')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 14px',
+                fontSize: '14px',
+                fontWeight: 600,
+                border: 'none',
+                borderRadius: '8px 8px 0 0',
+                cursor: 'pointer',
+                backgroundColor: activeTab === 'cookies' ? '#FFFFFF' : 'transparent',
+                color: activeTab === 'cookies' ? 'var(--color-brand-charcoal, #1E293B)' : 'var(--color-text-muted, #526B7B)',
+                borderBottom: activeTab === 'cookies' ? '3px solid var(--color-brand-gold, #BDA77E)' : '3px solid transparent',
+                transition: 'all 0.15s ease',
+                maxWidth: '100%',
+                textAlign: 'left',
+              }}
+            >
+              <Cookie size={18} style={{ flexShrink: 0 }} color={activeTab === 'cookies' ? 'var(--color-brand-gold, #BDA77E)' : 'currentColor'} />
+              Cookie 政策 (Cookie Policy)
+            </button>
+
+            <button
+              role="tab"
               aria-selected={activeTab === 'terms'}
               onClick={() => handleTabChange('terms')}
               style={{
@@ -289,6 +318,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
           >
             {activeTab === 'privacy' && <PrivacyPolicyContent />}
             {activeTab === 'security' && <SecurityCenterContent />}
+            {activeTab === 'cookies' && <CookiePolicyContent />}
             {activeTab === 'terms' && <TermsOfServiceContent />}
             {activeTab === 'ethics' && <AIEthicsContent />}
             {activeTab === 'faq' && <PlatformFaqContent />}
@@ -628,6 +658,270 @@ const SecurityCenterContent: React.FC = () => {
           </a>{' '}
           通報，我們將優先進行風險評估與修補。
         </div>
+      </div>
+    </div>
+  );
+};
+
+/* --- TAB 3: STANDALONE COOKIE POLICY & FIRST-PARTY CONSENT CENTER --- */
+const CookiePolicyContent: React.FC = () => {
+  const [record, setRecord] = useState<CookieConsentRecord | null>(() => getCookieConsentRecord());
+  const [analytics, setAnalytics] = useState<boolean>(() => record?.analytics ?? false);
+  const [preferences, setPreferences] = useState<boolean>(() => record?.preferences ?? false);
+  const [learningInsights, setLearningInsights] = useState<boolean>(() => record?.learningInsights ?? false);
+  const [statusMessage, setStatusMessage] = useState<string>('');
+
+  const syncState = (next: CookieConsentRecord) => {
+    setRecord(next);
+    setAnalytics(next.analytics);
+    setPreferences(next.preferences);
+    setLearningInsights(next.learningInsights);
+  };
+
+  const handleSaveCustom = () => {
+    const next = saveGranularCookieConsent({ analytics, preferences, learningInsights, withdrawn: false });
+    syncState(next);
+    setStatusMessage('已儲存您的四類第一方 Cookie 偏好設定。');
+  };
+
+  const handleWithdrawAll = () => {
+    const next = saveGranularCookieConsent({
+      analytics: false,
+      preferences: false,
+      learningInsights: false,
+      withdrawn: true,
+    });
+    syncState(next);
+    setStatusMessage('已撤回所有非必要 Cookie 與第一方分析同意；必要性 Session 與 CSRF 防護不受影響。');
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+      <div>
+        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#1E293B', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Cookie size={22} color="#7C663D" />
+          碼上學（CODE TO KNOW）Cookie 政策與第一方同意管理
+        </h2>
+        <p style={{ margin: 0, color: '#475569' }}>
+          本政策依據 CODE TO KNOW 實際系統架構撰寫，清楚說明本平台如何以第一方技術運作必要性 Cookie、可選分析統計與本機儲存機制，並保障您的選擇權與撤回同意權利。
+        </p>
+      </div>
+
+      {/* 1. 定義與運作原理 */}
+      <div>
+        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginBottom: '8px' }}>
+          一、Cookie 定義與運作原理
+        </h3>
+        <p style={{ margin: 0 }}>
+          Cookie 是網站在您瀏覽網頁時，透過瀏覽器儲存於您裝置中的小型純文字識別檔案。當您再次向同一網域發送請求時，瀏覽器會依安全屬性自動附帶對應 Cookie，讓伺服器辨識登入階段、防護跨站偽造攻擊或記住您的偏好設定。依生命週期可分為「工作階段 Cookie（Session Cookie，關閉瀏覽器後清除）」與「持續性 Cookie（Persistent Cookie，於設定到期日前保留）」；依來源可分為「第一方 Cookie（由本平台網域直接設定）」與「第三方 Cookie（由外部網域設定）」。
+        </p>
+      </div>
+
+      {/* 2-4. 分類與第三方實況 */}
+      <div>
+        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginBottom: '10px' }}>
+          二、CODE TO KNOW 四類第一方技術分類與未使用聲明
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+          <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #CBD5E1', backgroundColor: '#F8FAFC' }}>
+            <div style={{ fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>1. CTK Essential（必要性／功能與安全）</div>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+              維持帳號登入（<code>code_to_know_session</code>）、CSRF 防護（<code>XSRF-TOKEN</code>）與 Cookie 同意版本紀錄（<code>ctk_cookie_consent_v1</code>）。屬網站安全與基本運作必要項目，<strong>不可關閉</strong>，亦不會因拒絕分析項目而失效。
+            </p>
+          </div>
+          <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>2. CTK Analytics（第一方網站分析）</div>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+              僅於您明確同意後啟用，用於統計頁面瀏覽次數、功能操作成敗、音訊播放成功率與系統錯誤趨勢（經去識別化後送至自有後端資料庫）。<strong>預設關閉，可隨時拒絕或撤回</strong>。
+            </p>
+          </div>
+          <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>3. CTK Preference（個人化介面偏好）</div>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+              記憶靜態展示角色切換與介面檢視輔助偏好。<strong>需經同意後寫入，可隨時拒絕</strong>。
+            </p>
+          </div>
+          <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>4. CTK Learning Insights（學習功能趨勢）</div>
+            <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+              統計教材模組與學習功能整體使用趨勢，協助改善教學設計；絕不透過 Cookie 儲存密碼、驗證碼或完整測驗作答內容。<strong>可隨時拒絕</strong>。
+            </p>
+          </div>
+        </div>
+        <div style={{ marginTop: '12px', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#FAF7F0', border: '1px solid rgba(189, 167, 126, 0.45)', fontSize: '13.5px', color: '#475569' }}>
+          <strong>廣告 Cookie 與第三方追蹤器（明確標示「未使用」）：</strong>
+          本平台<strong>未使用</strong>任何廣告追蹤 Cookie、再行銷（Retargeting）像素、Google Analytics 或 Meta Pixel。外部基礎設施僅包含 Render（網站託管）、Supabase PostgreSQL（資料庫）與 Google Apps Script（<code>codetoknow.notification@gmail.com</code> 系統通知寄信），上述基礎設施不會植入廣告追蹤 Cookie。
+        </div>
+      </div>
+
+      {/* 5. CTK 第一方完整清單 */}
+      <div>
+        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginBottom: '10px' }}>
+          三、CTK 第一方 Cookie 與類似儲存技術完整清單
+        </h3>
+        <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
+          <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#1E293B' }}>
+                <th style={{ padding: '10px 12px' }}>名稱</th>
+                <th style={{ padding: '10px 12px' }}>分類／型態</th>
+                <th style={{ padding: '10px 12px' }}>第一方／網域</th>
+                <th style={{ padding: '10px 12px' }}>用途</th>
+                <th style={{ padding: '10px 12px' }}>保存期限</th>
+                <th style={{ padding: '10px 12px' }}>安全屬性</th>
+                <th style={{ padding: '10px 12px' }}>可否拒絕</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <td style={{ padding: '10px 12px' }}><code>code_to_know_session</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Essential / Persistent HTTP Cookie</td>
+                <td style={{ padding: '10px 12px' }}>第一方（目前網站／API 網域）</td>
+                <td style={{ padding: '10px 12px' }}>維持登入 Session 驗證</td>
+                <td style={{ padding: '10px 12px' }}>7 天（剩餘不足 50% 時自動續期）</td>
+                <td style={{ padding: '10px 12px' }}><code>HttpOnly: true</code>；正式環境 <code>Secure: true</code>；<code>SameSite: Lax/None</code></td>
+                <td style={{ padding: '10px 12px' }}>不可（必要）</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <td style={{ padding: '10px 12px' }}><code>XSRF-TOKEN</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Essential / Session HTTP Cookie</td>
+                <td style={{ padding: '10px 12px' }}>第一方（目前網站／API 網域）</td>
+                <td style={{ padding: '10px 12px' }}>CSRF 跨站請求偽造防護</td>
+                <td style={{ padding: '10px 12px' }}>瀏覽器工作階段結束</td>
+                <td style={{ padding: '10px 12px' }}><code>HttpOnly: false</code>（供前端讀取放入標頭）；正式環境 <code>Secure: true</code></td>
+                <td style={{ padding: '10px 12px' }}>不可（必要）</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <td style={{ padding: '10px 12px' }}><code>ctk_cookie_consent_v1</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Essential / LocalStorage</td>
+                <td style={{ padding: '10px 12px' }}>第一方（本機瀏覽器同源）</td>
+                <td style={{ padding: '10px 12px' }}>儲存四類同意設定與政策版本</td>
+                <td style={{ padding: '10px 12px' }}>持續保存至手動清除或撤回</td>
+                <td style={{ padding: '10px 12px' }}>僅存本機，不隨跨站請求傳送</td>
+                <td style={{ padding: '10px 12px' }}>不可（記錄選擇）</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <td style={{ padding: '10px 12px' }}><code>ctk_intended_route</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Essential / SessionStorage</td>
+                <td style={{ padding: '10px 12px' }}>第一方（本機瀏覽器分頁）</td>
+                <td style={{ padding: '10px 12px' }}>登入前目標路由導回</td>
+                <td style={{ padding: '10px 12px' }}>關閉分頁即清除</td>
+                <td style={{ padding: '10px 12px' }}>僅存本機分頁</td>
+                <td style={{ padding: '10px 12px' }}>不可（基本導覽）</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <td style={{ padding: '10px 12px' }}><code>ctk_demo_user</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Preference / LocalStorage</td>
+                <td style={{ padding: '10px 12px' }}>第一方（本機瀏覽器同源）</td>
+                <td style={{ padding: '10px 12px' }}>展示模式身分切換記憶</td>
+                <td style={{ padding: '10px 12px' }}>至清除或關閉偏好同意</td>
+                <td style={{ padding: '10px 12px' }}>僅存本機</td>
+                <td style={{ padding: '10px 12px' }}><strong>可拒絕</strong></td>
+              </tr>
+              <tr>
+                <td style={{ padding: '10px 12px' }}><code>ctk_analytics_client_id</code></td>
+                <td style={{ padding: '10px 12px' }}>CTK Analytics / LocalStorage</td>
+                <td style={{ padding: '10px 12px' }}>第一方（本機瀏覽器同源）</td>
+                <td style={{ padding: '10px 12px' }}>經同意後產生去識別化統計代碼（後端 SHA-256 雜湊）</td>
+                <td style={{ padding: '10px 12px' }}>最長 90 天；撤回同意即移除</td>
+                <td style={{ padding: '10px 12px' }}>僅存本機，不含個資</td>
+                <td style={{ padding: '10px 12px' }}><strong>可拒絕／撤回</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style={{ margin: '10px 0 0', fontSize: '13.5px', color: '#475569' }}>
+          <strong>類似 Cookie 的技術說明：</strong>本平台使用瀏覽器 <code>localStorage</code> 與 <code>sessionStorage</code> 進行同源偏好與學習暫存；<strong>未使用</strong>追蹤像素（Pixel）、Web Beacon 或瀏覽器指紋識別（Browser Fingerprinting）。
+        </p>
+      </div>
+
+      {/* 6-8. IP/伺服器日誌、TLS 與瀏覽器管理 */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+        <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#1E293B', marginTop: 0, marginBottom: '8px' }}>
+            四、IP 位址與伺服器日誌（與 Cookie 分開說明）
+          </h3>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+            IP 位址與 HTTP 存取日誌<strong>不屬於 Cookie</strong>。當您的裝置連線至本平台 API 時，伺服器與反向代理會依連線協定暫時處理來源 IP，用於 Rate Limiting 防暴力嘗試、CSRF 異常偵測與資安稽核日誌。第一方分析事件資料表則不會儲存明文 IP 位址。
+          </p>
+        </div>
+        <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#1E293B', marginTop: 0, marginBottom: '8px' }}>
+            五、HTTPS、TLS 與傳輸安全
+          </h3>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+            線上正式與 Staging 服務透過 HTTPS / TLS 協定加密傳輸瀏覽器與伺服器間之 Cookie 與請求資料，具體加密套件與金鑰長度依雲端代管平台（Render）與瀏覽器實際協商之 TLS 憑證為準；本平台亦設定 CORS 白名單與安全標頭降低中間人與跨站風險。
+          </p>
+        </div>
+        <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#1E293B', marginTop: 0, marginBottom: '8px' }}>
+            六、瀏覽器 Cookie 管理方式
+          </h3>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
+            您可於 Chrome、Edge、Safari 或 Firefox 的「隱私權與安全性」設定中檢視、封鎖或清除 Cookie 與網站資料。請注意：若於瀏覽器層級強制封鎖必要性 Cookie（<code>code_to_know_session</code>、<code>XSRF-TOKEN</code>），將導致無法維持登入狀態或送出受 CSRF 保護的表單。
+          </p>
+        </div>
+      </div>
+
+      {/* 9-10. 偏好設定與撤回同意 */}
+      <div style={{ padding: '20px', borderRadius: '12px', border: '1px solid #CBD5E1', backgroundColor: '#F8FAFC' }}>
+        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginTop: 0, marginBottom: '8px' }}>
+          七、Cookie 偏好設定、撤回同意與政策更新紀錄
+        </h3>
+        <p style={{ marginTop: 0, marginBottom: '12px', fontSize: '13.5px', color: '#475569' }}>
+          目前政策版本：<code>{COOKIE_CONSENT_POLICY_VERSION}</code>（v1.0 2026-11-13 初版 → v2.0 2026-12-15 建立獨立 Cookie 政策、四類第一方分析分類與撤回機制）。
+          {record?.decidedAt ? `｜最近一次設定時間：${new Date(record.decidedAt).toLocaleString('zh-TW')}` : ''}
+          {record?.withdrawn ? '｜目前狀態：已撤回所有非必要同意' : ''}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px', fontSize: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
+            <span><strong>CTK Essential</strong>（登入 Session、CSRF 防護、同意版本紀錄）</span>
+            <span style={{ color: '#0F766E', fontWeight: 700 }}>必要・永遠啟用</span>
+          </div>
+          <label style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', cursor: 'pointer' }}>
+            <span><strong>CTK Analytics</strong>（頁面瀏覽、音訊載入與系統錯誤統計）</span>
+            <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} />
+          </label>
+          <label style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', cursor: 'pointer' }}>
+            <span><strong>CTK Preference</strong>（介面顯示與展示模式偏好）</span>
+            <input type="checkbox" checked={preferences} onChange={(e) => setPreferences(e.target.checked)} />
+          </label>
+          <label style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', cursor: 'pointer' }}>
+            <span><strong>CTK Learning Insights</strong>（學習功能整體使用趨勢）</span>
+            <input type="checkbox" checked={learningInsights} onChange={(e) => setLearningInsights(e.target.checked)} />
+          </label>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={handleSaveCustom}
+            style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#1E293B', color: '#FFFFFF', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            儲存四類偏好設定
+          </button>
+          <button
+            type="button"
+            onClick={handleWithdrawAll}
+            style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #DC2626', backgroundColor: '#FEF2F2', color: '#B91C1C', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            撤回所有非必要同意
+          </button>
+          <button
+            type="button"
+            onClick={() => openCookieSettingsBanner()}
+            style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid rgba(189, 167, 126, 0.7)', backgroundColor: 'rgba(189, 167, 126, 0.14)', color: '#7C663D', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            開啟浮動 Cookie 設定橫幅
+          </button>
+        </div>
+
+        {statusMessage && (
+          <p style={{ margin: '10px 0 0', fontSize: '13px', color: '#0F766E', fontWeight: 600 }}>
+            {statusMessage}
+          </p>
+        )}
       </div>
     </div>
   );
