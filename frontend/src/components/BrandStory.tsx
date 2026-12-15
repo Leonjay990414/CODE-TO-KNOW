@@ -1,5 +1,6 @@
 import React from 'react';
 import { Compass, Code2, Brain } from 'lucide-react';
+import { ConnectedSteps, SpotlightCard } from './motion/EdTechMotionKit';
 
 export const BrandStory: React.FC = () => {
   return (
@@ -20,40 +21,70 @@ export const BrandStory: React.FC = () => {
         </div>
 
         {/* CODE & KNOW Dual Column Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 'var(--space-8)', marginBottom: 'var(--space-16)' }} className="story-dual-grid">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 'var(--space-8)', marginBottom: 'var(--space-10)' }} className="story-dual-grid">
 
           {/* Column 1: CODE */}
-          <div className="card" style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(82, 107, 123, 0.06)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
-              CODE
+          <SpotlightCard>
+            <div style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(82, 107, 123, 0.06)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
+                CODE
+              </div>
+              <div style={{ width: '48px', height: '48px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-brand-ice-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--space-6)' }}>
+                <Code2 size={24} color="var(--color-brand-deep-slate)" />
+              </div>
+              <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
+                CODE：科技、實作與創造力
+              </h3>
+              <p className="text-body" style={{ lineHeight: 1.8 }}>
+                程式不僅是一門專業技術，更是一套將抽象問題具象化、進行結構拆解與邏輯驗證的現代思維語言。透過程式碼的親手撰寫與實作訓練，學習者能體會嚴謹架構的創造之美。
+              </p>
             </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-brand-ice-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--space-6)' }}>
-              <Code2 size={24} color="var(--color-brand-deep-slate)" />
-            </div>
-            <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
-              CODE：科技、實作與創造力
-            </h3>
-            <p className="text-body" style={{ lineHeight: 1.8 }}>
-              程式不僅是一門專業技術，更是一套將抽象問題具象化、進行結構拆解與邏輯驗證的現代思維語言。透過程式碼的親手撰寫與實作訓練，學習者能體會嚴謹架構的創造之美。
-            </p>
-          </div>
+          </SpotlightCard>
 
           {/* Column 2: KNOW */}
-          <div className="card" style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(189, 167, 126, 0.1)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
-              KNOW
+          <SpotlightCard>
+            <div style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(189, 167, 126, 0.1)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
+                KNOW
+              </div>
+              <div style={{ width: '48px', height: '48px', borderRadius: 'var(--radius-sm)', backgroundColor: 'rgba(189, 167, 126, 0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--space-6)' }}>
+                <Brain size={24} color="#7C663D" />
+              </div>
+              <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
+                KNOW：知識、理解與思想成果
+              </h3>
+              <p className="text-body" style={{ lineHeight: 1.8 }}>
+                理解是終極的目的地。真正的理解不是背誦標準答案，而是明白「為什麼這樣行得通」以及「背後的根本原理是什麼」。唯有經過深層推敲的知識，才能轉化為面對未知挑戰的定力。
+              </p>
             </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: 'var(--radius-sm)', backgroundColor: 'rgba(189, 167, 126, 0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--space-6)' }}>
-              <Brain size={24} color="#7C663D" />
-            </div>
-            <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
-              KNOW：知識、理解與思想成果
-            </h3>
-            <p className="text-body" style={{ lineHeight: 1.8 }}>
-              理解是終極的目的地。真正的理解不是背誦標準答案，而是明白「為什麼這樣行得通」以及「背後的根本原理是什麼」。唯有經過深層推敲的知識，才能轉化為面對未知挑戰的定力。
-            </p>
-          </div>
+          </SpotlightCard>
 
+        </div>
+
+        {/* 3-Step Visual Learning Flow */}
+        <div style={{ marginBottom: 'var(--space-12)' }}>
+          <ConnectedSteps
+            steps={[
+              {
+                number: 'STEP 01',
+                badge: '觀念打底',
+                title: '學科題庫與有聲教材',
+                description: '對照 1,124 道官方題源、重點結構解析與 MP3 語音講解建立完整概念。',
+              },
+              {
+                number: 'STEP 02',
+                badge: '動手除錯',
+                title: '術科沙盒與 35 項初檢',
+                description: '五大題組即時預覽與靜態規則檢查，搭配 AI 四階引導自己找出卡點。',
+              },
+              {
+                number: 'STEP 03',
+                badge: '實戰驗收',
+                title: '全真模擬考與錯題複習',
+                description: '80 題計時模擬測驗與弱點追蹤，在實際檢定前穩固答題節奏。',
+              },
+            ]}
+          />
         </div>
 
         {/* The Core Thesis Banner */}

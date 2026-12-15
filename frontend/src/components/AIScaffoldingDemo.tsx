@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, MessageSquare, HelpCircle, Check } from 'lucide-react';
+import { FlowingConnectors } from './motion/EdTechMotionKit';
 
 export const AIScaffoldingDemo: React.FC = () => {
   const [selectedLevel, setSelectedLevel] = useState<number>(1);
@@ -73,6 +74,18 @@ export const AIScaffoldingDemo: React.FC = () => {
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
             與其直接提供完整答案，碼上學的四階引導會依照你的問題拆解觀念與排查方向，由你自己完成修改與驗證。
           </p>
+        </div>
+
+        {/* Flowing AI Data Connector Overview */}
+        <div style={{ marginBottom: 'var(--space-6)' }}>
+          <FlowingConnectors
+            nodes={[
+              { label: '01 觀念聚焦', caption: '對齊考場規格' },
+              { label: '02 問題定位', caption: '排查路徑屬性' },
+              { label: '03 邏輯提示', caption: '點出扣分陷阱' },
+              { label: '04 結構覆核', caption: '35 項靜態檢查' },
+            ]}
+          />
         </div>
 
         {/* 4-Step Scaffolding Selector */}

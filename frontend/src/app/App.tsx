@@ -14,6 +14,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import {
   CurtainTransitionOverlay,
   CommandPalette,
+  CookieBanner,
   installGlobalRipple,
 } from '../components/motion';
 import { TopLoadingBar } from '../components/common/TopLoadingBar';
@@ -1083,6 +1084,9 @@ export const AppContent: React.FC = () => {
 
       {/* Non-destructive Stale-Version Update Prompt (checks ./version.json cleanly on focus) */}
       <VersionUpdateToast />
+
+      {/* Persistent Cookie Consent Banner */}
+      <CookieBanner />
     </SharedLayoutProvider>
   );
 };

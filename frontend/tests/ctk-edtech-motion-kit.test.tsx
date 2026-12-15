@@ -1,0 +1,162 @@
+import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  BeforeAfterSlider,
+  BottomSheet,
+  ConnectedSteps,
+  CookieBanner,
+  COOKIE_CONSENT_STORAGE_KEY,
+  DirectionFillButton,
+  DonutChartSegments,
+  DrawHighlight,
+  FlowingConnectors,
+  GradientFlowText,
+  HeadlineSwap,
+  LetterHoverBounce,
+  LinkPreviewPopover,
+  RangeSliderBubble,
+  SegmentedControl,
+  SpotlightCard,
+  TimelineDraw,
+} from '../src/components/motion/EdTechMotionKit';
+import { Navbar } from '../src/components/Navbar';
+import { AuthProvider } from '../src/context/AuthContext';
+import { NavigationProvider } from '../src/context/NavigationContext';
+
+describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
+  it('positions Navbar notification bell and command tooltips below and right-aligned inside viewport', () => {
+    const html = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <Navbar onOpenAuth={vi.fn()} onOpenTeacherApply={vi.fn()} />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+
+    expect(html).toContain('data-testid="navbar-notification-tooltip"');
+    expect(html).toContain('ctk-tooltip-pop--bottom');
+    expect(html).toContain('ctk-tooltip-pop--align-end');
+    expect(html).toContain('data-testid="navbar-command-tooltip"');
+    expect(html).toContain('data-testid="mobile-notification-trigger"');
+
+    const motionCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/motion.css'),
+      'utf8'
+    );
+    expect(motionCss).toContain('.ctk-tooltip-pop--bottom');
+    expect(motionCss).toContain('top: calc(100% + 10px)');
+    expect(motionCss).toContain('.ctk-tooltip-pop--align-end');
+    expect(motionCss).toContain('@media (prefers-reduced-motion: reduce)');
+  });
+
+  it('renders CookieBanner with persistent consent options and key constant', () => {
+    const html = renderToStaticMarkup(<CookieBanner />);
+    if (typeof window === 'undefined') {
+      expect(COOKIE_CONSENT_STORAGE_KEY).toBe('ctk_cookie_consent_v1');
+    } else {
+      expect(html).toContain('ctk-cookie-banner');
+      expect(html).toContain('僅用必要 Cookie');
+      expect(html).toContain('全部接受');
+    }
+  });
+
+  it('renders SegmentedControl, BeforeAfterSlider, and BottomSheet cleanly with accessible attributes', () => {
+    const segHtml = renderToStaticMarkup(
+      <SegmentedControl
+        value="day"
+        onChange={vi.fn()}
+        options={[
+          { value: 'day', label: '日' },
+          { value: 'week', label: '週' },
+        ]}
+      />
+    );
+    expect(segHtml).toContain('ctk-segmented-control');
+    expect(segHtml).toContain('aria-selected="true"');
+
+    const baHtml = renderToStaticMarkup(
+      <BeforeAfterSlider
+        beforeTitle="Before"
+        beforeSubtitle="Sub"
+        beforePoints={['A']}
+        afterTitle="After"
+        afterSubtitle="Sub2"
+        afterPoints={['B']}
+      />
+    );
+    expect(baHtml).toContain('ctk-before-after-slider');
+    expect(baHtml).toContain('role="slider"');
+    expect(baHtml).toContain('aria-valuenow="52"');
+
+    const sheetHtml = renderToStaticMarkup(
+      <BottomSheet isOpen onClose={vi.fn()} title="快速參考">
+        <p>內容</p>
+      </BottomSheet>
+    );
+    expect(sheetHtml).toContain('ctk-bottom-sheet-panel');
+    expect(sheetHtml).toContain('快速參考');
+  });
+
+  it('renders typography, flow, chart, spotlight, slider bubble, and link preview components cleanly', () => {
+    const html = renderToStaticMarkup(
+      <div>
+        <GradientFlowText>理解</GradientFlowText>
+        <DrawHighlight variant="circle">1,124 道</DrawHighlight>
+        <LetterHoverBounce text="Learn Beyond Limits." />
+        <HeadlineSwap headlines={['標題一', '標題二']} />
+        <SpotlightCard>
+          <span>Spotlight</span>
+        </SpotlightCard>
+        <ConnectedSteps
+          steps={[
+            { number: '01', title: '步驟一', description: '說明一' },
+            { number: '02', title: '步驟二', description: '說明二' },
+          ]}
+        />
+        <DonutChartSegments
+          title="題庫分布"
+          segments={[
+            { label: '專業學科', value: 605, color: '#526B7B' },
+            { label: '共同科目', value: 519, color: '#BDA77E' },
+          ]}
+        />
+        <FlowingConnectors nodes={[{ label: 'A', caption: 'B' }]} />
+        <TimelineDraw items={[{ step: '01', title: '開始', summary: '摘要' }]} />
+        <LinkPreviewPopover
+          href="https://www.wdasec.gov.tw/"
+          label="技能檢定規範"
+          previewTitle="勞動部技能檢定中心"
+          previewDescription="17300 網頁設計丙級官方資訊"
+        />
+        <DirectionFillButton type="button">探索</DirectionFillButton>
+        <RangeSliderBubble
+          id="speed-range"
+          label="語速"
+          min={0.5}
+          max={2}
+          step={0.25}
+          value={1}
+          unit="x"
+          onChange={vi.fn()}
+        />
+      </div>
+    );
+
+    expect(html).toContain('ctk-gradient-flow');
+    expect(html).toContain('ctk-draw-highlight');
+    expect(html).toContain('ctk-letter-bounce-wrap');
+    expect(html).toContain('ctk-headline-swap');
+    expect(html).toContain('ctk-spotlight-card');
+    expect(html).toContain('ctk-connected-steps');
+    expect(html).toContain('ctk-donut-chart');
+    expect(html).toContain('1,124');
+    expect(html).toContain('ctk-flowing-connectors');
+    expect(html).toContain('ctk-timeline-draw');
+    expect(html).toContain('ctk-link-preview-card');
+    expect(html).toContain('ctk-dir-fill-btn');
+    expect(html).toContain('ctk-range-bubble');
+  });
+});

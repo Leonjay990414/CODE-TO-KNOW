@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckSquare, Sparkles, BarChart3, Layers, ArrowUpRight } from 'lucide-react';
+import { BeforeAfterSlider } from './motion/EdTechMotionKit';
 
 export const LearningExperience: React.FC = () => {
   const [activeTab, setActiveTab] = useState<number>(0);
@@ -241,6 +242,26 @@ export const LearningExperience: React.FC = () => {
 
           </div>
 
+        </div>
+
+        {/* Interactive Before/After Comparison Slider */}
+        <div style={{ marginTop: 'var(--space-10)' }}>
+          <BeforeAfterSlider
+            beforeTitle="靜態文字題庫與單向背誦"
+            beforeSubtitle="傳統備考常見瓶頸"
+            beforePoints={[
+              '題庫只附簡略答案，不知背後考點與陷阱',
+              '術科 HTML／CSS 錯誤只能盲目重試，缺少即時檢查',
+              '教材、音檔與練習紀錄分散各處，難以追蹤弱點',
+            ]}
+            afterTitle="互動視覺化 × 即時沙盒引導"
+            afterSubtitle="碼上學整合式學習流程"
+            afterPoints={[
+              '1,124 題結構化詳解搭配 MP3 有聲教材與 PDF 同步閱讀',
+              '五大術科隔離沙盒即時預覽＋ 35 項靜態規範即時診斷',
+              '四階 AI 蘇格拉底提示與學習進度圖表跨裝置同步',
+            ]}
+          />
         </div>
 
       </div>

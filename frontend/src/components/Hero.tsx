@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { ArrowRight, Sparkles, BookOpen, CheckCircle2, ChevronRight, Terminal, Award } from 'lucide-react';
 import { useNavigation } from '../context/NavigationContext';
+import {
+  DrawHighlight,
+  GradientFlowText,
+  HeadlineSwap,
+  LetterHoverBounce,
+} from './motion/EdTechMotionKit';
 
 export const Hero: React.FC = () => {
   const [activeHintStep, setActiveHintStep] = useState<number>(1);
@@ -70,7 +76,21 @@ export const Hero: React.FC = () => {
                 <Sparkles size={12} color="#7C663D" />
                 <span>碼上學｜CODE TO KNOW · 學習開新頁，程式玩出新境界</span>
               </span>
-              <span className="badge badge-neutral">碼上學，學無止境。｜Learn Beyond Limits.</span>
+              <span className="badge badge-neutral">
+                <LetterHoverBounce text="碼上學，學無止境。｜Learn Beyond Limits." />
+              </span>
+            </div>
+
+            <div style={{ marginBottom: 'var(--space-4)' }}>
+              <HeadlineSwap
+                label="17300 核心能力"
+                headlines={[
+                  '1,124 道官方學科題庫解析與音訊教材',
+                  '5 大術科題組即時隔離沙盒預覽',
+                  '4 階段 AI 蘇格拉底啟發式引導',
+                  '35 項考場靜態 HTML／CSS 規範初檢',
+                ]}
+              />
             </div>
 
             <h1 className="text-h1" style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', marginBottom: 'var(--space-4)', letterSpacing: '-0.03em' }}>
@@ -80,13 +100,18 @@ export const Hero: React.FC = () => {
               <br />
               <span className="text-reveal-mask">
                 <span className="text-reveal-up" style={{ animationDelay: '140ms' }}>
-                  都更接近真正的<span className="accent-underline-grow is-active" style={{ color: 'var(--color-brand-deep-slate)' }}>理解</span>。
+                  都更接近真正的
+                  <span className="accent-underline-grow is-active">
+                    <GradientFlowText>理解</GradientFlowText>
+                  </span>
+                  。
                 </span>
               </span>
             </h1>
 
             <p className="text-body" style={{ fontSize: 'var(--font-size-md)', lineHeight: 1.8, marginBottom: 'var(--space-8)', maxWidth: '540px' }}>
-              碼上學（CODE TO KNOW）聚焦網頁設計丙級（17300）學習實戰，整合 1,124 道學科題庫解析、五大術科沙盒步驟演練、四階思考引導與個人學習歷程，實現「自主學習 × 知識創造的未來」。
+              碼上學（CODE TO KNOW）聚焦網頁設計丙級（17300）學習實戰，整合{' '}
+              <DrawHighlight variant="underline">1,124 道</DrawHighlight>學科題庫解析、五大術科沙盒步驟演練、四階思考引導與個人學習歷程，實現「自主學習 × 知識創造的未來」。
             </p>
 
             {/* Action Buttons */}

@@ -8,3 +8,4 @@ export * from './HomeExtraVisionMotions';
 export * from './HomeUsageStatsSection';
 export * from './CardFileTestimonialsSection';
 export * from './InteractiveControls';
+export * from './EdTechMotionKit';

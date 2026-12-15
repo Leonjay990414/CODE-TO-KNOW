@@ -569,12 +569,19 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             >
               <Search size={14} aria-hidden="true" />
               <span style={{ fontSize: '11px', opacity: 0.78 }}>⌘K</span>
-              <span className="ctk-tooltip-pop" role="tooltip">快速跳轉模組 (Ctrl/⌘+K)</span>
+              <span
+                className="ctk-tooltip-pop ctk-tooltip-pop--bottom"
+                data-testid="navbar-command-tooltip"
+                role="tooltip"
+              >
+                快速跳轉模組 (Ctrl/⌘+K)
+              </span>
             </button>
 
             {/* In-App Notification Center Bell */}
             <button
               type="button"
+              data-testid="navbar-notification-bell"
               className="ctk-tooltip-host"
               onClick={() => setIsNotificationOpen(true)}
               style={{
@@ -596,7 +603,13 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
               aria-label={`站內通知中心 (${unreadCount} 則未讀)`}
             >
               <Bell size={16} aria-hidden="true" />
-              <span className="ctk-tooltip-pop" role="tooltip">通知中心 ({unreadCount})</span>
+              <span
+                className="ctk-tooltip-pop ctk-tooltip-pop--bottom ctk-tooltip-pop--align-end"
+                data-testid="navbar-notification-tooltip"
+                role="tooltip"
+              >
+                通知中心 ({unreadCount})
+              </span>
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -817,18 +830,34 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            className="btn btn-outline btn-mobile-full"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              window.dispatchEvent(new CustomEvent('ctk:open-command-palette'));
-            }}
-            style={{ minHeight: '44px', justifyContent: 'center', marginBottom: '4px' }}
-          >
-            <Search size={15} aria-hidden="true" />
-            <span>快速搜尋與跳轉模組 (⌘K)</span>
-          </button>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-mobile-full"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                window.dispatchEvent(new CustomEvent('ctk:open-command-palette'));
+              }}
+              style={{ flex: 1, minHeight: '44px', justifyContent: 'center' }}
+            >
+              <Search size={15} aria-hidden="true" />
+              <span>快速搜尋 (⌘K)</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-notification-trigger"
+              className="btn btn-outline"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setIsNotificationOpen(true);
+              }}
+              style={{ minHeight: '44px', padding: '0 14px', position: 'relative', flexShrink: 0 }}
+              aria-label={`開啟站內通知中心 (${unreadCount} 則未讀)`}
+            >
+              <Bell size={15} aria-hidden="true" />
+              <span>通知{unreadCount > 0 ? ` (${unreadCount > 9 ? '9+' : unreadCount})` : ''}</span>
+            </button>
+          </div>
           {navLinks.map((item, idx) => {
             const active = isLinkActive(item.href);
             return (
