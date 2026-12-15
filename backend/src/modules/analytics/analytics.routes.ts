@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { authenticate } from '../../middleware/authenticate.js';
+import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
 import { requireRoles } from '../../middleware/authorize.js';
 import { BadRequestError } from '../../utils/errors.js';
 import {
@@ -25,7 +25,7 @@ publicAnalyticsRoutes.get('/catalog', (_req: Request, res: Response) => {
 });
 
 // POST /api/analytics/consent - Persist or withdraw Cookie consent preferences
-publicAnalyticsRoutes.post('/consent', async (req: Request, res: Response, next: NextFunction) => {
+publicAnalyticsRoutes.post('/consent', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = consentSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -52,14 +52,14 @@ publicAnalyticsRoutes.post('/consent', async (req: Request, res: Response, next:
 });
 
 // POST /api/analytics/events - Record privacy-preserving first-party usage event (requires consent)
-publicAnalyticsRoutes.post('/events', async (req: Request, res: Response, next: NextFunction) => {
+publicAnalyticsRoutes.post('/events', optionalAuthenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = analyticsEventSchema.safeParse(req.body);
     if (!parsed.success) {
       return next(new BadRequestError('無效的分析事件格式', 'VALIDATION_ERROR', parsed.error.flatten()));
     }
 
-    const result = await ingestAnalyticsEvent(parsed.data);
+    const result = await ingestAnalyticsEvent(parsed.data, req.user?.id ?? null);
     if (!result.accepted) {
       res.status(200).json({
         success: true,

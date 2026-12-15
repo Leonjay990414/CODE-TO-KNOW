@@ -10,6 +10,7 @@ vi.mock('../src/config/database.js', () => ({
     auditLog: { create: vi.fn().mockResolvedValue({ id: 'audit-1' }) },
     cookieConsent: {
       create: vi.fn(),
+      findFirst: vi.fn(),
       groupBy: vi.fn(),
     },
     analyticsEvent: {
@@ -36,7 +37,11 @@ describe('CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytic
   const mockPrisma = prisma as unknown as {
     session: { findUnique: ReturnType<typeof vi.fn> };
     auditLog: { create: ReturnType<typeof vi.fn> };
-    cookieConsent: { create: ReturnType<typeof vi.fn>; groupBy: ReturnType<typeof vi.fn> };
+    cookieConsent: {
+      create: ReturnType<typeof vi.fn>;
+      findFirst: ReturnType<typeof vi.fn>;
+      groupBy: ReturnType<typeof vi.fn>;
+    };
     analyticsEvent: {
       create: ReturnType<typeof vi.fn>;
       count: ReturnType<typeof vi.fn>;
@@ -99,7 +104,7 @@ describe('CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytic
     expect(withdrawnRes.body.data.learningInsightsAccepted).toBe(false);
   });
 
-  it('blocks analytics ingestion when consent is missing and sanitizes accepted events', async () => {
+  it('blocks analytics ingestion when consent is missing/forged/withdrawn and sanitizes accepted events', async () => {
     const rejectedRes = await request(app)
       .post('/api/analytics/events')
       .set('x-skip-csrf', 'true')
@@ -114,6 +119,48 @@ describe('CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytic
     expect(rejectedRes.body.reason).toBe('CONSENT_REQUIRED');
     expect(mockPrisma.analyticsEvent.create).not.toHaveBeenCalled();
 
+    // Forged client consent without a matching server-side CookieConsent record must be rejected
+    mockPrisma.cookieConsent.findFirst.mockResolvedValueOnce(null);
+    const forgedRes = await request(app)
+      .post('/api/analytics/events')
+      .set('x-skip-csrf', 'true')
+      .send({
+        eventType: 'page_view',
+        featureKey: 'navigation',
+        pagePath: '#home',
+        consentClientId: 'forged-client-id',
+        consent: { analyticsAccepted: true, learningInsightsAccepted: true },
+      });
+    expect(forgedRes.status).toBe(200);
+    expect(forgedRes.body.accepted).toBe(false);
+    expect(forgedRes.body.reason).toBe('CONSENT_REQUIRED');
+    expect(mockPrisma.analyticsEvent.create).not.toHaveBeenCalled();
+
+    // Withdrawn server-side consent must also reject even if client sends analyticsAccepted: true
+    mockPrisma.cookieConsent.findFirst.mockResolvedValueOnce({
+      status: 'WITHDRAWN',
+      analyticsAccepted: false,
+      learningInsightsAccepted: false,
+    });
+    const withdrawnEventRes = await request(app)
+      .post('/api/analytics/events')
+      .set('x-skip-csrf', 'true')
+      .send({
+        eventType: 'page_view',
+        featureKey: 'navigation',
+        pagePath: '#home',
+        consentClientId: 'withdrawn-client-id',
+        consent: { analyticsAccepted: true, learningInsightsAccepted: true },
+      });
+    expect(withdrawnEventRes.status).toBe(200);
+    expect(withdrawnEventRes.body.accepted).toBe(false);
+    expect(mockPrisma.analyticsEvent.create).not.toHaveBeenCalled();
+
+    mockPrisma.cookieConsent.findFirst.mockResolvedValueOnce({
+      status: 'PARTIAL',
+      analyticsAccepted: true,
+      learningInsightsAccepted: false,
+    });
     mockPrisma.analyticsEvent.create.mockResolvedValue({
       id: 'ev-1',
       retentionUntil: new Date('2027-03-15T00:00:00Z'),
@@ -161,6 +208,25 @@ describe('CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytic
       .get('/api/admin/analytics/summary?days=7')
       .set('Cookie', ['code_to_know_session=student-tok']);
     expect(studentRes.status).toBe(403);
+
+    mockPrisma.session.findUnique.mockResolvedValue({
+      id: 'sess-teacher',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 3600_000),
+      user: {
+        id: 'teacher-1',
+        email: 'teacher@example.edu',
+        displayName: 'Teacher',
+        deletedAt: null,
+        status: 'ACTIVE',
+        mustChangePassword: false,
+        roles: [{ role: { name: 'TEACHER' } }],
+      },
+    });
+    const teacherRes = await request(app)
+      .get('/api/admin/analytics/summary?days=7')
+      .set('Cookie', ['code_to_know_session=teacher-tok']);
+    expect(teacherRes.status).toBe(403);
 
     mockPrisma.session.findUnique.mockResolvedValue({
       id: 'sess-admin',

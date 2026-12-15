@@ -220,17 +220,43 @@ export async function recordCookieConsent(
   return created;
 }
 
-export async function ingestAnalyticsEvent(rawInput: z.infer<typeof analyticsEventSchema>) {
+export async function ingestAnalyticsEvent(
+  rawInput: z.infer<typeof analyticsEventSchema>,
+  userId?: string | null
+) {
   const input = analyticsEventSchema.parse(rawInput);
   const consentCategory =
     input.eventType === 'learning_trend' ? 'CTK_LEARNING_INSIGHTS' : 'CTK_ANALYTICS';
 
-  const hasConsent =
+  const hasClientConsent =
     consentCategory === 'CTK_LEARNING_INSIGHTS'
       ? input.consent.learningInsightsAccepted
       : input.consent.analyticsAccepted;
 
-  if (!hasConsent) {
+  const anonymousHash = input.consentClientId ? hashToken(input.consentClientId).slice(0, 64) : null;
+
+  if (!hasClientConsent || (!anonymousHash && !userId)) {
+    return {
+      accepted: false as const,
+      reason: 'CONSENT_REQUIRED' as const,
+      consentCategory,
+    };
+  }
+
+  // Server-side verification: prevent forged client consent flags from bypassing DB consent state
+  const latestConsent = await prisma.cookieConsent.findFirst({
+    where: anonymousHash ? { consentClientId: anonymousHash } : { userId: userId! },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const serverHasConsent =
+    Boolean(latestConsent) &&
+    latestConsent!.status !== 'WITHDRAWN' &&
+    (consentCategory === 'CTK_LEARNING_INSIGHTS'
+      ? Boolean(latestConsent!.learningInsightsAccepted)
+      : Boolean(latestConsent!.analyticsAccepted));
+
+  if (!serverHasConsent) {
     return {
       accepted: false as const,
       reason: 'CONSENT_REQUIRED' as const,
@@ -241,7 +267,6 @@ export async function ingestAnalyticsEvent(rawInput: z.infer<typeof analyticsEve
   const featureKey = sanitizePathOrKey(input.featureKey, 96);
   const pagePath = sanitizePathOrKey(input.pagePath, 160);
   const errorCode = input.errorCode ? sanitizePathOrKey(input.errorCode, 64) : null;
-  const anonymousHash = input.consentClientId ? hashToken(input.consentClientId).slice(0, 64) : null;
 
   const now = new Date();
   const retentionUntil = new Date(now.getTime() + DEFAULT_ANALYTICS_RETENTION_DAYS * 86_400_000);
