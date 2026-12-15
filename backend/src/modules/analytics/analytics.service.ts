@@ -243,11 +243,28 @@ export async function ingestAnalyticsEvent(
     };
   }
 
-  // Server-side verification: prevent forged client consent flags from bypassing DB consent state
+  // Server-side verification with strict sender binding:
+  // - Authenticated user: matches their own userId OR their own pre-login anonymous consentClientId (userId: null).
+  //   Never allows borrowing another authenticated user's consentClientId.
+  // - Guest user: strictly matches anonymous consent (consentClientId + userId: null).
+  const consentWhere = userId
+    ? anonymousHash
+      ? { OR: [{ userId }, { consentClientId: anonymousHash, userId: null }] }
+      : { userId }
+    : { consentClientId: anonymousHash!, userId: null };
+
   const latestConsent = await prisma.cookieConsent.findFirst({
-    where: anonymousHash ? { consentClientId: anonymousHash } : { userId: userId! },
+    where: consentWhere,
     orderBy: { createdAt: 'desc' },
   });
+
+  if (latestConsent && latestConsent.userId && userId && latestConsent.userId !== userId) {
+    return {
+      accepted: false as const,
+      reason: 'CONSENT_REQUIRED' as const,
+      consentCategory,
+    };
+  }
 
   const serverHasConsent =
     Boolean(latestConsent) &&
@@ -449,6 +466,8 @@ export async function getAdminAnalyticsSummary(days: 1 | 7 | 30, actorUserId: st
   };
 }
 
+let retentionPurgeInFlight = false;
+
 export async function purgeExpiredAnalytics(
   retentionDays: number | undefined,
   actorUserId: string
@@ -459,35 +478,69 @@ export async function purgeExpiredAnalytics(
       ? new Date(now.getTime() - retentionDays * 86_400_000)
       : now;
 
-  const deleteWhere =
-    typeof retentionDays === 'number'
-      ? { createdAt: { lt: cutoffDate } }
-      : { retentionUntil: { lt: now } };
+  if (retentionPurgeInFlight) {
+    return {
+      skipped: true as const,
+      reason: 'CONCURRENT_PURGE_IN_PROGRESS' as const,
+      deletedEventsCount: 0,
+      cutoffDate,
+    };
+  }
 
-  const deleted = await prisma.analyticsEvent.deleteMany({
-    where: deleteWhere,
-  });
+  retentionPurgeInFlight = true;
+  try {
+    const deleteWhere =
+      typeof retentionDays === 'number'
+        ? { createdAt: { lt: cutoffDate } }
+        : { retentionUntil: { lt: now } };
 
-  const log = await prisma.analyticsRetentionLog.create({
-    data: {
+    const deleted = await prisma.analyticsEvent.deleteMany({
+      where: deleteWhere,
+    });
+
+    const log = await prisma.analyticsRetentionLog.create({
+      data: {
+        deletedEventsCount: deleted.count,
+        cutoffDate,
+        executedBy: actorUserId,
+        note:
+          typeof retentionDays === 'number'
+            ? `管理員手動清理超過 ${retentionDays} 天之分析事件`
+            : '依預設保存期限（retentionUntil）清理到期分析事件',
+      },
+    });
+
+    await logAuditEvent(null, 'ADMIN_ANALYTICS_RETENTION_PURGE', actorUserId, {
+      deletedEventsCount: deleted.count,
+      cutoffDate: cutoffDate.toISOString(),
+    });
+
+    return {
+      skipped: false as const,
       deletedEventsCount: deleted.count,
       cutoffDate,
-      executedBy: actorUserId,
-      note:
-        typeof retentionDays === 'number'
-          ? `管理員手動清理超過 ${retentionDays} 天之分析事件`
-          : '依預設保存期限（retentionUntil）清理到期分析事件',
-    },
-  });
-
-  await logAuditEvent(null, 'ADMIN_ANALYTICS_RETENTION_PURGE', actorUserId, {
-    deletedEventsCount: deleted.count,
-    cutoffDate: cutoffDate.toISOString(),
-  });
-
-  return {
-    deletedEventsCount: deleted.count,
-    cutoffDate,
-    log,
-  };
+      log,
+    };
+  } catch (err) {
+    const safeMsg = err instanceof Error ? err.message.slice(0, 180) : 'UNKNOWN_PURGE_ERROR';
+    try {
+      await prisma.analyticsRetentionLog.create({
+        data: {
+          deletedEventsCount: 0,
+          cutoffDate,
+          executedBy: actorUserId,
+          note: `FAILED: ${safeMsg}`,
+        },
+      });
+      await logAuditEvent(null, 'ADMIN_ANALYTICS_RETENTION_PURGE_FAILED', actorUserId, {
+        cutoffDate: cutoffDate.toISOString(),
+        error: safeMsg,
+      });
+    } catch {
+      // Preserve original purge error
+    }
+    throw err;
+  } finally {
+    retentionPurgeInFlight = false;
+  }
 }

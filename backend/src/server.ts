@@ -3,9 +3,11 @@ import { env, resolveEnvironmentIdentitySummary } from './config/env.js';
 import { prisma, drainDatabasePool, verifyDatabaseConnectionWithRetry } from './config/database.js';
 import { persistentEmailService } from './services/persistent-email.service.js';
 import { runStartupAdminBootstrapIfEnabled } from './modules/auth/admin-bootstrap.service.js';
+import { purgeExpiredAnalytics } from './modules/analytics/analytics.service.js';
 import { logSafeError } from './utils/redaction.js';
 
 let emailQueueSweepTimer: ReturnType<typeof setInterval> | null = null;
+let analyticsRetentionTimer: ReturnType<typeof setInterval> | null = null;
 
 export function startEmailQueueWorker(intervalMs: number = env.EMAIL_QUEUE_SWEEP_INTERVAL_MS): void {
   if (emailQueueSweepTimer || env.NODE_ENV === 'test' || intervalMs <= 0) {
@@ -29,6 +31,28 @@ export function stopEmailQueueWorker(): void {
   }
 }
 
+export function startAnalyticsRetentionWorker(intervalMs: number = 12 * 60 * 60 * 1000): void {
+  if (analyticsRetentionTimer || env.NODE_ENV === 'test' || intervalMs <= 0) {
+    return;
+  }
+  const safeInterval = Math.max(intervalMs, 60_000);
+  analyticsRetentionTimer = setInterval(async () => {
+    try {
+      await purgeExpiredAnalytics(undefined, 'SYSTEM_RETENTION_WORKER');
+    } catch (err) {
+      logSafeError('[CTK-ANALYTICS-RETENTION] Scheduled purge error:', err);
+    }
+  }, safeInterval);
+  analyticsRetentionTimer.unref();
+}
+
+export function stopAnalyticsRetentionWorker(): void {
+  if (analyticsRetentionTimer) {
+    clearInterval(analyticsRetentionTimer);
+    analyticsRetentionTimer = null;
+  }
+}
+
 export const server = app.listen(env.PORT, () => {
   const identity = resolveEnvironmentIdentitySummary(env);
   console.log(`===============================================`);
@@ -44,6 +68,7 @@ export const server = app.listen(env.PORT, () => {
   console.log(`🔒 CORS 來源允許: ${env.CORS_ORIGIN}`);
   console.log(`===============================================`);
   startEmailQueueWorker();
+  startAnalyticsRetentionWorker();
   if (env.NODE_ENV !== 'test') {
     void verifyDatabaseConnectionWithRetry({ maxAttempts: 3, baseDelayMs: 500 }).then(async (probe) => {
       if (probe.connected) {
@@ -63,6 +88,7 @@ export const server = app.listen(env.PORT, () => {
  */
 export async function disconnectDatabaseOnShutdown(): Promise<boolean> {
   stopEmailQueueWorker();
+  stopAnalyticsRetentionWorker();
   try {
     await prisma.$disconnect();
     await drainDatabasePool?.();

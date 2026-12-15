@@ -275,5 +275,101 @@ describe('CTK-COOKIE-01 First-Party Cookie Consent & Privacy-Preserving Analytic
       .send({ retentionDays: 90 });
     expect(purgeRes.status).toBe(200);
     expect(purgeRes.body.data.deletedEventsCount).toBe(3);
+
+    // Default purge (no retentionDays) strictly filters by retentionUntil < now
+    mockPrisma.analyticsEvent.deleteMany.mockResolvedValueOnce({ count: 1 });
+    mockPrisma.analyticsRetentionLog.create.mockResolvedValueOnce({ id: 'ret-2', deletedEventsCount: 1 });
+    const defaultPurgeRes = await request(app)
+      .post('/api/admin/analytics/retention/purge')
+      .set('Cookie', ['code_to_know_session=admin-tok'])
+      .set('x-skip-csrf', 'true')
+      .send({});
+    expect(defaultPurgeRes.status).toBe(200);
+    const deleteWhereArg = mockPrisma.analyticsEvent.deleteMany.mock.calls[1][0].where;
+    expect(deleteWhereArg).toHaveProperty('retentionUntil.lt');
+
+    // Purge failure writes FAILED entry to AnalyticsRetentionLog & AuditLog
+    mockPrisma.analyticsEvent.deleteMany.mockRejectedValueOnce(new Error('DB_DISK_FULL'));
+    mockPrisma.analyticsRetentionLog.create.mockResolvedValueOnce({ id: 'ret-fail-1', deletedEventsCount: 0 });
+    const failPurgeRes = await request(app)
+      .post('/api/admin/analytics/retention/purge')
+      .set('Cookie', ['code_to_know_session=admin-tok'])
+      .set('x-skip-csrf', 'true')
+      .send({});
+    expect(failPurgeRes.status).toBe(500);
+    expect(mockPrisma.analyticsRetentionLog.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          deletedEventsCount: 0,
+          note: expect.stringContaining('FAILED:'),
+        }),
+      })
+    );
+  });
+
+  it('enforces sender binding (guest vs authenticated userId) and supports re-consent after withdrawal', async () => {
+    // Guest request queries strictly { consentClientId: hash, userId: null } so it cannot borrow another user's consent
+    mockPrisma.cookieConsent.findFirst.mockResolvedValueOnce(null);
+    const guestOtherRes = await request(app)
+      .post('/api/analytics/events')
+      .set('x-skip-csrf', 'true')
+      .send({
+        eventType: 'page_view',
+        featureKey: 'navigation',
+        pagePath: '#home',
+        consentClientId: 'guest-client-999',
+        consent: { analyticsAccepted: true, learningInsightsAccepted: false },
+      });
+    expect(guestOtherRes.status).toBe(200);
+    expect(guestOtherRes.body.accepted).toBe(false);
+    expect(mockPrisma.cookieConsent.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          consentClientId: hashToken('guest-client-999').slice(0, 64),
+          userId: null,
+        },
+      })
+    );
+
+    // Authenticated user re-consents -> restored event ingestion succeeds
+    mockPrisma.session.findUnique.mockResolvedValue({
+      id: 'sess-user-2',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 3600_000),
+      user: {
+        id: 'user-2',
+        email: 'user2@example.edu',
+        displayName: 'User 2',
+        deletedAt: null,
+        status: 'ACTIVE',
+        mustChangePassword: false,
+        roles: [{ role: { name: 'STUDENT' } }],
+      },
+    });
+    mockPrisma.cookieConsent.findFirst.mockResolvedValueOnce({
+      status: 'GRANTED',
+      userId: 'user-2',
+      analyticsAccepted: true,
+      learningInsightsAccepted: true,
+    });
+    mockPrisma.analyticsEvent.create.mockResolvedValueOnce({
+      id: 'ev-reconsent-1',
+      retentionUntil: new Date('2027-03-15T00:00:00Z'),
+    });
+    mockPrisma.analyticsDailySummary.upsert.mockResolvedValueOnce({ id: 'sum-2' });
+
+    const reconsentRes = await request(app)
+      .post('/api/analytics/events')
+      .set('Cookie', ['code_to_know_session=user2-tok'])
+      .set('x-skip-csrf', 'true')
+      .send({
+        eventType: 'learning_trend',
+        featureKey: 'mock_exam',
+        pagePath: '#certifications/web-design-c/mock-exam',
+        consentClientId: 'user2-client-id',
+        consent: { analyticsAccepted: true, learningInsightsAccepted: true },
+      });
+    expect(reconsentRes.status).toBe(202);
+    expect(reconsentRes.body.accepted).toBe(true);
   });
 });
