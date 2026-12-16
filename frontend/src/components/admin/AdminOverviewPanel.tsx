@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, AlertCircle, Database, Server, Mail, ShieldAlert, TrendingUp, Users, GraduationCap, ShieldCheck } from 'lucide-react';
 import { adminApi, AdminDashboardMetricsResponse } from '../../services/api';
 import { StatCard } from '../common/StatCard';
+import { DirectionalTabs, LineChartDraw } from '../motion';
 
 interface AdminOverviewPanelProps {
   onNavigateSection: (section: any) => void;
@@ -34,33 +35,43 @@ const MiniBarTrend: React.FC<{
           目前期間尚無真實事件資料（資料不足，系統絕不推估或補造數據）
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '110px', paddingTop: '14px' }}>
-          {points.map((pt) => {
-            const hPct = pt.value > 0 ? Math.max(8, Math.round((pt.value / maxVal) * 100)) : 3;
-            return (
-              <div
-                key={pt.label}
-                title={`${pt.label}: ${pt.value}`}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  height: '100%',
-                  justifyContent: 'flex-end',
-                }}
-              >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {points.length >= 2 && (
+            <LineChartDraw
+              points={points}
+              height={130}
+              strokeColor={color}
+              title={title}
+            />
+          )}
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '72px', paddingTop: '8px' }}>
+            {points.map((pt) => {
+              const hPct = pt.value > 0 ? Math.max(8, Math.round((pt.value / maxVal) * 100)) : 3;
+              return (
                 <div
+                  key={pt.label}
+                  title={`${pt.label}: ${pt.value}`}
                   style={{
-                    width: '100%',
-                    height: `${hPct}%`,
-                    backgroundColor: pt.value > 0 ? color : '#E2E8F0',
-                    borderRadius: '3px 3px 0 0',
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    height: '100%',
+                    justifyContent: 'flex-end',
                   }}
-                />
-              </div>
-            );
-          })}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      height: `${hPct}%`,
+                      backgroundColor: pt.value > 0 ? color : '#E2E8F0',
+                      borderRadius: '3px 3px 0 0',
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
@@ -124,22 +135,17 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         <div style={{ fontSize: '13px', color: '#475569' }}>
           全部數據直接聚合自即時資料庫，絕不顯示推估數字。
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${range === 7 ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setRange(7)}
-          >
-            近 7 日
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${range === 30 ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setRange(30)}
-          >
-            近 30 日
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => loadMetrics(range)}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <DirectionalTabs
+            ariaLabel="總覽統計期間切換"
+            items={[
+              { id: '7', label: '近 7 日' },
+              { id: '30', label: '近 30 日' },
+            ]}
+            activeId={String(range)}
+            onChange={(nextId) => setRange(nextId === '30' ? 30 : 7)}
+          />
+          <button type="button" className="btn btn-outline btn-sm" aria-label="重新整理總覽統計" onClick={() => loadMetrics(range)}>
             <RefreshCw size={14} />
           </button>
         </div>

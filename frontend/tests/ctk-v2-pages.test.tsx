@@ -7,6 +7,9 @@ import { StudentDashboardPage } from '../src/pages/public/StudentDashboardPage';
 import { HtmlMaterialViewerPage } from '../src/pages/public/HtmlMaterialViewerPage';
 import { MockExamPage } from '../src/pages/public/MockExamPage';
 import { AICoachPage } from '../src/pages/public/AICoachPage';
+import { CertificationsPage } from '../src/pages/public/CertificationsPage';
+import { UserGuidePage } from '../src/pages/public/UserGuidePage';
+import { PracticalDetailPage } from '../src/pages/student/practical/PracticalDetailPage';
 import { AdminLayout } from '../src/components/admin/AdminLayout';
 import { AdminAiGovernancePanel } from '../src/components/admin/AdminTelemetrySecurityGovernancePanels';
 import { NavigationProvider } from '../src/context/NavigationContext';
@@ -289,5 +292,139 @@ describe('CODE TO KNOW 2.0 Pages & PDF Reader Upgrade Suite', () => {
     expect(panelSrc).toContain('admin-ai-toggle-btn');
     expect(panelSrc).toContain('admin-ai-rate-limit-input');
     expect(panelSrc).toContain('admin-ai-max-prompt-input');
+  });
+
+  it('8. Phase 4 & 5: CertificationsPage & UserGuidePage use .container-workspace, .container-prose, SplitRiseHeading, HolographicCard, and TimelineDraw', () => {
+    const certHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <CertificationsPage />
+      </NavigationProvider>
+    );
+    expect(certHtml).toContain('container-workspace');
+    expect(certHtml).toContain('data-testid="ctk-split-rise-heading"');
+    expect(certHtml).toContain('data-testid="ctk-holographic-card"');
+    expect(certHtml).toContain('ctk-filterable-grid');
+    expect(certHtml).toContain('ctk-dir-fill-btn');
+
+    const guideHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <UserGuidePage />
+      </NavigationProvider>
+    );
+    expect(guideHtml).toContain('container-workspace');
+    expect(guideHtml).toContain('container-prose');
+    expect(guideHtml).toContain('data-testid="guide-hero-editorial"');
+    expect(guideHtml).toContain('ctk-timeline-draw');
+    expect(guideHtml).toContain('STEP 01');
+  });
+
+  it('9. Phase 4 & 5: Resources, PDF Hub, Practical, and PracticalDetailPage upgrade to .container-workspace & DirectionalTabs', () => {
+    const detailHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <PracticalDetailPage
+          taskId={1}
+          onBackToHome={vi.fn()}
+          onOpenLesson={vi.fn()}
+          onOpenSandbox={vi.fn()}
+        />
+      </NavigationProvider>
+    );
+    expect(detailHtml).toContain('data-testid="ctk-directional-tabs"');
+    expect(detailHtml).toContain('1. 題組介紹');
+    expect(detailHtml).toContain('13. 成果驗證');
+
+    const filesToCheck = [
+      '../src/pages/public/ResourceCenterHubPage.tsx',
+      '../src/pages/public/TheoryResourcesCenterPage.tsx',
+      '../src/pages/public/PracticalResourcesCenterPage.tsx',
+      '../src/pages/public/PdfReaderHubPage.tsx',
+      '../src/pages/public/PracticalLearningPage.tsx',
+      '../src/pages/public/CodeEditorPage.tsx',
+    ];
+    for (const rel of filesToCheck) {
+      const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+      expect(src).toContain('container-workspace');
+    }
+
+    const pdfHubSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/public/PdfReaderHubPage.tsx'),
+      'utf8'
+    );
+    expect(pdfHubSrc).toContain('TiltSpotlightCard');
+    expect(pdfHubSrc).toContain('ctk-hover-zoom-card');
+    expect(pdfHubSrc).toContain('ctk-filterable-grid');
+  });
+
+  it('10. Phase 4 & 5: AICoachPage & AiAssistantDrawer integrate FlowingConnectors, LinkPreviewPopover, SpotlightCard, BlurInHeadline, and ParticleNetworkCanvas', () => {
+    const coachHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <AICoachPage />
+      </NavigationProvider>
+    );
+    expect(coachHtml).toContain('container-workspace');
+    expect(coachHtml).toContain('class="coach-grid"');
+    expect(coachHtml).toContain('data-testid="ctk-flowing-connectors"');
+    expect(coachHtml).toContain('data-testid="ctk-blur-in-headline"');
+    expect(coachHtml).toContain('ctk-spotlight-card');
+
+    const coachSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/public/AICoachPage.tsx'),
+      'utf8'
+    );
+    expect(coachSrc).toContain('LinkPreviewPopover');
+    expect(coachSrc).toContain('ParticleNetworkCanvas');
+    expect(coachSrc).toContain('nodeCount={14}');
+
+    const drawerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/AiAssistantDrawer.tsx'),
+      'utf8'
+    );
+    expect(drawerSrc).toContain('LinkPreviewPopover');
+  });
+
+  it('11. Phase 4 & 5: Admin Dashboard 2.0 integrates roomy 1520px AdminLayout, BottomSheet, LineChartDraw, DirectionalTabs, CircularProgressRing, DonutChartSegments, and HoldToConfirmButton', () => {
+    const layoutHtml = renderToStaticMarkup(
+      <AdminLayout
+        activeSection="overview"
+        userRoles={['PLATFORM_ADMIN']}
+        userDisplayName="管理員"
+        onSelectSection={vi.fn()}
+        onExitToFront={vi.fn()}
+        onLogout={vi.fn()}
+      >
+        <div>Admin Workspace</div>
+      </AdminLayout>
+    );
+    expect(layoutHtml).toContain('max-width:1520px');
+    expect(layoutHtml).toContain('data-testid="admin-mobile-quick-sheet-btn"');
+    expect(layoutHtml).not.toContain('ctk-floating-shapes-bg');
+
+    const layoutSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminLayout.tsx'),
+      'utf8'
+    );
+    expect(layoutSrc).toContain('BottomSheet');
+
+    const overviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminOverviewPanel.tsx'),
+      'utf8'
+    );
+    expect(overviewSrc).toContain('LineChartDraw');
+    expect(overviewSrc).toContain('DirectionalTabs');
+
+    const telemetrySrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminTelemetrySecurityGovernancePanels.tsx'),
+      'utf8'
+    );
+    expect(telemetrySrc).toContain('CircularProgressRing');
+    expect(telemetrySrc).toContain('DonutChartSegments');
+    expect(telemetrySrc).toContain('HoldToConfirmButton');
+
+    const adminPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/public/AdminDashboardPage.tsx'),
+      'utf8'
+    );
+    expect(adminPageSrc).toContain('DirectionalTabs');
+    expect(adminPageSrc).toContain('container-workspace');
   });
 });

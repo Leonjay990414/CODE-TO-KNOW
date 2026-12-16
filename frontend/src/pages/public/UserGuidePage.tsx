@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { TimelineDraw } from '../../components/motion';
 import { useNavigation } from '../../context/NavigationContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -214,7 +215,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
             <span className="ctk-guide-hero-ring" />
           </div>
 
-          <div className="container" style={{ position: 'relative', zIndex: 1 }}>
+          <div className="container-workspace" style={{ position: 'relative', zIndex: 1 }}>
             <div style={{ maxWidth: '880px' }}>
               <div
                 data-guide-badge=""
@@ -289,7 +290,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
 
         {/* Mobile Quick-Jump Strip */}
         <div className="guide-toc-mobile-wrapper">
-          <div className="container">
+          <div className="container-workspace">
             <div className="guide-toc-mobile" aria-label="使用指南章節快速跳轉">
               {GUIDE_TOC.map((item) => {
                 const isActive = activeSection === item.id;
@@ -321,7 +322,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
 
         {/* Main Content Grid: Sticky TOC + 10 Guide Chapters */}
         <section style={{ padding: 'clamp(24px, 3.5vw, 48px) 0 72px 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <div className="guide-layout-grid">
               {/* Desktop Sticky TOC Sidebar */}
               <aside className="guide-toc-desktop" aria-label="使用指南目錄">
@@ -390,7 +391,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
               </aside>
 
               {/* Main Chapters Column */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', minWidth: 0 }}>
+              <div className="container-prose" style={{ display: 'flex', flexDirection: 'column', gap: '28px', minWidth: 0 }}>
                 {/* 01 平台介紹 */}
                 <article id="guide-01" className="card guide-article-card">
                   <div className="guide-section-header">
@@ -480,28 +481,34 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
 
                   {/* UI Schematic: First day order */}
                   <div className="guide-ui-preview">
-                    <div className="guide-ui-preview-bar">
-                      <span>UI 操作示意｜新手第一天建議點擊路徑</span>
+                    <div className="guide-ui-preview-bar" style={{ marginBottom: '12px' }}>
+                      <span>新手學習步驟路線｜第一天建議點擊路徑</span>
                       <span className="badge badge-neutral" style={{ fontSize: '11px' }}>實際功能導航</span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px', marginTop: '12px' }}>
-                      <div className="guide-step-chip">
-                        <strong>Step 1 註冊 / 登入</strong>
-                        <span>右上角點「免費開始學習」建立學員帳號</span>
-                      </div>
-                      <div className="guide-step-chip">
-                        <strong>Step 2 開啟教材中心</strong>
-                        <span>選 17300 網頁設計丙級看 PDF 與題組資源</span>
-                      </div>
-                      <div className="guide-step-chip">
-                        <strong>Step 3 練一章學科</strong>
-                        <span>練 20 題並檢查 6 段式深度教學解析</span>
-                      </div>
-                      <div className="guide-step-chip">
-                        <strong>Step 4 試跑術科題組一</strong>
-                        <span>點選 104301 校園社團網體驗版本步驟與預覽</span>
-                      </div>
-                    </div>
+                    <TimelineDraw
+                      items={[
+                        {
+                          step: 'STEP 01',
+                          title: '註冊 / 登入學員帳號',
+                          summary: '右上角點「免費開始學習」建立學員帳號，開啟雲端錯題與進度同步。',
+                        },
+                        {
+                          step: 'STEP 02',
+                          title: '開啟數位教材中心',
+                          summary: '選 17300 網頁設計丙級檢視官方學科 PDF、有聲題庫與五大題組資源。',
+                        },
+                        {
+                          step: 'STEP 03',
+                          title: '練一章學科並檢視解析',
+                          summary: '先練習 20 題學科並檢查 6 段式深度教學解析，標記常錯題。',
+                        },
+                        {
+                          step: 'STEP 04',
+                          title: '試跑術科題組一（104301）',
+                          summary: '進入 104301 校園社團網體驗版本步驟、即時預覽與評分檢核。',
+                        },
+                      ]}
+                    />
                   </div>
 
                   <div className="guide-actions-row">

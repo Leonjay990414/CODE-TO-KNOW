@@ -10,7 +10,6 @@ import {
   Sparkles,
   Lightbulb,
   FileCheck,
-  AlertCircle,
   Trash2,
   RotateCcw,
   Play,
@@ -26,7 +25,9 @@ import {
   FoldingCard,
   HoldToRecordVoiceNote,
   LiquidRadioGroup,
+  RangeSliderBubble,
   ScratchRevealCard,
+  SegmentedControl,
   TagInput,
   WordPulseGrid,
 } from '../../components/motion';
@@ -120,6 +121,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   const [expandedAiStep, setExpandedAiStep] = useState<number>(0); // 0 = closed, 1..4 = active
   const [annotationReloadTick, setAnnotationReloadTick] = useState<number>(0);
   const [, setLazyExpTick] = useState<number>(0);
+  const [readingFontSize, setReadingFontSize] = useState<number>(16);
+  const [sessionTargetCount, setSessionTargetCount] = useState<number>(20);
 
   // 按需預載當前章節/共同科目深度解析，避免初始載入同步解析 4.5MB JSON
   useEffect(() => {
@@ -721,7 +724,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Breadcrumb Header */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -744,16 +747,16 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               </div>
 
               {/* Action Switch Mode */}
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${viewMode === 'wrong_notebook' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setViewMode(viewMode === 'wrong_notebook' ? 'chapter' : 'wrong_notebook')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <AlertCircle size={15} />
-                  <span>{viewMode === 'wrong_notebook' ? '返回章節練習' : `我的錯題本 (${wrongStats.unresolvedCount} 待複習)`}</span>
-                </button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <SegmentedControl
+                  ariaLabel="題庫模式切換"
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: 'chapter', label: '章節題庫練習' },
+                    { value: 'wrong_notebook', label: `我的錯題本 (${wrongStats.unresolvedCount})` },
+                  ]}
+                />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -769,7 +772,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
         </section>
 
         {/* Demo Mode Notice Banner */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="container-workspace" style={{ marginTop: '20px' }}>
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
@@ -779,7 +782,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
         </div>
 
         {/* Main Content Layout */}
-        <div className="container" style={{ marginTop: '24px' }}>
+        <div className="container-workspace" style={{ marginTop: '24px' }}>
           <div style={{ marginBottom: '16px' }}>
             <GuestResourceMergeBanner
               isAuthenticated={isAuthenticatedUser}
@@ -1341,15 +1344,32 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span>待複習錯題：<strong style={{ color: '#C62828' }}>{wrongStats.unresolvedCount}</strong> 題</span>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('wrong_notebook')}
-                      style={{ color: 'var(--color-brand-gold-text)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '13px', minHeight: '44px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      開啟複習 →
-                    </button>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                    <span>單次目標達成：<strong>{Math.min(answeredCount, sessionTargetCount)} / {sessionTargetCount}</strong> 題</span>
+                    <span>待複習：<strong style={{ color: '#C62828' }}>{wrongStats.unresolvedCount}</strong> 題</span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px dashed var(--border-subtle)', paddingTop: '12px' }}>
+                    <RangeSliderBubble
+                      id="theory-font-size-slider"
+                      label="題幹與解析字級"
+                      min={14}
+                      max={20}
+                      step={1}
+                      value={readingFontSize}
+                      unit="px"
+                      onChange={setReadingFontSize}
+                    />
+                    <RangeSliderBubble
+                      id="theory-goal-count-slider"
+                      label="單次目標題數"
+                      min={10}
+                      max={50}
+                      step={5}
+                      value={sessionTargetCount}
+                      unit="題"
+                      onChange={setSessionTargetCount}
+                    />
                   </div>
                 </div>
 
@@ -1624,9 +1644,11 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                     </div>
 
                     {/* Question Stem */}
-                    <h2 style={{ fontSize: '18px', lineHeight: 1.7, marginBottom: '20px', color: 'var(--color-brand-charcoal)', fontWeight: 600 }}>
-                      {currentQ.question}
-                    </h2>
+                    <div className="container-prose" style={{ marginLeft: 0 }}>
+                      <h2 className="text-pretty" style={{ fontSize: `${readingFontSize + 2}px`, lineHeight: 1.7, marginBottom: '20px', color: 'var(--color-brand-charcoal)', fontWeight: 600 }}>
+                        {currentQ.question}
+                      </h2>
+                    </div>
 
                     {(currentQ.hasImageOptions || currentQ.hasImageRef) && (
                       <div
@@ -1739,7 +1761,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                             >
                               {opt.key}
                             </span>
-                            <span style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: `${Math.max(13, readingFontSize - 1)}px`, lineHeight: 1.6, color: 'var(--text-primary)' }}>
                               {opt.text}
                             </span>
                           </button>
@@ -1789,6 +1811,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         </div>
 
                         {/* Structured 6-Part Deep Explanation + Personalized Wrong Diagnosis + AI Follow-Up */}
+                        <div className="container-prose" style={{ marginLeft: 0 }}>
                         {(() => {
                           const resolvedDeepId =
                             currentQ.deepExplanation?.questionId ||
@@ -1831,7 +1854,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                                     backgroundColor: 'var(--surface-sunken)',
                                     padding: '16px 20px',
                                     borderRadius: 'var(--radius-sm)',
-                                    fontSize: '13px',
+                                    fontSize: `${Math.max(13, readingFontSize - 2)}px`,
                                     lineHeight: 1.8,
                                     color: 'var(--text-secondary)',
                                     marginBottom: '20px',
@@ -1849,6 +1872,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                             </>
                           );
                         })()}
+                        </div>
 
                         {/* 4-Step Socratic AI Guidance Accordion (Only for questions with detailed pedagogical hints) */}
                         {currentQ.aiHints && (
@@ -2099,7 +2123,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
           )}
         </div>
 
-        <section style={{ maxWidth: '1280px', margin: '20px auto 28px', padding: '0 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+        <section className="container-workspace" style={{ marginTop: '20px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
           <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <strong style={{ fontSize: '14px', color: '#1E293B' }}>練習檢視節奏與考點關鍵字</strong>
             <LiquidRadioGroup

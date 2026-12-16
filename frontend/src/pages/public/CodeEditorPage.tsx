@@ -202,7 +202,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Breadcrumb Header */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-6) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '8px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -257,7 +257,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
         </section>
 
         {/* Security Isolation Notice */}
-        <div className="container" style={{ marginTop: '16px' }}>
+        <div className="container-workspace" style={{ marginTop: '16px' }}>
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
@@ -267,7 +267,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
         </div>
 
         {/* 沙盒模式切換器：多頁網站沙盒 vs 單頁快速演練 */}
-        <div className="container" style={{ marginTop: '16px' }}>
+        <div className="container-workspace" style={{ marginTop: '16px' }}>
           <div style={{ display: 'inline-flex', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', gap: '4px' }}>
             <button
               type="button"
@@ -305,12 +305,12 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
         </div>
 
         {editorMode === 'multipage' ? (
-          <div className="container" style={{ marginTop: '12px' }}>
+          <div className="container-workspace" style={{ marginTop: '12px' }}>
             <PracticalSandboxPage initialTaskId={selectedTaskId} onTaskChange={setSelectedTaskId} />
           </div>
         ) : (
           /* Dual-Pane Code Sandbox Workspace */
-          <div className="container" style={{ marginTop: '16px' }}>
+          <div className="container-workspace" style={{ marginTop: '16px' }}>
           {/* Toolbar */}
           <div
             style={{

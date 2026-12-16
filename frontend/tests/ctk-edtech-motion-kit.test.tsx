@@ -56,18 +56,28 @@ import {
   SpeedDialFab,
   SplitTextHover,
   TagInput,
-  TextCorridor,
   WordPulseGrid,
   ZigzagCascade,
   ZoomThroughText,
 } from '../src/components/motion/ExtendedMotionKit';
 import {
   OutlineTextReveal,
-  ScrollMarqueeText,
   ScrollReadingProgressBar,
   ScrollTextReveal,
   TiltSpotlightCard,
 } from '../src/components/motion/ScrollVisualUpgrades';
+import {
+  BlurInHeadline,
+  DirectionalTabs,
+  ExpandingFeaturePanels,
+  FloatingShapesBg,
+  HolographicCard,
+  LineChartDraw,
+  MagneticButton,
+  SplitRiseHeading,
+  StickyStackingShowcase,
+  WaveDivider,
+} from '../src/components/motion/SpatialMotionKit';
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
@@ -322,7 +332,6 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
         <ZoomThroughText><span>Zoom</span></ZoomThroughText>
         <NumberSlam value={100} />
         <WordPulseGrid words={[{ id: 'html', label: 'HTML5' }]} />
-        <TextCorridor items={['17300', 'HTML5']} />
         <NeonGlowButton type="button">CTA</NeonGlowButton>
         <ShineSweepButton type="button">Shine</ShineSweepButton>
         <SlideToConfirm label="確認" onConfirm={vi.fn()} />
@@ -358,7 +367,6 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
       'ctk-zoom-through-text',
       'ctk-number-slam',
       'ctk-word-pulse-grid',
-      'ctk-text-corridor',
       'ctk-neon-glow-btn',
       'ctk-shine-sweep-btn',
       'ctk-slide-confirm',
@@ -389,7 +397,6 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
 
     const scrollHtml = renderToStaticMarkup(
       <div>
-        <ScrollMarqueeText />
         <OutlineTextReveal />
         <ScrollTextReveal>
           <h2>Reveal Heading</h2>
@@ -400,11 +407,76 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
         <ScrollReadingProgressBar />
       </div>
     );
-    expect(scrollHtml).toContain('data-testid="ctk-scroll-marquee-text"');
-    expect(scrollHtml).toContain('ctk-scroll-marquee-outline');
     expect(scrollHtml).toContain('data-testid="ctk-outline-text"');
     expect(scrollHtml).toContain('data-testid="ctk-scroll-reveal"');
     expect(scrollHtml).toContain('data-testid="ctk-tilt-card"');
+
+    const spatialHtml = renderToStaticMarkup(
+      <div>
+        <SplitRiseHeading as="h1" lines={['學習開新頁，', '程式玩出新境界']} />
+        <BlurInHeadline>
+          <span>焦點文字</span>
+        </BlurInHeadline>
+        <HolographicCard accent="gold">
+          <span>全息卡片</span>
+        </HolographicCard>
+        <MagneticButton type="button" className="btn btn-primary">
+          磁吸按鈕
+        </MagneticButton>
+        <WaveDivider topColor="#F5F2EA" bottomColor="#FAF8F2" height={72} />
+        <FloatingShapesBg density="normal" />
+        <StickyStackingShowcase
+          items={[
+            {
+              id: 'sys-1',
+              badge: 'SYSTEM 01',
+              title: '17300 學科 1,124 題',
+              subtitle: '官方題庫解析',
+              bullets: ['605 專業學科', '519 共同科目'],
+              actionLabel: '前往',
+              onAction: vi.fn(),
+            },
+          ]}
+        />
+        <ExpandingFeaturePanels
+          items={[
+            {
+              id: 't1',
+              code: '104301',
+              title: '校園社團介紹網',
+              summary: '版面置中與 iframe 連結切換',
+              tags: ['1024×768', 'iframe'],
+              onOpen: vi.fn(),
+            },
+          ]}
+        />
+        <DirectionalTabs
+          items={[
+            { id: 'tab-a', label: '總覽', badge: '2' },
+            { id: 'tab-b', label: '分析' },
+          ]}
+          activeId="tab-a"
+          onChange={vi.fn()}
+        />
+        <LineChartDraw
+          title="模考趨勢"
+          points={[
+            { label: '12/01', value: 65 },
+            { label: '12/08', value: 78 },
+          ]}
+        />
+      </div>
+    );
+    expect(spatialHtml).toContain('data-testid="ctk-split-rise-heading"');
+    expect(spatialHtml).toContain('data-testid="ctk-blur-in-headline"');
+    expect(spatialHtml).toContain('data-testid="ctk-holographic-card"');
+    expect(spatialHtml).toContain('data-testid="ctk-magnetic-btn"');
+    expect(spatialHtml).toContain('data-testid="ctk-wave-divider"');
+    expect(spatialHtml).toContain('data-testid="ctk-floating-shapes-bg"');
+    expect(spatialHtml).toContain('data-testid="ctk-sticky-stack-showcase"');
+    expect(spatialHtml).toContain('data-testid="ctk-expanding-feature-panels"');
+    expect(spatialHtml).toContain('data-testid="ctk-directional-tabs"');
+    expect(spatialHtml).toContain('data-testid="ctk-line-chart-draw"');
 
     const guideHtml = renderToStaticMarkup(
       <AuthProvider>

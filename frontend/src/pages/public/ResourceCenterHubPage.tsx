@@ -101,7 +101,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
       <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingTop: '92px', paddingBottom: '64px' }}>
-        <div className="container">
+        <div className="container-workspace">
           {/* Header Banner */}
           <div
             style={{
@@ -130,7 +130,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                     marginBottom: '12px',
                   }}
                 >
-                  <Layers size={14} color="#BDA77E" />
+                  <Layers size={14} color="var(--color-brand-gold-text)" />
                   <span>學科 × 術科 整合式數位教材中心</span>
                 </div>
                 <h1 style={{ fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 800, color: '#26343D', marginBottom: '10px', lineHeight: 1.25 }}>
@@ -173,9 +173,9 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
           </div>
 
           {/* Primary Dual Sub-Centers (Equal Height) */}
-          <div className="ctk-dual-grid" style={{ marginBottom: '28px' }}>
+          <div className="ctk-dual-grid ctk-filterable-grid" style={{ marginBottom: '28px' }}>
             {/* Card 1: 學科資源中心 */}
-            <section className="card ctk-card-stretch" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
+            <section className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <span
@@ -258,7 +258,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
             </section>
 
             {/* Card 2: 術科資源中心 */}
-            <section className="card ctk-card-stretch" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
+            <section className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <span
@@ -326,8 +326,8 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
           </div>
 
           {/* 3 Equal-Height Supporting Feature Cards */}
-          <div className="ctk-card-grid">
-            <article className="card ctk-card-stretch" style={{ padding: '22px' }}>
+          <div className="ctk-card-grid ctk-filterable-grid">
+            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <PenTool size={18} color="#3D6B58" />
@@ -342,7 +342,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               </div>
             </article>
 
-            <article className="card ctk-card-stretch" style={{ padding: '22px' }}>
+            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Headphones size={18} color="#526B7B" />
@@ -358,7 +358,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               </div>
             </article>
 
-            <article className="card ctk-card-stretch" style={{ padding: '22px' }}>
+            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <FolderArchive size={18} color="#9A783F" />

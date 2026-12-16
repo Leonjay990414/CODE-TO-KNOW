@@ -19,6 +19,8 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
+import { StatCard } from '../../components/common';
+import { DirectionalTabs, SpotlightCard } from '../../components/motion';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
 import { ProfileSettingsModal } from '../../components/ProfileSettingsModal';
 import { useAuth } from '../../context/AuthContext';
@@ -49,6 +51,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
   const [notesCount, setNotesCount] = useState<number>(() => Object.keys(getAllQuestionNotes(userId)).length);
   const [isJoinClassOpen, setIsJoinClassOpen] = useState(false);
   const [myAssignments, setMyAssignments] = useState<ClassAssignmentItem[]>([]);
+  const [activeTab, setActiveTab] = useState<'overview' | 'classroom' | 'shortcuts'>('overview');
 
   // Fetch real database records from studentApi
   useEffect(() => {
@@ -148,7 +151,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         <AnnouncementBanner audience="STUDENT" />
         {/* Header Breadcrumbs */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -259,7 +262,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         </section>
 
         {/* Real Database Connection Notice */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="container-workspace" style={{ marginTop: '20px' }}>
           {dashboardData ? (
             <div className="demo-banner" style={{ backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }}>
               <Database size={16} color="#15803D" />
@@ -277,13 +280,88 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
           )}
         </div>
 
+        {/* Summary KPI Cards + DirectionalTabs */}
+        <div className="container-workspace" style={{ marginTop: '20px' }}>
+          <div className="stats-row" style={{ marginBottom: '22px' }}>
+            <StatCard
+              index={0}
+              label="整體準備進度"
+              value={isLoadingDashboard ? '--' : `${progressPercent}%`}
+              icon={Award}
+              iconColor="var(--color-brand-deep-slate)"
+              subText="依術科實作與模擬考計算"
+            />
+            <StatCard
+              index={1}
+              label="術科題組演練"
+              value={practicalStartedCount}
+              unit="/ 5 題組"
+              icon={Code2}
+              iconColor="var(--color-brand-gold-text)"
+              subText="104301～104305 官方題組"
+            />
+            <StatCard
+              index={2}
+              label="待複習錯題"
+              value={dashboardData ? dashboardData.wrongStats.unresolved : wrongStats.unresolvedCount}
+              unit="題"
+              icon={BookOpen}
+              iconColor="#C62828"
+              subText={`已攻克 ${dashboardData ? dashboardData.wrongStats.mastered : wrongStats.resolvedCount} 題`}
+            />
+            <StatCard
+              index={3}
+              label="近次模擬考成績"
+              value={
+                isLoadingDashboard
+                  ? '--'
+                  : dashboardData
+                  ? dashboardData.overview.recentScore !== null
+                    ? dashboardData.overview.recentScore
+                    : '--'
+                  : mockExamHistory.length > 0
+                  ? (mockExamHistory[0].score ?? 0)
+                  : '--'
+              }
+              unit={
+                !isLoadingDashboard &&
+                ((dashboardData && dashboardData.overview.recentScore !== null) ||
+                  (!dashboardData && mockExamHistory.length > 0))
+                  ? '分'
+                  : '尚無測驗'
+              }
+              icon={FileCheck}
+              iconColor="#5A7D6C"
+              subText={`已收藏 ${bookmarksCount} 題 · 筆記 ${notesCount} 則`}
+            />
+          </div>
+
+          <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+            <DirectionalTabs
+              ariaLabel="學生中心功能切換"
+              activeId={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: 'overview', label: '總覽與近期進度' },
+                {
+                  id: 'classroom',
+                  label: '班級作業與公告',
+                  badge: myAssignments.length > 0 ? String(myAssignments.length) : undefined,
+                },
+                { id: 'shortcuts', label: '學習捷徑' },
+              ]}
+            />
+          </div>
+        </div>
+
         {/* Main Dashboard Grid */}
-        <div className="container" style={{ marginTop: '24px' }}>
+        <div className="container-workspace" style={{ marginTop: '8px' }}>
+          {activeTab === 'overview' && (
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'stretch' }} className="student-grid">
             {/* Left Column: Current Target Cert & Actions */}
             <div>
               {/* Primary Target Certificate Card */}
-              <div className="card" style={{ padding: '28px', marginBottom: '24px' }}>
+              <SpotlightCard className="card" style={{ padding: '28px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                   <div>
                     <span className="badge badge-slate" style={{ fontSize: '11px', marginBottom: '6px' }}>目標檢定項目</span>
@@ -485,7 +563,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     </div>
                   </button>
                 </div>
-              </div>
+              </SpotlightCard>
 
               {/* Mock Exam History Table */}
               <div className="card" style={{ padding: '24px' }}>
@@ -814,6 +892,184 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
               </div>
             </aside>
           </div>
+          )}
+
+          {activeTab === 'classroom' && (
+            <div className="ctk-grid-2-responsive" style={{ gap: '24px', alignItems: 'start' }}>
+              <div className="card" style={{ padding: '24px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ClipboardList size={18} color="var(--color-brand-deep-slate)" />
+                    <span>班級作業與檢定任務 ({myAssignments.length})</span>
+                  </h3>
+                  <span className="badge badge-slate" style={{ fontSize: '10px' }}>
+                    PostgreSQL 17
+                  </span>
+                </div>
+                {myAssignments.length === 0 ? (
+                  <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '18px', borderRadius: '6px', fontSize: '13px', lineHeight: 1.7, color: 'var(--text-secondary)' }}>
+                    目前無待完成的班級指派作業。教師指派全真模擬考或術科題組後將自動顯示於此。
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {myAssignments.map((a) => {
+                      const isOverdue = new Date(a.deadline).getTime() < Date.now();
+                      return (
+                        <div
+                          key={a.id}
+                          style={{
+                            backgroundColor: 'var(--surface-sunken)',
+                            padding: '14px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                            <strong style={{ fontSize: '14px', color: 'var(--color-brand-charcoal)' }}>{a.title}</strong>
+                            <span className="badge badge-gold" style={{ fontSize: '11px' }}>
+                              {a.type === 'MOCK_EXAM' ? '學科模擬考' : '術科實作'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '10px' }}>
+                            <span>班級：{a.class?.name || '所屬班級'}</span>
+                            <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>
+                              及格門檻：{a.passingScore} 分 {isOverdue ? '(已逾期)' : ''}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className={`btn ${a.submission?.isCompleted ? 'btn-outline' : 'btn-primary'} btn-xs`}
+                            onClick={() => {
+                              if (a.type === 'MOCK_EXAM') {
+                                navigate(`#mock-exam?assignmentId=${encodeURIComponent(a.id)}`);
+                              } else {
+                                goToStudentPractical(1, 'home');
+                              }
+                            }}
+                          >
+                            {a.submission?.isCompleted ? '再次練習' : '立即前往'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div className="card" style={{ padding: '24px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Users size={18} color="var(--color-brand-deep-slate)" />
+                      <span>已加入班級 ({dashboardData ? dashboardData.enrolledClasses.length : enrolledClasses.length})</span>
+                    </h3>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-xs"
+                      onClick={() => setIsJoinClassOpen(true)}
+                    >
+                      管理 / 加入
+                    </button>
+                  </div>
+                  <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0 }}>
+                    加入教師提供的 6 位數班級代碼後，可接收班級專屬公告、模擬考指派與術科回饋。
+                  </p>
+                </div>
+
+                <div className="card" style={{ padding: '24px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Bell size={18} color="var(--color-brand-gold)" />
+                    <span>指導教師回饋與班級公告</span>
+                  </h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '12px', borderRadius: '6px' }}>
+                      <strong>【題組一實作建議】</strong> 請注意圖片 alt 屬性與 iframe target 名稱一致性檢查。
+                    </div>
+                    <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '12px', borderRadius: '6px' }}>
+                      <strong>【班級學習提醒】</strong> 建議完成工作項目 03 複習後進行 80 題計時模擬測驗。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'shortcuts' && (
+            <div className="ctk-grid-3-responsive" style={{ gap: '18px' }}>
+              {[
+                {
+                  title: '學科題庫練習 (1,124 題)',
+                  desc: '含 605 題專業學科與 519 題共同科目，支援 6 段詳解與 PDF 原題頁碼對照。',
+                  actionLabel: '進入學科練習',
+                  onClick: () => goToTheoryPractice('web-design-c'),
+                  icon: BookOpen,
+                },
+                {
+                  title: '五大術科實作沙盒',
+                  desc: '演練 104301～104305 題組切版、即時預覽與 35 項考場靜態規範查核。',
+                  actionLabel: '開啟術科實作',
+                  onClick: () => goToStudentPractical(1, 'home'),
+                  icon: Code2,
+                },
+                {
+                  title: '80 題全真模擬考',
+                  desc: '依工作項目權重分層抽題，提供 100／60 分鐘倒數與完整考後複盤。',
+                  actionLabel: '開始模擬測驗',
+                  onClick: () => goToMockExam('web-design-c'),
+                  icon: FileCheck,
+                },
+                {
+                  title: '個人學習歷程中心',
+                  desc: '檢視弱點四軸雷達圖、模擬考分數趨勢與艾賓浩斯錯題複習排程。',
+                  actionLabel: '查看學習數據',
+                  onClick: goToLearningProgress,
+                  icon: Award,
+                },
+                {
+                  title: '互動遊戲與邏輯挑戰',
+                  desc: '透過 Code Puzzle、CSS 切版與限時問答鞏固 HTML5 與 CSS3 記憶。',
+                  actionLabel: '前往遊戲中心',
+                  onClick: goToGameCenter,
+                  icon: Gamepad2,
+                },
+                {
+                  title: 'AI 學習分析師',
+                  desc: '喚醒站內 RAG ＋ 蘇格拉底學習助教，針對錯題與弱點進行四階引導分析。',
+                  actionLabel: '開啟 AI 助教',
+                  onClick: () =>
+                    window.dispatchEvent(
+                      new CustomEvent('ctk:open-ai-assistant', { detail: { role: 'LEARNING_ANALYST' } })
+                    ),
+                  icon: Sparkles,
+                },
+              ].map((shortcut) => {
+                const IconComp = shortcut.icon;
+                return (
+                  <SpotlightCard key={shortcut.title} className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span className="icon-box icon-box-md" style={{ backgroundColor: 'var(--color-brand-ice-slate)', color: 'var(--color-brand-deep-slate)' }}>
+                        <IconComp size={18} />
+                      </span>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                        {shortcut.title}
+                      </h3>
+                    </div>
+                    <p className="text-pretty" style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                      {shortcut.desc}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      style={{ marginTop: 'auto', alignSelf: 'flex-start' }}
+                      onClick={shortcut.onClick}
+                    >
+                      {shortcut.actionLabel}
+                    </button>
+                  </SpotlightCard>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <StudentClassJoinModal

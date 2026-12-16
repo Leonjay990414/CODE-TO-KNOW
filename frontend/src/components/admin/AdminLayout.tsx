@@ -28,6 +28,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
+import { BottomSheet } from '../motion';
 
 export interface AdminNavItem {
   key: AdminSectionKey;
@@ -93,6 +94,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const visibleItems = ADMIN_NAV_ITEMS.filter((item) =>
@@ -335,6 +337,16 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="admin-mobile-menu-btn btn btn-outline btn-sm"
+              data-testid="admin-mobile-quick-sheet-btn"
+              onClick={() => setQuickSheetOpen(true)}
+              aria-label="開啟快速模組切換面板"
+            >
+              <Layers size={15} />
+              <span style={{ marginLeft: '4px' }}>快速切換</span>
+            </button>
             {lastUpdatedAt && (
               <span style={{ fontSize: '11px', color: '#64748B' }}>
                 最後更新：{new Date(lastUpdatedAt).toLocaleString('zh-TW')}
@@ -359,11 +371,71 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         {/* Active Module Content */}
         <main
           className="admin-main-content"
-          style={{ flex: 1, minWidth: 0, width: '100%', boxSizing: 'border-box', overflowX: 'hidden', padding: '22px 24px', maxWidth: '1440px', margin: '0 auto' }}
+          style={{ flex: 1, minWidth: 0, width: '100%', boxSizing: 'border-box', overflowX: 'hidden', padding: '22px 24px', maxWidth: '1520px', margin: '0 auto' }}
         >
           {children}
         </main>
       </div>
+
+      {/* Mobile Quick Section Jump & Actions BottomSheet */}
+      <BottomSheet
+        isOpen={quickSheetOpen}
+        onClose={() => setQuickSheetOpen(false)}
+        title="管理後台快速切換與操作"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {groups.map((grp) => (
+            <div key={grp}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '6px' }}>
+                {grp}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {visibleItems
+                  .filter((it) => it.group === grp)
+                  .map((item) => {
+                    const active = item.key === activeSection;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline'}`}
+                        onClick={() => {
+                          setQuickSheetOpen(false);
+                          onSelectSection(item.key);
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #E5DFD2' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                setQuickSheetOpen(false);
+                onExitToFront();
+              }}
+            >
+              返回一般前台 Index
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ color: '#991B1B' }}
+              onClick={() => {
+                setQuickSheetOpen(false);
+                onLogout();
+              }}
+            >
+              登出管理工作階段
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
 
       <style>{`
         .admin-mobile-menu-btn { display: none; }

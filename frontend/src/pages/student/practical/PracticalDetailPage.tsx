@@ -9,6 +9,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import { TeachingModuleData, getTaskTeachingModule } from '../../../data/practicalTeachingModules';
+import { DirectionalTabs } from '../../../components/motion';
 
 interface PracticalDetailPageProps {
   taskId: number;
@@ -142,7 +143,7 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
               cursor: 'pointer',
             }}
           >
-            <Code2 size={14} color="#BDA77E" />
+            <Code2 size={14} color="var(--color-brand-gold-text)" />
             <span>進入多頁 HTML 沙盒</span>
           </button>
         </div>
@@ -178,45 +179,28 @@ export const PracticalDetailPage: React.FC<PracticalDetailPageProps> = ({
         </p>
       </div>
 
-      {/* 13 大教學模組導航分頁 (橫向滑動) */}
+      {/* 13 大教學模組導航分頁 (DirectionalTabs 滑動膠囊分頁) */}
       <div
         className="tabs-nav-bar"
         style={{
-          display: 'flex',
           overflowX: 'auto',
-          gap: '6px',
-          paddingBottom: '8px',
+          paddingBottom: '10px',
           marginBottom: '20px',
-          borderBottom: '2px solid #E2E8F0',
+          borderBottom: '1px solid #E2E8F0',
         }}
       >
-        {tabsConfig.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                padding: '8px 14px',
-                whiteSpace: 'nowrap',
-                fontSize: '13px',
-                fontWeight: isActive ? 700 : 500,
-                color: isActive ? '#5A7D6C' : '#526B7B',
-                backgroundColor: isActive ? '#EBF2EE' : 'transparent',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+        <DirectionalTabs
+          ariaLabel="13 大教學模組導航分頁"
+          items={tabsConfig.map((tab) => ({ id: String(tab.id), label: tab.label }))}
+          activeId={String(activeTab)}
+          onChange={(nextId) => setActiveTab(Number(nextId))}
+        />
       </div>
 
       {/* 模組內容區域 */}
       <div
+        key={activeTab}
+        className="ctk-filterable-grid"
         style={{
           backgroundColor: '#FFFFFF',
           border: '1px solid #D9E2EA',

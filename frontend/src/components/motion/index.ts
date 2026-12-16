@@ -11,3 +11,4 @@ export * from './InteractiveControls';
 export * from './EdTechMotionKit';
 export * from './ExtendedMotionKit';
 export * from './ScrollVisualUpgrades';
+export * from './SpatialMotionKit';

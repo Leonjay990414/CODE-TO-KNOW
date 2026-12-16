@@ -2,96 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ensureGsapRegistered,
   gsap,
-  ScrollTrigger,
   useIsCoarsePointer,
   usePrefersReducedMotion,
 } from '../../utils/motion';
 
 /* ==========================================================================
-   1. ScrollMarqueeText (3-Row GSAP Timeline + ScrollTrigger scrub: 0.6)
-   ========================================================================== */
-export const ScrollMarqueeText: React.FC<{
-  row1Text?: string;
-  row2Text?: string;
-  row3Text?: string;
-}> = ({
-  row1Text = 'CODE TO KNOW · LEARN BEYOND LIMITS · ',
-  row2Text = 'DIGITAL LEARNING · CREATE YOUR FUTURE · ',
-  row3Text = '碼上學 · 學無止境 · 網頁設計丙級 17300 · ',
-}) => {
-  const containerRef = useRef<HTMLElement | null>(null);
-  const row1Ref = useRef<HTMLDivElement | null>(null);
-  const row2Ref = useRef<HTMLDivElement | null>(null);
-  const row3Ref = useRef<HTMLDivElement | null>(null);
-  const reducedMotion = usePrefersReducedMotion();
-  const isCoarse = useIsCoarsePointer();
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const r1 = row1Ref.current;
-    const r2 = row2Ref.current;
-    const r3 = row3Ref.current;
-    if (!container || !r1 || !r2 || !r3 || reducedMotion) return;
-
-    ensureGsapRegistered();
-    const shift = isCoarse ? 24 : 40;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: container,
-          start: 'top bottom',
-          end: 'bottom top',
-          scrub: 0.6,
-        },
-      });
-
-      tl.fromTo(r1, { xPercent: 0 }, { xPercent: -shift, ease: 'none' }, 0)
-        .fromTo(r2, { xPercent: -shift * 0.5 }, { xPercent: shift * 0.5, ease: 'none' }, 0)
-        .fromTo(r3, { xPercent: 0 }, { xPercent: -shift, ease: 'none' }, 0);
-    }, containerRef);
-
-    const onRefresh = () => {
-      try {
-        ScrollTrigger.refresh();
-      } catch {
-        // Ignore in SSR/test environments
-      }
-    };
-
-    window.addEventListener('load', onRefresh);
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(onRefresh);
-    }
-
-    return () => {
-      window.removeEventListener('load', onRefresh);
-      ctx.revert();
-    };
-  }, [reducedMotion, isCoarse]);
-
-  return (
-    <section
-      ref={containerRef}
-      aria-label="CODE TO KNOW 品牌視覺動態標語"
-      data-testid="ctk-scroll-marquee-text"
-      className="ctk-scroll-marquee-section"
-    >
-      <div ref={row1Ref} className="ctk-scroll-marquee-row ctk-scroll-marquee-solid">
-        <span>{row1Text.repeat(4)}</span>
-      </div>
-      <div ref={row2Ref} className="ctk-scroll-marquee-row ctk-scroll-marquee-outline">
-        <span>{row2Text.repeat(4)}</span>
-      </div>
-      <div ref={row3Ref} className="ctk-scroll-marquee-row ctk-scroll-marquee-solid">
-        <span>{row3Text.repeat(4)}</span>
-      </div>
-    </section>
-  );
-};
-
-/* ==========================================================================
-   2. OutlineTextReveal (Multi-Row Alternating Outline + Top-to-Bottom 3.2s Fill)
+   1. OutlineTextReveal (Multi-Row Alternating Outline + Top-to-Bottom 3.2s Fill)
    ========================================================================== */
 export const OutlineTextReveal: React.FC<{
   lines?: string[];

@@ -198,7 +198,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
         <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
         <main style={{ flex: 1, paddingTop: '90px', paddingBottom: '64px' }}>
-          <div className="container">
+          <div className="container-workspace">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#526B7B' }}>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('#resources')}>
@@ -238,7 +238,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
               </p>
             </div>
 
-            <div className="ctk-card-grid">
+            <div className="ctk-card-grid ctk-filterable-grid">
               {PRACTICAL_GROUP_METAS.map((meta) => {
                 const curriculum = getTaskCurriculum(meta.taskNumber);
                 const checklistDefs = getChecklistItemsForTask(meta.taskNumber);
@@ -249,7 +249,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
                 );
 
                 return (
-                  <article key={meta.taskNumber} className="card ctk-card-stretch" style={{ padding: '22px' }}>
+                  <article key={meta.taskNumber} className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
                     <div className="ctk-card-body">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                         <span style={{ fontSize: '12px', fontWeight: 800, padding: '4px 10px', borderRadius: '999px', backgroundColor: '#26343D', color: '#FFFFFF' }}>
@@ -463,7 +463,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
           </div>
         </main>
 
-        <div className="container" style={{ marginBottom: '20px' }}>
+        <div className="container-workspace" style={{ marginBottom: '20px' }}>
         <LongPressQuickMenu
           actions={[
             { label: '前往術科練習', onClick: () => navigate('#student/practical') },
@@ -512,7 +512,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
       <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingTop: '90px', paddingBottom: '64px' }}>
-        <div className="container">
+        <div className="container-workspace">
           {/* Breadcrumb & Group Switcher */}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '13px', color: '#526B7B' }}>
@@ -1198,7 +1198,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
         </div>
       )}
 
-      <div className="container" style={{ marginBottom: '20px' }}>
+      <div className="container-workspace" style={{ marginBottom: '20px' }}>
         <LongPressQuickMenu
           actions={[
             { label: '前往術科練習', onClick: () => navigate('#student/practical') },

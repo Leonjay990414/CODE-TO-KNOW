@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, CheckSquare, Sparkles, BarChart3, Layers, ArrowUpRight } from 'lucide-react';
 import { BeforeAfterSlider } from './motion/EdTechMotionKit';
 import { ScrollTextReveal } from './motion/ScrollVisualUpgrades';
+import { HolographicCard, WaveDivider } from './motion/SpatialMotionKit';
 
 export const LearningExperience: React.FC = () => {
   const [activeTab, setActiveTab] = useState<number>(0);
@@ -42,11 +43,11 @@ export const LearningExperience: React.FC = () => {
   ];
 
   return (
-    <section id="experience" className="section-padding" style={{ backgroundColor: 'var(--surface-base)' }}>
-      <div className="container">
+    <section id="experience" style={{ backgroundColor: 'var(--surface-base)' }}>
+      <div className="container-workspace section-padding">
 
         {/* Section Header */}
-        <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto var(--space-12) auto' }}>
+        <div style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto var(--space-12) auto' }}>
           <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: 'var(--space-2)' }}>
             LEARNING ECOSYSTEM // 平台核心模組
           </span>
@@ -55,7 +56,7 @@ export const LearningExperience: React.FC = () => {
               學習開新頁，程式玩出新境界
             </h2>
           </ScrollTextReveal>
-          <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
+          <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)' }}>
             從數位教材閱讀、題庫演練、術科沙盒查核到個人進度追蹤，陪你循序準備網頁設計丙級檢定。
           </p>
         </div>
@@ -120,6 +121,7 @@ export const LearningExperience: React.FC = () => {
           </div>
 
           {/* Right: Dynamic Interactive Preview Canvas */}
+          <HolographicCard accent="gold" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
           <div
             className="card glass-card experience-showcase-card"
             style={{
@@ -129,6 +131,9 @@ export const LearningExperience: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
+              border: 'none',
+              backgroundColor: 'transparent',
+              boxShadow: 'none',
             }}
           >
 
@@ -244,6 +249,7 @@ export const LearningExperience: React.FC = () => {
             </div>
 
           </div>
+          </HolographicCard>
 
         </div>
 
@@ -268,6 +274,8 @@ export const LearningExperience: React.FC = () => {
         </div>
 
       </div>
+
+      <WaveDivider topColor="#F5F2EA" bottomColor="#FAF8F2" height={64} />
 
       <style>{`
         @media (max-width: 1023px) {

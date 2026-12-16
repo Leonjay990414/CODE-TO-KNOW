@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   TrendingUp,
   Clock,
@@ -17,7 +17,16 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { StatCard } from '../../components/common';
-import { BarChartGrow, CircularProgressRing, PickerWheel } from '../../components/motion';
+import {
+  BarChartGrow,
+  CircularProgressRing,
+  DirectionalTabs,
+  DonutChartSegments,
+  LineChartDraw,
+  PickerWheel,
+  SegmentedControl,
+} from '../../components/motion';
+import { getMockExamHistory } from '../../utils/mockExamStorage';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -68,6 +77,8 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [recalculating, setRecalculating] = useState<boolean>(false);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+  const [trendRange, setTrendRange] = useState<'7d' | '30d' | 'all'>('30d');
+  const [activeProgressTab, setActiveProgressTab] = useState<'overview' | 'weakness' | 'exams-wrong'>('overview');
 
   // Wrong questions state
   const [backendWrongItems, setBackendWrongItems] = useState<WrongQuestionRecordItem[]>([]);
@@ -306,6 +317,89 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
     ? analytics.wrongStats.mastered
     : localWrongStats.resolvedCount;
 
+  // Real derived exam score trend filtered by SegmentedControl window (no fabricated data)
+  const localExamHistory = useMemo(() => getMockExamHistory(userId), [userId]);
+
+  const examTrendPoints = useMemo(() => {
+    const nowMs = Date.now();
+    const cutoffMs =
+      trendRange === '7d'
+        ? nowMs - 7 * 86400000
+        : trendRange === '30d'
+          ? nowMs - 30 * 86400000
+          : 0;
+
+    if (examGrowth?.timeline && examGrowth.timeline.length > 0) {
+      return examGrowth.timeline
+        .filter((pt) => {
+          if (!cutoffMs) return true;
+          const t = pt.submittedAt ? new Date(pt.submittedAt).getTime() : 0;
+          return Number.isFinite(t) && t >= cutoffMs;
+        })
+        .map((pt) => {
+          const d = pt.submittedAt ? new Date(pt.submittedAt) : null;
+          const label =
+            d && !Number.isNaN(d.getTime())
+              ? `${d.getMonth() + 1}/${d.getDate()}`
+              : `#${pt.attemptOrder}`;
+          return {
+            label,
+            value: Number((pt.totalScore ?? 0).toFixed(1)),
+          };
+        });
+    }
+
+    if (localExamHistory.length > 0) {
+      return [...localExamHistory]
+        .reverse()
+        .filter((item) => {
+          if (!cutoffMs) return true;
+          const rawDate = item.submittedAt || item.startedAt;
+          const t = rawDate ? new Date(rawDate).getTime() : 0;
+          return Number.isFinite(t) && t >= cutoffMs;
+        })
+        .map((item, idx) => {
+          const rawDate = item.submittedAt || item.startedAt;
+          const d = rawDate ? new Date(rawDate) : null;
+          const label =
+            d && !Number.isNaN(d.getTime())
+              ? `${d.getMonth() + 1}/${d.getDate()}`
+              : `#${idx + 1}`;
+          return {
+            label,
+            value: Number((item.score ?? 0).toFixed(1)),
+          };
+        });
+    }
+
+    return [];
+  }, [examGrowth, localExamHistory, trendRange]);
+
+  // Real derived donut chart segments (錯題／科目分佈)
+  const distributionDonut = useMemo(() => {
+    if (analytics?.subjects && analytics.subjects.some((s) => s.completedQuestions > 0)) {
+      const palette = ['#526B7B', '#7C663D', '#5A7D6C', '#8FA9B8'];
+      return {
+        title: '四大工作項目已練習分佈',
+        totalLabel: '已練題數',
+        segments: analytics.subjects.map((sub, idx) => ({
+          label: sub.title,
+          value: sub.completedQuestions,
+          color: palette[idx % palette.length],
+        })),
+      };
+    }
+
+    return {
+      title: '錯題掌握狀態分佈',
+      totalLabel: '累計錯題',
+      segments: [
+        { label: '待攻克錯題', value: wrongCountUnresolved, color: '#C62828' },
+        { label: '已攻克掌握', value: wrongCountMastered, color: '#5A7D6C' },
+      ],
+    };
+  }, [analytics, wrongCountUnresolved, wrongCountMastered]);
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
       <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
@@ -313,7 +407,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Header Breadcrumbs */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -366,7 +460,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
 
         {/* Demo Mode Notice Banner (Only shown in demo mode or when unauthenticated) */}
         {isGuestOrDemo && (
-          <div className="container" style={{ marginTop: '20px' }}>
+          <div className="container-workspace" style={{ marginTop: '20px' }}>
             <div className="demo-banner">
               <Sparkles size={16} />
               <span>
@@ -378,7 +472,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
 
         {/* Error Alert with Retry */}
         {error && (
-          <div className="container" style={{ marginTop: '20px' }}>
+          <div className="container-workspace" style={{ marginTop: '20px' }}>
             <div
               style={{
                 backgroundColor: 'rgba(198, 40, 40, 0.08)',
@@ -409,7 +503,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
 
         {/* Loading Skeleton */}
         {loading && (
-          <div className="container" style={{ marginTop: '30px', textAlign: 'center', padding: '60px 0' }}>
+          <div className="container-workspace" style={{ marginTop: '30px', textAlign: 'center', padding: '60px 0' }}>
             <Loader2 size={36} className="animate-spin" style={{ margin: '0 auto 16px', color: 'var(--color-brand-deep-slate)' }} />
             <p style={{ color: 'var(--text-secondary)' }}>正在自資料庫同步最新學習數據與考題分析...</p>
           </div>
@@ -418,7 +512,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
         {!loading && !error && (
           <>
             {/* Overview Stat Cards */}
-            <div className="container" style={{ marginTop: '24px' }}>
+            <div className="container-workspace" style={{ marginTop: '24px' }}>
               <div className="stats-row">
                 <StatCard
                   label="累計研讀時數"
@@ -465,8 +559,81 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                 />
               </div>
 
+              {/* Phase 3 Spatial Controls: DirectionalTabs + SegmentedControl */}
+              <div
+                style={{
+                  marginTop: '24px',
+                  marginBottom: '22px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                }}
+              >
+                <DirectionalTabs
+                  ariaLabel="學習歷程分頁切換"
+                  activeId={activeProgressTab}
+                  onChange={setActiveProgressTab}
+                  items={[
+                    { id: 'overview', label: '總覽與圖表趨勢' },
+                    { id: 'weakness', label: '弱點診斷與雷達' },
+                    {
+                      id: 'exams-wrong',
+                      label: '模考與錯題本',
+                      badge: wrongCountUnresolved > 0 ? String(wrongCountUnresolved) : undefined,
+                    },
+                  ]}
+                />
+
+                <SegmentedControl
+                  ariaLabel="趨勢時間區間切換"
+                  value={trendRange}
+                  onChange={setTrendRange}
+                  options={[
+                    { value: '7d', label: '7 日趨勢' },
+                    { value: '30d', label: '30 日趨勢' },
+                    { value: 'all', label: '全期總覽' },
+                  ]}
+                />
+              </div>
+
+              {/* Overview Spatial Charts Row (DonutChartSegments + LineChartDraw) */}
+              {activeProgressTab === 'overview' && (
+                <section
+                  aria-label="學習趨勢與科目分佈圖表"
+                  className="ctk-grid-2-responsive"
+                  style={{ gap: '20px', marginBottom: '28px', alignItems: 'stretch' }}
+                >
+                  <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                        模擬考成績變化趨勢 ({trendRange === '7d' ? '近 7 日' : trendRange === '30d' ? '近 30 日' : '全部紀錄'})
+                      </h3>
+                      <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
+                        {examTrendPoints.length > 0 ? `共 ${examTrendPoints.length} 筆測驗` : '尚無測驗數據'}
+                      </span>
+                    </div>
+                    <LineChartDraw
+                      points={examTrendPoints}
+                      height={180}
+                      strokeColor="#526B7B"
+                      title="模考得分軌跡"
+                    />
+                  </div>
+
+                  <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                    <DonutChartSegments
+                      title={distributionDonut.title}
+                      totalLabel={distributionDonut.totalLabel}
+                      segments={distributionDonut.segments}
+                    />
+                  </div>
+                </section>
+              )}
+
               {/* INT-007 Weakness Diagnostic Analytics & Adaptive Recommendation Closed-Loop */}
-              {weaknessData && (
+              {(activeProgressTab === 'overview' || activeProgressTab === 'weakness') && weaknessData && (
                 <section style={{ marginTop: '28px', marginBottom: '32px' }} aria-label="學生弱點診斷與智慧推薦專區">
                   {/* Summary Banner with Recalculate Cooldown */}
                   <WeaknessSummaryBanner
@@ -578,6 +745,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
               )}
 
               {/* INT-008 Exam Growth Analytics & Exam History Sections */}
+              {(activeProgressTab === 'overview' || activeProgressTab === 'exams-wrong') && (
               <section aria-label="模考學習成長與歷程分析" style={{ marginBottom: '40px' }}>
                 <ExamGrowthChart
                   data={examGrowth}
@@ -602,8 +770,10 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   onTakeExam={() => goToMockExam('web-design-c')}
                 />
               </section>
+              )}
 
               {/* Chapter Mastery Breakdown & Review Recommendations */}
+              {(activeProgressTab === 'overview' || activeProgressTab === 'exams-wrong') && (
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 0.8fr)', gap: '24px', alignItems: 'stretch' }} className="progress-dual-grid">
                 {/* Left: Chapter Mastery Progress Bars */}
                 <div className="card" style={{ padding: '28px' }}>
@@ -808,6 +978,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   </div>
                 </aside>
               </div>
+              )}
             </div>
           </>
         )}
@@ -989,7 +1160,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
           </div>
         )}
 
-        <section className="container" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+        <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
           <div style={{ padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '16px' }}>
             <CircularProgressRing percent={highestExamScore ?? 0} label="最高模考" />
             <div style={{ flex: 1 }}>

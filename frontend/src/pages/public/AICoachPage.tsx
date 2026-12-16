@@ -22,6 +22,14 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import {
+  BlurInHeadline,
+  FlowingConnectors,
+  LinkPreviewPopover,
+  ParticleNetworkCanvas,
+  SpotlightCard,
+} from '../../components/motion';
+import { useIsCoarsePointer } from '../../utils/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -160,9 +168,16 @@ const COACH_SCENARIOS: CoachScenario[] = [
   },
 ];
 
+function getCitationHref(cit: AiRagCitation): string {
+  if (cit.taskNumber !== undefined) return `#resources/practical/${cit.taskNumber}`;
+  if (cit.page !== undefined) return `#resources/pdf?page=${cit.page}`;
+  return '#resources/theory';
+}
+
 export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) => {
   const { user, openAuth } = useAuth();
   const { goToHome, goToCertifications, goToTheoryPractice } = useNavigation();
+  const isCoarse = useIsCoarsePointer();
   const isAuthenticatedUser = Boolean(user && user.id !== 'demo-student' && user.id !== 'demo-teacher' && !isDemoMode);
 
   const [selectedScenario, setSelectedScenario] = useState<CoachScenario>(COACH_SCENARIOS[0]);
@@ -629,8 +644,30 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
 
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Breadcrumb Header */}
-        <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
+        <section
+          style={{
+            position: 'relative',
+            overflow: 'hidden',
+            backgroundColor: 'var(--surface-base)',
+            borderBottom: '1px solid var(--border-subtle)',
+            padding: 'var(--space-8) 0',
+          }}
+        >
+          {!isCoarse && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                opacity: 0.45,
+                zIndex: 0,
+              }}
+            >
+              <ParticleNetworkCanvas nodeCount={14} />
+            </div>
+          )}
+          <div className="container-workspace" style={{ position: 'relative', zIndex: 1 }}>
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -661,9 +698,11 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     <span>Prompt {AIS_009_PROMPT_METADATA.version}</span>
                   </span>
                 </div>
-                <h1 className="text-h2" style={{ fontSize: '28px' }}>
-                  CODE TO KNOW 4 階 AI 學習鷹架
-                </h1>
+                <BlurInHeadline>
+                  <h1 className="text-h2" style={{ fontSize: '28px' }}>
+                    CODE TO KNOW 4 階 AI 學習鷹架
+                  </h1>
+                </BlurInHeadline>
               </div>
 
               <button
@@ -679,7 +718,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
         </section>
 
         {/* Philosophy & Transparency Banner */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="container-workspace" style={{ marginTop: '20px' }}>
           <div
             className="demo-banner"
             style={{
@@ -720,18 +759,28 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
             <div style={{ fontSize: '12px', lineHeight: 1.6, color: 'var(--color-brand-deep-slate, #526B7B)', borderTop: '1px solid rgba(217, 226, 234, 0.6)', paddingTop: '8px' }}>
               教育核心精神：AI 不應取代學生的獨立思考。CODE TO KNOW 4 階學習鷹架透過「觀念聚焦 → 思考破題 → 邊界提點 → 完整解構」的層遞啟發，陪伴你親自寫出正確解法。
             </div>
+            <div style={{ marginTop: '6px' }}>
+              <FlowingConnectors
+                nodes={[
+                  { label: '觀念聚焦', caption: '鎖定核心考點與規則' },
+                  { label: '思考破題', caption: '引導推演而非爆雷' },
+                  { label: '邊界提點', caption: '檢查考場常見扣分處' },
+                  { label: '完整解構', caption: '核對正確結構與語法' },
+                ]}
+              />
+            </div>
           </div>
         </div>
 
         {/* Coach Interactive Interface */}
-        <div className="container" style={{ marginTop: '24px' }}>
+        <div className="container-workspace" style={{ marginTop: '24px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 300px) minmax(0, 1fr)', gap: '24px', alignItems: 'stretch' }} className="coach-grid">
             {/* Left Column: Common Scenarios & Classification */}
             <aside>
               {/* Active Classification Badge */}
-              <div className="card" style={{ padding: '16px', marginBottom: '16px', borderLeft: '4px solid var(--color-brand-gold)' }}>
+              <SpotlightCard className="card" style={{ padding: '16px', marginBottom: '16px', borderLeft: '4px solid var(--color-brand-gold)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                  <Tag size={14} color="var(--color-brand-gold)" />
+                  <Tag size={14} color="var(--color-brand-gold-text)" />
                   <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>當前問題技術分類</span>
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
@@ -740,7 +789,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   {currentCategory.focusZh}
                 </div>
-              </div>
+              </SpotlightCard>
 
               <div className="card" style={{ padding: '20px', marginBottom: '20px' }}>
                 <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>
@@ -808,34 +857,54 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                   </button>
                 </form>
                 {ragResults.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
                     {ragResults.map((cit) => (
-                      <button
+                      <div
                         key={cit.id}
-                        type="button"
-                        onClick={() => setCustomQuery(`請說明「${cit.title}」的考點與實作注意事項`)}
                         style={{
-                          textAlign: 'left',
                           padding: '8px 10px',
                           borderRadius: '6px',
                           border: '1px solid var(--border-subtle)',
                           backgroundColor: 'var(--surface-sunken)',
-                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '4px',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
-                            [{cit.sourceType}] {cit.title}
-                          </span>
-                          <span style={{ fontSize: '10px', color: 'var(--color-brand-gold-text)', fontWeight: 700 }}>
-                            {cit.taskNumber !== undefined ? `題組 ${cit.taskNumber}` : ''}
-                            {cit.page !== undefined ? ` 第 ${cit.page} 頁` : ''}
-                          </span>
+                        <button
+                          type="button"
+                          onClick={() => setCustomQuery(`請說明「${cit.title}」的考點與實作注意事項`)}
+                          style={{
+                            textAlign: 'left',
+                            padding: 0,
+                            border: 'none',
+                            background: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                              [{cit.sourceType}] {cit.title}
+                            </span>
+                            <span style={{ fontSize: '10px', color: 'var(--color-brand-gold-text)', fontWeight: 700 }}>
+                              {cit.taskNumber !== undefined ? `題組 ${cit.taskNumber}` : ''}
+                              {cit.page !== undefined ? ` 第 ${cit.page} 頁` : ''}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                            {cit.snippet.slice(0, 80)}...
+                          </div>
+                        </button>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <LinkPreviewPopover
+                            href={getCitationHref(cit)}
+                            label="預覽全文摘要"
+                            previewTitle={cit.title}
+                            previewDescription={cit.snippet}
+                            domainLabel={`${cit.sourceType}${cit.taskNumber !== undefined ? ` · 題組 ${cit.taskNumber}` : ''}${cit.page !== undefined ? ` · 第 ${cit.page} 頁` : ''}`}
+                          />
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                          {cit.snippet.slice(0, 80)}...
-                        </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -984,6 +1053,15 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                                     </span>
                                   </div>
                                   <div style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: '2px' }}>{c.snippet}</div>
+                                  <div style={{ marginTop: '4px', display: 'flex', justifyContent: 'flex-end' }}>
+                                    <LinkPreviewPopover
+                                      href={getCitationHref(c)}
+                                      label="來源預覽"
+                                      previewTitle={c.title}
+                                      previewDescription={c.snippet}
+                                      domainLabel={`${c.sourceType}${c.taskNumber !== undefined ? ` · 題組 ${c.taskNumber}` : ''}${c.page !== undefined ? ` · 第 ${c.page} 頁` : ''}`}
+                                    />
+                                  </div>
                                 </div>
                               ))}
                             </div>

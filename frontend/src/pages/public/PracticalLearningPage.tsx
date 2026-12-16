@@ -154,7 +154,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Header Breadcrumbs */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -204,7 +204,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         </section>
 
         {/* Guest Preview vs Member Cloud Sync Boundary */}
-        <div className="container" style={{ marginTop: '16px' }}>
+        <div className="container-workspace" style={{ marginTop: '16px' }}>
           <div
             role="status"
             style={{
@@ -245,7 +245,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         </div>
 
         {/* 模式切換器：13大模組互動實作 vs 規範查核 */}
-        <div className="container" style={{ marginTop: '14px' }}>
+        <div className="container-workspace" style={{ marginTop: '14px' }}>
           <div style={{ display: 'inline-flex', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', gap: '4px', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -291,7 +291,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         </div>
 
         {viewMode === 'interactive' ? (
-          <div className="container" style={{ marginTop: '16px' }}>
+          <div className="container-workspace" style={{ marginTop: '16px' }}>
             {subView === 'home' && (
               <PracticalHomePage
                 onSelectTaskDetail={(id) => {
@@ -382,7 +382,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         ) : (
           <>
             {/* Demo Mode Notice */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="container-workspace" style={{ marginTop: '20px' }}>
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
@@ -392,7 +392,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         </div>
 
         {/* 5 Tasks Selector Tabs */}
-        <div className="container" style={{ marginTop: '24px' }}>
+        <div className="container-workspace" style={{ marginTop: '24px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '28px' }} className="task-pill-grid">
             {OFFICIAL_PRACTICAL_TASKS.map((task) => {
               const isActive = task.id === activeTaskId;
@@ -841,7 +841,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
       </>
     )}
 
-    <section className="container" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+    <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
       <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
         <strong style={{ display: 'block', marginBottom: '10px', fontSize: '14px', color: '#1E293B' }}>
           五大術科題組階梯總覽

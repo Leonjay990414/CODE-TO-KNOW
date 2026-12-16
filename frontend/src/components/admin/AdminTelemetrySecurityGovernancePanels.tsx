@@ -22,6 +22,7 @@ import {
   AdminBackupRecordItem,
   AdminDeploymentLogItem,
 } from '../../services/api';
+import { CircularProgressRing, DonutChartSegments, HoldToConfirmButton } from '../motion';
 
 // 08. AI 服務管理（誠實區分 OFFLINE_RULES / OLLAMA_QWEN_RAG / LOCAL_RAG_SOCRATIC 與 Disabled，絕不顯示偽造 Token/費用）
 export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ userRoles }) => {
@@ -159,6 +160,7 @@ export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ use
   const requestsTotal = localLlm?.requestsTotal ?? 0;
   const errorsTotal = localLlm?.errorsTotal ?? 0;
   const isDisabledMode = data.providerMode === 'DISABLED' || data.config?.aiEnabled === false;
+  const aiSuccessPct = requestsTotal > 0 ? Math.round((Math.max(0, requestsTotal - errorsTotal) / requestsTotal) * 100) : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -268,16 +270,40 @@ export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ use
           <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)', marginBottom: '6px' }}>
             推論請求與異常累計
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-brand-charcoal)' }}>
-            總請求 {requestsTotal} 次
-          </div>
-          <div style={{ fontSize: '12px', color: errorsTotal > 0 ? '#A24B46' : 'var(--color-brand-deep-slate)', marginTop: '6px', fontWeight: 600 }}>
-            異常／失敗次數：{errorsTotal} 次
-          </div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted, #566875)', marginTop: '2px' }}>
-            限流：{rateLimitDraft} 次/分 · Prompt 上限：{maxPromptDraft} 字
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-brand-charcoal)' }}>
+                總請求 {requestsTotal} 次
+              </div>
+              <div style={{ fontSize: '12px', color: errorsTotal > 0 ? '#A24B46' : 'var(--color-brand-deep-slate)', marginTop: '6px', fontWeight: 600 }}>
+                異常／失敗次數：{errorsTotal} 次
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted, #566875)', marginTop: '2px' }}>
+                限流：{rateLimitDraft} 次/分 · Prompt 上限：{maxPromptDraft} 字
+              </div>
+            </div>
+            <CircularProgressRing
+              percent={aiSuccessPct}
+              size={76}
+              strokeWidth={7}
+              label={requestsTotal > 0 ? '推論成功率' : '尚無請求'}
+            />
           </div>
         </div>
+      </div>
+
+      {/* Real Usage Distribution Donut */}
+      <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)' }}>
+        <DonutChartSegments
+          title="AI 服務真實互動分佈（PostgreSQL 累計）"
+          totalLabel="累計紀錄"
+          size={132}
+          segments={[
+            { label: 'AI 對話 Session', value: data.usage.aiCoachSessions, color: '#526B7B' },
+            { label: 'AI 鷹架訊息數', value: data.usage.aiCoachMessages, color: '#5A7D6C' },
+            { label: '弱點診斷次數', value: data.usage.weaknessDiagnosesCount, color: '#BDA77E' },
+          ]}
+        />
       </div>
 
       {/* PLATFORM_ADMIN AI Governance Controls */}
@@ -530,14 +556,31 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
 
       {health && (
         <div className="card" style={{ padding: '18px', backgroundColor: '#FFFFFF' }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <Database size={16} color="#526B7B" />
-            <span>
-              PostgreSQL 健康與 Schema（資料表 {health.database.totalTablesCount} 張 · 延遲 {health.database.latencyMs ?? '--'} ms
-              {health.database.sizeBytes ? ` · 容量 ${(health.database.sizeBytes / (1024 * 1024)).toFixed(2)} MB` : ''}
-              {health.database.activeConnections !== null && health.database.activeConnections !== undefined ? ` · 連線 ${health.database.activeConnections}` : ''}）
-            </span>
-          </h3>
+          {(() => {
+            const reqTables = health.database.requiredTablesStatus || [];
+            const okTables = reqTables.filter((t) => t.exists).length;
+            const tableIntegrityPct = reqTables.length > 0 ? Math.round((okTables / reqTables.length) * 100) : 0;
+            return (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <Database size={16} color="#526B7B" />
+                  <span>
+                    PostgreSQL 健康與 Schema（資料表 {health.database.totalTablesCount} 張 · 延遲 {health.database.latencyMs ?? '--'} ms
+                    {health.database.sizeBytes ? ` · 容量 ${(health.database.sizeBytes / (1024 * 1024)).toFixed(2)} MB` : ''}
+                    {health.database.activeConnections !== null && health.database.activeConnections !== undefined ? ` · 連線 ${health.database.activeConnections}` : ''}）
+                  </span>
+                </h3>
+                {reqTables.length > 0 && (
+                  <CircularProgressRing
+                    percent={tableIntegrityPct}
+                    size={72}
+                    strokeWidth={7}
+                    label="必要表完整"
+                  />
+                )}
+              </div>
+            );
+          })()}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
             {health.database.requiredTablesStatus.map((t) => (
               <span
@@ -611,16 +654,28 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '14px' }}>
         <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
           <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 700 }}>資料快照校驗與備份紀錄（嚴格限制不提供原始個資下載）</h3>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('QUESTION_BANK_SNAPSHOT')}>
-              校驗題庫快照
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('CURRICULUM_SNAPSHOT')}>
-              校驗教材快照
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleTriggerBackupSnapshot('CONFIG_SNAPSHOT')}>
-              校驗平台組態
-            </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            <HoldToConfirmButton
+              label="長按校驗題庫快照"
+              holdingLabel="校驗確認中..."
+              completedLabel="已觸發 ✓"
+              onConfirm={() => void handleTriggerBackupSnapshot('QUESTION_BANK_SNAPSHOT')}
+              testId="admin-backup-question-bank-btn"
+            />
+            <HoldToConfirmButton
+              label="長按校驗教材快照"
+              holdingLabel="校驗確認中..."
+              completedLabel="已觸發 ✓"
+              onConfirm={() => void handleTriggerBackupSnapshot('CURRICULUM_SNAPSHOT')}
+              testId="admin-backup-curriculum-btn"
+            />
+            <HoldToConfirmButton
+              label="長按校驗平台組態"
+              holdingLabel="校驗確認中..."
+              completedLabel="已觸發 ✓"
+              onConfirm={() => void handleTriggerBackupSnapshot('CONFIG_SNAPSHOT')}
+              testId="admin-backup-config-btn"
+            />
           </div>
           {backups.length === 0 ? (
             <div style={{ fontSize: '12px', color: '#64748B' }}>尚無備份快照紀錄</div>
@@ -868,13 +923,13 @@ export const AdminRolesAndSettingsPanel: React.FC<{ mode: 'roles' | 'settings'; 
                 <code style={{ fontSize: '11px' }}>{JSON.stringify(st.valueJson)}</code>
               </div>
               {st.key === 'ai_service_mode' && isPlatformAdmin && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => toggleAiMode((st.valueJson as { mode?: string })?.mode || 'OFFLINE_RULES')}
-                >
-                  切換 OFFLINE_RULES / DISABLED
-                </button>
+                <HoldToConfirmButton
+                  label="長按切換 OFFLINE_RULES / DISABLED"
+                  holdingLabel="切換確認中..."
+                  completedLabel="已送出 ✓"
+                  onConfirm={() => void toggleAiMode((st.valueJson as { mode?: string })?.mode || 'OFFLINE_RULES')}
+                  testId="admin-setting-ai-mode-hold-btn"
+                />
               )}
               {st.key === 'maintenance_notice' && isPlatformAdmin && (() => {
                 const isMaintEnabled = Boolean((st.valueJson as { enabled?: boolean })?.enabled);

@@ -1,15 +1,16 @@
 import React from 'react';
 import { Compass, Code2, Brain } from 'lucide-react';
-import { ConnectedSteps, SpotlightCard } from './motion/EdTechMotionKit';
+import { ConnectedSteps } from './motion/EdTechMotionKit';
 import { ScrollTextReveal } from './motion/ScrollVisualUpgrades';
+import { HolographicCard, WaveDivider } from './motion/SpatialMotionKit';
 
 export const BrandStory: React.FC = () => {
   return (
-    <section id="story" className="section-padding" style={{ backgroundColor: 'var(--surface-sunken)', position: 'relative' }}>
-      <div className="container">
+    <section id="story" style={{ backgroundColor: '#FAF8F2', position: 'relative' }}>
+      <div className="container-workspace section-padding">
 
         {/* Section Header */}
-        <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto var(--space-16) auto' }}>
+        <div style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto var(--space-16) auto' }}>
           <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: 'var(--space-2)' }}>
             BRAND PHILOSOPHY // 品牌理念
           </span>
@@ -18,7 +19,7 @@ export const BrandStory: React.FC = () => {
               從代碼的嚴謹邏輯，通往知識的真正自由
             </h2>
           </ScrollTextReveal>
-          <p className="text-body" style={{ fontSize: 'var(--font-size-md)', color: 'var(--text-secondary)' }}>
+          <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)', color: 'var(--text-secondary)' }}>
             在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但<mark className="ctk-highlighter-mark">獨立思考與融會貫通</mark>的能力卻更顯珍貴。「碼上學」以此為原點誕生。
           </p>
         </div>
@@ -27,7 +28,7 @@ export const BrandStory: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 'var(--space-8)', marginBottom: 'var(--space-10)' }} className="story-dual-grid">
 
           {/* Column 1: CODE */}
-          <SpotlightCard>
+          <HolographicCard accent="slate">
             <div style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(82, 107, 123, 0.06)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
                 CODE
@@ -38,14 +39,14 @@ export const BrandStory: React.FC = () => {
               <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
                 CODE：科技、實作與創造力
               </h3>
-              <p className="text-body" style={{ lineHeight: 1.8 }}>
+              <p className="text-body container-prose text-pretty" style={{ lineHeight: 1.8, marginLeft: 0 }}>
                 程式不僅是一門專業技術，更是一套將抽象問題具象化、進行結構拆解與邏輯驗證的現代思維語言。透過程式碼的親手撰寫與實作訓練，學習者能體會嚴謹架構的創造之美。
               </p>
             </div>
-          </SpotlightCard>
+          </HolographicCard>
 
           {/* Column 2: KNOW */}
-          <SpotlightCard>
+          <HolographicCard accent="gold">
             <div style={{ padding: 'var(--space-8)', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: '16px', right: '20px', fontSize: '64px', fontWeight: 900, color: 'rgba(189, 167, 126, 0.1)', fontFamily: 'var(--font-sans-en)', lineHeight: 1 }}>
                 KNOW
@@ -56,11 +57,11 @@ export const BrandStory: React.FC = () => {
               <h3 className="text-h3" style={{ marginBottom: 'var(--space-3)' }}>
                 KNOW：知識、理解與思想成果
               </h3>
-              <p className="text-body" style={{ lineHeight: 1.8 }}>
+              <p className="text-body container-prose text-pretty" style={{ lineHeight: 1.8, marginLeft: 0 }}>
                 理解是終極的目的地。真正的理解不是背誦標準答案，而是明白「為什麼這樣行得通」以及「背後的根本原理是什麼」。唯有經過深層推敲的知識，才能轉化為面對未知挑戰的定力。
               </p>
             </div>
-          </SpotlightCard>
+          </HolographicCard>
 
         </div>
 
@@ -115,13 +116,15 @@ export const BrandStory: React.FC = () => {
             <h4 style={{ fontSize: '20px', fontWeight: 700, color: '#FFFFFF', marginBottom: '8px' }}>
               AI 應協助獨立思考，而非取代它
             </h4>
-            <p style={{ fontSize: '15px', color: 'var(--color-brand-sand)', lineHeight: 1.7, margin: 0 }}>
+            <p className="container-prose text-pretty" style={{ fontSize: '15px', color: 'var(--color-brand-sand)', lineHeight: 1.7, margin: 0 }}>
               碼上學反對直接貼上答案、跳過思考的刷題方式。平台引導功能著重提出關鍵反問、提供概念階梯與指出規格邊界，協助你建立自行除錯與結構拆解的能力。
             </p>
           </div>
         </div>
 
       </div>
+
+      <WaveDivider topColor="#FAF8F2" bottomColor="#F5F2EA" height={64} />
 
       <style>{`
         @media (max-width: 768px) {

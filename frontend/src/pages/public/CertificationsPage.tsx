@@ -9,7 +9,15 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
-import { CardInfoSlideUp, FocusDimGrid, GentleFadeUpGroup, TiltSpotlightCard } from '../../components/motion';
+import {
+  CardInfoSlideUp,
+  DirectionFillButton,
+  FocusDimGrid,
+  GentleFadeUpGroup,
+  HolographicCard,
+  SplitRiseHeading,
+  TiltSpotlightCard,
+} from '../../components/motion';
 import { EmptyState } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
@@ -89,7 +97,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
       <main style={{ flex: 1 }}>
         {/* Header Section */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-10) 0 var(--space-8) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             {/* Breadcrumb Navigation */}
             <nav className="breadcrumb-nav" aria-label="導覽路徑">
               <a
@@ -108,13 +116,16 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Award size={16} color="var(--color-brand-gold)" />
+                  <Award size={16} color="var(--color-brand-gold-text)" />
                   <span className="badge badge-gold">國家標準檢定 × 國際權威認證</span>
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>✦ 前端展示示範資料庫 (Demo Data)</span>
                 </div>
-                <h1 className="text-h1" style={{ fontSize: '32px', marginBottom: '8px' }}>
-                  證照智慧學習中心
-                </h1>
+                <SplitRiseHeading
+                  as="h1"
+                  lines={['證照智慧學習中心']}
+                  className="text-h1"
+                  style={{ fontSize: '32px', marginBottom: '8px' }}
+                />
                 <p className="text-lead" style={{ fontSize: '16px', maxWidth: '720px' }}>
                   收錄國家技術士技能檢定、APCS 大學程式先修與國際原廠認證。提供學科錯題複習、術科五大題組版型實作指引與 4 階 AI 思考鷹架。
                 </p>
@@ -144,7 +155,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
 
         {/* Search & Filter Control Bar */}
         <section style={{ backgroundColor: 'var(--surface-base)', padding: '20px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-          <div className="container">
+          <div className="container-workspace">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Row 1: Search Input & Disciplines */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
@@ -200,7 +211,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
 
         {/* Certifications Grid Section */}
         <section className="section-padding" style={{ backgroundColor: 'var(--surface-base)' }}>
-          <div className="container">
+          <div className="container-workspace">
             {/* Demo Notice Banner */}
             <div className="demo-banner">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -210,19 +221,19 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
                   <strong>展示用資料 (Demo Data)</strong>，正式版即將連動雲端測驗沙盒。
                 </span>
               </div>
-              <button
+              <DirectionFillButton
                 type="button"
                 className="btn btn-outline btn-sm"
                 onClick={goToWebDesignDemo}
                 style={{ backgroundColor: '#FFFFFF', fontSize: '12px' }}
               >
                 直接進入網頁設計丙級示範頁 →
-              </button>
+              </DirectionFillButton>
             </div>
 
             {/* If Results Found: Render Cards Grid */}
             {filteredCertifications.length > 0 ? (
-              <div className="cert-grid">
+              <div key={`${selectedCategory}-${selectedDiscipline}-${searchQuery}`} className="cert-grid ctk-filterable-grid">
                 {filteredCertifications.map((cert) => {
                   if (cert.isComingSoon) {
                     return (
@@ -312,7 +323,8 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
 
                   // Active Demonstration Certification (Web Design C)
                   return (
-                    <div key={cert.id} className="cert-card featured stagger-item">
+                    <HolographicCard key={cert.id} accent="gold" className="cert-card featured stagger-item">
+                      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
                       <div>
                         {/* Top Badges */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -388,7 +400,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
                         </div>
 
                         {/* Actions */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -398,7 +410,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
                             檢定大綱
                           </button>
 
-                          <button
+                          <DirectionFillButton
                             type="button"
                             className="btn btn-primary btn-sm"
                             onClick={goToWebDesignDemo}
@@ -406,10 +418,11 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
                           >
                             <span>進入示範</span>
                             <ArrowRight size={13} />
-                          </button>
+                          </DirectionFillButton>
                         </div>
                       </div>
-                    </div>
+                      </div>
+                    </HolographicCard>
                   );
                 })}
 
@@ -467,7 +480,7 @@ export const CertificationsPage: React.FC<CertificationsPageProps> = ({ onOpenTe
           </div>
         </section>
 
-        <section className="container" style={{ marginBottom: '32px' }}>
+        <section className="container-workspace" style={{ marginBottom: '32px' }}>
           <GentleFadeUpGroup>
             <div data-gentle-item="">
               <FocusDimGrid>

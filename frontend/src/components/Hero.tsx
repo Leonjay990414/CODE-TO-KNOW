@@ -12,6 +12,11 @@ import {
   ScrambleDecodeText,
   ShineSweepButton,
 } from './motion/ExtendedMotionKit';
+import {
+  FloatingShapesBg,
+  MagneticButton,
+  SplitRiseHeading,
+} from './motion/SpatialMotionKit';
 
 export const Hero: React.FC = () => {
   const [activeHintStep, setActiveHintStep] = useState<number>(1);
@@ -44,6 +49,7 @@ export const Hero: React.FC = () => {
   return (
     <section id="hero" style={{ position: 'relative', overflow: 'hidden', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-20)' }}>
       <ParticleNetworkCanvas nodeCount={24} />
+      <FloatingShapesBg density="normal" />
       {/* Background Decorative Soft Gradients */}
       <div
         style={{
@@ -72,7 +78,7 @@ export const Hero: React.FC = () => {
         }}
       />
 
-      <div className="container" style={{ position: 'relative', zIndex: 1 }}>
+      <div className="container-workspace" style={{ position: 'relative', zIndex: 1 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 'var(--space-12)', alignItems: 'center' }} className="hero-grid">
 
           {/* Left Column: Brand Copy & CTAs */}
@@ -136,40 +142,40 @@ export const Hero: React.FC = () => {
               />
             </div>
 
-            <h1 className="text-h1" style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', marginBottom: 'var(--space-4)', letterSpacing: '-0.03em' }}>
+            <SplitRiseHeading
+              as="h1"
+              className="text-h1"
+              style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.35rem)', marginBottom: 'var(--space-3)', letterSpacing: '-0.03em', lineHeight: 1.18 }}
+              lines={['學習開新頁，', '程式玩出新境界']}
+            />
+
+            <div style={{ fontSize: 'clamp(1.12rem, 1.8vw, 1.38rem)', fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: 'var(--space-4)', lineHeight: 1.5 }}>
               <span className="text-reveal-mask">
-                <span className="text-reveal-up" style={{ animationDelay: '60ms' }}>讓每一次學習，</span>
-              </span>
-              <br />
-              <span className="text-reveal-mask">
-                <span className="text-reveal-up" style={{ animationDelay: '140ms' }}>
-                  都更接近真正的
+                <span className="text-reveal-up" style={{ animationDelay: '100ms' }}>
+                  讓每一次學習，都更接近真正的
                   <span className="accent-underline-grow is-active">
                     <GradientFlowText>理解</GradientFlowText>
                   </span>
                   。
                 </span>
               </span>
-            </h1>
+            </div>
 
-            <p className="text-body" style={{ fontSize: 'var(--font-size-md)', lineHeight: 1.8, marginBottom: 'var(--space-8)', maxWidth: '540px' }}>
+            <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)', lineHeight: 1.8, marginBottom: 'var(--space-8)', marginLeft: 0 }}>
               碼上學（CODE TO KNOW）聚焦網頁設計丙級（17300）學習實戰，整合{' '}
               <DrawHighlight variant="underline">1,124 道</DrawHighlight>學科題庫解析、五大術科沙盒步驟演練、四階思考引導與個人學習歷程，實現「自主學習 × 知識創造的未來」。
             </p>
 
             {/* Action Buttons */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', marginBottom: 'var(--space-10)' }}>
-              <a
-                href="#user-guide"
+              <MagneticButton
+                type="button"
                 className="btn btn-primary btn-lg btn-mobile-full btn-nowrap ctk-btn-shine"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToUserGuide();
-                }}
+                onClick={goToUserGuide}
               >
                 <span>開始使用</span>
                 <ArrowRight size={16} className="icon-interactive" />
-              </a>
+              </MagneticButton>
 
               <a
                 href="#certifications"

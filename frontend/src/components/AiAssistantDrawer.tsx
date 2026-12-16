@@ -29,6 +29,7 @@ import {
   AiServiceStatusResponse,
 } from '../services/api';
 import { useNavigation } from '../context/NavigationContext';
+import { LinkPreviewPopover } from './motion';
 
 export type AiAssistantRoleId =
   | 'GENERAL_ASSISTANT'
@@ -1076,6 +1077,21 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                             <div style={{ fontSize: '11.5px', color: 'var(--text-muted, #566875)', marginTop: '3px' }}>
                               {cit.snippet}
                             </div>
+                            <div style={{ marginTop: '4px', display: 'flex', justifyContent: 'flex-end' }}>
+                              <LinkPreviewPopover
+                                href={
+                                  cit.taskNumber !== undefined
+                                    ? `#resources/practical/${cit.taskNumber}`
+                                    : cit.page !== undefined
+                                    ? `#resources/pdf?page=${cit.page}`
+                                    : '#resources/theory'
+                                }
+                                label="預覽引用摘要"
+                                previewTitle={cit.title}
+                                previewDescription={cit.snippet}
+                                domainLabel={`${cit.sourceType}${cit.taskNumber !== undefined ? ` · 題組 ${cit.taskNumber}` : ''}${cit.page !== undefined ? ` · 第 ${cit.page} 頁` : ''}`}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1365,8 +1381,21 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                         </span>
                       </button>
 
-                      {expanded && (
-                        <div style={{ marginTop: '6px', display: 'flex', justifyContent: 'flex-end' }}>
+                      <div style={{ marginTop: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <LinkPreviewPopover
+                          href={
+                            cit.taskNumber !== undefined
+                              ? `#resources/practical/${cit.taskNumber}`
+                              : cit.page !== undefined
+                              ? `#resources/pdf?page=${cit.page}`
+                              : '#resources/theory'
+                          }
+                          label="懸停預覽完整片段"
+                          previewTitle={cit.title}
+                          previewDescription={cit.snippet}
+                          domainLabel={`${cit.sourceType}${cit.taskNumber !== undefined ? ` · 題組 ${cit.taskNumber}` : ''}${cit.page !== undefined ? ` · 第 ${cit.page} 頁` : ''}`}
+                        />
+                        {expanded && (
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
@@ -1376,8 +1405,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                             <span>前往對應學習頁面</span>
                             <ExternalLink size={12} aria-hidden="true" />
                           </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   );
                 })}

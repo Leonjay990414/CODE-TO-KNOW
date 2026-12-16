@@ -177,7 +177,7 @@ export const CircularProgressRing: React.FC<{
 
 /* ==========================================================================
    3. Typography Motions: ScrambleDecode, SplitTextHover, ZoomThroughText,
-      NumberSlam, WordPulseGrid, TextCorridor
+      NumberSlam, WordPulseGrid
    ========================================================================== */
 export const ScrambleDecodeText: React.FC<{ text: string; className?: string }> = ({ text, className = '' }) => {
   const [display, setDisplay] = useState(text);
@@ -268,18 +268,6 @@ export const WordPulseGrid: React.FC<{
         {w.label}
       </button>
     ))}
-  </div>
-);
-
-export const TextCorridor: React.FC<{ items: string[] }> = ({ items }) => (
-  <div className="ctk-text-corridor" data-testid="ctk-text-corridor" aria-label="核心學習主題">
-    <div className="ctk-text-corridor-track">
-      {[...items, ...items].map((item, idx) => (
-        <span key={`${idx}-${item}`} className="ctk-text-corridor-item">
-          {item}
-        </span>
-      ))}
-    </div>
   </div>
 );
 

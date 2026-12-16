@@ -21,6 +21,7 @@ import { authApi, User, isProductionApiMissing } from '../services/api';
 import { AuthModalMode, useAuth } from '../context/AuthContext';
 import { AuthLoadingView } from './AuthLoadingView';
 import { SuccessCheckmark } from './motion/InteractiveControls';
+import { PasswordStrengthMeter } from './motion/ExtendedMotionKit';
 
 export type RegistrationStepNumber = 1 | 2 | 3 | 4;
 
@@ -1351,21 +1352,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           const strengthScale = password.length === 0 ? 0 : passedCount / passwordChecks.length;
                           const strengthColor =
                             passedCount <= 1 ? '#DC2626' : passedCount <= 3 ? '#BDA77E' : '#5A7D6C';
-                          const strengthLabel =
-                            password.length === 0
-                              ? '尚未輸入'
-                              : passedCount <= 1
-                                ? '弱'
-                                : passedCount <= 3
-                                  ? '中等'
-                                  : '安全高強度';
                           return (
                             <>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '5px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                                 <span>密碼安全強度</span>
-                                <span style={{ fontWeight: 700, color: strengthColor }}>{strengthLabel}</span>
+                                <span style={{ fontWeight: 700, color: strengthColor }}>
+                                  {passedCount} / {passwordChecks.length} 項條件達成
+                                </span>
                               </div>
-                              <div className="ctk-pw-meter-track" aria-hidden="true">
+                              <PasswordStrengthMeter password={password} />
+                              <div className="ctk-pw-meter-track" aria-hidden="true" style={{ marginTop: '6px', height: '3px' }}>
                                 <div
                                   className="ctk-pw-meter-fill"
                                   style={

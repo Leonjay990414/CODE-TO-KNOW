@@ -17,10 +17,17 @@ import {
   TrendingUp,
   LayoutDashboard,
   Database,
+  Grid3X3,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
-import { ConfettiBurst, NumberSlam, SlideToConfirm } from '../../components/motion';
+import {
+  BottomSheet,
+  ConfettiBurst,
+  HoldToConfirmButton,
+  NumberSlam,
+  SlideToConfirm,
+} from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { examApi, GeneratedExamResponse } from '../../services/api';
@@ -164,6 +171,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [examErrorMsg, setExamErrorMsg] = useState<string | null>(null);
   const [resumableSession, setResumableSession] = useState<MockExamSession | null>(null);
+  const [isMobilePaletteOpen, setIsMobilePaletteOpen] = useState<boolean>(false);
   const [, setLazyExamExpTick] = useState<number>(0);
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -561,6 +569,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     setSession(null);
     setActiveQuestionIdx(0);
     setSyncedWrongCount(null);
+    setIsMobilePaletteOpen(false);
   };
 
   // Metrics calculation
@@ -609,7 +618,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
         {/* Header Breadcrumbs & Status Bar */}
         <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-6) 0' }}>
-          <div className="container">
+          <div className="container-workspace">
             <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '8px' }}>
               <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
               <span>/</span>
@@ -654,6 +663,17 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
                   <button
                     type="button"
+                    className="btn btn-outline btn-sm mock-mobile-palette-trigger"
+                    onClick={() => setIsMobilePaletteOpen(true)}
+                    data-testid="mock-mobile-palette-btn"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Grid3X3 size={15} />
+                    <span>快速跳題卡</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => setShowConfirmModal(true)}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -668,7 +688,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         </section>
 
         {/* Demo Mode & Official Notice Banner */}
-        <div className="container" style={{ marginTop: '16px' }}>
+        <div className="container-workspace" style={{ marginTop: '16px' }}>
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
@@ -681,7 +701,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* VIEW 1: Pre-Exam Welcome Screen                                            */}
         {/* ========================================================================= */}
         {!session && (
-          <div className="container" style={{ marginTop: '28px' }}>
+          <div className="container-workspace" style={{ marginTop: '28px' }}>
             <div className="card" style={{ maxWidth: '1080px', margin: '0 auto', padding: '36px' }}>
               <div
                 style={{
@@ -766,6 +786,14 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     >
                       重新抽出全新試卷
                     </button>
+                    <HoldToConfirmButton
+                      label="長按清除草稿"
+                      holdingLabel="長按確認清除..."
+                      completedLabel="已清除草稿"
+                      holdDurationMs={1000}
+                      onConfirm={handleResetExam}
+                      testId="mock-draft-hold-reset"
+                    />
                   </div>
                 </div>
               )}
@@ -904,7 +932,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* VIEW 2: In-Progress Exam Room Screen                                      */}
         {/* ========================================================================= */}
         {session && !session.isSubmitted && currentQ && (
-          <div className="container" style={{ marginTop: '20px' }}>
+          <div className="container-workspace" style={{ marginTop: '20px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '24px', alignItems: 'stretch' }} className="exam-grid">
               {/* Left Column: Active Question Workspace */}
               <div
@@ -961,9 +989,11 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 </div>
 
                 {/* Question Text */}
-                <h2 style={{ fontSize: '17px', lineHeight: 1.7, marginBottom: '20px', fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
-                  {currentQ.question}
-                </h2>
+                <div className="container-prose" style={{ marginLeft: 0 }}>
+                  <h2 className="text-pretty" style={{ fontSize: '17px', lineHeight: 1.7, marginBottom: '20px', fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
+                    {currentQ.question}
+                  </h2>
+                </div>
 
                 {/* Optional Code Snippet */}
                 {currentQ.codeSnippet && (
@@ -1071,7 +1101,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               </div>
 
               {/* Right Column: 80 Questions Jump Navigator Card */}
-              <div className="card" style={{ padding: '16px' }}>
+              <div className="card mock-desktop-palette-card" style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>
                     答題進度卡 (80題)
@@ -1179,8 +1209,89 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 >
                   確認送出交卷
                 </button>
+                <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'center' }}>
+                  <HoldToConfirmButton
+                    label="長按清除草稿並重設"
+                    holdingLabel="長按確認重設..."
+                    completedLabel="已重設試卷"
+                    holdDurationMs={1100}
+                    onConfirm={handleResetExam}
+                    testId="mock-active-hold-reset"
+                    className="btn btn-outline btn-xs"
+                  />
+                </div>
               </div>
             </div>
+
+            {/* Mobile Quick 80-Question Navigator BottomSheet (<768px) */}
+            <BottomSheet
+              isOpen={isMobilePaletteOpen}
+              onClose={() => setIsMobilePaletteOpen(false)}
+              title={`快速跳題導覽 (${answeredCount} / ${totalQuestions})`}
+            >
+              <div
+                className="ctk-exam-palette-grid"
+                style={{
+                  gap: '6px',
+                  marginBottom: '14px',
+                }}
+              >
+                {session.questions.map((q, idx) => {
+                  const isAnswered = !!session.answers[q.id];
+                  const isCurrent = idx === activeQuestionIdx;
+                  const isMarked = !!session.markedForReview[q.id];
+                  return (
+                    <button
+                      key={`sheet-${q.id}`}
+                      type="button"
+                      onClick={() => {
+                        setActiveQuestionIdx(idx);
+                        setIsMobilePaletteOpen(false);
+                      }}
+                      style={{
+                        height: '36px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: '6px',
+                        backgroundColor: isAnswered ? 'var(--color-brand-deep-slate)' : 'var(--surface-base)',
+                        color: isAnswered ? '#FFFFFF' : 'var(--text-primary)',
+                        border: isCurrent
+                          ? '2px solid var(--color-brand-gold)'
+                          : isMarked
+                            ? '2px solid #E65100'
+                            : '1px solid var(--border-subtle)',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
+                <HoldToConfirmButton
+                  label="長按清除草稿"
+                  holdingLabel="長按確認重設..."
+                  completedLabel="已重設"
+                  holdDurationMs={1100}
+                  onConfirm={handleResetExam}
+                  testId="mock-sheet-hold-reset"
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setIsMobilePaletteOpen(false);
+                    setShowConfirmModal(true);
+                  }}
+                >
+                  送出交卷 ({answeredCount}/{totalQuestions})
+                </button>
+              </div>
+            </BottomSheet>
           </div>
         )}
 
@@ -1188,7 +1299,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* VIEW 3: Post-Exam Scorecard & Detailed Review Screen                       */}
         {/* ========================================================================= */}
         {session && session.isSubmitted && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div className="container-workspace" style={{ marginTop: '24px' }}>
             <div className="card" style={{ padding: '36px', maxWidth: '1080px', margin: '0 auto' }}>
               {/* Scorecard Header */}
               <div style={{ textAlign: 'center', marginBottom: '28px' }}>
@@ -1384,9 +1495,11 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         </span>
                       </div>
 
-                      <p style={{ fontSize: '13px', color: 'var(--text-primary)', marginBottom: '10px', lineHeight: 1.6 }}>
-                        {q.question}
-                      </p>
+                      <div className="container-prose" style={{ marginLeft: 0 }}>
+                        <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-primary)', marginBottom: '10px', lineHeight: 1.6 }}>
+                          {q.question}
+                        </p>
+                      </div>
 
                       {/* Options preview in the exact presented shuffled order */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '6px', marginBottom: '10px', fontSize: '12px' }}>
@@ -1550,7 +1663,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           </div>
         )}
 
-        <div className="container" style={{ marginTop: '16px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+        <div className="container-workspace" style={{ marginTop: '16px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ fontSize: '13px', color: '#475569' }}>
             模擬測驗及格門檻：<NumberSlam value="60" label="及格分數" /> 分（滿分 100 分）
           </div>
@@ -1562,6 +1675,20 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       </main>
 
       <Footer />
+
+      <style>{`
+        .mock-mobile-palette-trigger {
+          display: none !important;
+        }
+        @media (max-width: 767px) {
+          .mock-mobile-palette-trigger {
+            display: inline-flex !important;
+          }
+          .mock-desktop-palette-card {
+            display: none !important;
+          }
+        }
+      `}</style>
     </div>
   );
 };

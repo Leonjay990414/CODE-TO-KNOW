@@ -1,7 +1,8 @@
 /* ==========================================================================
    Container, Breakpoints & Equal-Height Layout System (Mobile First)
    ========================================================================== */
-.container {
+.container,
+.container-workspace {
   width: 100%;
   max-width: 100%;
   margin-left: auto;
@@ -11,62 +12,72 @@
 }
 
 .section-padding {
-  padding-top: var(--space-16);
-  padding-bottom: var(--space-16);
+  padding-top: clamp(56px, 6vw, 100px);
+  padding-bottom: clamp(56px, 6vw, 100px);
 }
 
 @media (min-width: 600px) and (max-width: 767px) {
-  .container {
+  .container,
+  .container-workspace {
     padding-left: 20px;
     padding-right: 20px;
   }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
-  .container {
+  .container,
+  .container-workspace {
     padding-left: 24px;
     padding-right: 24px;
-  }
-  .section-padding {
-    padding-top: var(--space-20);
-    padding-bottom: var(--space-20);
   }
 }
 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .container {
-    max-width: 100%;
+    max-width: 1160px;
     padding-left: 28px;
     padding-right: 28px;
   }
-  .section-padding {
-    padding-top: var(--space-24);
-    padding-bottom: var(--space-24);
+  .container-workspace {
+    max-width: 1220px;
+    padding-left: 28px;
+    padding-right: 28px;
   }
 }
 
 @media (min-width: 1280px) and (max-width: 1440px) {
   .container {
-    max-width: 1240px;
+    max-width: 1320px;
     padding-left: var(--gutter-desktop);
     padding-right: var(--gutter-desktop);
   }
-  .section-padding {
-    padding-top: var(--space-24);
-    padding-bottom: var(--space-24);
+  .container-workspace {
+    max-width: 1380px;
+    padding-left: var(--gutter-desktop);
+    padding-right: var(--gutter-desktop);
   }
 }
 
 @media (min-width: 1441px) {
   .container {
-    max-width: 1280px;
+    max-width: 1400px;
     padding-left: var(--gutter-desktop);
     padding-right: var(--gutter-desktop);
   }
-  .section-padding {
-    padding-top: var(--space-24);
-    padding-bottom: var(--space-24);
+  .container-workspace {
+    max-width: 1480px;
+    padding-left: var(--gutter-desktop);
+    padding-right: var(--gutter-desktop);
   }
+}
+
+/* Comfortable Chinese/bilingual reading column inside wider containers */
+.container-prose,
+.container.container-prose {
+  width: 100%;
+  max-width: min(74ch, 100%);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* Global Dual-Column & Card Equal-Height Architecture */
@@ -1222,9 +1233,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 /* Foldable outer screens (<= 374px) */
 @media (max-width: 374px) {
-  .container {
-    padding-left: 12px;
-    padding-right: 12px;
+  .container,
+  .container-workspace {
+    padding-left: 14px;
+    padding-right: 14px;
   }
 }
 

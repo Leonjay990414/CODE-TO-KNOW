@@ -14,6 +14,7 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
+import { TiltSpotlightCard } from '../../components/motion';
 import {
   CuratedResourceAsset,
   pdfIntelligenceApi,
@@ -335,7 +336,7 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
       <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingTop: '92px', paddingBottom: '64px' }}>
-        <div className="container">
+        <div className="container-workspace">
           {/* Header + Upload Strip */}
           <div
             style={{
@@ -633,11 +634,33 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
 
               {/* Curated Official & Handout PDFs */}
               <div>
+                {activeAsset && (
+                  <TiltSpotlightCard
+                    className="ctk-hover-zoom-card"
+                    style={{
+                      marginBottom: '12px',
+                      padding: '12px',
+                      borderRadius: '12px',
+                      border: '1px solid #D9D2C4',
+                      background: 'linear-gradient(145deg, #FAF8F2 0%, #FFFFFF 100%)',
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-gold-text)', marginBottom: '4px' }}>
+                      目前開啟教材預覽
+                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#26343D', marginBottom: '4px' }}>
+                      {activeAsset.title}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--color-brand-deep-slate)' }}>
+                      {activeAsset.fileName} · {formatBytes(activeAsset.fileSizeBytes)}
+                    </div>
+                  </TiltSpotlightCard>
+                )}
                 <div style={{ fontSize: '12px', fontWeight: 800, color: '#26343D', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
                   <BookOpen size={13} color="#3D6B58" />
                   <span>平台精選教材與官方 PDF ({curatedPdfs.length})</span>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div className="ctk-filterable-grid" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {curatedPdfs.map((pdf) => {
                     const active = activeAsset?.assetKey === pdf.assetKey;
                     const rec = pdfRecords.find((r) => r.resourceKey === pdf.assetKey);
@@ -645,6 +668,7 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
                       <button
                         key={pdf.assetKey}
                         type="button"
+                        className="ctk-hover-zoom-card"
                         onClick={() => navigate(`#resources/pdf/${encodeURIComponent(pdf.assetKey)}`)}
                         style={{
                           textAlign: 'left',

@@ -42,6 +42,7 @@ import {
 import { TeacherPdfQuestionLinkPanel } from '../../components/teacher/TeacherPdfQuestionLinkPanel';
 import { GameTypeKey } from '../../utils/teacherGameTaskManager';
 import { StatCard, EmptyState } from '../../components/common';
+import { DirectionalTabs } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation, AdminSectionKey } from '../../context/NavigationContext';
 import {
@@ -1216,30 +1217,25 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 1: Teacher Applications Review */}
                 {activeTab === 'applications' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     {/* Filter and Search controls */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {(['PENDING', 'RESUBMITTED', 'NEEDS_REVISION', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            className={`btn btn-sm ${appStatusFilter === st ? 'btn-primary' : 'btn-outline'}`}
-                            onClick={() => {
-                              setAppStatusFilter(st);
-                              fetchApplications(st, 1, appSearchQuery);
-                            }}
-                            style={{ fontSize: '12px' }}
-                          >
-                            {st === 'PENDING' && `待審核 (${pendingCount})`}
-                            {st === 'RESUBMITTED' && '已補件待複審'}
-                            {st === 'NEEDS_REVISION' && '待補件'}
-                            {st === 'APPROVED' && '已核准'}
-                            {st === 'REJECTED' && '已退回'}
-                            {st === 'ALL' && '全部申請'}
-                          </button>
-                        ))}
-                      </div>
+                      <DirectionalTabs
+                        ariaLabel="教師申請審核狀態篩選"
+                        items={[
+                          { id: 'PENDING', label: `待審核 (${pendingCount})` },
+                          { id: 'RESUBMITTED', label: '已補件待複審' },
+                          { id: 'NEEDS_REVISION', label: '待補件' },
+                          { id: 'APPROVED', label: '已核准' },
+                          { id: 'REJECTED', label: '已退回' },
+                          { id: 'ALL', label: '全部申請' },
+                        ]}
+                        activeId={appStatusFilter}
+                        onChange={(st) => {
+                          setAppStatusFilter(st);
+                          fetchApplications(st, 1, appSearchQuery);
+                        }}
+                      />
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                         <div style={{ position: 'relative', width: '220px' }}>
@@ -1550,7 +1546,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 2: Platform Account Governance (P16-ADM-007 & INT-004) */}
                 {activeTab === 'governance' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1805,7 +1801,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 3: Platform Classroom Governance (P16-ADM-008) */}
                 {activeTab === 'classrooms' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                         <School size={20} color="var(--color-brand-deep-slate)" />
@@ -1886,24 +1882,19 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 4: System Audit Logs (P16-ADM-005) */}
                 {activeTab === 'audit' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {(['ALL', 'APPROVED', 'REJECTED', 'SECURITY'] as const).map((act) => (
-                          <button
-                            key={act}
-                            type="button"
-                            className={`btn btn-sm ${auditActionFilter === act ? 'btn-primary' : 'btn-outline'}`}
-                            onClick={() => setAuditActionFilter(act)}
-                            style={{ fontSize: '12px' }}
-                          >
-                            {act === 'ALL' && '全部日誌'}
-                            {act === 'APPROVED' && '核准事件'}
-                            {act === 'REJECTED' && '退回事件'}
-                            {act === 'SECURITY' && '安全警報'}
-                          </button>
-                        ))}
-                      </div>
+                      <DirectionalTabs
+                        ariaLabel="操作稽核紀錄事件篩選"
+                        items={[
+                          { id: 'ALL', label: '全部日誌' },
+                          { id: 'APPROVED', label: '核准事件' },
+                          { id: 'REJECTED', label: '退回事件' },
+                          { id: 'SECURITY', label: '安全警報' },
+                        ]}
+                        activeId={auditActionFilter}
+                        onChange={(act) => setAuditActionFilter(act)}
+                      />
 
                       <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                         共 {auditPagination.total} 筆防篡改稽核紀錄 (第 {auditPagination.page} / {auditPagination.totalPages} 頁)
@@ -2037,7 +2028,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 5: System Health & Availability (P16-ADM-006) */}
                 {activeTab === 'health' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div
                       style={{
                         backgroundColor: 'rgba(59, 130, 246, 0.08)',
@@ -2116,7 +2107,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 6: Question Bank Live Management & Curriculum Standards Audit (Real PostgreSQL API) */}
                 {activeTab === 'standards' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     {/* Real PostgreSQL Question Bank CRUD Panel */}
                     <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
@@ -2636,7 +2627,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                             <div>• 官方代號：90006~90009 共同科目（4 科）</div>
                             <div>• 平台模考抽題演算法包含 16 題共同科目比率配置</div>
-                            <div>• 審核狀態：<span style={{ color: 'var(--color-brand-gold)', fontWeight: 700 }}>● 依主管機關公佈題庫每年同步審核</span></div>
+                            <div>• 審核狀態：<span style={{ color: 'var(--color-brand-gold-text)', fontWeight: 700 }}>● 依主管機關公佈題庫每年同步審核</span></div>
                           </div>
                         </div>
                       </div>
@@ -2657,7 +2648,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 7: Platform Policies & Escalation Matrix (P16-ADM-004, P16-ADM-010) */}
                 {activeTab === 'policies' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
                       <h3 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Lock size={20} color="var(--color-brand-deep-slate)" />
@@ -2728,7 +2719,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab 8: Game Configurations (Real PostgreSQL API) */}
                 {activeTab === 'game-configs' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div
                       className="card"
                       style={{
@@ -2959,14 +2950,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 {/* Tab: Email Notification System Operations (CTK-EMAIL-01) */}
                 {activeTab === 'email' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <AdminEmailManagementPanel adminEmail={user?.email} />
                   </div>
                 )}
 
                 {/* Tab: Platform Announcements Management (Real PostgreSQL API) */}
                 {activeTab === 'announcements' && (
-                  <div className="container" style={{ marginTop: '24px' }}>
+                  <div className="container-workspace" style={{ marginTop: '24px' }}>
                     <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
                       <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '12px' }}>發布新平台公告</h2>
                       <form onSubmit={handleCreateAnnouncement} style={{ display: 'grid', gap: '12px' }}>
