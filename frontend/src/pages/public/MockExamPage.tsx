@@ -42,6 +42,9 @@ import {
 } from '../../data/questionBankAdapter';
 import {
   MockExamSession,
+  MockExamDurationMode,
+  MockExamTopicScope,
+  MockExamQuestionTypeFilter,
   createMockExamSession,
   getActiveMockExam,
   saveActiveMockExam,
@@ -54,6 +57,7 @@ import {
   getLastFirstQuestionId,
   saveLastFirstQuestionId,
 } from '../../utils/mockExamStorage';
+import { ALL_OFFICIAL_THEORY_QUESTIONS } from '../../data/questionBankAdapter';
 
 const SESSION_EXAM_VIEW_KEY = 'ctk_mock_in_exam_view';
 
@@ -70,15 +74,6 @@ function setExamRoomActiveFlag(active: boolean) {
   }
 }
 
-function wasInExamRoomBeforeRefresh(): boolean {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) return false;
-    return window.sessionStorage.getItem(SESSION_EXAM_VIEW_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 interface MockExamPageProps {
   onOpenTeacherApply?: () => void;
 }
@@ -86,7 +81,7 @@ interface MockExamPageProps {
 function mapApiExamToSession(
   data: GeneratedExamResponse,
   userId: string,
-  mode: 'official_100' | 'practice_60',
+  mode: MockExamDurationMode,
   strategy: 'stratified' | 'random',
 ): MockExamSession {
   const startedAt = new Date(data.startedAt);
@@ -154,11 +149,22 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
   const userId = user?.id || 'guest-anonymous';
 
-  // Config options for pre-exam
-  const [selectedDuration, setSelectedDuration] = useState<'official_100' | 'practice_60'>('official_100');
+  // Config options for pre-exam setup (never auto-start exam until user clicks Start)
+  const [selectedDuration, setSelectedDuration] = useState<MockExamDurationMode>('official_100');
   const [selectedStrategy, setSelectedStrategy] = useState<'stratified' | 'random'>('stratified');
+  const [selectedTopicScope, setSelectedTopicScope] = useState<MockExamTopicScope>('all');
+  const [selectedQuestionCount, setSelectedQuestionCount] = useState<80 | 40 | 20>(80);
+  const [selectedQuestionType, setSelectedQuestionType] = useState<MockExamQuestionTypeFilter>('single_choice');
+  const [shuffleOptions, setShuffleOptions] = useState<boolean>(true);
 
-  // Exam session state
+  const selectedDurationMinutes = selectedDuration === 'official_100' ? 100 : selectedDuration === 'practice_60' ? 60 : 30;
+  const scopedAvailableCount = useMemo(() => {
+    if (selectedTopicScope === 'all') return ALL_OFFICIAL_THEORY_QUESTIONS.length;
+    return ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === selectedTopicScope).length;
+  }, [selectedTopicScope]);
+  const effectivePreviewCount = Math.min(selectedQuestionCount, scopedAvailableCount);
+
+  // Exam session state (MUST stay null on entry until explicit user action)
   const [session, setSession] = useState<MockExamSession | null>(null);
 
   // Track active study time during mock exam
@@ -189,41 +195,65 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
   const drawFreshExamSession = useCallback(
     async (
-      modeVal: 'official_100' | 'practice_60',
+      modeVal: MockExamDurationMode,
       strategyVal: 'stratified' | 'random',
-      avoidFirstId?: string
+      avoidFirstId?: string,
+      opts?: {
+        topicScope?: MockExamTopicScope;
+        questionCount?: number;
+        questionType?: MockExamQuestionTypeFilter;
+        shuffleOptions?: boolean;
+      }
     ): Promise<MockExamSession> => {
       const effectiveAvoidId = avoidFirstId || getLastFirstQuestionId(userId);
-      try {
-        const res = await examApi.generateExam({
-          mode: modeVal,
-          strategy: strategyVal,
-          excludeFirstQuestionId: effectiveAvoidId,
-        });
-        if (res.success && res.data?.questions && res.data.questions.length > 0) {
-          const mapped = mapApiExamToSession(res.data, userId, modeVal, strategyVal);
-          saveActiveMockExam(mapped);
-          saveLastFirstQuestionId(userId, mapped.questions[0]?.id);
-          return mapped;
+      const topicScope = opts?.topicScope ?? 'all';
+      const questionCount = opts?.questionCount ?? 80;
+      const shouldShuffleOpts = opts?.shuffleOptions ?? true;
+      const usesOfficialServerProfile =
+        topicScope === 'all' &&
+        questionCount === 80 &&
+        shouldShuffleOpts &&
+        (modeVal === 'official_100' || modeVal === 'practice_60');
+
+      if (usesOfficialServerProfile) {
+        try {
+          const res = await examApi.generateExam({
+            mode: modeVal,
+            strategy: strategyVal,
+            excludeFirstQuestionId: effectiveAvoidId,
+          });
+          if (res.success && res.data?.questions && res.data.questions.length > 0) {
+            const mapped = mapApiExamToSession(res.data, userId, modeVal, strategyVal);
+            saveActiveMockExam(mapped);
+            saveLastFirstQuestionId(userId, mapped.questions[0]?.id);
+            return mapped;
+          }
+        } catch (err) {
+          console.warn('[MockExam] Online paper generation failed, using local offline generator:', err);
         }
-      } catch (err) {
-        console.warn('[MockExam] Online paper generation failed, using local offline generator:', err);
       }
 
-      const offlineSession = createMockExamSession(userId, modeVal, strategyVal, effectiveAvoidId);
+      const offlineSession = createMockExamSession(userId, modeVal, strategyVal, effectiveAvoidId, {
+        questionCount,
+        topicScope,
+        shuffleOptions: shouldShuffleOpts,
+        questionType: opts?.questionType,
+        durationMinutes: modeVal === 'official_100' ? 100 : modeVal === 'practice_60' ? 60 : 30,
+      });
       saveLastFirstQuestionId(userId, offlineSession.questions[0]?.id);
       return offlineSession;
     },
     [userId]
   );
 
-  // Initialize or restore active session on mount, refresh, or assignment launch
+  // Restore Pre-Exam Setup on mount/route entry (NEVER auto-enter exam room or auto-start timer without explicit click)
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
 
-    async function initOrRestore() {
+    async function initPreExamSetup() {
       setExamErrorMsg(null);
+      setExamRoomActiveFlag(false);
       const rawHash = route.hash || window.location.hash || '';
       const qIdx = rawHash.indexOf('?');
       const params = qIdx >= 0 ? new URLSearchParams(rawHash.slice(qIdx + 1)) : null;
@@ -231,18 +261,19 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       const paperVersionId = params?.get('paperVersionId') || undefined;
       const examPaperId = params?.get('examPaperId') || undefined;
 
+      // Explicit assigned teacher exam launch via deep link query params
       if (user?.id && (assignmentId || paperVersionId || examPaperId)) {
         setIsGenerating(true);
         try {
           const genRes = await examApi.generateExam({
-            mode: selectedDuration,
-            strategy: selectedStrategy,
+            mode: 'official_100',
+            strategy: 'stratified',
             assignmentId,
             paperVersionId,
             examPaperId,
           });
           if (!cancelled && genRes.success && genRes.data) {
-            const restored = mapApiExamToSession(genRes.data, userId, selectedDuration, selectedStrategy);
+            const restored = mapApiExamToSession(genRes.data, userId, 'official_100', 'stratified');
             saveActiveMockExam(restored);
             saveLastFirstQuestionId(userId, restored.questions[0]?.id);
             setExamRoomActiveFlag(true);
@@ -261,14 +292,14 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         }
       }
 
-      // Check whether a prior attempt / local session has real user progress
+      // Always land on Pre-Exam Setup Screen; surface resumable banner ONLY if prior unfinished work has progress
       let candidateSession: MockExamSession | null = null;
       if (user?.id) {
         try {
           const activeRes = await examApi.getActiveAttempt();
           if (!cancelled && activeRes.success && activeRes.data) {
             const localCached = getActiveMockExam(userId);
-            const restored = mapApiExamToSession(activeRes.data, userId, selectedDuration, selectedStrategy);
+            const restored = mapApiExamToSession(activeRes.data, userId, 'official_100', 'stratified');
             if (localCached && localCached.attemptId === restored.attemptId && !localCached.isSubmitted) {
               restored.answers = { ...restored.answers, ...localCached.answers };
               restored.markedForReview = { ...restored.markedForReview, ...localCached.markedForReview };
@@ -286,7 +317,6 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
       if (cancelled) return;
 
-      const inExamBeforeReload = wasInExamRoomBeforeRefresh();
       if (candidateSession && !candidateSession.isSubmitted) {
         const answeredCountInCandidate = Object.values(candidateSession.answers || {}).filter(
           (v) => String(v || '').trim() !== ''
@@ -295,64 +325,28 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         const hasRealProgress = answeredCountInCandidate > 0 || markedCountInCandidate > 0;
 
         if (hasRealProgress) {
-          // Preserve real in-progress work explicitly: ask user whether to continue OR start fresh!
           setResumableSession(candidateSession);
           setSession(null);
-          setExamRoomActiveFlag(false);
-          return;
-        }
-
-        // Unstarted 0-answer exam on browser reload: draw a NEW randomized paper avoiding the same first question
-        const prevFirstId = candidateSession.questions[0]?.id || getLastFirstQuestionId(userId);
-        if (prevFirstId) saveLastFirstQuestionId(userId, prevFirstId);
-        clearActiveMockExam(userId);
-
-        if (inExamBeforeReload) {
-          setIsGenerating(true);
-          const fresh = await drawFreshExamSession(selectedDuration, selectedStrategy, prevFirstId);
-          if (!cancelled) {
-            setResumableSession(null);
-            setSession(fresh);
-            setActiveQuestionIdx(0);
-            setSecondsRemaining(calculateRemainingSeconds(fresh));
-            setExamRoomActiveFlag(true);
-            setIsGenerating(false);
-          }
           return;
         }
       }
 
-      if (candidateSession?.isSubmitted) {
+      if (candidateSession?.isSubmitted || (candidateSession && !candidateSession.isSubmitted)) {
         const prevFirstId = candidateSession.questions[0]?.id || getLastFirstQuestionId(userId);
         if (prevFirstId) saveLastFirstQuestionId(userId, prevFirstId);
         clearActiveMockExam(userId);
-      }
-
-      if (inExamBeforeReload && (!candidateSession || candidateSession.isSubmitted)) {
-        const prevFirstId = getLastFirstQuestionId(userId);
-        setIsGenerating(true);
-        const fresh = await drawFreshExamSession(selectedDuration, selectedStrategy, prevFirstId);
-        if (!cancelled) {
-          setResumableSession(null);
-          setSession(fresh);
-          setActiveQuestionIdx(0);
-          setSecondsRemaining(calculateRemainingSeconds(fresh));
-          setExamRoomActiveFlag(true);
-          setIsGenerating(false);
-        }
-        return;
       }
 
       setResumableSession(null);
       setSession(null);
-      setExamRoomActiveFlag(false);
     }
 
-    void initOrRestore();
+    void initPreExamSetup();
     return () => {
       cancelled = true;
+      setExamRoomActiveFlag(false);
     };
-  }, [authLoading, userId, user?.id, route.hash, drawFreshExamSession]);
+  }, [authLoading, userId, user?.id, route.hash]);
 
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600);
@@ -372,7 +366,12 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       session?.questions[0]?.id ||
       getLastFirstQuestionId(userId);
     clearActiveMockExam(userId);
-    const newSession = await drawFreshExamSession(selectedDuration, selectedStrategy, avoidFirstId);
+    const newSession = await drawFreshExamSession(selectedDuration, selectedStrategy, avoidFirstId, {
+      topicScope: selectedTopicScope,
+      questionCount: selectedQuestionCount,
+      questionType: selectedQuestionType,
+      shuffleOptions,
+    });
     setResumableSession(null);
     setSession(newSession);
     setActiveQuestionIdx(0);
@@ -722,23 +721,29 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               </div>
 
               <h2 style={{ fontSize: '22px', fontWeight: 700, marginBottom: '8px', textAlign: 'center' }}>
-                開始 17300 網頁設計丙級 學科全真模擬測驗
+                考前設定｜17300 網頁設計丙級學科全真模擬測驗
               </h2>
 
-              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '24px', textAlign: 'center' }}>
-                本系統將從勞動部官方最新有效題庫（605 題）中隨機抽取 <strong>80 題單選題</strong>。測驗中無答案提示與 AI 解說，時間截止自動收卷，嚴格模擬國家考場情境。
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '20px', textAlign: 'center' }}>
+                請先確認本次題目範圍、考試題數、測驗時間與抽題選項。確認後點擊「開始考試」，系統才進行抽卷、題序與選項洗牌並啟動倒數計時。
               </p>
 
-              {/* Exam Specs Table */}
-              <div style={{ backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', padding: '16px 20px', marginBottom: '24px', fontSize: '13px' }}>
-                <div style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-brand-deep-slate)' }}>
-                  【官方檢定考場規格對照表】
+              {/* Dynamic Specs Summary Bar */}
+              <div
+                data-testid="mock-setup-spec-summary"
+                style={{ backgroundColor: 'var(--surface-sunken)', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px', fontSize: '13px', border: '1px solid rgba(217, 210, 196, 0.7)' }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-brand-deep-slate)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <span>【本次考場即時規格預覽】</span>
+                  <span style={{ color: '#7C663D' }}>
+                    實際將抽取 {effectivePreviewCount} 題 · 時限 {selectedDurationMinutes} 分鐘
+                  </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
-                  <div>• 總題數：<strong>80 題單選</strong></div>
-                  <div>• 滿分計分：<strong>100 分</strong> (每題 1.25 分)</div>
-                  <div>• 及格標準：<strong>60.00 分</strong> (答對 48 題)</div>
-                  <div>• 倒扣規則：<strong>答錯不倒扣</strong></div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
+                  <div>• 題庫範圍：<strong>{selectedTopicScope === 'all' ? '全範圍 4 項目' : `工作項目 ${selectedTopicScope}`}</strong></div>
+                  <div>• 預計題數：<strong>{effectivePreviewCount} 題單選</strong></div>
+                  <div>• 每題配分：<strong>{(100 / Math.max(1, effectivePreviewCount)).toFixed(2)} 分</strong></div>
+                  <div>• 及格標準：<strong>60.00 分（不倒扣）</strong></div>
                 </div>
               </div>
 
@@ -769,7 +774,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     <strong style={{ display: 'block', fontSize: '14px', marginBottom: '2px' }}>
                       偵測到尚未交卷的模擬測驗進度（已作答 {Object.keys(resumableSession.answers || {}).length} / {resumableSession.questions.length} 題）
                     </strong>
-                    <span>您可以選擇繼續原本未完成的試卷與題序，或重新抽取 80 題全新隨機試卷。</span>
+                    <span>您可以選擇繼續原本未完成的試卷與題序，或依下方設定重新抽取 {effectivePreviewCount} 題全新隨機試卷。</span>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button
@@ -800,13 +805,71 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 </div>
               )}
 
-              {/* Mode & Strategy Selection */}
-              <div className="ctk-grid-2-responsive" style={{ gap: '16px', marginBottom: '28px' }}>
+              {/* Pre-Exam Setup Options (4 Configurable Dimensions) */}
+              <div className="ctk-grid-2-responsive" data-testid="mock-pre-exam-setup" style={{ gap: '14px', marginBottom: '26px' }}>
                 <GlassCard interactive={false} style={{ padding: '16px' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
-                    1. 測驗時限配置：
+                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
+                    1. 題目範圍：
                   </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <select
+                    aria-label="選擇題目範圍"
+                    data-testid="mock-setup-scope-select"
+                    className="input"
+                    value={selectedTopicScope}
+                    onChange={(e) => setSelectedTopicScope(e.target.value as MockExamTopicScope)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px', borderRadius: '8px', border: '1px solid var(--border-default)', marginBottom: '10px', backgroundColor: '#FFFFFF' }}
+                  >
+                    <option value="all">全範圍官方題庫（工作項目 01～04 · {ALL_OFFICIAL_THEORY_QUESTIONS.length} 題）</option>
+                    <option value="01">工作項目 01：作業準備</option>
+                    <option value="02">工作項目 02：應用軟體安裝及使用</option>
+                    <option value="03">工作項目 03：系統軟體安裝及使用</option>
+                    <option value="04">工作項目 04：資訊及安全</option>
+                  </select>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    選定範圍可用試題：{scopedAvailableCount} 題
+                  </div>
+                </GlassCard>
+
+                <GlassCard interactive={false} style={{ padding: '16px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
+                    2. 考試題數：
+                  </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="questionCount"
+                        checked={selectedQuestionCount === 80}
+                        onChange={() => setSelectedQuestionCount(80)}
+                      />
+                      <span><strong>80 題</strong>（官方正式檢定題數 · 1.25 分/題）</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="questionCount"
+                        checked={selectedQuestionCount === 40}
+                        onChange={() => setSelectedQuestionCount(40)}
+                      />
+                      <span><strong>40 題</strong>（中階半程模擬 · 2.5 分/題）</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="questionCount"
+                        checked={selectedQuestionCount === 20}
+                        onChange={() => setSelectedQuestionCount(20)}
+                      />
+                      <span><strong>20 題</strong>（快速精選檢核 · 5.0 分/題）</span>
+                    </label>
+                  </div>
+                </GlassCard>
+
+                <GlassCard interactive={false} style={{ padding: '16px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
+                    3. 考試時間配置：
+                  </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
                         type="radio"
@@ -825,14 +888,23 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                       />
                       <span><strong>60 分鐘</strong>（高效自修速測模式）</span>
                     </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="duration"
+                        checked={selectedDuration === 'sprint_30'}
+                        onChange={() => setSelectedDuration('sprint_30')}
+                      />
+                      <span><strong>30 分鐘</strong>（重點衝刺演練）</span>
+                    </label>
                   </div>
                 </GlassCard>
 
                 <GlassCard interactive={false} style={{ padding: '16px' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
-                    2. 抽題演算法策略：
+                  <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
+                    4. 題目類型與抽題選項：
                   </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
                         type="radio"
@@ -840,7 +912,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         checked={selectedStrategy === 'stratified'}
                         onChange={() => setSelectedStrategy('stratified')}
                       />
-                      <span><strong>分層權重抽樣</strong>（依 4 大工作項目比例抽測）</span>
+                      <span><strong>分層權重抽樣</strong>（依 4 大工作項目比例）</span>
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
@@ -849,8 +921,27 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         checked={selectedStrategy === 'random'}
                         onChange={() => setSelectedStrategy('random')}
                       />
-                      <span><strong>全庫 605 題隨機</strong>（無固定項目配額）</span>
+                      <span><strong>指定範圍全隨機抽題</strong></span>
                     </label>
+                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', paddingTop: '4px', borderTop: '1px dashed rgba(217, 210, 196, 0.7)' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={shuffleOptions}
+                          onChange={(e) => setShuffleOptions(e.target.checked)}
+                        />
+                        <span>選項亂數重排</span>
+                      </label>
+                      <select
+                        aria-label="題目類型"
+                        value={selectedQuestionType}
+                        onChange={(e) => setSelectedQuestionType(e.target.value as MockExamQuestionTypeFilter)}
+                        style={{ padding: '4px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border-default)', backgroundColor: '#FFFFFF' }}
+                      >
+                        <option value="single_choice">題型：官方單選題</option>
+                        <option value="all_types">題型：全收錄題型</option>
+                      </select>
+                    </div>
                   </div>
                 </GlassCard>
               </div>
@@ -859,6 +950,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
+                  data-testid="mock-start-exam-btn"
                   className="btn btn-primary btn-lg"
                   onClick={handleStartExam}
                   disabled={isGenerating}
@@ -871,7 +963,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     </>
                   ) : (
                     <>
-                      <span>抽取試卷並開始考試</span>
+                      <span>開始考試（抽取 {effectivePreviewCount} 題 · {selectedDurationMinutes} 分鐘）</span>
                       <ArrowRight size={18} />
                     </>
                   )}
@@ -910,7 +1002,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         <div>
                           <strong>{new Date(item.startedAt).toLocaleDateString()} {new Date(item.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
                           <span style={{ marginLeft: '8px', color: 'var(--text-muted)' }}>
-                            ({item.mode === 'official_100' ? '100分鐘' : '60分鐘'} · {item.strategy === 'stratified' ? '分層' : '隨機'})
+                            ({item.durationMinutes || (item.mode === 'official_100' ? 100 : item.mode === 'practice_60' ? 60 : 30)} 分鐘 · {item.questions?.length || 80} 題 · {item.strategy === 'stratified' ? '分層' : '隨機'})
                           </span>
                         </div>
                         <div>
@@ -1110,7 +1202,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               <GlassPanel className="mock-desktop-palette-card" style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>
-                    答題進度卡 (80題)
+                    答題進度卡 ({totalQuestions} 題)
                   </h4>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                     點擊題號快速跳轉

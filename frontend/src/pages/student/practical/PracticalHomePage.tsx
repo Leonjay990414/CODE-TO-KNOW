@@ -11,6 +11,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { GlassSurface, GlassCard } from '../../../components/common';
 import { ALL_PRACTICAL_TEACHING_MODULES, TeachingModuleData } from '../../../data/practicalTeachingModules';
 import { getPracticalProgress, resetPracticalProgress, PracticalTaskProgress } from '../../../utils/learningStorage';
 
@@ -65,79 +66,75 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
   };
 
   return (
-    <div className="practical-home-container" style={{ padding: '24px 0' }}>
-      {/* 頂部歡迎與進度總覽面板 */}
-      <div
+    <div className="practical-home-container" style={{ padding: '16px 0 28px' }}>
+      {/* 頂部歡迎與進度總覽面板 (Liquid Glass 3D) */}
+      <GlassSurface
+        variant="surface"
+        padding="24px"
         className="hero-summary-card"
         style={{
-          backgroundColor: '#FAF8F2',
-          border: '1px solid #D9E2EA',
-          borderRadius: '16px',
-          padding: '28px 24px',
-          marginBottom: '32px',
-          boxShadow: '0 4px 20px -2px rgba(38, 52, 61, 0.05)',
+          marginBottom: '28px',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '12px', backgroundColor: '#EBF2EE', color: '#5A7D6C', fontSize: '12px', fontWeight: 600, marginBottom: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 12px', borderRadius: '999px', backgroundColor: 'rgba(90, 125, 108, 0.14)', border: '1px solid rgba(90, 125, 108, 0.25)', color: '#2E4C3E', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
               <ShieldCheck size={14} />
-              <span>勞動部 17300 網頁設計丙級術科・五大官方正式題組</span>
+              <span>勞動部 17300 網頁設計丙級術科 · 五大官方正式題組</span>
             </div>
-            <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#26343D', margin: '0 0 8px 0' }}>
+            <h2 style={{ fontSize: 'clamp(20px, 2.4vw, 26px)', fontWeight: 800, color: '#26343D', margin: '0 0 8px 0', letterSpacing: '-0.01em' }}>
               術科實作互動教學工作區
-            </h1>
-            <p style={{ fontSize: '14px', color: '#526B7B', margin: 0, maxWidth: '640px', lineHeight: 1.6 }}>
-              嚴格依照 173003B12 試題規範，將 11 冊官方講義轉化為 13 大標準模組之完整分步教學。支援線上即時多頁 HTML 沙盒演練，杜絕破圖、防範考場扣分陷阱。
+            </h2>
+            <p style={{ fontSize: '14px', color: '#526B7B', margin: 0, maxWidth: '64ch', lineHeight: 1.7 }}>
+              嚴格依照 173003B12 試題規範，將官方講義轉化為 13 大標準模組與分步實作導引。搭配多頁 HTML 沙盒與標準答案鏡像對照，穩固版面配置與考場評分細節。
             </p>
           </div>
 
-          <div
+          <GlassCard
+            interactive={false}
             style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #D9D2C4',
-              borderRadius: '12px',
-              padding: '16px 20px',
+              padding: '18px 22px',
               minWidth: '220px',
+              flex: '0 1 250px',
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 600, marginBottom: '4px' }}>全站術科實作進度</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#5A7D6C', marginBottom: '8px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 700, marginBottom: '4px' }}>
+              全站術科實作進度
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 800, color: '#5A7D6C', marginBottom: '8px', lineHeight: 1.1 }}>
               {overallPercent}%
             </div>
-            <div style={{ width: '100%', height: '6px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '7px', backgroundColor: 'rgba(217, 226, 234, 0.8)', borderRadius: '999px', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${overallPercent}%`,
                   height: '100%',
-                  backgroundColor: '#5A7D6C',
+                  background: 'linear-gradient(90deg, #5A7D6C 0%, #8FA9B8 100%)',
                   transition: 'width 0.3s ease',
                 }}
               />
             </div>
-            <div style={{ fontSize: '11px', color: '#526B7B', marginTop: '6px' }}>
+            <div style={{ fontSize: '11.5px', color: '#526B7B', marginTop: '8px', fontWeight: 600 }}>
               已完成 {totalCompletedSteps} / {totalStepsAvailable} 個核心步驟
             </div>
-          </div>
+          </GlassCard>
         </div>
-      </div>
+      </GlassSurface>
 
       {/* 五大題組卡片網格 */}
-      <div style={{ marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#26343D', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={20} color="var(--color-brand-gold-text)" />
-          <span>五大正式題組學習路徑</span>
-        </h2>
+      <div style={{ marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+          <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#26343D', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={20} color="var(--color-brand-gold-text)" />
+            <span>五大正式題組學習路徑</span>
+          </h2>
+          <span style={{ fontSize: '12.5px', color: '#526B7B' }}>
+            依序完成分步學習、模組解構、沙盒實作與官方教材對照
+          </span>
+        </div>
 
-        <div
-          className="task-cards-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-            gap: '20px',
-          }}
-        >
+        <div className="task-cards-grid ctk-practical-path-grid">
           {taskIds.map((taskId) => {
             const moduleData: TeachingModuleData = ALL_PRACTICAL_TEACHING_MODULES[taskId];
             const prog = taskProgresses[taskId];
@@ -146,187 +143,160 @@ export const PracticalHomePage: React.FC<PracticalHomePageProps> = ({
             const percent = stepsCount > 0 ? Math.round((completedCount / stepsCount) * 100) : 0;
 
             return (
-              <div
+              <GlassCard
                 key={taskId}
+                interactive
+                spotlight
                 className="task-card ctk-card-stretch"
                 style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #D9E2EA',
-                  borderRadius: '12px',
-                  padding: '20px',
+                  padding: '22px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                  transition: 'transform 0.2s, box-shadow 0.2s',
                 }}
               >
                 <div className="ctk-card-body">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                     <span
                       style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        backgroundColor: '#EBF2EE',
-                        color: '#5A7D6C',
-                        padding: '3px 8px',
-                        borderRadius: '6px',
+                        fontSize: '11.5px',
+                        fontWeight: 800,
+                        backgroundColor: 'rgba(90, 125, 108, 0.14)',
+                        border: '1px solid rgba(90, 125, 108, 0.25)',
+                        color: '#2E4C3E',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
                       }}
                     >
-                      {moduleData.taskCode}
+                      題組 0{taskId} · {moduleData.taskCode}
                     </span>
-                    <span style={{ fontSize: '12px', color: '#7C663D', fontWeight: 600 }}>
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        color: '#7C663D',
+                        fontWeight: 700,
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        backgroundColor: 'rgba(245, 242, 234, 0.9)',
+                        border: '1px solid rgba(189, 167, 126, 0.45)',
+                      }}
+                    >
                       難度：{moduleData.difficulty}
                     </span>
                   </div>
 
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#26343D', margin: '0 0 6px 0' }}>
+                  <h3 style={{ fontSize: '18.5px', fontWeight: 800, color: '#26343D', margin: '0 0 8px 0', letterSpacing: '-0.01em' }}>
                     {moduleData.title}
                   </h3>
 
-                  <p style={{ fontSize: '13px', color: '#526B7B', lineHeight: 1.5, margin: '0 0 14px 0', minHeight: '38px' }}>
+                  <p style={{ fontSize: '13.5px', color: '#526B7B', lineHeight: 1.6, margin: '0 0 16px 0', minHeight: '42px' }}>
                     {moduleData.theme}
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '12px', color: 'var(--color-brand-deep-slate)', marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Clock size={14} />
-                      <span>{moduleData.estimatedMinutes} 分鐘</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '12.5px', color: 'var(--color-brand-deep-slate)', marginBottom: '16px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+                      <Clock size={14} color="#7C663D" />
+                      <span>建議 {moduleData.estimatedMinutes} 分鐘</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <BookOpen size={14} />
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+                      <BookOpen size={14} color="#526B7B" />
                       <span>{stepsCount} 個精解步驟</span>
                     </div>
                   </div>
 
-                  {/* 進度條 */}
+                  {/* 進度條與單卡重設按鈕 */}
                   <div style={{ marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#526B7B', marginBottom: '4px' }}>
-                      <span>學習完成度</span>
-                      <span>{percent}% ({completedCount}/{stepsCount})</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: '#526B7B', marginBottom: '6px' }}>
+                      <span style={{ fontWeight: 600 }}>學習完成度</span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontWeight: 700, color: percent === 100 ? '#2E7D32' : '#26343D' }}>
+                          {percent}% ({completedCount}/{stepsCount})
+                        </span>
+                        {completedCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetSingleProgress(taskId, moduleData.title)}
+                            style={{
+                              padding: '3px 6px',
+                              backgroundColor: 'transparent',
+                              border: '1px solid rgba(203, 213, 224, 0.9)',
+                              borderRadius: '6px',
+                              color: '#64748B',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              fontSize: '11px',
+                            }}
+                            title="重設本科進度"
+                            aria-label={`重設${moduleData.title}進度`}
+                          >
+                            <RotateCcw size={11} />
+                            <span>重設</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ width: '100%', height: '5px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', height: '6px', backgroundColor: 'rgba(217, 226, 234, 0.75)', borderRadius: '999px', overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${percent}%`,
                           height: '100%',
                           backgroundColor: percent === 100 ? '#2E7D32' : '#5A7D6C',
+                          transition: 'width 0.3s ease',
                         }}
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="ctk-card-actions" style={{ display: 'flex', gap: '8px', borderTop: '1px solid #F1F5F9', paddingTop: '14px', flexWrap: 'wrap' }}>
+                {/* 四個主要功能入口：嚴格單行水平排列（桌機/平板水平並排、手機橫向捲動） */}
+                <div
+                  className="ctk-card-actions ctk-practical-action-strip"
+                  data-testid={`practical-card-actions-${taskId}`}
+                  role="group"
+                  aria-label={`${moduleData.title} 功能入口`}
+                >
                   <button
+                    type="button"
+                    className="ctk-practical-action-btn is-primary"
                     onClick={() => onOpenLesson(taskId, 1)}
-                    style={{
-                      flex: 1,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                      padding: '8px 10px',
-                      backgroundColor: '#5A7D6C',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
                   >
                     <Play size={13} />
                     <span>分步學習</span>
                   </button>
 
                   <button
+                    type="button"
+                    className="ctk-practical-action-btn is-glass"
                     onClick={() => onSelectTaskDetail(taskId)}
-                    style={{
-                      flex: 1,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                      padding: '8px 10px',
-                      backgroundColor: '#FFFFFF',
-                      color: '#26343D',
-                      border: '1px solid #CBD5E0',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
                   >
-                    <span>13模組</span>
+                    <span>模組</span>
                     <ArrowRight size={13} />
                   </button>
 
                   <button
+                    type="button"
+                    className="ctk-practical-action-btn is-gold"
                     onClick={() => onOpenSandbox(taskId)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                      padding: '8px 10px',
-                      backgroundColor: '#FAF8F2',
-                      color: '#26343D',
-                      border: '1px solid #BDA77E',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
                     title="進入雙欄 HTML Sandbox 編輯並預覽"
                   >
-                    <Code2 size={13} color="var(--color-brand-gold-text)" />
+                    <Code2 size={13} color="#7C663D" />
                     <span>沙盒</span>
                   </button>
 
-                  {onOpenResources && (
-                    <button
-                      onClick={() => onOpenResources(taskId)}
-                      data-testid={`open-resources-task-${taskId}`}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px',
-                        padding: '8px 10px',
-                        backgroundColor: '#F2F7F4',
-                        color: '#2E4C3E',
-                        border: '1px solid #86EFAC',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      title="開啟老師原始講義 PDF、173003B13 素材包與成品程式碼"
-                    >
-                      <FolderKanban size={13} color="#5A7D6C" />
-                      <span>教材資源</span>
-                    </button>
-                  )}
-
-                  {completedCount > 0 && (
-                    <button
-                      onClick={() => handleResetSingleProgress(taskId, moduleData.title)}
-                      style={{
-                        padding: '8px',
-                        backgroundColor: 'transparent',
-                        border: '1px solid #CBD5E0',
-                        borderRadius: '6px',
-                        color: '#64748B',
-                        cursor: 'pointer',
-                      }}
-                      title="重設本科進度"
-                    >
-                      <RotateCcw size={14} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="ctk-practical-action-btn is-sage"
+                    onClick={() => (onOpenResources ? onOpenResources(taskId) : onSelectTaskDetail(taskId))}
+                    data-testid={`open-resources-task-${taskId}`}
+                    title="開啟老師原始講義 PDF、173003B13 素材包與成品程式碼"
+                  >
+                    <FolderKanban size={13} color="#2E4C3E" />
+                    <span>教材資源</span>
+                  </button>
                 </div>
-              </div>
+              </GlassCard>
             );
           })}
         </div>

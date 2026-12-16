@@ -29,6 +29,8 @@ import {
   Edit3,
   ClipboardList,
   FolderKanban,
+  SlidersHorizontal,
+  RotateCcw,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { TeacherResourcesAdminPanel } from '../../components/resources/TeacherResourcesAdminPanel';
@@ -37,7 +39,14 @@ import { TeacherExamPaperCenterPanel } from '../../components/teacher/TeacherExa
 import { TeacherPdfQuestionLinkPanel } from '../../components/teacher/TeacherPdfQuestionLinkPanel';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
-import { StatCard, EmptyState } from '../../components/common';
+import { StatCard, EmptyState, GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
+import {
+  TeacherLayoutPreferences,
+  getTeacherLayoutPrefs,
+  saveTeacherLayoutPrefs,
+  resetTeacherLayoutPrefs,
+  areTeacherLayoutPrefsEqual,
+} from '../../utils/teacherLayoutStorage';
 import { useToast } from '../../components/common/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
@@ -235,6 +244,54 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   });
   const [newAnnTitle, setNewAnnTitle] = useState('');
   const [newAnnContent, setNewAnnContent] = useState('');
+
+  // Teacher Dashboard Layout Configuration (Live Preview + Per-User Persistence)
+  const [layoutPanelOpen, setLayoutPanelOpen] = useState<boolean>(false);
+  const [savedLayoutPrefs, setSavedLayoutPrefs] = useState<TeacherLayoutPreferences>(() =>
+    getTeacherLayoutPrefs(userId)
+  );
+  const [draftLayoutPrefs, setDraftLayoutPrefs] = useState<TeacherLayoutPreferences>(() =>
+    getTeacherLayoutPrefs(userId)
+  );
+
+  useEffect(() => {
+    const loaded = getTeacherLayoutPrefs(userId);
+    setSavedLayoutPrefs(loaded);
+    setDraftLayoutPrefs(loaded);
+  }, [userId]);
+
+  const isLayoutDraftDirty = !areTeacherLayoutPrefsEqual(draftLayoutPrefs, savedLayoutPrefs);
+
+  const handleSaveLayoutPrefs = () => {
+    const persisted = saveTeacherLayoutPrefs(userId, draftLayoutPrefs);
+    setSavedLayoutPrefs(persisted);
+    setDraftLayoutPrefs(persisted);
+    showToast({
+      type: 'success',
+      title: '教師中心版面配置已儲存',
+      message: '下次重新整理或登入後將自動套用目前配置。',
+    });
+  };
+
+  const handleRevertLayoutPrefs = () => {
+    setDraftLayoutPrefs(savedLayoutPrefs);
+    showToast({
+      type: 'info',
+      title: '已取消未儲存的版面預覽',
+      message: '已恢復為先前儲存的版面配置。',
+    });
+  };
+
+  const handleResetLayoutPrefs = () => {
+    const defaults = resetTeacherLayoutPrefs(userId);
+    setSavedLayoutPrefs(defaults);
+    setDraftLayoutPrefs(defaults);
+    showToast({
+      type: 'info',
+      title: '已恢復教師中心預設版面',
+      message: '導覽列、工作區寬度、密度與 KPI 顯示已還原為系統預設值。',
+    });
+  };
 
   // 1. Fetch Teacher Application
   const fetchApplication = async () => {
@@ -705,18 +762,25 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
       <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
 
-      <main style={{ flex: 1, paddingBottom: 'var(--space-16)' }}>
+      <main
+        className="ctk-teacher-shell"
+        data-nav-layout={draftLayoutPrefs.navLayout}
+        data-workspace-width={draftLayoutPrefs.workspaceWidth}
+        data-density={draftLayoutPrefs.density}
+        style={{ flex: 1, paddingBottom: 'var(--space-16)' }}
+      >
         <AnnouncementBanner audience="TEACHER" />
-        {/* Header Breadcrumbs */}
-        <section style={{ backgroundColor: 'var(--surface-base)', borderBottom: '1px solid var(--border-subtle)', padding: 'var(--space-8) 0' }}>
-          <div className="container">
-            <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
-              <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
-              <span>/</span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>教師教學管理中心 (Educator Dashboard)</span>
-            </nav>
+        {/* Header Breadcrumbs (Liquid Glass 3D) */}
+        <section style={{ padding: 'var(--space-6) 0 var(--space-4)' }}>
+          <div className="ctk-teacher-container">
+            <GlassSurface variant="surface" padding="24px">
+              <nav className="breadcrumb-nav" aria-label="導覽路徑" style={{ marginBottom: '12px' }}>
+                <a href="#hero" onClick={(e) => { e.preventDefault(); goToHome(); }}>首頁</a>
+                <span>/</span>
+                <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>教師教學管理中心 (Educator Dashboard)</span>
+              </nav>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                 <div
                   style={{
@@ -782,6 +846,24 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   <span>整理狀態</span>
                 </button>
 
+                <GlassButton
+                  tone={layoutPanelOpen ? 'slate' : 'ivory'}
+                  className="btn btn-sm"
+                  data-testid="teacher-layout-settings-btn"
+                  aria-expanded={layoutPanelOpen}
+                  onClick={() => setLayoutPanelOpen((prev) => !prev)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  title="即時預覽與儲存教師中心版面配置"
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>版面配置設定</span>
+                  {isLayoutDraftDirty && (
+                    <span className="badge badge-gold" style={{ fontSize: '10px', padding: '1px 6px' }}>
+                      預覽中
+                    </span>
+                  )}
+                </GlassButton>
+
                 {isTeacherApproved && (
                   <>
                     <button
@@ -831,13 +913,162 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 )}
               </div>
             </div>
+            </GlassSurface>
           </div>
         </section>
 
+        {/* Interactive Layout Configuration Drawer Panel */}
+        {layoutPanelOpen && (
+          <div className="ctk-teacher-container" style={{ marginTop: '12px' }}>
+            <GlassSurface variant="surface" padding="20px" data-testid="teacher-layout-settings-panel">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                    <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#26343D' }}>
+                      教師中心版面配置設定（即時生效預覽）
+                    </h2>
+                    <span className={`badge ${isLayoutDraftDirty ? 'badge-gold' : 'badge-slate'}`} data-testid="teacher-layout-status-badge" style={{ fontSize: '11px' }}>
+                      {isLayoutDraftDirty ? '預覽中 · 尚未儲存' : '已與儲存配置同步'}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '12.5px', color: '#526B7B', lineHeight: 1.5 }}>
+                    目前儲存配置：<strong>{savedLayoutPrefs.navLayout === 'left-rail' ? '左側導覽側欄' : '頂部水平頁籤'}</strong> ·{' '}
+                    <strong>{savedLayoutPrefs.workspaceWidth === 'wide' ? '寬域雙欄 (1520px)' : '標準寬度 (1280px)'}</strong> ·{' '}
+                    <strong>{savedLayoutPrefs.density === 'compact' ? '緊湊高密度' : '舒朗標準間距'}</strong> ·{' '}
+                    <strong>{savedLayoutPrefs.showStatsOverview ? '顯示 KPI 總覽列' : '收合 KPI 總覽列'}</strong>
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {isLayoutDraftDirty && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-xs"
+                      data-testid="teacher-layout-revert-btn"
+                      onClick={handleRevertLayoutPrefs}
+                    >
+                      取消預覽變更
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    data-testid="teacher-layout-reset-btn"
+                    onClick={handleResetLayoutPrefs}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <RotateCcw size={12} />
+                    <span>恢復預設配置</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-xs"
+                    data-testid="teacher-layout-save-btn"
+                    onClick={handleSaveLayoutPrefs}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <Check size={13} />
+                    <span>儲存目前配置</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
+                <GlassCard interactive={false} style={{ padding: '14px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#26343D', marginBottom: '8px' }}>1. 功能導覽配置</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherNavLayout"
+                        checked={draftLayoutPrefs.navLayout === 'top-tabs'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, navLayout: 'top-tabs' }))}
+                      />
+                      <span>頂部水平頁籤（Top Tabs）</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherNavLayout"
+                        checked={draftLayoutPrefs.navLayout === 'left-rail'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, navLayout: 'left-rail' }))}
+                      />
+                      <span>左側功能側欄（Left Rail · 行動端自動收整）</span>
+                    </label>
+                  </div>
+                </GlassCard>
+
+                <GlassCard interactive={false} style={{ padding: '14px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#26343D', marginBottom: '8px' }}>2. 工作區最大寬度</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherWorkspaceWidth"
+                        checked={draftLayoutPrefs.workspaceWidth === 'standard'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, workspaceWidth: 'standard' }))}
+                      />
+                      <span>標準教學工作區（1280px）</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherWorkspaceWidth"
+                        checked={draftLayoutPrefs.workspaceWidth === 'wide'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, workspaceWidth: 'wide' }))}
+                      />
+                      <span>寬域大螢幕模式（1520px）</span>
+                    </label>
+                  </div>
+                </GlassCard>
+
+                <GlassCard interactive={false} style={{ padding: '14px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#26343D', marginBottom: '8px' }}>3. 卡片與表格資訊密度</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherDensity"
+                        checked={draftLayoutPrefs.density === 'comfortable'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, density: 'comfortable' }))}
+                      />
+                      <span>舒朗標準間距（Comfortable）</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="teacherDensity"
+                        checked={draftLayoutPrefs.density === 'compact'}
+                        onChange={() => setDraftLayoutPrefs((p) => ({ ...p, density: 'compact' }))}
+                      />
+                      <span>緊湊名單檢視（Compact）</span>
+                    </label>
+                  </div>
+                </GlassCard>
+
+                <GlassCard interactive={false} style={{ padding: '14px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#26343D', marginBottom: '8px' }}>4. 頂部 KPI 統計總覽列</div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={draftLayoutPrefs.showStatsOverview}
+                      onChange={(e) => setDraftLayoutPrefs((p) => ({ ...p, showStatsOverview: e.target.checked }))}
+                    />
+                    <span>顯示 4 項即時統計卡片</span>
+                  </label>
+                  <div style={{ fontSize: '11.5px', color: '#526B7B', marginTop: '8px', lineHeight: 1.45 }}>
+                    切換後畫面立即即時預覽變化，按右上角「儲存目前配置」即永久記憶於此帳號瀏覽器。
+                  </div>
+                </GlassCard>
+              </div>
+            </GlassSurface>
+          </div>
+        )}
+
         {/* Feedback Banner */}
         {feedbackMessage && (
-          <div className="container" style={{ marginTop: '16px' }}>
-            <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #86EFAC', color: '#166534', padding: '12px 16px', borderRadius: '6px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="ctk-teacher-container" style={{ marginTop: '16px' }}>
+            <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #86EFAC', color: '#166534', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <CheckCircle2 size={16} color="#15803D" />
               <span>{feedbackMessage}</span>
             </div>
@@ -845,7 +1076,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
         )}
 
         {/* Application Status Alert Card */}
-        <div className="container" style={{ marginTop: '20px' }}>
+        <div className="ctk-teacher-container" style={{ marginTop: '18px' }}>
           {loadingApp && (
             <div className="card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '12px', backgroundColor: '#F8FAFC' }}>
               <div style={{ width: '18px', height: '18px', border: '2px solid #CBD5E1', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
@@ -1077,146 +1308,161 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
           )}
         </div>
 
-        {/* Overview Stats Row */}
-        <div className="container" style={{ marginTop: '20px' }}>
-          <div className="stats-row">
-            <StatCard
-              label="已建立教學班級"
-              value={String(classrooms.length)}
-              unit="班"
-              icon={School}
-              iconColor="var(--color-brand-deep-slate)"
-              subText="教學班級即時統計"
-            />
-            <StatCard
-              label="指導修課人次"
-              value={String(totalStudentsCount)}
-              unit="人次"
-              icon={Users}
-              iconColor="var(--color-brand-gold)"
-              subText="全班級加入學員累計人次（非獨立人數）"
-            />
-            <StatCard
-              label="輔導證照項目"
-              value="17300"
-              subText="預設輔導職類（網頁設計丙級）"
-              icon={Award}
-              iconColor="#2E7D32"
-            />
-            <StatCard
-              label="教學備忘草稿"
-              value={String(announcements.length)}
-              unit="則"
-              icon={Bell}
-              iconColor="var(--color-brand-deep-slate)"
-              subText="本機草稿與備忘統計"
-            />
+        {/* Overview Stats Row (Controlled by Teacher Layout Preferences) */}
+        {draftLayoutPrefs.showStatsOverview && (
+          <div className="ctk-teacher-container" data-testid="teacher-stats-row" style={{ marginTop: '20px' }}>
+            <div className="stats-row">
+              <StatCard
+                label="已建立教學班級"
+                value={String(classrooms.length)}
+                unit="班"
+                icon={School}
+                iconColor="var(--color-brand-deep-slate)"
+                subText="教學班級即時統計"
+              />
+              <StatCard
+                label="指導修課人次"
+                value={String(totalStudentsCount)}
+                unit="人次"
+                icon={Users}
+                iconColor="var(--color-brand-gold)"
+                subText="全班級加入學員累計人次（非獨立人數）"
+              />
+              <StatCard
+                label="輔導證照項目"
+                value="17300"
+                subText="預設輔導職類（網頁設計丙級）"
+                icon={Award}
+                iconColor="#2E7D32"
+              />
+              <StatCard
+                label="教學備忘草稿"
+                value={String(announcements.length)}
+                unit="則"
+                icon={Bell}
+                iconColor="var(--color-brand-deep-slate)"
+                subText="本機草稿與備忘統計"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* View Selection Tabs */}
-        <div className="container" style={{ marginTop: '24px' }}>
-          <div style={{ display: 'flex', gap: '12px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'roster' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('roster')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Users size={14} />
-              <span>教學班級與學生名冊 ({classrooms.length} 班)</span>
-            </button>
-            <button
-              type="button"
-              data-testid="teacher-tab-question-bank"
-              className={`btn btn-sm ${activeTab === 'question-bank' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('question-bank')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Search size={14} />
-              <span>教師題庫管理中心</span>
-            </button>
-            <button
-              type="button"
-              data-testid="teacher-tab-paper-builder"
-              className={`btn btn-sm ${activeTab === 'paper-builder' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('paper-builder')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FileCheck2 size={14} />
-              <span>教師組卷與試卷版本中心</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'assignments' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('assignments')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <ClipboardList size={14} />
-              <span>班級作業與檢定指派 ({assignments.length} 項)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'benchmark' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('benchmark')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FileCheck2 size={14} />
-              <span>檢定常模分析與失分熱點 (Exam Diagnostics)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'curriculum' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('curriculum')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Layers size={14} />
-              <span>官方題庫與術科教材備課 (全 605 題)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'announcements' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('announcements')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Bell size={14} />
-              <span>教學備忘與草稿 ({announcements.length} 則)</span>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === 'game-tasks' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('game-tasks')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Gamepad2 size={14} />
-              <span>遊戲化作業指派 (P14-GAM-014 展示原型)</span>
-            </button>
-            <button
-              type="button"
-              data-testid="teacher-tab-resources"
-              className={`btn btn-sm ${activeTab === 'resources' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('resources')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FolderKanban size={14} />
-              <span>教材資源與音訊配對管理</span>
-            </button>
-            <button
-              type="button"
-              data-testid="teacher-tab-pdf-links"
-              className={`btn btn-sm ${activeTab === 'pdf-links' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setActiveTab('pdf-links')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Layers size={14} />
-              <span>PDF 題目定位管理</span>
-            </button>
-          </div>
-        </div>
+        {/* Configurable Teacher Workspace Grid: Navigation + Active Tab Content */}
+        <div className="ctk-teacher-container" style={{ marginTop: '22px' }}>
+          <div className="ctk-teacher-workspace-grid">
+            <GlassPanel className="ctk-teacher-nav-panel" style={{ padding: '10px' }}>
+              <div className="ctk-teacher-tabs-bar" role="tablist" aria-label="教師功能導覽">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'roster'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'roster' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('roster')}
+                >
+                  <Users size={14} />
+                  <span>教學班級與學生名冊 ({classrooms.length} 班)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'question-bank'}
+                  data-testid="teacher-tab-question-bank"
+                  className={`ctk-teacher-tab-btn ${activeTab === 'question-bank' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('question-bank')}
+                >
+                  <Search size={14} />
+                  <span>教師題庫管理中心</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'paper-builder'}
+                  data-testid="teacher-tab-paper-builder"
+                  className={`ctk-teacher-tab-btn ${activeTab === 'paper-builder' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('paper-builder')}
+                >
+                  <FileCheck2 size={14} />
+                  <span>教師組卷與試卷版本中心</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'assignments'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'assignments' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('assignments')}
+                >
+                  <ClipboardList size={14} />
+                  <span>班級作業與檢定指派 ({assignments.length} 項)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'benchmark'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'benchmark' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('benchmark')}
+                >
+                  <FileCheck2 size={14} />
+                  <span>檢定常模分析與失分熱點</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'curriculum'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'curriculum' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('curriculum')}
+                >
+                  <Layers size={14} />
+                  <span>官方題庫與術科教材備課 (605 題)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'announcements'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'announcements' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('announcements')}
+                >
+                  <Bell size={14} />
+                  <span>教學備忘與草稿 ({announcements.length} 則)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'game-tasks'}
+                  className={`ctk-teacher-tab-btn ${activeTab === 'game-tasks' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('game-tasks')}
+                >
+                  <Gamepad2 size={14} />
+                  <span>遊戲化作業指派 (P14-GAM-014 展示原型)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'resources'}
+                  data-testid="teacher-tab-resources"
+                  className={`ctk-teacher-tab-btn ${activeTab === 'resources' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('resources')}
+                >
+                  <FolderKanban size={14} />
+                  <span>教材資源與音訊配對管理</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'pdf-links'}
+                  data-testid="teacher-tab-pdf-links"
+                  className={`ctk-teacher-tab-btn ${activeTab === 'pdf-links' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('pdf-links')}
+                >
+                  <Layers size={14} />
+                  <span>PDF 題目定位管理</span>
+                </button>
+              </div>
+            </GlassPanel>
 
+            <div style={{ minWidth: 0 }}>
         {/* Tab 1: Classroom Management & Student Roster (Batch 2 & 3 Completion) */}
         {activeTab === 'roster' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             {loadingClassrooms ? (
               <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
                 <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px' }} />
@@ -1307,7 +1553,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   {currentClass ? (
                     <div>
                       {/* Class Details Banner */}
-                      <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+                      <div className="card ctk-glass-card" style={{ padding: '24px', marginBottom: '20px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -1493,7 +1739,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                       </div>
 
                       {/* Student Roster Section */}
-                      <div className="card" style={{ padding: '24px' }}>
+                      <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
                           <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <Users size={18} color="var(--color-brand-deep-slate)" />
@@ -1565,8 +1811,8 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                             </p>
                           </div>
                         ) : (
-                          <div style={{ overflowX: 'auto' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                          <div className="ctk-teacher-table-wrap">
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '580px' }}>
                               <thead>
                                 <tr style={{ borderBottom: '1px solid var(--border-default)', textAlign: 'left', color: 'var(--text-muted)' }}>
                                   <th style={{ padding: '10px 8px', width: '70px' }}>座號</th>
@@ -1630,10 +1876,10 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab: Real Class Assignments (Backed by PostgreSQL 17) */}
         {activeTab === 'assignments' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             {/* Real DB Banner */}
             <div
-              className="card"
+              className="card ctk-glass-card"
               style={{
                 padding: '16px 20px',
                 backgroundColor: '#F0FDF4',
@@ -1749,7 +1995,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
               {/* Left Column: Create Assignment Form */}
-              <div className="card" style={{ padding: '24px' }}>
+              <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <PlusCircle size={18} color="var(--color-brand-deep-slate)" />
                   <span>新增檢定作業指派</span>
@@ -1851,7 +2097,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               </div>
 
               {/* Right Column: Existing Assignments */}
-              <div className="card" style={{ padding: '24px' }}>
+              <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <ClipboardList size={18} color="var(--color-brand-deep-slate)" />
@@ -1968,7 +2214,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab 2: Benchmark Diagnostics & Error Hotspots */}
         {activeTab === 'benchmark' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <div className="demo-banner" style={{ marginBottom: '24px' }}>
               <Sparkles size={16} />
               <span>
@@ -1977,7 +2223,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
-              <div className="card" style={{ padding: '28px' }}>
+              <div className="card ctk-glass-card" style={{ padding: '28px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <AlertCircle size={18} color="#C62828" />
                   <span>學科常模高頻失分題型統計 (Top Error Hotspots)</span>
@@ -2017,7 +2263,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               </div>
 
               <aside>
-                <div className="card" style={{ padding: '24px' }}>
+                <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                   <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <BookOpen size={16} color="var(--color-brand-deep-slate)" />
                     <span>勞動部官方評分規範與教材參考</span>
@@ -2049,7 +2295,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab 3: Curriculum & Question Bank Inspector */}
         {activeTab === 'curriculum' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
@@ -2276,10 +2522,10 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab 4: Announcements & Teaching Notes */}
         {activeTab === 'announcements' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px', alignItems: 'stretch' }} className="teacher-grid">
               {/* Left: Published Announcements */}
-              <div className="card" style={{ padding: '24px' }}>
+              <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                 <div style={{ backgroundColor: 'rgba(234, 179, 8, 0.1)', border: '1px solid #FACC15', borderRadius: '6px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#854D0E', lineHeight: 1.5 }}>
                   <strong>【本機備忘與草稿功能提示】</strong> 目前公告僅儲存於當前瀏覽器本機（LocalStorage），供教師個人備課與記錄備忘，學生端尚未能直接同步讀取。全校/班級雲端公告推播功能將於後續波次對接後端 API。
                 </div>
@@ -2355,21 +2601,21 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab 6: Teacher Resource & Audio Pairing Audit Panel */}
         {activeTab === 'resources' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <TeacherResourcesAdminPanel />
           </div>
         )}
 
         {/* Tab 7: Teacher PDF Question Link & Version Governance Panel */}
         {activeTab === 'pdf-links' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <TeacherPdfQuestionLinkPanel />
           </div>
         )}
 
         {/* Teacher Question Bank Management Center */}
         {activeTab === 'question-bank' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <TeacherQuestionBankPanel
               onSendSelectedToPaperBuilder={(ids) => {
                 setPreselectedPaperQuestionIds(ids);
@@ -2381,7 +2627,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Teacher Exam Paper Builder, Versioning & Class Dispatch Center */}
         {activeTab === 'paper-builder' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             <TeacherExamPaperCenterPanel
               classrooms={classrooms}
               preselectedQuestionIds={preselectedPaperQuestionIds}
@@ -2392,10 +2638,10 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
         {/* Tab 5: Game Task Assignment (P14-GAM-014 Local Prototype) */}
         {activeTab === 'game-tasks' && (
-          <div className="container" style={{ marginTop: '24px' }}>
+          <div>
             {/* Prototype Transparency Notice Banner */}
             <div
-              className="card"
+              className="card ctk-glass-card"
               style={{
                 padding: '16px 20px',
                 backgroundColor: '#EFF6FF',
@@ -2791,6 +3037,9 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             </div>
           </div>
         )}
+            </div>
+          </div>
+        </div>
 
         {/* Modal: Create Classroom */}
         {isCreateClassModalOpen && (
@@ -2815,14 +3064,12 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             }}
           >
             <div
-              className="card"
+              className="card ctk-glass-card"
               style={{
                 maxWidth: '480px',
                 width: '100%',
                 padding: '28px',
-                backgroundColor: 'var(--surface-base)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                borderRadius: 'var(--radius-glass-lg, 24px)',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
@@ -2933,7 +3180,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
               if (e.target === e.currentTarget && !downInside) setEditingClassModalOpen(false);
             }}
           >
-            <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '26px', backgroundColor: '#FFFFFF' }}>
+            <div className="card ctk-glass-card" style={{ maxWidth: '460px', width: '100%', padding: '26px' }}>
               <h3 style={{ margin: '0 0 14px 0', fontSize: '18px', fontWeight: 700 }}>編輯教學班級設定</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
                 <div>
@@ -2990,13 +3237,12 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             onClick={() => setRemoveTargetMember(null)}
           >
             <div
-              className="card"
+              className="card ctk-glass-card"
               style={{
                 maxWidth: '420px',
                 width: '100%',
                 padding: '24px',
-                backgroundColor: 'var(--surface-base)',
-                borderRadius: 'var(--radius-lg)',
+                borderRadius: 'var(--radius-glass-lg, 24px)',
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -3050,15 +3296,14 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             onClick={() => setStudentProgressModalOpen(false)}
           >
             <div
-              className="card"
+              className="card ctk-glass-card"
               style={{
                 maxWidth: '620px',
                 width: '100%',
                 maxHeight: '85vh',
                 overflowY: 'auto',
                 padding: '28px',
-                backgroundColor: 'var(--surface-base)',
-                borderRadius: 'var(--radius-lg)',
+                borderRadius: 'var(--radius-glass-lg, 24px)',
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -3287,8 +3532,8 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   </p>
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <div className="ctk-teacher-table-wrap">
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '520px' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border-default)', textAlign: 'left', color: 'var(--text-muted)' }}>
                         <th style={{ padding: '10px 8px' }}>學員姓名 / 帳號</th>

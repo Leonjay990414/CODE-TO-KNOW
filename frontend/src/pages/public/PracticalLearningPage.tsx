@@ -17,7 +17,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
-import { DrawYourSvgPad, HorizontalScrollStrip, ZigzagCascade } from '../../components/motion';
+import { DrawYourSvgPad } from '../../components/motion';
 import { ConfirmDialog } from '../../components/motion/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
@@ -844,34 +844,10 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
       </>
     )}
 
-    <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-      <GlassCard interactive={false} style={{ padding: '10px' }}>
-        <div style={{ padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
-          <strong style={{ display: 'block', marginBottom: '10px', fontSize: '14px', color: '#1E293B' }}>
-            五大術科題組階梯總覽
-          </strong>
-          <ZigzagCascade
-            items={[
-              { id: 't1', title: '題組一：校園社團介紹網', subtitle: '1024×768 框架與跑馬燈版面' },
-              { id: 't2', title: '題組二：運動廣場連結網', subtitle: 'GIF 動畫與按鈕連結切換' },
-              { id: 't3', title: '題組三：國家公園介紹網', subtitle: '音訊背景與 iframe 子頁切換' },
-              { id: 't4', title: '題組四：網路行銷購物網', subtitle: '多頁表單與媒體資源整合' },
-              { id: 't5', title: '題組五：書曼的旅遊相簿', subtitle: '相簿縮圖切換與音訊整合' },
-            ]}
-          />
-        </div>
-      </GlassCard>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <HorizontalScrollStrip ariaLabel="術科題組快速卡片">
-          {OFFICIAL_PRACTICAL_TASKS.map((t) => (
-            <GlassCard key={t.id} style={{ minWidth: '210px', padding: '12px' }}>
-              <strong style={{ fontSize: '13px', color: '#1E293B' }}>{t.code}</strong>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>{t.title}</p>
-            </GlassCard>
-          ))}
-        </HorizontalScrollStrip>
+    <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px' }}>
+      <GlassSurface variant="surface" padding="16px">
         <DrawYourSvgPad title="術科版面區塊結構草圖板" />
-      </div>
+      </GlassSurface>
     </section>
   </main>
 

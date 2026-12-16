@@ -23,6 +23,21 @@ export interface ExamPresentedOption {
   text: string;
 }
 
+export type MockExamDurationMode = 'official_100' | 'practice_60' | 'sprint_30';
+export type MockExamTopicScope = 'all' | '01' | '02' | '03' | '04';
+export type MockExamQuestionTypeFilter = 'single_choice' | 'all_types';
+
+export interface MockExamDrawOptions {
+  questionCount?: number;
+  topicScope?: MockExamTopicScope;
+}
+
+export interface MockExamSessionOptions extends MockExamDrawOptions {
+  shuffleOptions?: boolean;
+  durationMinutes?: number;
+  questionType?: MockExamQuestionTypeFilter;
+}
+
 export interface MockExamSession {
   schemaVersion: number;
   sessionId: string;
@@ -36,8 +51,11 @@ export interface MockExamSession {
   passingScore?: number;
   isLiveDatabase?: boolean;
   userId: string;
-  mode: 'official_100' | 'practice_60';
+  mode: MockExamDurationMode;
   strategy: 'stratified' | 'random';
+  topicScope?: MockExamTopicScope;
+  questionTypeFilter?: MockExamQuestionTypeFilter;
+  shuffleOptions?: boolean;
   durationMinutes: number;
   startedAt: string; // ISO String
   expiresAt: string; // ISO String
@@ -120,36 +138,52 @@ function shuffleArray<T>(array: readonly T[]): T[] {
 }
 
 /**
- * 依策略抽取 80 題不重複之官方試題
- * @param strategy 'stratified' (依 4 大工作項目比例 31/31/9/9 抽題) | 'random' (全庫隨機抽取 80 題)
+ * 依策略與範圍抽取指定題數（預設 80 題）之不重複官方試題
+ * @param strategy 'stratified' (依 4 大工作項目比例 31/31/9/9 等比例抽題) | 'random' (隨機抽取)
  */
 export function drawMockExamQuestions(
   strategy: 'stratified' | 'random' = 'stratified',
-  excludeFirstQuestionId?: string
+  excludeFirstQuestionId?: string,
+  options?: MockExamDrawOptions
 ): TheoryQuestionModel[] {
-  const totalAvailable = ALL_OFFICIAL_THEORY_QUESTIONS.length;
-  if (totalAvailable < 80) {
-    throw new Error(`題庫總題數不足 80 題 (目前僅 ${totalAvailable} 題)，無法建立正式模擬測驗`);
+  const topicScope: MockExamTopicScope = options?.topicScope || 'all';
+  const requestedCount = Math.max(1, Math.round(options?.questionCount || 80));
+
+  const scopedPool =
+    topicScope === 'all'
+      ? ALL_OFFICIAL_THEORY_QUESTIONS
+      : ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === topicScope);
+
+  if (topicScope === 'all' && scopedPool.length < 80 && requestedCount >= 80) {
+    throw new Error(`題庫總題數不足 80 題 (目前僅 ${scopedPool.length} 題)，無法建立正式模擬測驗`);
   }
 
+  const targetCount = Math.min(requestedCount, scopedPool.length);
   let result: TheoryQuestionModel[];
 
-  if (strategy === 'random') {
-    result = shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS).slice(0, 80);
+  if (topicScope !== 'all' || strategy === 'random') {
+    result = shuffleArray(scopedPool).slice(0, targetCount);
   } else {
-    // 分層抽題 (工作項目 01: 31題, 02: 31題, 03: 9題, 04: 9題 = 共 80 題)
+    // 分層抽題 (全真 80 題基準為 01:31, 02:31, 03:9, 04:9；若選其他題數則依權重等比例縮放)
     const sec01 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '01');
     const sec02 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '02');
     const sec03 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '03');
     const sec04 = ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === '04');
 
-    if (sec01.length < 31 || sec02.length < 31 || sec03.length < 9 || sec04.length < 9) {
-      result = shuffleArray(ALL_OFFICIAL_THEORY_QUESTIONS).slice(0, 80);
+    const ratio = targetCount / 80;
+    const n03 = Math.max(1, Math.round(9 * ratio));
+    const n04 = Math.max(1, Math.round(9 * ratio));
+    const remaining = Math.max(2, targetCount - n03 - n04);
+    const n01 = Math.ceil(remaining / 2);
+    const n02 = remaining - n01;
+
+    if (sec01.length < n01 || sec02.length < n02 || sec03.length < n03 || sec04.length < n04) {
+      result = shuffleArray(scopedPool).slice(0, targetCount);
     } else {
-      const picked01 = shuffleArray(sec01).slice(0, 31);
-      const picked02 = shuffleArray(sec02).slice(0, 31);
-      const picked03 = shuffleArray(sec03).slice(0, 9);
-      const picked04 = shuffleArray(sec04).slice(0, 9);
+      const picked01 = shuffleArray(sec01).slice(0, n01);
+      const picked02 = shuffleArray(sec02).slice(0, n02);
+      const picked03 = shuffleArray(sec03).slice(0, n03);
+      const picked04 = shuffleArray(sec04).slice(0, n04);
       result = shuffleArray([...picked01, ...picked02, ...picked03, ...picked04]);
     }
   }
@@ -181,20 +215,29 @@ export function calculateRemainingSeconds(session: MockExamSession): number {
  */
 export function createMockExamSession(
   userId: string,
-  mode: 'official_100' | 'practice_60' = 'official_100',
+  mode: MockExamDurationMode = 'official_100',
   strategy: 'stratified' | 'random' = 'stratified',
-  excludeFirstQuestionId?: string
+  excludeFirstQuestionId?: string,
+  customOptions?: MockExamSessionOptions
 ): MockExamSession {
-  const durationMinutes = mode === 'official_100' ? 100 : 60;
+  const defaultDuration = mode === 'official_100' ? 100 : mode === 'practice_60' ? 60 : 30;
+  const durationMinutes = customOptions?.durationMinutes ?? defaultDuration;
+  const topicScope: MockExamTopicScope = customOptions?.topicScope ?? 'all';
+  const shuffleOptions = customOptions?.shuffleOptions ?? true;
+  const questionTypeFilter: MockExamQuestionTypeFilter = customOptions?.questionType ?? 'single_choice';
+
   const now = new Date();
   const expires = new Date(now.getTime() + durationMinutes * 60 * 1000);
   const randomSeed = `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  const rawQuestions = drawMockExamQuestions(strategy, excludeFirstQuestionId);
+  const rawQuestions = drawMockExamQuestions(strategy, excludeFirstQuestionId, {
+    questionCount: customOptions?.questionCount,
+    topicScope,
+  });
   const LABELS = ['A', 'B', 'C', 'D'];
 
   const questions = rawQuestions.map((q) => {
-    const shuffledOpts = shuffleArray(q.options);
-    const presentedOptions: ExamPresentedOption[] = shuffledOpts.map((opt, idx) => ({
+    const arrangedOpts = shuffleOptions ? shuffleArray(q.options) : [...q.options];
+    const presentedOptions: ExamPresentedOption[] = arrangedOpts.map((opt, idx) => ({
       optionId: `${q.id}::opt::${opt.key}`,
       displayLabel: LABELS[idx] || String(idx + 1),
       key: opt.key,
@@ -210,16 +253,25 @@ export function createMockExamSession(
     };
   });
 
+  const pointsPerQuestion =
+    questions.length > 0 ? Math.round((100 / questions.length) * 1000) / 1000 : 1.25;
+
+  const scopeTitle =
+    topicScope === 'all' ? '勞動部 17300 網頁設計丙級學科模擬試卷' : `17300 工作項目 ${topicScope} 專題模擬試卷`;
+
   const session: MockExamSession = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     sessionId: `exam_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
     randomSeed,
-    paperTitle: '勞動部 17300 網頁設計丙級學科模擬試卷（本機隨機抽題版）',
-    pointsPerQuestion: 1.25,
+    paperTitle: `${scopeTitle}（${questions.length} 題 · ${durationMinutes} 分鐘）`,
+    pointsPerQuestion,
     passingScore: 60,
     userId: userId && userId.trim() !== '' ? userId.trim() : 'guest-anonymous',
     mode,
     strategy,
+    topicScope,
+    questionTypeFilter,
+    shuffleOptions,
     durationMinutes,
     startedAt: now.toISOString(),
     expiresAt: expires.toISOString(),
