@@ -33,6 +33,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import { UserAvatarBadge } from '../../components/UserAvatarBadge';
+import { getPreferredDisplayName } from '../../utils/userDisplay';
 import { TeacherResourcesAdminPanel } from '../../components/resources/TeacherResourcesAdminPanel';
 import { TeacherQuestionBankPanel } from '../../components/teacher/TeacherQuestionBankPanel';
 import { TeacherExamPaperCenterPanel } from '../../components/teacher/TeacherExamPaperCenterPanel';
@@ -84,7 +86,8 @@ interface TeacherDashboardPageProps {
 }
 
 export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, openAuth, openProfileSettings } = useAuth();
+  const preferredTeacherName = getPreferredDisplayName(user, '認證教師教學主控台');
   const { goToHome } = useNavigation();
 
   const userId = user?.id || 'demo-teacher';
@@ -782,27 +785,37 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <div
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--color-brand-deep-slate)',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '22px',
-                    fontWeight: 700,
-                  }}
-                  aria-hidden="true"
-                >
-                  <School size={28} />
-                </div>
+                {user ? (
+                  <UserAvatarBadge
+                    avatarUrl={user.avatarUrl}
+                    avatarType={user.avatarType}
+                    avatarPresetId={user.avatarPresetId}
+                    displayName={preferredTeacherName}
+                    size={56}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '56px',
+                      height: '56px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--color-brand-deep-slate)',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '22px',
+                      fontWeight: 700,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <School size={28} />
+                  </div>
+                )}
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                    <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>
-                      {user?.displayName || '認證教師教學主控台'}
+                    <h1 data-testid="teacher-dashboard-display-name" style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>
+                      {preferredTeacherName}
                     </h1>
                     {isTeacherApproved ? (
                       <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -863,6 +876,20 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     </span>
                   )}
                 </GlassButton>
+
+                {user && (
+                  <GlassButton
+                    tone="ivory"
+                    className="btn btn-sm"
+                    data-testid="teacher-profile-settings-btn"
+                    onClick={openProfileSettings}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    title="開啟個人資料、頭像、信箱與密碼設定"
+                  >
+                    <Edit3 size={14} />
+                    <span>個人資料設定</span>
+                  </GlassButton>
+                )}
 
                 {isTeacherApproved && (
                   <>

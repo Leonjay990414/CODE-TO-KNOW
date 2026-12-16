@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  User as UserIcon,
   Award,
   BookOpen,
   Code2,
@@ -15,6 +14,8 @@ import {
   Database,
   ClipboardList,
   GraduationCap,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
@@ -23,8 +24,11 @@ import { StatCard, GlassSurface, GlassCard, GlassPanel, GlassButton } from '../.
 import { DirectionalTabs, SpotlightCard } from '../../components/motion';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
 import { ProfileSettingsModal } from '../../components/ProfileSettingsModal';
+import { UserAvatarBadge } from '../../components/UserAvatarBadge';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { useSharedLayout } from '../../context/SharedLayoutContext';
+import { getPreferredDisplayName, PROFILE_UPDATED_EVENT, dispatchProfileUpdatedEvent } from '../../utils/userDisplay';
 import { studentApi, StudentDashboardResponse, ClassAssignmentItem, resourceApi } from '../../services/api';
 import { getWrongQuestionsStats } from '../../utils/wrongQuestionsStorage';
 import { getMockExamHistory, MockExamSession } from '../../utils/mockExamStorage';
@@ -36,12 +40,14 @@ interface StudentDashboardPageProps {
 }
 
 export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth, refreshUser, isDemoMode } = useAuth();
+  const { user, openAuth, refreshUser, openProfileSettings, isDemoMode } = useAuth();
+  const { hasShellProfileModal } = useSharedLayout();
   const { goToHome, goToTheoryPractice, goToStudentPractical, goToMockExam, goToLearningProgress, goToGameCenter, navigate } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
   const [dashboardData, setDashboardData] = useState<StudentDashboardResponse | null>(null);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const [wrongStats, setWrongStats] = useState(() => getWrongQuestionsStats(userId));
@@ -53,36 +59,83 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
   const [myAssignments, setMyAssignments] = useState<ClassAssignmentItem[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'classroom' | 'shortcuts'>('overview');
 
-  // Fetch real database records from studentApi
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoadingDashboard(true);
+  const dashboardRequestSeqRef = useRef(0);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
 
-    studentApi
-      .getDashboard()
-      .then((res) => {
-        if (!isMounted) return;
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const refreshLocalDashboardData = useCallback(() => {
+    setWrongStats(getWrongQuestionsStats(userId));
+    setMockExamHistory(getMockExamHistory(userId));
+    setEnrolledClasses(getEnrolledClasses(userId));
+    setBookmarksCount(getQuestionBookmarks(userId).size);
+    setNotesCount(Object.keys(getAllQuestionNotes(userId)).length);
+  }, [userId]);
+
+  const fetchStudentDashboard = useCallback(
+    async (options?: { silent?: boolean; preserveExistingOnError?: boolean }) => {
+      const seq = ++dashboardRequestSeqRef.current;
+      const isSameUser = loadedUserIdRef.current === userId;
+      if (!options?.silent) {
+        setIsLoadingDashboard(true);
+      }
+
+      try {
+        const res = await studentApi.getDashboard();
+        if (!isMountedRef.current || seq !== dashboardRequestSeqRef.current) return;
         if (res.success && res.data) {
+          loadedUserIdRef.current = userId;
           setDashboardData(res.data);
+          setDashboardError(null);
         } else {
+          if (options?.preserveExistingOnError && isSameUser) {
+            setDashboardError(res.error?.message || '重新載入儀表板資料失敗，已暫時保留既有學習紀錄。');
+          } else {
+            loadedUserIdRef.current = null;
+            setDashboardData(null);
+            if (user && !isDemoMode && user.id !== 'demo-student' && user.id !== 'demo-teacher') {
+              setDashboardError(res.error?.message || '暫時無法連線讀取雲端學習儀表板，目前顯示本機快取。');
+            } else {
+              setDashboardError(null);
+            }
+            refreshLocalDashboardData();
+          }
+        }
+      } catch {
+        if (!isMountedRef.current || seq !== dashboardRequestSeqRef.current) return;
+        if (options?.preserveExistingOnError && isSameUser) {
+          setDashboardError('重新載入儀表板資料失敗，已暫時保留既有學習紀錄。');
+        } else {
+          loadedUserIdRef.current = null;
           setDashboardData(null);
-          // Graceful fallback to local storage
+          if (user && !isDemoMode && user.id !== 'demo-student' && user.id !== 'demo-teacher') {
+            setDashboardError('暫時無法連線讀取雲端學習儀表板，目前顯示本機快取。');
+          }
           refreshLocalDashboardData();
         }
-      })
-      .catch(() => {
-        if (!isMounted) return;
-        setDashboardData(null);
-        refreshLocalDashboardData();
-      })
-      .finally(() => {
-        if (isMounted) setIsLoadingDashboard(false);
-      });
+      } finally {
+        if (isMountedRef.current && seq === dashboardRequestSeqRef.current) {
+          setIsLoadingDashboard(false);
+        }
+      }
+    },
+    [userId, user, isDemoMode, refreshLocalDashboardData]
+  );
+
+  // Fetch real database records from studentApi
+  useEffect(() => {
+    void fetchStudentDashboard({ silent: false, preserveExistingOnError: loadedUserIdRef.current === userId });
 
     studentApi
       .getMyAssignments()
       .then((res) => {
-        if (!isMounted) return;
+        if (!isMountedRef.current) return;
         if (res.success && res.data?.assignments) {
           setMyAssignments(res.data.assignments);
         }
@@ -93,7 +146,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
       resourceApi
         .getState()
         .then((res) => {
-          if (!isMounted || !res?.success || !res.data) return;
+          if (!isMountedRef.current || !res?.success || !res.data) return;
           const theoryRows = (res.data.annotations || []).filter((a) => a.assetKey.startsWith('theory-q::'));
           if (theoryRows.length > 0) {
             setBookmarksCount(theoryRows.filter((a) => a.bookmarked).length);
@@ -102,19 +155,17 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         })
         .catch(() => {});
     }
+  }, [fetchStudentDashboard, userId, isJoinClassOpen, user, isDemoMode]);
 
-    return () => {
-      isMounted = false;
+  useEffect(() => {
+    const handleProfileUpdated = () => {
+      void fetchStudentDashboard({ silent: true, preserveExistingOnError: true });
     };
-  }, [userId, isJoinClassOpen, user, isDemoMode]);
-
-  const refreshLocalDashboardData = () => {
-    setWrongStats(getWrongQuestionsStats(userId));
-    setMockExamHistory(getMockExamHistory(userId));
-    setEnrolledClasses(getEnrolledClasses(userId));
-    setBookmarksCount(getQuestionBookmarks(userId).size);
-    setNotesCount(Object.keys(getAllQuestionNotes(userId)).length);
-  };
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    };
+  }, [fetchStudentDashboard]);
 
   // 計算已進行實作題組數量
   const practicalStartedCount = dashboardData
@@ -143,6 +194,11 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
         )
       );
 
+  const preferredStudentName = getPreferredDisplayName(
+    user,
+    getPreferredDisplayName(dashboardData?.student, '學員示範帳號')
+  );
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
       <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
@@ -160,27 +216,17 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: '1 1 240px', maxWidth: '100%' }}>
-                <div
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    flexShrink: 0,
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--color-brand-deep-slate)',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '22px',
-                    fontWeight: 700,
-                  }}
-                >
-                  <UserIcon size={28} />
-                </div>
+                <UserAvatarBadge
+                  avatarUrl={user?.avatarUrl ?? dashboardData?.student.avatarUrl}
+                  avatarType={user?.avatarType ?? dashboardData?.student.avatarType}
+                  avatarPresetId={user?.avatarPresetId ?? dashboardData?.student.avatarPresetId}
+                  displayName={preferredStudentName}
+                  size={56}
+                />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
-                    <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0, wordBreak: 'break-word' }}>
-                      {dashboardData ? dashboardData.student.displayName : user ? user.displayName : '學員示範帳號'}
+                    <h1 data-testid="student-dashboard-display-name" style={{ fontSize: '24px', fontWeight: 700, margin: 0, wordBreak: 'break-word' }}>
+                      {preferredStudentName}
                     </h1>
                     <span className="badge badge-gold" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {dashboardData?.student.roles.includes('TEACHER')
@@ -208,7 +254,14 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 {user && (
                   <GlassButton
                     tone="ivory"
-                    onClick={() => setIsProfileOpen(true)}
+                    data-testid="student-profile-settings-btn"
+                    onClick={() => {
+                      if (hasShellProfileModal) {
+                        openProfileSettings();
+                      } else {
+                        setIsProfileOpen(true);
+                      }
+                    }}
                     className="btn btn-outline btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
@@ -261,8 +314,39 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
           </div>
         </section>
 
-        {/* Real Database Connection Notice */}
-        <div className="container-workspace" style={{ marginTop: '20px' }}>
+        {/* Real Database Connection Notice & Error Recovery Banner */}
+        <div className="container-workspace" style={{ marginTop: '20px', display: 'grid', gap: '10px' }}>
+          {dashboardError && (
+            <div
+              role="alert"
+              data-testid="student-dashboard-error-banner"
+              className="demo-banner"
+              style={{
+                backgroundColor: '#FEF2F2',
+                borderColor: '#FCA5A5',
+                color: '#991B1B',
+                justifyContent: 'space-between',
+                gap: '12px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <AlertCircle size={16} />
+                <span>{dashboardError}</span>
+              </div>
+              <button
+                type="button"
+                data-testid="student-dashboard-retry-btn"
+                className="btn btn-outline btn-sm"
+                onClick={() => void fetchStudentDashboard({ silent: false, preserveExistingOnError: Boolean(dashboardData) })}
+                disabled={isLoadingDashboard}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#FFFFFF', color: '#991B1B', borderColor: '#FCA5A5' }}
+              >
+                <RefreshCw size={13} className={isLoadingDashboard ? 'animate-spin' : ''} />
+                <span>重試載入</span>
+              </button>
+            </div>
+          )}
           {dashboardData ? (
             <div className="demo-banner" style={{ backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }}>
               <Database size={16} color="#15803D" />
@@ -1083,14 +1167,18 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
           onClose={() => setIsJoinClassOpen(false)}
           userId={userId}
         />
-        <ProfileSettingsModal
-          isOpen={isProfileOpen}
-          user={user}
-          onClose={() => setIsProfileOpen(false)}
-          onProfileUpdated={async () => {
-            await refreshUser();
-          }}
-        />
+        {!hasShellProfileModal && (
+          <ProfileSettingsModal
+            isOpen={isProfileOpen}
+            user={user}
+            onClose={() => setIsProfileOpen(false)}
+            onProfileUpdated={async () => {
+              const fresh = await refreshUser({ silent: true });
+              dispatchProfileUpdatedEvent(fresh);
+              await fetchStudentDashboard({ silent: true, preserveExistingOnError: true });
+            }}
+          />
+        )}
       </main>
 
       <Footer />

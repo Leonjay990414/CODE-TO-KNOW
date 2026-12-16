@@ -592,7 +592,7 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                   const isEditingNote = editingNoteId === q.id;
 
                   return (
-                    <article key={q.id} className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '18px 20px' }}>
+                    <article key={q.id} className="card ctk-glass-card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '18px 20px' }}>
                       <div className="ctk-card-body">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                           <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', backgroundColor: '#F5F2EA', color: '#26343D' }}>
@@ -888,7 +888,7 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                       (a) => a.fileName.includes(subj.audioFile) || a.subjectCode === subj.code
                     );
                     return (
-                      <article key={subj.code} className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
+                      <article key={subj.code} className="card ctk-glass-card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
                         <div className="ctk-card-body">
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', backgroundColor: '#F5F2EA', color: '#26343D' }}>

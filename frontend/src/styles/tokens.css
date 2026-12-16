@@ -219,10 +219,10 @@
   --z-index-base: 1;
   --z-index-raised: 10;
   --z-index-nav: 50;
-  --z-index-drawer: 80;
-  --z-index-backdrop: 90;
-  --z-index-modal: 100;
-  --z-index-popover: 110;
-  --z-index-toast: 120;
-  --z-index-tooltip: 130;
+  --z-index-drawer: 1010;
+  --z-index-backdrop: 1490;
+  --z-index-modal: 1500;
+  --z-index-popover: 1510;
+  --z-index-toast: 1520;
+  --z-index-tooltip: 1530;
 }

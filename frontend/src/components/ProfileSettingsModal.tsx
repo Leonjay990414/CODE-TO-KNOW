@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   User as UserIcon,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { authApi, studentApi, User, AvatarPresetDto } from '../services/api';
 import { DEFAULT_AVATAR_PRESETS, UserAvatarBadge } from './UserAvatarBadge';
+import { getPreferredDisplayName } from '../utils/userDisplay';
 
 interface ProfileSettingsModalProps {
   isOpen: boolean;
@@ -63,20 +64,30 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [otpSendingKey, setOtpSendingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen && user) {
-      const profile = (user as any).profile || {};
-      setDisplayName(user.displayName || '');
-      setGender((user.gender as 'MALE' | 'FEMALE' | 'UNDISCLOSED') || 'UNDISCLOSED');
-      setBirthday(user.birthday ? String(user.birthday).slice(0, 10) : '');
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (!user) return;
+
+    const profile = user.profile || {};
+    setDisplayName(user.displayName || '');
+    setGender((user.gender as 'MALE' | 'FEMALE' | 'UNDISCLOSED') || 'UNDISCLOSED');
+    setBirthday(user.birthday ? String(user.birthday).slice(0, 10) : '');
+    setNickname(profile.nickname || '');
+    setEducationLevel(profile.educationLevel || '');
+    setTimezone(profile.timezone || 'Asia/Taipei');
+    setLanguage(profile.language || 'zh-TW');
+    setBio(profile.bio || '');
+    setSelectedPreset(user.avatarPresetId || 'preset-scholar');
+
+    // Only reset alerts, transient OTP/password fields, and fetch presets on closed -> open transition
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
       setProfileOtp('');
-      setNickname(profile.nickname || user.displayName || '');
-      setEducationLevel(profile.educationLevel || '');
-      setTimezone(profile.timezone || 'Asia/Taipei');
-      setLanguage(profile.language || 'zh-TW');
-      setBio(profile.bio || '');
-      setSelectedPreset(user.avatarPresetId || 'preset-scholar');
       setNewEmail('');
       setOldEmailCode('');
       setNewEmailCode('');
@@ -108,6 +119,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen || !user) return null;
+
+  const preferredName = getPreferredDisplayName(user, '會員');
 
   const handleSendOtp = async (
     purpose: 'PROFILE_UPDATE' | 'EMAIL_CHANGE_OLD' | 'EMAIL_CHANGE_NEW' | 'PASSWORD_CHANGE',
@@ -330,11 +343,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-settings-title"
+      data-testid="profile-settings-modal"
       onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(38, 52, 61, 0.6)',
+        backgroundColor: 'rgba(38, 52, 61, 0.58)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -343,36 +359,43 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       }}
     >
       <div
-        className="card"
+        className="card ctk-glass-panel ctk-modal-panel-enter"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '580px',
+          maxWidth: '600px',
           maxHeight: '90vh',
           overflowY: 'auto',
           padding: '24px',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '12px',
+          backgroundColor: 'rgba(255, 255, 255, 0.92)',
+          borderRadius: 'var(--radius-glass-xl, 32px)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <UserAvatarBadge
               avatarUrl={user.avatarUrl}
               avatarType={user.avatarType}
               avatarPresetId={user.avatarPresetId}
-              displayName={user.displayName}
+              displayName={preferredName}
               size={38}
             />
-            <h2 id="profile-settings-title" style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>
-              個人資料與帳號安全
-            </h2>
+            <div style={{ minWidth: 0 }}>
+              <h2 id="profile-settings-title" style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                個人資料與帳號安全
+              </h2>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {preferredName} · {user.email}
+              </div>
+            </div>
           </div>
           <button
             type="button"
+            data-testid="profile-settings-close"
             aria-label="關閉個人資料視窗"
             onClick={onClose}
-            style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: '6px', color: '#526B7B' }}
+            className="ctk-glass-button is-ivory"
+            style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', borderRadius: '50%', padding: 0, color: '#526B7B' }}
           >
             <X size={18} />
           </button>
@@ -405,13 +428,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '14px' }}>
+          <div role="alert" data-testid="profile-error-alert" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '14px' }}>
             <AlertCircle size={16} />
             <span>{errorMsg}</span>
           </div>
         )}
         {successMsg && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '6px', backgroundColor: '#F0FDF4', color: '#166534', fontSize: '13px', marginBottom: '14px' }}>
+          <div role="status" data-testid="profile-success-alert" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '6px', backgroundColor: '#F0FDF4', color: '#166534', fontSize: '13px', marginBottom: '14px' }}>
             <CheckCircle2 size={16} />
             <span>{successMsg}</span>
           </div>
@@ -484,10 +507,15 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
             <form onSubmit={handleSaveGeneralProfile} style={{ display: 'grid', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>顯示暱稱</label>
+                <label htmlFor="profile-nickname-input" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                  顯示暱稱（留白則預設顯示身分名稱：{user.displayName || '學習者'}）
+                </label>
                 <input
+                  id="profile-nickname-input"
+                  data-testid="profile-nickname-input"
                   type="text"
                   value={nickname}
+                  placeholder={user.displayName || '請輸入顯示暱稱'}
                   onChange={(e) => setNickname(e.target.value)}
                   maxLength={50}
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
@@ -495,8 +523,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               </div>
               <div className="ctk-grid-2-responsive" style={{ gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>學習階段 / 教育程度</label>
+                  <label htmlFor="profile-education-input" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>學習階段 / 教育程度</label>
                   <input
+                    id="profile-education-input"
+                    data-testid="profile-education-input"
                     type="text"
                     value={educationLevel}
                     onChange={(e) => setEducationLevel(e.target.value)}
@@ -505,8 +535,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>偏好時區</label>
+                  <label htmlFor="profile-timezone-select" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>偏好時區</label>
                   <select
+                    id="profile-timezone-select"
+                    data-testid="profile-timezone-select"
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
@@ -518,8 +550,23 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>個人學習簡介</label>
+                <label htmlFor="profile-language-select" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>介面語言</label>
+                <select
+                  id="profile-language-select"
+                  data-testid="profile-language-select"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                >
+                  <option value="zh-TW">繁體中文 (zh-TW)</option>
+                  <option value="en-US">English (en-US)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="profile-bio-input" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>個人學習簡介</label>
                 <textarea
+                  id="profile-bio-input"
+                  data-testid="profile-bio-input"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   maxLength={500}
@@ -528,8 +575,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>儲存學習偏好</button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>取消／關閉</button>
+                <button type="submit" data-testid="profile-save-general-btn" className="btn btn-primary btn-sm" disabled={submitting}>
+                  {submitting ? '儲存中...' : '儲存學習偏好'}
+                </button>
               </div>
             </form>
           </div>
@@ -581,6 +630,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   style={{ display: 'none' }}
                 />
               </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
             </div>
           </div>
         )}

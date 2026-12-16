@@ -6,8 +6,10 @@ import { ToastProvider } from '../components/common/ToastProvider';
 import { Navbar } from '../components/Navbar';
 import { HomePage } from '../pages/public/HomePage';
 import { AuthModal } from '../components/AuthModal';
+import { ProfileSettingsModal } from '../components/ProfileSettingsModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
 import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
+import { dispatchProfileUpdatedEvent } from '../utils/userDisplay';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
 import { useRouteSeo } from '../utils/useRouteSeo';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -376,7 +378,17 @@ export const PageLoadingFallback = GameLoadingFallback;
 
 export const AppContent: React.FC = () => {
   const { route, navigate } = useNavigation();
-  const { user, authModalOpen, authModalMode, openAuth, closeAuth, refreshUser, setUser } = useAuth();
+  const {
+    user,
+    authModalOpen,
+    authModalMode,
+    profileModalOpen,
+    openAuth,
+    closeAuth,
+    closeProfileSettings,
+    refreshUser,
+    setUser,
+  } = useAuth();
   const [maintenanceState, setMaintenanceState] = useState<{ enabled: boolean; message: string }>({
     enabled: false,
     message: '',
@@ -830,7 +842,7 @@ export const AppContent: React.FC = () => {
   };
 
   return (
-    <SharedLayoutProvider hasShellNavbar>
+    <SharedLayoutProvider hasShellNavbar hasShellProfileModal>
       <TopLoadingBar routeKey={route.page} />
       {/* Top-level Non-blocking Curtain Page Transition (#25) */}
       <CurtainTransitionOverlay routeKey={route.page} />
@@ -1048,6 +1060,17 @@ export const AppContent: React.FC = () => {
         isOpen={teacherModalOpen}
         onClose={() => setTeacherModalOpen(false)}
         onOpenAuth={openAuth}
+      />
+
+      {/* Global Cross-Role Profile & Account Security Modal */}
+      <ProfileSettingsModal
+        isOpen={profileModalOpen}
+        user={user}
+        onClose={closeProfileSettings}
+        onProfileUpdated={async () => {
+          const fresh = await refreshUser({ silent: true });
+          dispatchProfileUpdatedEvent(fresh);
+        }}
       />
 
       {/* Enforced Initial Password Rotation Modal */}

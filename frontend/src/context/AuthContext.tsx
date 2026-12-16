@@ -22,9 +22,12 @@ interface AuthContextType {
   authError: string | null;
   authModalOpen: boolean;
   authModalMode: AuthModalMode;
+  profileModalOpen: boolean;
   isDemoMode: boolean;
   openAuth: (mode?: AuthModalMode) => void;
   closeAuth: () => void;
+  openProfileSettings: () => void;
+  closeProfileSettings: () => void;
   login: (credentials: { email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   loginAsDemo: (role?: 'STUDENT' | 'TEACHER') => void;
   register: (data: {
@@ -42,7 +45,35 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function hasUserSnapshotChanged(prev: User | null, next: User): boolean {
+function normalizeProfileSnapshot(profile?: User['profile'] | null) {
+  if (!profile) return null;
+  return {
+    nickname: profile.nickname ?? null,
+    bio: profile.bio ?? null,
+    educationLevel: profile.educationLevel ?? null,
+    timezone: profile.timezone ?? null,
+    language: profile.language ?? null,
+  };
+}
+
+export function hasProfileSnapshotChanged(
+  prev?: User['profile'] | null,
+  next?: User['profile'] | null
+): boolean {
+  const a = normalizeProfileSnapshot(prev);
+  const b = normalizeProfileSnapshot(next);
+  if (a === null && b === null) return false;
+  if (a === null || b === null) return true;
+  return (
+    a.nickname !== b.nickname ||
+    a.bio !== b.bio ||
+    a.educationLevel !== b.educationLevel ||
+    a.timezone !== b.timezone ||
+    a.language !== b.language
+  );
+}
+
+export function hasUserSnapshotChanged(prev: User | null, next: User): boolean {
   if (!prev) return true;
   if (
     prev.id !== next.id ||
@@ -60,6 +91,9 @@ function hasUserSnapshotChanged(prev: User | null, next: User): boolean {
   ) {
     return true;
   }
+  if (hasProfileSnapshotChanged(prev.profile, next.profile)) {
+    return true;
+  }
   const prevRoles = [...(prev.roles || [])].sort().join('|');
   const nextRoles = [...(next.roles || [])].sort().join('|');
   return prevRoles !== nextRoles;
@@ -72,6 +106,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [authError, setAuthError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const lastSilentSyncAtRef = useRef<number>(0);
 
   const refreshUser = useCallback(async (options?: RefreshUserOptions): Promise<User | null> => {
@@ -198,6 +233,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setAuthModalOpen(false);
   }, []);
 
+  const openProfileSettings = useCallback(() => {
+    setProfileModalOpen(true);
+  }, []);
+
+  const closeProfileSettings = useCallback(() => {
+    setProfileModalOpen(false);
+  }, []);
+
   const handleSetUser = useCallback((newUser: User | null) => {
     setUser(newUser);
     if (newUser) {
@@ -260,6 +303,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      setProfileModalOpen(false);
       setUser(null);
       setAuthStatus('unauthenticated');
       setAuthError(null);
@@ -280,9 +324,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       authError,
       authModalOpen,
       authModalMode,
+      profileModalOpen,
       isDemoMode,
       openAuth,
       closeAuth,
+      openProfileSettings,
+      closeProfileSettings,
       login,
       loginAsDemo,
       register,
@@ -297,8 +344,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       authError,
       authModalOpen,
       authModalMode,
+      profileModalOpen,
       openAuth,
       closeAuth,
+      openProfileSettings,
+      closeProfileSettings,
       login,
       loginAsDemo,
       register,

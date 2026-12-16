@@ -87,6 +87,17 @@ export function getCachedCsrfToken(): string {
   return cachedCsrfToken;
 }
 
+export interface UserProfileDto {
+  id?: string;
+  userId?: string;
+  nickname?: string | null;
+  timezone?: string;
+  language?: string;
+  educationLevel?: string | null;
+  bio?: string | null;
+  updatedAt?: string;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -94,6 +105,7 @@ export interface User {
   gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED' | string;
   birthday?: string | null;
   roles: string[];
+  profile?: UserProfileDto | null;
   avatarUrl?: string | null;
   avatarType?: 'PRESET' | 'UPLOAD' | 'URL' | string;
   avatarPresetId?: string | null;
@@ -134,6 +146,11 @@ export function clearApiCache(): void {
   inFlightRequests.clear();
   shortGetCache.clear();
   cachedCsrfToken = null;
+}
+
+export function invalidateUserSnapshotInFlight(): void {
+  inFlightRequests.delete(`GET:${API_BASE_URL}/auth/me`);
+  inFlightRequests.delete(`GET:${API_BASE_URL}/student/dashboard`);
 }
 
 export function isLocalApiTarget(baseUrl: string): boolean {
@@ -745,6 +762,9 @@ export const authApi = {
     return request<{ profile: Record<string, unknown>; message?: string }>('/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }).then((res) => {
+      if (res.success) invalidateUserSnapshotInFlight();
+      return res;
     });
   },
 
@@ -827,6 +847,9 @@ export const authApi = {
     return request<{ user?: User; message?: string }>('/auth/profile/sensitive', {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }).then((res) => {
+      if (res.success) invalidateUserSnapshotInFlight();
+      return res;
     });
   },
 
@@ -838,6 +861,9 @@ export const authApi = {
     return request<{ email: string; emailVerifiedAt: string | null }>('/auth/change-email/confirm', {
       method: 'POST',
       body: JSON.stringify(data),
+    }).then((res) => {
+      if (res.success) invalidateUserSnapshotInFlight();
+      return res;
     });
   },
 };
@@ -3845,10 +3871,15 @@ export interface StudentDashboardResponse {
     id: string;
     email: string;
     displayName: string;
+    nickname?: string | null;
     avatarUrl?: string | null;
+    avatarType?: string;
+    avatarPresetId?: string | null;
     status: string;
     bio?: string | null;
     educationLevel?: string | null;
+    timezone?: string | null;
+    language?: string | null;
     roles: string[];
     createdAt: string;
   };
@@ -4197,6 +4228,9 @@ export const studentApi = {
     }>('/student/profile', {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }).then((res) => {
+      if (res.success) invalidateUserSnapshotInFlight();
+      return res;
     });
   },
 
@@ -4233,6 +4267,9 @@ export const studentApi = {
         mime: string;
         bytes: number;
       }>;
+      if (body.success) {
+        invalidateUserSnapshotInFlight();
+      }
       return body;
     } catch (err) {
       return {

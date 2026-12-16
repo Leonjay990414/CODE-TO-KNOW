@@ -249,7 +249,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
                 );
 
                 return (
-                  <article key={meta.taskNumber} className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
+                  <article key={meta.taskNumber} className="card ctk-glass-card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
                     <div className="ctk-card-body">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                         <span style={{ fontSize: '12px', fontWeight: 800, padding: '4px 10px', borderRadius: '999px', backgroundColor: '#26343D', color: '#FFFFFF' }}>
@@ -344,13 +344,11 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
 
             {/* 04｜Masonry Cascade & 10｜Swipe Down to Dismiss Official T1-T5 Visual Asset Gallery */}
             <section
-              className="card"
+              className="card ctk-glass-surface"
               style={{
                 marginTop: '28px',
                 padding: '24px',
-                borderRadius: '18px',
-                backgroundColor: '#FFFFFF',
-                border: '1px solid var(--border-default)',
+                borderRadius: 'var(--radius-glass-lg, 26px)',
               }}
               aria-label="五大術科實作官方圖文素材瀑布流預覽"
             >
@@ -628,7 +626,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
           )}
 
           {workspaceMode === 'diagram' && (
-            <section className="card" style={{ padding: '22px', marginBottom: '22px' }}>
+            <section className="card ctk-glass-surface" style={{ padding: '22px', marginBottom: '22px' }}>
               <PracticalHotspotDiagram
                 taskNumber={selectedTask}
                 onJumpToStep={(stepNum) => {
@@ -722,7 +720,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
           {/* Main Dual-Column Workspace (Equal Height) */}
           <div className="ctk-dual-grid" style={{ marginBottom: '22px' }}>
             {/* Left Column: Current Step Detailed Teaching + Collapsible Sections + Step Note */}
-            <section className="card ctk-card-stretch" style={{ padding: '24px' }}>
+            <section className="card ctk-glass-card ctk-card-stretch" style={{ padding: '24px' }}>
               <div className="ctk-card-body">
                 <div style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: '#F5F2EA', border: '1px solid #D9D2C4', marginBottom: '16px' }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, color: '#526B7B', marginBottom: '4px' }}>
@@ -893,7 +891,7 @@ export const PracticalResourcesCenterPage: React.FC<PracticalResourcesCenterPage
             </section>
 
             {/* Right Column: Official Materials, Single-File & Full ZIP Download, PDF Viewer, Task Audio */}
-            <aside className="card ctk-card-stretch" style={{ padding: '24px' }}>
+            <aside className="card ctk-glass-panel ctk-card-stretch" style={{ padding: '24px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--border-default)' }}>
                   <button

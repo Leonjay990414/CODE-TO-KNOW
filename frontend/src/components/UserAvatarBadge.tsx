@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { User as UserIcon } from 'lucide-react';
 import { API_BASE_URL } from '../services/api';
 
@@ -20,18 +20,45 @@ export const DEFAULT_AVATAR_PRESETS: AvatarPresetView[] = [
   { id: 'preset-minimal', label: '溫潤陶土', bg: '#9B6B5E', fg: '#F5F2EA', accent: '#D9E2EA', glyph: '行' },
 ];
 
+const INTERNAL_AVATAR_PATH_REGEX = /^\/api\/student\/avatar\/file\/[a-zA-Z0-9._%-]+$/;
+
+/**
+ * Only trust internal verified avatar endpoints (or URLs sharing the configured API origin
+ * pointing strictly to `/api/student/avatar/file/...`). Reject arbitrary third-party URLs,
+ * `javascript:`, `data:`, `blob:`, or malformed URIs.
+ */
 export function resolveAvatarSrc(avatarUrl?: string | null): string | null {
-  if (!avatarUrl) return null;
+  if (!avatarUrl || typeof avatarUrl !== 'string') return null;
   const trimmed = avatarUrl.trim();
   if (!trimmed) return null;
+
+  const apiRoot = API_BASE_URL.endsWith('/api') ? API_BASE_URL.slice(0, -4) : API_BASE_URL;
+
+  if (INTERNAL_AVATAR_PATH_REGEX.test(trimmed)) {
+    return `${apiRoot}${trimmed}`;
+  }
+
   if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
-    return trimmed;
+    try {
+      const parsed = new URL(trimmed);
+      if (!INTERNAL_AVATAR_PATH_REGEX.test(parsed.pathname)) {
+        return null;
+      }
+      if (apiRoot) {
+        const expectedOrigin = new URL(apiRoot).origin;
+        if (parsed.origin !== expectedOrigin) {
+          return null;
+        }
+      } else if (typeof window !== 'undefined' && parsed.origin !== window.location.origin) {
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      return null;
+    }
   }
-  if (trimmed.startsWith('/api/')) {
-    const root = API_BASE_URL.endsWith('/api') ? API_BASE_URL.slice(0, -4) : API_BASE_URL;
-    return `${root}${trimmed}`;
-  }
-  return trimmed;
+
+  return null;
 }
 
 export const UserAvatarBadge: React.FC<{
@@ -42,15 +69,22 @@ export const UserAvatarBadge: React.FC<{
   size?: number;
 }> = ({ avatarUrl, avatarType, avatarPresetId, displayName, size = 32 }) => {
   const imgSrc = avatarType === 'PRESET' ? null : resolveAvatarSrc(avatarUrl);
+  const [imgLoadFailed, setImgLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setImgLoadFailed(false);
+  }, [imgSrc]);
+
   const preset =
     DEFAULT_AVATAR_PRESETS.find((p) => p.id === avatarPresetId) || DEFAULT_AVATAR_PRESETS[0];
 
-  if (imgSrc) {
+  if (imgSrc && !imgLoadFailed) {
     return (
       <img
         src={imgSrc}
         alt={displayName ? `${displayName} 的頭像` : '個人頭像'}
         loading="lazy"
+        onError={() => setImgLoadFailed(true)}
         style={{
           width: `${size}px`,
           height: `${size}px`,

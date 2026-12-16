@@ -79,14 +79,13 @@ export const MustChangePasswordModal: React.FC = () => {
       }}
     >
       <div
+        className="card ctk-glass-panel ctk-modal-panel-enter"
         style={{
           width: '100%',
           maxWidth: '460px',
-          backgroundColor: '#FFFFFF',
-          border: '1px solid #D9D2C4',
-          borderRadius: '16px',
+          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+          borderRadius: 'var(--radius-glass-xl, 32px)',
           padding: '24px',
-          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>

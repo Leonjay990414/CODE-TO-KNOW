@@ -45,6 +45,7 @@ import { StatCard, EmptyState, GlassSurface, GlassPanel } from '../../components
 import { DirectionalTabs } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation, AdminSectionKey } from '../../context/NavigationContext';
+import { getPreferredDisplayName } from '../../utils/userDisplay';
 import {
   adminApi,
   aiApi,
@@ -72,7 +73,7 @@ interface AdminDashboardPageProps {
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   initialSection = 'overview',
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, openProfileSettings } = useAuth();
   const { goToHome, goToAdminDashboard } = useNavigation();
   const userRoles = user?.roles || [];
   const isOpsOnly =
@@ -1047,9 +1048,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     <AdminLayout
       activeSection={section}
       userRoles={userRoles}
-      userDisplayName={user?.displayName || '管理員'}
+      userDisplayName={getPreferredDisplayName(user, '管理員')}
+      userAvatarUrl={user?.avatarUrl}
+      userAvatarType={user?.avatarType}
+      userAvatarPresetId={user?.avatarPresetId}
       lastUpdatedAt={lastUpdatedAt || new Date().toISOString()}
       onSelectSection={handleSelectSection}
+      onOpenProfileSettings={openProfileSettings}
       onExitToFront={() => goToHome()}
       onLogout={logout}
     >

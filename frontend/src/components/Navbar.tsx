@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowRight,
-  User as UserIcon,
+  UserCog,
   LogOut,
   School,
   ShieldAlert,
@@ -21,6 +21,7 @@ import { useNavigation } from '../context/NavigationContext';
 import { useSharedLayout } from '../context/SharedLayoutContext';
 import { NotificationCenterModal } from './NotificationCenterModal';
 import { UserAvatarBadge } from './UserAvatarBadge';
+import { getPreferredDisplayName } from '../utils/userDisplay';
 import { getUnreadCount } from '../utils/notificationStorage';
 import { notificationsApi } from '../services/api';
 
@@ -46,7 +47,8 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
-  const { user, openAuth: contextOpenAuth, logout, isDemoMode, loginAsDemo } = useAuth();
+  const { user, openAuth: contextOpenAuth, openProfileSettings, logout, isDemoMode, loginAsDemo } = useAuth();
+  const preferredUserLabel = getPreferredDisplayName(user, '學習者');
   const { route, navigate } = useNavigation();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -722,16 +724,17 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                     borderRadius: 'var(--radius-glass-pill, 9999px)',
                     cursor: 'pointer',
                   }}
-                  title={`${user.displayName} · 進入個人中心`}
+                  title={`${preferredUserLabel} · 進入個人中心`}
                 >
                   <UserAvatarBadge
                     avatarUrl={user.avatarUrl}
                     avatarType={user.avatarType}
                     avatarPresetId={user.avatarPresetId}
-                    displayName={user.displayName}
+                    displayName={preferredUserLabel}
                     size={22}
                   />
                   <span
+                    data-testid="navbar-user-display-name"
                     style={{
                       fontSize: '12px',
                       fontWeight: 600,
@@ -742,9 +745,37 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {user.displayName}
+                    {preferredUserLabel}
                   </span>
                   {getRoleBadge(user.roles)}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="navbar-profile-settings-btn"
+                  className="ctk-tooltip-host ctk-glass-surface"
+                  onClick={openProfileSettings}
+                  style={{
+                    position: 'relative',
+                    borderRadius: '50%',
+                    width: '34px',
+                    height: '34px',
+                    minWidth: '34px',
+                    minHeight: '34px',
+                    padding: 0,
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    color: 'var(--color-brand-deep-slate)',
+                  }}
+                  aria-label="個人資料與帳號設定"
+                >
+                  <UserCog size={15} aria-hidden="true" />
+                  <span className="ctk-tooltip-pop ctk-tooltip-pop--bottom ctk-tooltip-pop--align-end" role="tooltip">
+                    個人資料與帳號安全
+                  </span>
                 </button>
 
                 {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
@@ -1013,14 +1044,39 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                       minHeight: '44px',
                       border: '1px solid var(--border-subtle)',
                     }}
-                    title="點擊進入學生中心"
+                    title="點擊進入個人中心"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <UserIcon size={18} color="var(--color-brand-deep-slate)" />
-                      <span style={{ fontSize: '14px', fontWeight: 600 }}>{user.displayName}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                      <UserAvatarBadge
+                        avatarUrl={user.avatarUrl}
+                        avatarType={user.avatarType}
+                        avatarPresetId={user.avatarPresetId}
+                        displayName={preferredUserLabel}
+                        size={28}
+                      />
+                      <span
+                        data-testid="mobile-user-display-name"
+                        style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
+                        {preferredUserLabel}
+                      </span>
                     </div>
                     {getRoleBadge(user.roles)}
                   </div>
+
+                  <button
+                    type="button"
+                    data-testid="mobile-profile-settings-btn"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openProfileSettings();
+                    }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px' }}
+                  >
+                    <UserCog size={15} />
+                    <span>個人資料與帳號安全</span>
+                  </button>
 
                   {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
                     <button

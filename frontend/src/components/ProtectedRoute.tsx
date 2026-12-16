@@ -14,6 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+import { getPreferredDisplayName } from '../utils/userDisplay';
 
 export const INTENDED_ROUTE_STORAGE_KEY = 'ctk_intended_route';
 
@@ -115,16 +116,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           aria-busy="true"
         >
           <div
-            className="card"
+            className="card ctk-glass-panel"
             style={{
               maxWidth: '480px',
               width: '100%',
               textAlign: 'center',
               padding: 'var(--space-10) var(--space-8)',
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--radius-xl)',
-              boxShadow: 'var(--shadow-md)',
-              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-glass-xl, 32px)',
             }}
           >
             <div
@@ -200,16 +198,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           role="alert"
         >
           <div
-            className="card"
+            className="card ctk-glass-panel"
             style={{
               maxWidth: '520px',
               width: '100%',
               textAlign: 'center',
               padding: 'var(--space-10) var(--space-8)',
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--radius-xl)',
-              boxShadow: 'var(--shadow-md)',
-              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-glass-xl, 32px)',
             }}
           >
             <div
@@ -361,16 +356,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             }}
           >
             <div
-              className="card"
+              className="card ctk-glass-panel"
               style={{
                 maxWidth: '560px',
                 width: '100%',
                 textAlign: 'center',
                 padding: 'var(--space-10) var(--space-8)',
-                backgroundColor: '#FFFFFF',
-                borderRadius: 'var(--radius-xl)',
-                boxShadow: 'var(--shadow-lg)',
-                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-glass-xl, 32px)',
               }}
             >
               <div
@@ -564,7 +556,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
             <Navbar onOpenAuth={openAuth} onOpenTeacherApply={onOpenTeacherApply} />
             <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-12) var(--space-4)' }} aria-live="polite" aria-busy="true">
-              <div className="card" style={{ maxWidth: '480px', width: '100%', textAlign: 'center', padding: 'var(--space-10) var(--space-8)', backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-md)', border: '1px solid var(--border-subtle)' }}>
+              <div className="card ctk-glass-panel" style={{ maxWidth: '480px', width: '100%', textAlign: 'center', padding: 'var(--space-10) var(--space-8)', borderRadius: 'var(--radius-glass-xl, 32px)' }}>
                 <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'rgba(143, 169, 184, 0.15)', color: 'var(--color-brand-muted-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto var(--space-4) auto' }}>
                   <RefreshCw size={26} className="animate-spin" />
                 </div>
@@ -633,16 +625,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               }}
             >
               <div
-                className="card"
+                className="card ctk-glass-panel"
                 style={{
                   maxWidth: '580px',
                   width: '100%',
                   textAlign: 'center',
                   padding: 'var(--space-10) var(--space-8)',
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 'var(--radius-xl)',
-                  boxShadow: 'var(--shadow-lg)',
-                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-glass-xl, 32px)',
                 }}
               >
                 <div
@@ -697,7 +686,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
                     marginRight: 'auto',
                   }}
                 >
-                  您目前登入的帳號為「<strong>{user.displayName || user.email}</strong>
+                  您目前登入的帳號為「<strong>{getPreferredDisplayName(user, user.email || '會員')}</strong>
                   」（身份角色：
                   {userRoles.length > 0 ? userRoles.join(', ') : 'STUDENT'}
                   ）。此頁面僅限具有 [

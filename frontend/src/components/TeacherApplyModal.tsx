@@ -389,17 +389,16 @@ export const TeacherApplyModal: React.FC<TeacherApplyModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="teacher-apply-modal-title"
-        className="card ctk-modal-panel-enter"
+        className="card ctk-glass-panel ctk-modal-panel-enter"
         style={{
           width: '100%',
           maxWidth: '580px',
           padding: '28px',
-          borderRadius: 'var(--radius-xl)',
+          borderRadius: 'var(--radius-glass-xl, 32px)',
           position: 'relative',
-          boxShadow: 'var(--shadow-xl)',
           maxHeight: '90vh',
           overflowY: 'auto',
-          backgroundColor: '#FFFFFF',
+          backgroundColor: 'rgba(255, 255, 255, 0.92)',
         }}
       >
         {/* Close Button */}

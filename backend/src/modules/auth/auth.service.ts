@@ -141,7 +141,7 @@ export class AuthService {
 
           return tx.user.findUnique({
             where: { id: existing.id },
-            include: { roles: { include: { role: true } } },
+            include: { roles: { include: { role: true } }, profile: true },
           });
         });
       } else {
@@ -180,6 +180,7 @@ export class AuthService {
             roles: {
               include: { role: true },
             },
+            profile: true,
           },
         });
       }
@@ -227,6 +228,7 @@ export class AuthService {
         avatarType: (user as any).avatarType ?? 'PRESET',
         avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
         roles: (user.roles || []).map((r: any) => r.role.name),
+        profile: (user as any).profile ?? null,
         status: user.status,
         emailVerifiedAt: user.emailVerifiedAt ?? verifiedAt,
         mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
@@ -246,6 +248,7 @@ export class AuthService {
         roles: {
           include: { role: true },
         },
+        profile: true,
       },
     });
 
@@ -364,6 +367,7 @@ export class AuthService {
         gender: (user as any).gender ?? 'UNDISCLOSED',
         birthday: (user as any).birthday ? new Date((user as any).birthday).toISOString().slice(0, 10) : null,
         roles: user.roles.map((r) => r.role.name),
+        profile: (user as any).profile ?? null,
         avatarUrl: user.avatarUrl,
         avatarType: (user as any).avatarType ?? 'PRESET',
         avatarPresetId: (user as any).avatarPresetId ?? 'preset-scholar',
@@ -1146,7 +1150,7 @@ export class AuthService {
           ...(nextPreset ? { avatarType: 'PRESET', avatarPresetId: nextPreset } : {}),
           syncVersion: nextSync,
         },
-        include: { roles: { include: { role: true } } },
+        include: { roles: { include: { role: true } }, profile: true },
       });
 
       if (typeof (tx as any).profileChangeLog?.create === 'function') {
@@ -1190,6 +1194,7 @@ export class AuthService {
         avatarType: (updatedUser as any).avatarType ?? 'PRESET',
         avatarPresetId: (updatedUser as any).avatarPresetId ?? 'preset-scholar',
         roles: updatedUser.roles.map((r) => r.role.name),
+        profile: (updatedUser as any).profile ?? null,
         emailVerifiedAt: updatedUser.emailVerifiedAt,
       },
     };

@@ -26,10 +26,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Layers,
+  UserCog,
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
 import { BottomSheet } from '../motion';
 import { GlassButton } from '../common';
+import { UserAvatarBadge } from '../UserAvatarBadge';
 
 export interface AdminNavItem {
   key: AdminSectionKey;
@@ -77,8 +79,12 @@ interface AdminLayoutProps {
   activeSection: AdminSectionKey;
   userRoles: string[];
   userDisplayName: string;
+  userAvatarUrl?: string | null;
+  userAvatarType?: string;
+  userAvatarPresetId?: string | null;
   lastUpdatedAt?: string | null;
   onSelectSection: (section: AdminSectionKey) => void;
+  onOpenProfileSettings?: () => void;
   onExitToFront: () => void;
   onLogout: () => void;
   children: React.ReactNode;
@@ -88,8 +94,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   activeSection,
   userRoles,
   userDisplayName,
+  userAvatarUrl,
+  userAvatarType,
+  userAvatarPresetId,
   lastUpdatedAt,
   onSelectSection,
+  onOpenProfileSettings,
   onExitToFront,
   onLogout,
   children,
@@ -355,18 +365,42 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </span>
             )}
             <span
+              data-testid="admin-header-user-pill"
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
                 fontSize: '11px',
                 fontWeight: 700,
-                padding: '3px 9px',
+                padding: '3px 10px 3px 6px',
                 borderRadius: '999px',
                 backgroundColor: '#F3EFE4',
                 color: '#7C663D',
                 border: '1px solid #BDA77E',
               }}
             >
-              {roleBadge} · {userDisplayName}
+              <UserAvatarBadge
+                avatarUrl={userAvatarUrl}
+                avatarType={userAvatarType}
+                avatarPresetId={userAvatarPresetId}
+                displayName={userDisplayName}
+                size={22}
+              />
+              <span>{roleBadge} · {userDisplayName}</span>
             </span>
+            {onOpenProfileSettings && (
+              <button
+                type="button"
+                data-testid="admin-profile-settings-btn"
+                className="btn btn-outline btn-sm"
+                onClick={onOpenProfileSettings}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title="編輯個人資料、暱稱、頭像與帳號安全"
+              >
+                <UserCog size={14} />
+                <span>個人資料設定</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -414,6 +448,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </div>
           ))}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #E5DFD2' }}>
+            {onOpenProfileSettings && (
+              <button
+                type="button"
+                data-testid="admin-mobile-profile-btn"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setQuickSheetOpen(false);
+                  onOpenProfileSettings();
+                }}
+              >
+                <UserCog size={14} style={{ marginRight: '4px' }} />
+                個人資料與密碼
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-outline btn-sm"
