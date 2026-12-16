@@ -669,12 +669,27 @@ export const AdminHtmlMaterialsPanel: React.FC = () => {
                 <X size={14} /> 關閉預覽
               </button>
             </div>
-            <iframe
-              title={`preview-${previewMaterial.slug}`}
-              src={`${previewMaterial.isolatedRenderUrl}?preview=1`}
-              sandbox="allow-scripts allow-forms allow-modals allow-popups"
-              style={{ flex: 1, width: '100%', border: '1px solid #CBD5E1', borderRadius: '8px', backgroundColor: '#FFFFFF' }}
-            />
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                width: '100%',
+                overflow: 'auto',
+                WebkitOverflowScrolling: 'touch',
+                touchAction: 'pan-x pan-y',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                backgroundColor: '#FFFFFF',
+              }}
+            >
+              <iframe
+                title={`preview-${previewMaterial.slug}`}
+                src={`${previewMaterial.isolatedRenderUrl}?preview=1`}
+                sandbox="allow-scripts allow-forms allow-modals allow-popups"
+                scrolling="yes"
+                style={{ width: '100%', minWidth: '100%', height: '100%', minHeight: '600px', border: 'none', display: 'block', backgroundColor: '#FFFFFF' }}
+              />
+            </div>
           </div>
         </div>
       )}

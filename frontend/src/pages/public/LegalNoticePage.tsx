@@ -72,7 +72,7 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
       <Navbar onOpenTeacherApply={onOpenTeacherApply} />
 
       <main style={{ flex: 1, paddingTop: 'calc(var(--navbar-height, 72px) + 24px)', paddingBottom: '64px' }}>
-        <div className="container">
+        <div className="container ctk-legal-shell">
 
           {/* Back & Breadcrumb */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', fontSize: '14px', color: 'var(--color-text-muted, #526B7B)' }}>
@@ -103,13 +103,11 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
 
           {/* Header Banner */}
           <div
+            className="ctk-glass-surface"
             style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '16px',
+              borderRadius: 'var(--radius-glass-lg, 26px)',
               padding: 'clamp(20px, 4vw, 36px) clamp(16px, 4vw, 32px)',
-              marginBottom: '28px',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
-              border: '1px solid rgba(143, 169, 184, 0.25)',
+              marginBottom: '24px',
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
@@ -136,13 +134,14 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
           {/* Tabs Navigation */}
           <div
             role="tablist"
+            className="ctk-glass-panel"
             style={{
               display: 'flex',
               flexWrap: 'wrap',
               gap: '8px',
-              marginBottom: '28px',
-              borderBottom: '2px solid rgba(143, 169, 184, 0.2)',
-              paddingBottom: '6px',
+              marginBottom: '24px',
+              padding: '8px',
+              borderRadius: 'var(--radius-glass-md, 20px)',
               maxWidth: '100%',
             }}
           >
@@ -305,23 +304,30 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
 
           {/* Tab Content Body */}
           <div
+            className="ctk-glass-surface ctk-legal-prose"
             style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '16px',
-              padding: 'clamp(20px, 4vw, 40px) clamp(16px, 4vw, 36px)',
-              boxShadow: '0 4px 24px rgba(0, 0, 0, 0.03)',
-              border: '1px solid rgba(143, 169, 184, 0.2)',
-              fontSize: '15px',
-              lineHeight: 1.8,
-              color: 'var(--color-brand-charcoal, #2C3E50)',
+              borderRadius: 'var(--radius-glass-lg, 26px)',
+              padding: '10px',
             }}
           >
-            {activeTab === 'privacy' && <PrivacyPolicyContent />}
-            {activeTab === 'security' && <SecurityCenterContent />}
-            {activeTab === 'cookies' && <CookiePolicyContent />}
-            {activeTab === 'terms' && <TermsOfServiceContent />}
-            {activeTab === 'ethics' && <AIEthicsContent />}
-            {activeTab === 'faq' && <PlatformFaqContent />}
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 'var(--radius-glass-md, 20px)',
+                padding: 'clamp(20px, 4vw, 40px) clamp(16px, 4vw, 36px)',
+                border: '1px solid rgba(143, 169, 184, 0.18)',
+                fontSize: '15px',
+                lineHeight: 1.8,
+                color: 'var(--color-brand-charcoal, #2C3E50)',
+              }}
+            >
+              {activeTab === 'privacy' && <PrivacyPolicyContent />}
+              {activeTab === 'security' && <SecurityCenterContent />}
+              {activeTab === 'cookies' && <CookiePolicyContent />}
+              {activeTab === 'terms' && <TermsOfServiceContent />}
+              {activeTab === 'ethics' && <AIEthicsContent />}
+              {activeTab === 'faq' && <PlatformFaqContent />}
+            </div>
           </div>
 
         </div>
@@ -401,8 +407,8 @@ const PrivacyPolicyContent: React.FC = () => {
         <p style={{ marginBottom: '12px' }}>
           碼上學（CODE TO KNOW）僅於提供教學、評量與帳號安全管理之必要範圍內蒐集資料。以下為實際資料庫與瀏覽器儲存清冊：
         </p>
-        <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
-          <table style={{ width: '100%', minWidth: '480px', borderCollapse: 'collapse', fontSize: '14px', textAlign: 'left' }}>
+        <div className="ctk-legal-table-wrap">
+          <table className="ctk-legal-table" style={{ minWidth: '520px' }}>
             <thead>
               <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#1E293B' }}>
                 <th style={{ padding: '10px 14px', fontWeight: 700 }}>資料類別</th>
@@ -759,8 +765,8 @@ const CookiePolicyContent: React.FC = () => {
         <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginBottom: '10px' }}>
           三、CTK 第一方 Cookie 與類似儲存技術完整清單
         </h3>
-        <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
-          <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+        <div className="ctk-legal-table-wrap">
+          <table className="ctk-legal-table" style={{ minWidth: '760px' }}>
             <thead>
               <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#1E293B' }}>
                 <th style={{ padding: '10px 12px' }}>名稱</th>

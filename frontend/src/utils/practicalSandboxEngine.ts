@@ -11,6 +11,7 @@
 
 import {
   findEntryHtmlPath,
+  injectScrollablePreviewSafetyStyle,
   isCssFilePath,
   isHtmlFilePath,
   isImageFilePath,
@@ -1315,13 +1316,13 @@ export function compileMultiPagePreview(
 </script>
 `;
 
-  if (htmlContent.includes('</head>')) {
-    htmlContent = htmlContent.replace('</head>', `${navigationInterceptorScript}</head>`);
-  } else if (htmlContent.includes('<body>')) {
-    htmlContent = htmlContent.replace('<body>', `<body>${navigationInterceptorScript}`);
+  if (/<\/head>/i.test(htmlContent)) {
+    htmlContent = htmlContent.replace(/<\/head>/i, `${navigationInterceptorScript}</head>`);
+  } else if (/<body\b[^>]*>/i.test(htmlContent)) {
+    htmlContent = htmlContent.replace(/<body\b[^>]*>/i, (m) => `${m}${navigationInterceptorScript}`);
   } else {
     htmlContent = navigationInterceptorScript + htmlContent;
   }
 
-  return htmlContent;
+  return injectScrollablePreviewSafetyStyle(htmlContent);
 }

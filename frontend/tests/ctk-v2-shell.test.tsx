@@ -15,7 +15,17 @@ import { HomePage } from '../src/pages/public/HomePage';
 import { MembershipComparison } from '../src/components/MembershipComparison';
 import { AuthModal } from '../src/components/AuthModal';
 import { NotificationCenterModal } from '../src/components/NotificationCenterModal';
-import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../src/components/common';
+import {
+  GlassSurface,
+  GlassCard,
+  GlassPanel,
+  GlassButton,
+  IsolatedHtmlPreviewPane,
+  BackToTopControl,
+} from '../src/components/common';
+import { injectScrollablePreviewSafetyStyle } from '../src/utils/htmlPreviewUtils';
+import { UserGuidePage } from '../src/pages/public/UserGuidePage';
+import { LegalNoticePage } from '../src/pages/public/LegalNoticePage';
 import { OFFICIAL_BRAND_METADATA } from '../src/utils/marketingUtils';
 import { ROUTE_SEO_MAP } from '../src/utils/useRouteSeo';
 
@@ -404,7 +414,7 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
     expect(tokensCss).toContain('--radius-glass-pill: 9999px;');
     expect(tokensCss).toContain('--glass-shadow-3d:');
     expect(tokensCss).toContain('--glass-shadow-3d-hover:');
-    expect(tokensCss).toContain('--glass-blur-desktop: 14px;');
+    expect(tokensCss).toContain('--glass-blur-desktop: 16px;');
     expect(tokensCss).toContain('--glass-blur-mobile: 7px;');
     expect(tokensCss).toContain('--ease-drawer:');
 
@@ -517,5 +527,78 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
     );
     expect(notifHtml).toContain('ctk-glass-panel');
     expect(notifHtml).toContain('ctk-glass-button');
+  });
+
+  it('supports bidirectional HTML preview scrolling, non-crushing minContentWidth, and root-only overflow override', () => {
+    const rawHtml = '<!DOCTYPE html><html><head><style>*{overflow:hidden;}</style></head><body><div>1024x768</div></body></html>';
+    const once = injectScrollablePreviewSafetyStyle(rawHtml);
+    const twice = injectScrollablePreviewSafetyStyle(once);
+    expect(once).toContain('data-ctk-preview-scroll="1"');
+    expect(once).toContain('html, body');
+    expect(once).toContain('overflow: auto !important');
+    expect(twice).toBe(once);
+
+    const previewHtml = renderToStaticMarkup(
+      <IsolatedHtmlPreviewPane
+        title="Bidirectional Preview"
+        srcDoc={once}
+        viewportMode="full"
+        onViewportChange={vi.fn()}
+        onReload={vi.fn()}
+        minContentWidth="1024px"
+        iframeTestId="test-preview-frame"
+      />
+    );
+    expect(previewHtml).toContain('data-testid="test-preview-frame-scroll-stage"');
+    expect(previewHtml).toContain('overflow-x:auto');
+    expect(previewHtml).toContain('overflow-y:auto');
+    expect(previewHtml).toContain('min-width:1024px');
+    expect(previewHtml).toContain('scrolling="yes"');
+    expect(previewHtml).toContain('支援上下左右雙向捲動');
+  });
+
+  it('fixes UserGuide grid gap, renders LegalNotice prose/table containment, Liquid Glass 3D tilt/caustics, and BackToTopControl', () => {
+    const guideHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <UserGuidePage />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(guideHtml).toContain('grid-template-columns: 240px minmax(0, 1fr)');
+    expect(guideHtml).toContain('ctk-glass-panel');
+    expect(guideHtml).not.toContain('<div class="container-prose"');
+
+    const legalHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <LegalNoticePage initialTab="cookies" />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(legalHtml).toContain('ctk-legal-shell');
+    expect(legalHtml).toContain('ctk-legal-prose');
+    expect(legalHtml).toContain('ctk-legal-table-wrap');
+    expect(legalHtml).toContain('ctk-legal-table');
+
+    const backToTopHtml = renderToStaticMarkup(<BackToTopControl routeKey="home" />);
+    expect(backToTopHtml).toContain('data-testid="ctk-back-to-top"');
+    expect(backToTopHtml).toContain('回到頂端');
+    expect(backToTopHtml).toContain('前往頁面底部');
+
+    const componentsCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/components.css'),
+      'utf8'
+    );
+    const motionCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/motion.css'),
+      'utf8'
+    );
+    expect(componentsCss).toContain('--tilt-x');
+    expect(componentsCss).toContain('@supports not ((backdrop-filter: blur(1px))');
+    expect(componentsCss).toContain('.ctk-back-to-top-dock');
+    expect(componentsCss).toContain('.ctk-legal-table-wrap');
+    expect(motionCss).toContain('.ctk-hero-liquid-caustics');
+    expect(motionCss).toContain('bottom: calc(80px + env(safe-area-inset-bottom, 0px))');
   });
 });

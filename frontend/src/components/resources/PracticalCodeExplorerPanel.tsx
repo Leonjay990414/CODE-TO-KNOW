@@ -642,18 +642,35 @@ export const PracticalCodeExplorerPanel: React.FC<PracticalCodeExplorerPanelProp
                 </a>
               </div>
             </div>
-            <iframe
-              key={`split-${usingStaticMirror ? 'static' : 'api'}-${edition}-${taskNumber}-${livePreviewUrl}`}
-              title={`${spec.groupLabel} 程式碼並排預覽`}
-              src={livePreviewUrl}
-              sandbox={HTML_PREVIEW_SANDBOX_ATTR}
+            <div
               style={{
                 width: '100%',
-                height: 'clamp(560px, 68vh, 800px)',
-                border: 'none',
+                maxWidth: '100%',
+                maxHeight: 'clamp(560px, 68vh, 800px)',
+                overflowX: 'auto',
+                overflowY: 'auto',
+                WebkitOverflowScrolling: 'touch',
+                touchAction: 'pan-x pan-y',
+                minHeight: 0,
                 backgroundColor: '#FFFFFF',
               }}
-            />
+            >
+              <iframe
+                key={`split-${usingStaticMirror ? 'static' : 'api'}-${edition}-${taskNumber}-${livePreviewUrl}`}
+                title={`${spec.groupLabel} 程式碼並排預覽`}
+                src={livePreviewUrl}
+                sandbox={HTML_PREVIEW_SANDBOX_ATTR}
+                scrolling="yes"
+                style={{
+                  width: '1024px',
+                  minWidth: '1024px',
+                  height: '790px',
+                  border: 'none',
+                  display: 'block',
+                  backgroundColor: '#FFFFFF',
+                }}
+              />
+            </div>
           </div>
         )}
       </div>

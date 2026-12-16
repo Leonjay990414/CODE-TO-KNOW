@@ -49,6 +49,7 @@ export const Hero: React.FC = () => {
 
   return (
     <section id="hero" style={{ position: 'relative', overflow: 'hidden', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-20)' }}>
+      <div className="ctk-hero-liquid-caustics" aria-hidden="true" />
       <ParticleNetworkCanvas nodeCount={24} />
       <FloatingShapesBg density="normal" />
       {/* Background Decorative Soft Gradients */}

@@ -139,3 +139,32 @@ export function resolveRelativePosixRef(baseFilePath: string, rawRef: string): R
     isExternal: false,
   };
 }
+
+const PREVIEW_SCROLL_SAFETY_STYLE = `<style data-ctk-preview-scroll="1">
+html, body {
+  overflow: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+</style>`;
+
+/**
+ * Ensures sandboxed preview HTML documents always allow vertical and horizontal
+ * scrolling on the document root (preventing rules like `* { overflow: hidden }`
+ * in 17300 answer stylesheets from locking iframe scroll), while preserving all
+ * internal layout element overflow rules untouched.
+ */
+export function injectScrollablePreviewSafetyStyle(html: string): string {
+  if (!html || html.includes('data-ctk-preview-scroll="1"')) {
+    return html;
+  }
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `${PREVIEW_SCROLL_SAFETY_STYLE}</head>`);
+  }
+  if (/<body\b[^>]*>/i.test(html)) {
+    return html.replace(/<body\b[^>]*>/i, (match) => `${match}${PREVIEW_SCROLL_SAFETY_STYLE}`);
+  }
+  return `${PREVIEW_SCROLL_SAFETY_STYLE}${html}`;
+}

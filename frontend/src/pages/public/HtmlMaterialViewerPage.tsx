@@ -103,18 +103,37 @@ export const HtmlMaterialViewerPage: React.FC<HtmlMaterialViewerPageProps> = ({
             <button type="button" className="btn btn-outline btn-sm" onClick={() => goToHome()}>回到首頁</button>
           </div>
         ) : (
-          <iframe
-            title={meta.title}
-            src={meta.isolatedRenderUrl}
-            sandbox={HTML_PREVIEW_SANDBOX_ATTR}
+          <div
+            className="ctk-html-preview-stage"
             style={{
               width: '100%',
-              minHeight: '76vh',
+              maxWidth: '100%',
+              maxHeight: '78vh',
+              overflow: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              touchAction: 'pan-x pan-y',
+              minHeight: 0,
               border: '1px solid var(--border-default)',
-              borderRadius: '10px',
+              borderRadius: '14px',
               backgroundColor: '#FFFFFF',
             }}
-          />
+          >
+            <iframe
+              title={meta.title}
+              src={meta.isolatedRenderUrl}
+              sandbox={HTML_PREVIEW_SANDBOX_ATTR}
+              scrolling="yes"
+              style={{
+                width: '100%',
+                minWidth: '100%',
+                height: '76vh',
+                minHeight: '620px',
+                border: 'none',
+                display: 'block',
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+          </div>
         )}
       </main>
 

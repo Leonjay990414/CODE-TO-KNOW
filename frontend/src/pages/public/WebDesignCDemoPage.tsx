@@ -14,6 +14,7 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { injectScrollablePreviewSafetyStyle } from '../../utils/htmlPreviewUtils';
 
 interface WebDesignCDemoPageProps {
   onOpenTeacherApply?: () => void;
@@ -460,15 +461,18 @@ export const WebDesignCDemoPage: React.FC<WebDesignCDemoPageProps> = ({ onOpenTe
                           backgroundColor: '#FFFFFF',
                           borderRadius: 'var(--radius-sm)',
                           border: '1px solid var(--border-default)',
-                          overflow: 'hidden',
+                          overflow: 'auto',
+                          WebkitOverflowScrolling: 'touch',
+                          touchAction: 'pan-x pan-y',
                           boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.05)',
                         }}
                       >
                         <iframe
                           sandbox="allow-scripts"
-                          srcDoc={`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:; connect-src 'none';"></head><body style="margin:0;padding:12px;font-family:sans-serif;">${renderedCode}</body></html>`}
+                          scrolling="yes"
+                          srcDoc={injectScrollablePreviewSafetyStyle(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:; connect-src 'none';"></head><body style="margin:0;padding:12px;font-family:sans-serif;">${renderedCode}</body></html>`)}
                           title="安全隔離預覽"
-                          style={{ width: '100%', height: '100%', minHeight: '320px', border: 'none' }}
+                          style={{ width: '100%', height: '100%', minHeight: '320px', border: 'none', display: 'block' }}
                         />
                       </div>
                     </div>

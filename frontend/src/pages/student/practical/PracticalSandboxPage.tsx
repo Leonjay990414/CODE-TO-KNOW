@@ -1392,7 +1392,8 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
             iframeTestId="sandbox-preview-iframe"
             iframeRef={previewIframeRef}
             zoomIframeRef={zoomIframeRef}
-            minHeight="clamp(520px, 64vh, 780px)"
+            minHeight="clamp(580px, 68vh, 840px)"
+            minContentWidth="1024px"
             modalTitle={`${project.taskTitle} — ${previewPath}`}
             modalSubtitle={
               isReadOnlyOriginal

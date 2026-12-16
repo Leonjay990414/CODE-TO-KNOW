@@ -480,8 +480,9 @@
 
 .ctk-glass-surface {
   position: relative;
-  background: var(--glass-surface-bg, rgba(255, 255, 255, 0.68));
-  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72));
+  background-color: var(--glass-surface-bg, rgba(255, 255, 255, 0.62));
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.76) 0%, rgba(245, 242, 234, 0.48) 100%);
+  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.84));
   border-radius: var(--radius-glass-md, 20px);
   box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
   color: var(--text-primary);
@@ -490,11 +491,13 @@
 .ctk-glass-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, var(--glass-card-bg, rgba(255, 255, 255, 0.74)) 100%);
-  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72));
+  background-color: var(--glass-card-bg, rgba(255, 255, 255, 0.68));
+  background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.58) 54%, rgba(235, 240, 244, 0.56) 100%);
+  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.84));
   border-radius: var(--radius-glass-lg, 26px);
   box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
   color: var(--text-primary);
+  transform-style: preserve-3d;
   transition: transform var(--dur-base) var(--ease-standard),
               box-shadow var(--dur-base) var(--ease-standard),
               border-color var(--dur-base) var(--ease-standard),
@@ -510,10 +513,11 @@
   border-radius: inherit;
   opacity: 0;
   background: radial-gradient(
-    320px circle at var(--gx, 50%) var(--gy, 22%),
-    rgba(189, 167, 126, 0.18) 0%,
-    rgba(255, 255, 255, 0.34) 28%,
-    transparent 68%
+    340px circle at var(--gx, 50%) var(--gy, 22%),
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(189, 167, 126, 0.22) 26%,
+    rgba(143, 169, 184, 0.12) 48%,
+    transparent 70%
   );
   transition: opacity var(--dur-base) var(--ease-standard);
 }
@@ -525,7 +529,8 @@
   pointer-events: none;
   z-index: 1;
   border-radius: inherit;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 36%, rgba(189, 167, 126, 0.08) 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(82, 107, 123, 0.08);
 }
 
 .ctk-glass-card.is-interactive {
@@ -538,9 +543,9 @@
   }
 
   .ctk-glass-card.is-interactive:hover {
-    transform: translateY(-4px);
+    transform: perspective(900px) translateY(-4px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
     box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d-hover);
-    border-color: rgba(189, 167, 126, 0.52);
+    border-color: rgba(189, 167, 126, 0.56);
   }
 }
 
@@ -558,8 +563,9 @@
 
 .ctk-glass-panel {
   position: relative;
-  background: var(--glass-panel-bg, rgba(245, 242, 234, 0.8));
-  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72));
+  background-color: var(--glass-panel-bg, rgba(245, 242, 234, 0.76));
+  background-image: linear-gradient(152deg, rgba(255, 255, 255, 0.78) 0%, rgba(245, 242, 234, 0.72) 100%);
+  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.84));
   border-radius: var(--radius-glass-xl, 32px);
   box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
   color: var(--text-primary);
@@ -569,13 +575,24 @@
   .ctk-glass-surface,
   .ctk-glass-card,
   .ctk-glass-panel {
-    backdrop-filter: blur(var(--glass-blur-desktop, 14px)) saturate(160%);
-    -webkit-backdrop-filter: blur(var(--glass-blur-desktop, 14px)) saturate(160%);
+    backdrop-filter: blur(var(--glass-blur-desktop, 16px)) saturate(170%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-desktop, 16px)) saturate(170%);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ctk-glass-surface,
+  .ctk-glass-card {
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+  .ctk-glass-panel {
+    background-color: rgba(245, 242, 234, 0.96);
   }
 }
 
 .ctk-glass-button {
   position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -583,7 +600,7 @@
   min-height: 38px;
   padding: 0 16px;
   border-radius: var(--radius-glass-pill, 9999px);
-  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.84));
   font-family: var(--font-sans-tc), var(--font-sans-en);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -596,6 +613,25 @@
               border-color var(--dur-fast) var(--ease-standard),
               box-shadow var(--dur-fast) var(--ease-standard),
               color var(--dur-fast) var(--ease-standard);
+}
+
+.ctk-glass-button::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  transition: transform 0.55s var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ctk-glass-button:hover:not(:disabled)::after {
+    transform: translateX(360%) skewX(-18deg);
+  }
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -1634,7 +1670,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     transition: none !important;
     transform: none !important;
   }
-  .ctk-glass-card::before {
+  .ctk-glass-card::before,
+  .ctk-glass-button::after {
     opacity: 0 !important;
     transition: none !important;
   }
@@ -1695,4 +1732,169 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .exam-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+}
+
+/* ==========================================================================
+   Sitewide Liquid Glass Back-to-Top Dock & Scroll Progress
+   ========================================================================== */
+.ctk-back-to-top-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 970;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: var(--radius-glass-pill, 9999px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(245, 242, 234, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
+  opacity: 0;
+  transform: translateY(14px) scale(0.95);
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-standard),
+              transform var(--dur-base) var(--ease-standard),
+              bottom var(--dur-base) var(--ease-standard);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .ctk-back-to-top-dock {
+    backdrop-filter: blur(var(--glass-blur-desktop, 16px)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-desktop, 16px)) saturate(160%);
+  }
+}
+
+.ctk-back-to-top-dock.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.ctk-back-to-top-dock.has-cookie-banner {
+  bottom: 152px;
+}
+
+.ctk-back-to-top-btn,
+.ctk-back-to-bottom-btn {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 9999px;
+}
+
+.ctk-back-to-top-ring {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+}
+
+.ctk-back-to-top-pct {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--color-brand-deep-slate, #526B7B);
+  line-height: 1;
+}
+
+@media (max-width: 767px) {
+  .ctk-back-to-top-dock {
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ctk-back-to-top-dock.has-cookie-banner {
+    bottom: calc(210px + env(safe-area-inset-bottom, 0px));
+  }
+  .ctk-back-to-top-btn {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
+  }
+  .ctk-back-to-top-pct,
+  .ctk-back-to-bottom-btn {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctk-back-to-top-dock {
+    transition: opacity 0.01ms linear;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   Legal, Privacy & Security Typography & Table Responsive Containment
+   ========================================================================== */
+.ctk-legal-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ctk-legal-prose {
+  text-align: left;
+  line-height: 1.8;
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  max-width: 100%;
+}
+
+.ctk-legal-prose p,
+.ctk-legal-prose li {
+  text-align: left;
+  line-height: 1.78;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.ctk-legal-prose code,
+.ctk-legal-prose a,
+.ctk-legal-table code,
+.ctk-legal-table a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ctk-legal-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background-color: #FFFFFF;
+}
+
+.ctk-legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.ctk-legal-table th,
+.ctk-legal-table td {
+  padding: 11px 14px;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.ctk-legal-table th {
+  white-space: nowrap;
+  background-color: #F8FAFC;
+  color: #1E293B;
+  font-weight: 700;
 }

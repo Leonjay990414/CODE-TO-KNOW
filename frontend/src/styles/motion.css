@@ -3253,12 +3253,14 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 1050;
+  z-index: 985;
   max-width: min(460px, calc(100vw - 32px));
-  background-color: #FFFFFF;
-  border: 1px solid rgba(82, 107, 123, 0.2);
-  border-radius: 16px;
-  box-shadow: 0 16px 36px rgba(38, 52, 61, 0.16);
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 18px 40px rgba(38, 52, 61, 0.16);
   padding: 14px 16px;
   display: flex;
   flex-wrap: wrap;
@@ -3266,6 +3268,19 @@
   gap: 12px;
   animation: ctkCookieSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1);
   transition: opacity 260ms ease, transform 260ms ease;
+}
+
+@media (max-width: 767px) {
+  .ctk-cookie-banner {
+    right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+    padding: 12px 14px;
+    border-radius: 18px;
+    gap: 8px;
+    backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(145%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(145%);
+  }
 }
 
 .ctk-cookie-banner.is-closing {
@@ -3651,7 +3666,13 @@
 .ctk-long-press-popover button { border: none; background: transparent; text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 12.5px; cursor: pointer; color: #1E293B; }
 .ctk-long-press-popover button:hover { background: #F1F5F9; }
 
-.ctk-speed-dial { position: fixed; left: 18px; bottom: 20px; z-index: 45; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ctk-speed-dial { position: fixed; left: 18px; bottom: 20px; z-index: 960; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+@media (max-width: 767px) {
+  .ctk-speed-dial {
+    left: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+}
 .ctk-speed-dial-main { width: 42px; height: 42px; border-radius: 999px; border: none; background: #1E293B; color: #F5F2EA; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22); transition: transform 0.2s ease; }
 .ctk-speed-dial-main.is-open { transform: rotate(45deg); }
 .ctk-speed-dial-list { display: flex; flex-direction: column; gap: 6px; }
@@ -3698,7 +3719,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ctk-zoom-through-text,
   .ctk-number-slam,
-  .ctk-confetti-piece {
+  .ctk-confetti-piece,
+  .ctk-hero-liquid-caustics {
     animation: none !important;
   }
   .ctk-bar-fill,
@@ -3706,6 +3728,36 @@
   .ctk-split-char,
   .ctk-speed-dial-main {
     transition: none !important;
+  }
+}
+
+/* Liquid Glass ambient refraction backdrop layer for Hero (fallback/complement for Veo 3) */
+@keyframes ctkLiquidCausticDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-2%, 1.5%, 0) scale(1.04);
+    opacity: 0.9;
+  }
+}
+
+.ctk-hero-liquid-caustics {
+  position: absolute;
+  inset: -8%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(48% 42% at 22% 28%, rgba(255, 255, 255, 0.65) 0%, rgba(217, 226, 234, 0.22) 45%, transparent 72%),
+    radial-gradient(42% 46% at 78% 26%, rgba(189, 167, 126, 0.16) 0%, rgba(245, 242, 234, 0.08) 48%, transparent 74%),
+    radial-gradient(50% 44% at 62% 78%, rgba(143, 169, 184, 0.18) 0%, transparent 70%);
+  animation: ctkLiquidCausticDrift 16s ease-in-out infinite;
+}
+
+@media (max-width: 767px) {
+  .ctk-hero-liquid-caustics {
+    animation: none;
   }
 }
 

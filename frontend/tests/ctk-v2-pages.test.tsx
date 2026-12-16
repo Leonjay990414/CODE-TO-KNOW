@@ -315,7 +315,8 @@ describe('CODE TO KNOW 2.0 Pages & PDF Reader Upgrade Suite', () => {
       </NavigationProvider>
     );
     expect(guideHtml).toContain('container-workspace');
-    expect(guideHtml).toContain('container-prose');
+    expect(guideHtml).not.toContain('<div class="container-prose"');
+    expect(guideHtml).toContain('grid-template-columns: 240px minmax(0, 1fr)');
     expect(guideHtml).toContain('data-testid="guide-hero-editorial"');
     expect(guideHtml).toContain('ctk-timeline-draw');
     expect(guideHtml).toContain('STEP 01');

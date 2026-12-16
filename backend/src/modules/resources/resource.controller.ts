@@ -12,6 +12,28 @@ import {
 } from './resource-sync.service.js';
 import { adminExtendedService } from '../admin/admin-extended.service.js';
 
+const PREVIEW_SCROLL_STYLE =
+  '<style data-ctk-preview-scroll="1">html,body{overflow:auto!important;max-width:none!important;max-height:none!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;}</style>';
+
+/**
+ * Injects a root-only overflow safety rule into HTML preview responses so stylesheets
+ * such as `* { overflow: hidden; }` never prevent iframe bidirectional scrolling,
+ * without mutating original textbook or student files.
+ */
+function injectHtmlScrollSafetyBuffer(input: Buffer | string): Buffer {
+  let htmlText = typeof input === 'string' ? input : input.toString('utf-8');
+  if (!htmlText.includes('data-ctk-preview-scroll="1"')) {
+    if (/<\/head>/i.test(htmlText)) {
+      htmlText = htmlText.replace(/<\/head>/i, `${PREVIEW_SCROLL_STYLE}</head>`);
+    } else if (/<body\b[^>]*>/i.test(htmlText)) {
+      htmlText = htmlText.replace(/<body\b[^>]*>/i, (m) => `${m}${PREVIEW_SCROLL_STYLE}`);
+    } else {
+      htmlText = `${PREVIEW_SCROLL_STYLE}${htmlText}`;
+    }
+  }
+  return Buffer.from(htmlText, 'utf-8');
+}
+
 export class ResourceController {
   async getCatalog(req: Request, res: Response, next: NextFunction) {
     try {
@@ -81,6 +103,12 @@ export class ResourceController {
             return fs.createReadStream(resolved.absPath, { start, end }).pipe(res);
           }
         }
+      }
+
+      if (resolved.mimeType.startsWith('text/html') && !rangeHeader) {
+        const buf = injectHtmlScrollSafetyBuffer(fs.readFileSync(resolved.absPath, 'utf-8'));
+        res.setHeader('Content-Length', String(buf.byteLength));
+        return res.send(buf);
       }
 
       res.setHeader('Content-Length', String(resolved.fileSizeBytes));
@@ -371,8 +399,11 @@ export class ResourceController {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', resolved.mimeType);
-      res.setHeader('Content-Length', String(resolved.sizeBytes));
-      return res.status(200).send(resolved.buffer);
+      const outBuf = resolved.mimeType.startsWith('text/html')
+        ? injectHtmlScrollSafetyBuffer(resolved.buffer)
+        : resolved.buffer;
+      res.setHeader('Content-Length', String(outBuf.byteLength));
+      return res.status(200).send(outBuf);
     } catch (err) {
       return next(err);
     }
@@ -427,8 +458,11 @@ export class ResourceController {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', resolved.mimeType);
-      res.setHeader('Content-Length', String(resolved.buffer.byteLength));
-      return res.status(200).send(resolved.buffer);
+      const outBuf = resolved.mimeType.startsWith('text/html')
+        ? injectHtmlScrollSafetyBuffer(resolved.buffer)
+        : resolved.buffer;
+      res.setHeader('Content-Length', String(outBuf.byteLength));
+      return res.status(200).send(outBuf);
     } catch (err) {
       return next(err);
     }

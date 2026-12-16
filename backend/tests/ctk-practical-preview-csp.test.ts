@@ -27,6 +27,9 @@ describe('CTK-FULLSITE-MOTION-PRACTICAL-REPAIR-01: Practical T1–T5 Preview & C
           expect(csp).not.toContain('allow-top-navigation');
           expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
           expect(res.headers['x-content-type-options']).toBe('nosniff');
+          if (rel.endsWith('.html') || rel.endsWith('.htm')) {
+            expect(res.text).toContain('data-ctk-preview-scroll="1"');
+          }
         }
       }
     }

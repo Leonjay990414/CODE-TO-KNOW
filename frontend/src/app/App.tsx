@@ -19,6 +19,7 @@ import {
   installGlobalRipple,
 } from '../components/motion';
 import { TopLoadingBar } from '../components/common/TopLoadingBar';
+import { BackToTopControl } from '../components/common/BackToTopControl';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { authApi, publicStatsApi, systemApi, isDemoMode, isProductionApiMissing } from '../services/api';
 import { VersionUpdateToast } from '../components/common/VersionUpdateToast';
@@ -1057,6 +1058,9 @@ export const AppContent: React.FC = () => {
 
       {/* Persistent Cookie Consent Banner */}
       <CookieBanner />
+
+      {/* Sitewide Liquid Glass Back-to-Top & Scroll Progress Control */}
+      <BackToTopControl routeKey={route.page} />
     </SharedLayoutProvider>
   );
 };

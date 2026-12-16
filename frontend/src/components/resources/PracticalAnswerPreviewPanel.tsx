@@ -259,7 +259,8 @@ export const PracticalAnswerPreviewPanel: React.FC<PracticalAnswerPreviewPanelPr
           setLoadErrorMsg('預覽框架觸發載入錯誤，請點擊「重新載入」。');
         }}
         iframeTestId={`practical-answer-iframe-${taskNumber}`}
-        minHeight={compact ? 'clamp(560px, 68vh, 800px)' : 'clamp(640px, 76vh, 920px)'}
+        minHeight={compact ? 'clamp(600px, 70vh, 840px)' : 'clamp(680px, 78vh, 920px)'}
+        minContentWidth="1024px"
         modalTitle={`${spec.groupLabel}（${spec.taskCode}）— ${spec.homepageTitle}`}
         modalSubtitle={`目前頁面：${selectedSubPage} · 版本：${edition === 'answer' ? '官方原版答案 (唯讀)' : '教學勘誤對照版'} · ${sourceMode === 'static-mirror' ? '同源鏡像模式' : 'null-origin CSP 隔離'}`}
       />

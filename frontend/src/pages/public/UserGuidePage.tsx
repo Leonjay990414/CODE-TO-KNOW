@@ -327,13 +327,12 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
               {/* Desktop Sticky TOC Sidebar */}
               <aside className="guide-toc-desktop" aria-label="使用指南目錄">
                 <div
-                  className="card"
+                  className="card ctk-glass-panel"
                   style={{
                     position: 'sticky',
                     top: '92px',
                     padding: '18px',
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: 'var(--radius-md)',
+                    borderRadius: 'var(--radius-glass-md, 20px)',
                   }}
                 >
                   <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', letterSpacing: '0.06em', marginBottom: '12px' }}>
@@ -391,7 +390,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
               </aside>
 
               {/* Main Chapters Column */}
-              <div className="container-prose" style={{ display: 'flex', flexDirection: 'column', gap: '28px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', width: '100%', minWidth: 0, maxWidth: '100%' }}>
                 {/* 01 平台介紹 */}
                 <article id="guide-01" className="card guide-article-card">
                   <div className="guide-section-header">
@@ -1064,8 +1063,8 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
         }
         .guide-layout-grid {
           display: grid;
-          grid-template-columns: 260px minmax(0, 1fr);
-          gap: 28px;
+          grid-template-columns: 240px minmax(0, 1fr);
+          gap: clamp(20px, 2.5vw, 32px);
           align-items: start;
         }
         .guide-toc-mobile-wrapper {
@@ -1073,8 +1072,9 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
           position: sticky;
           top: 72px;
           z-index: var(--z-index-raised, 10);
-          background-color: rgba(245, 242, 234, 0.96);
-          backdrop-filter: blur(8px);
+          background-color: rgba(245, 242, 234, 0.9);
+          backdrop-filter: blur(10px) saturate(150%);
+          -webkit-backdrop-filter: blur(10px) saturate(150%);
           border-bottom: 1px solid var(--border-subtle);
           padding: 10px 0;
         }
@@ -1087,9 +1087,13 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
         }
         .guide-article-card {
           padding: clamp(20px, 3vw, 32px);
-          border-radius: var(--radius-lg);
-          background-color: #FFFFFF;
+          border-radius: var(--radius-glass-lg, 26px);
+          background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.88) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.88);
+          box-shadow: var(--glass-inner-bevel), var(--glass-shadow-3d);
           scroll-margin-top: 96px;
+          width: 100%;
+          box-sizing: border-box;
         }
         .guide-section-header {
           display: flex;
@@ -1129,9 +1133,11 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
         }
         .guide-body-p {
           font-size: 14.5px;
-          line-height: 1.75;
+          line-height: 1.78;
           color: var(--text-secondary);
           margin: 0 0 16px 0;
+          max-width: 78ch;
+          text-wrap: pretty;
         }
         .guide-two-col {
           display: grid;

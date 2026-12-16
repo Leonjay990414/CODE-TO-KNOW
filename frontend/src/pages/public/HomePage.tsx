@@ -29,6 +29,69 @@ import {
 import { Bot, FileText, Terminal, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { useGlassPointerSpotlight } from '../../components/common';
+
+interface GlassHighlightButtonCardProps {
+  onClick: () => void;
+  icon: React.ReactNode;
+  iconBg: string;
+  iconColor: string;
+  badgeClass: string;
+  badgeText: string;
+  title: string;
+  description: string;
+  ctaLabel: string;
+}
+
+const GlassHighlightButtonCard: React.FC<GlassHighlightButtonCardProps> = ({
+  onClick,
+  icon,
+  iconBg,
+  iconColor,
+  badgeClass,
+  badgeText,
+  title,
+  description,
+  ctaLabel,
+}) => {
+  const pointer = useGlassPointerSpotlight(true);
+
+  return (
+    <button
+      type="button"
+      className={`ctk-glass-card is-interactive ${pointer.active ? 'is-spotlight-active' : ''}`}
+      onClick={onClick}
+      onMouseMove={pointer.onMouseMove}
+      onMouseLeave={pointer.onMouseLeave}
+      style={{
+        ...pointer.style,
+        textAlign: 'left',
+        padding: '22px',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span className="icon-box icon-box-md" style={{ backgroundColor: iconBg, color: iconColor }}>
+            {icon}
+          </span>
+          <span className={`badge ${badgeClass}`}>{badgeText}</span>
+        </div>
+        <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+          {title}
+        </div>
+        <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
+          {description}
+        </p>
+        <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+          <span>{ctaLabel}</span>
+          <ArrowRight size={14} aria-hidden="true" />
+        </span>
+      </div>
+    </button>
+  );
+};
 
 interface HomePageProps {
   onOpenTeacherApply?: () => void;
@@ -127,83 +190,41 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
             </div>
 
             <div className="ctk-grid-3-responsive">
-              <button
-                type="button"
-                className="ctk-glass-card is-interactive"
+              <GlassHighlightButtonCard
                 onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
-                style={{ textAlign: 'left', padding: '22px', display: 'flex', flexDirection: 'column' }}
-              >
-                <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span className="icon-box icon-box-md" style={{ backgroundColor: 'rgba(189, 167, 126, 0.18)', color: 'var(--color-brand-gold-text)' }}>
-                      <Bot size={20} aria-hidden="true" />
-                    </span>
-                    <span className="badge badge-gold">⌘J 即時喚醒</span>
-                  </div>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                    6 角色 RAG AI 學習助教
-                  </div>
-                  <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
-                    支援教材助教、題目解析、程式助教與錯題教練，結合 17300 知識庫引文與四階蘇格拉底引導。
-                  </p>
-                  <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span>開啟 AI 助教抽屜</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
+                icon={<Bot size={20} aria-hidden="true" />}
+                iconBg="rgba(189, 167, 126, 0.18)"
+                iconColor="var(--color-brand-gold-text)"
+                badgeClass="badge-gold"
+                badgeText="⌘J 即時喚醒"
+                title="6 角色 RAG AI 學習助教"
+                description="支援教材助教、題目解析、程式助教與錯題教練，結合 17300 知識庫引文與四階蘇格拉底引導。"
+                ctaLabel="開啟 AI 助教抽屜"
+              />
 
-              <button
-                type="button"
-                className="ctk-glass-card is-interactive"
+              <GlassHighlightButtonCard
                 onClick={() => navigate('#resources/pdf')}
-                style={{ textAlign: 'left', padding: '22px', display: 'flex', flexDirection: 'column' }}
-              >
-                <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span className="icon-box icon-box-md" style={{ backgroundColor: 'var(--color-brand-ice-slate)', color: 'var(--color-brand-deep-slate)' }}>
-                      <FileText size={20} aria-hidden="true" />
-                    </span>
-                    <span className="badge badge-neutral">雙向題庫連動</span>
-                  </div>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                    智慧 PDF 閱讀與標註工作台
-                  </div>
-                  <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
-                    支援螢光筆、畫筆、箭頭與文字筆記，框選題目直接對照官方解析與有聲教材。
-                  </p>
-                  <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span>前往智慧 PDF 工作台</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
+                icon={<FileText size={20} aria-hidden="true" />}
+                iconBg="var(--color-brand-ice-slate)"
+                iconColor="var(--color-brand-deep-slate)"
+                badgeClass="badge-neutral"
+                badgeText="雙向題庫連動"
+                title="智慧 PDF 閱讀與標註工作台"
+                description="支援螢光筆、畫筆、箭頭與文字筆記，框選題目直接對照官方解析與有聲教材。"
+                ctaLabel="前往智慧 PDF 工作台"
+              />
 
-              <button
-                type="button"
-                className="ctk-glass-card is-interactive"
+              <GlassHighlightButtonCard
                 onClick={() => navigate('#practical')}
-                style={{ textAlign: 'left', padding: '22px', display: 'flex', flexDirection: 'column' }}
-              >
-                <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span className="icon-box icon-box-md" style={{ backgroundColor: 'var(--color-brand-sage-light)', color: 'var(--color-brand-sage)' }}>
-                      <Terminal size={20} aria-hidden="true" />
-                    </span>
-                    <span className="badge badge-sage">104301～104305</span>
-                  </div>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                    五大術科隔離沙盒與檢核清單
-                  </div>
-                  <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
-                    零安裝即時預覽 HTML5／CSS3 切版成果，搭配 35 項考場規則初檢與逐題自評清單。
-                  </p>
-                  <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span>探索五大術科實作</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
+                icon={<Terminal size={20} aria-hidden="true" />}
+                iconBg="var(--color-brand-sage-light)"
+                iconColor="var(--color-brand-sage)"
+                badgeClass="badge-sage"
+                badgeText="104301～104305"
+                title="五大術科隔離沙盒與檢核清單"
+                description="零安裝即時預覽 HTML5／CSS3 切版成果，搭配 35 項考場規則初檢與逐題自評清單。"
+                ctaLabel="探索五大術科實作"
+              />
             </div>
           </div>
         </section>

@@ -64,11 +64,11 @@ export const SplitRiseHeading: React.FC<SplitRiseHeadingProps> = ({
       const play = () => {
         gsap.fromTo(
           lineEls,
-          { yPercent: 100 },
+          { yPercent: as === 'h1' ? 18 : 100 },
           {
             yPercent: 0,
-            duration: 0.72,
-            stagger: 0.1,
+            duration: as === 'h1' ? 0.52 : 0.72,
+            stagger: 0.08,
             delay: delayMs / 1000,
             ease: 'power3.out',
             clearProps: 'transform',
@@ -78,7 +78,8 @@ export const SplitRiseHeading: React.FC<SplitRiseHeadingProps> = ({
 
       const rect = host.getBoundingClientRect();
       const inViewportNow =
-        typeof window !== 'undefined' && rect.top > 0 && rect.top < window.innerHeight * 0.92;
+        as === 'h1' ||
+        (typeof window !== 'undefined' && rect.top >= -40 && rect.top < window.innerHeight * 1.05);
 
       if (inViewportNow) {
         play();

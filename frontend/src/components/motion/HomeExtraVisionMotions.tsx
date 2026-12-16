@@ -24,9 +24,10 @@ export const HeroAuroraStage: React.FC<{ children: React.ReactNode }> = ({ child
     if (w.__ctkHeroZRevealed) return;
 
     const ctx = gsap.context(() => {
+      // Keep Hero <h1> visible immediately for instant LCP & first-paint legibility;
+      // stagger subtle entrance on secondary description / visual / CTA blocks only.
       const targets = [
         el.querySelector('.badge-neutral'),
-        el.querySelector('h1'),
         el.querySelector('.hero-description'),
         el.querySelector('.hero-demo-card, .hero-visual-panel, [data-hero-visual]'),
         el.querySelector('.hero-cta-group'),

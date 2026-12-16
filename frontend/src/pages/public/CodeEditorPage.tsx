@@ -15,6 +15,7 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { IsolatedHtmlPreviewPane, PreviewViewportMode } from '../../components/common/IsolatedHtmlPreviewPane';
 import { GlassSurface, GlassPanel, GlassButton } from '../../components/common';
+import { injectScrollablePreviewSafetyStyle } from '../../utils/htmlPreviewUtils';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { OFFICIAL_PRACTICAL_TASKS, PracticalTaskDetail } from '../../data/practicalTasksData';
@@ -172,7 +173,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
   // Compile combined HTML document with safe isolated styles and scripts
   // Inject CSP into iframe head to strictly isolate from parent environment
   const combinedSrcDoc = useMemo(() => {
-    return `<!DOCTYPE html>
+    const rawDoc = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
@@ -194,6 +195,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
   </script>
 </body>
 </html>`;
+    return injectScrollablePreviewSafetyStyle(rawDoc);
   }, [htmlCode, cssCode, jsCode]);
 
   return (
@@ -687,7 +689,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
             </div>
 
             {/* Right Column: Unified Isolated Preview Pane */}
-            <div className="editor-pane-preview" style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', padding: '12px', gap: '10px', minWidth: 0 }}>
+            <div className="editor-pane-preview" style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', padding: '12px', gap: '10px', minWidth: 0, minHeight: 0 }}>
               <IsolatedHtmlPreviewPane
                 title="網頁設計丙級術科單頁安全預覽"
                 srcDoc={combinedSrcDoc}
@@ -701,6 +703,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
                 iframeTestId="single-sandbox-preview-iframe"
                 errorMessage={previewError}
                 minHeight="clamp(580px, 70vh, 860px)"
+                minContentWidth="1024px"
                 modalTitle={`${currentTask.title} — 單頁演練放大全覽`}
                 modalSubtitle="已套用 null-origin CSP 隔離（禁止讀取主站 Cookie、Token 或父層 DOM）"
               />

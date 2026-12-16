@@ -29,16 +29,18 @@
   --surface-overlay: rgba(245, 242, 234, 0.85);
   --surface-glass: rgba(255, 255, 255, 0.72);
   --surface-glass-border: rgba(255, 255, 255, 0.55);
-  /* Spatial 3D Translucent Glassmorphism Tokens */
-  --glass-surface-bg: rgba(255, 255, 255, 0.68);
-  --glass-card-bg: rgba(255, 255, 255, 0.74);
-  --glass-panel-bg: rgba(245, 242, 234, 0.8);
-  --glass-button-bg: rgba(255, 255, 255, 0.78);
-  --glass-border-highlight: rgba(255, 255, 255, 0.72);
-  --glass-inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(38, 52, 61, 0.04);
-  --glass-shadow-3d: 0 12px 30px -12px rgba(38, 52, 61, 0.14), 0 4px 12px -4px rgba(82, 107, 123, 0.08);
-  --glass-shadow-3d-hover: 0 20px 42px -14px rgba(38, 52, 61, 0.18), 0 8px 20px -6px rgba(189, 167, 126, 0.16);
-  --glass-blur-desktop: 14px;
+  /* Spatial 3D Translucent Liquid Glassmorphism Tokens */
+  --glass-surface-bg: rgba(255, 255, 255, 0.62);
+  --glass-card-bg: rgba(255, 255, 255, 0.68);
+  --glass-panel-bg: rgba(245, 242, 234, 0.76);
+  --glass-button-bg: rgba(255, 255, 255, 0.74);
+  --glass-border-highlight: rgba(255, 255, 255, 0.84);
+  --glass-edge-glow: rgba(189, 167, 126, 0.28);
+  --glass-refraction-sheen: linear-gradient(132deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.14) 38%, rgba(217, 226, 234, 0.22) 72%, rgba(255, 255, 255, 0.44) 100%);
+  --glass-inner-bevel: inset 0 1.5px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(38, 52, 61, 0.06), inset 1px 0 0 rgba(255, 255, 255, 0.42);
+  --glass-shadow-3d: 0 14px 34px -12px rgba(38, 52, 61, 0.16), 0 6px 16px -4px rgba(82, 107, 123, 0.10), 0 1px 2px rgba(38, 52, 61, 0.04);
+  --glass-shadow-3d-hover: 0 24px 48px -14px rgba(38, 52, 61, 0.22), 0 10px 24px -6px rgba(189, 167, 126, 0.22), 0 0 0 1px rgba(189, 167, 126, 0.34);
+  --glass-blur-desktop: 16px;
   --glass-blur-mobile: 7px;
 
   /* 文字階層 */

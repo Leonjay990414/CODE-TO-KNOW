@@ -6,6 +6,7 @@ import {
   Laptop,
   Maximize2,
   Monitor,
+  Move,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -39,6 +40,8 @@ interface IsolatedHtmlPreviewPaneProps {
   zoomIframeRef?: React.RefObject<HTMLIFrameElement>;
   openFullPageTestId?: string;
   minHeight?: string;
+  /** Minimum canvas width inside the 2D scroll stage so wide desktop pages keep layout fidelity and scroll horizontally */
+  minContentWidth?: string;
   toolbarExtra?: React.ReactNode;
   securityNote?: string;
   modalTitle?: string;
@@ -69,6 +72,7 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
   zoomIframeRef,
   openFullPageTestId,
   minHeight = 'clamp(620px, 74vh, 900px)',
+  minContentWidth,
   toolbarExtra,
   securityNote,
   modalTitle,
@@ -82,7 +86,8 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       case 'mobile':
         return {
           width: '375px',
-          maxWidth: '100%',
+          minWidth: '375px',
+          flexShrink: 0,
           margin: '0 auto',
           borderRadius: '18px',
           border: '6px solid #1E293B',
@@ -90,7 +95,8 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       case 'tablet':
         return {
           width: '768px',
-          maxWidth: '100%',
+          minWidth: '768px',
+          flexShrink: 0,
           margin: '0 auto',
           borderRadius: '10px',
           border: '2px solid #64748B',
@@ -98,8 +104,8 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       case 'desktop':
         return {
           width: '1024px',
-          minWidth: 'min(100%, 960px)',
-          maxWidth: '100%',
+          minWidth: '1024px',
+          flexShrink: 0,
           margin: '0 auto',
           borderRadius: '8px',
           border: '1px solid #94A3B8',
@@ -108,7 +114,8 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       default:
         return {
           width: '100%',
-          maxWidth: '100%',
+          minWidth: minContentWidth || '100%',
+          flexShrink: minContentWidth ? 0 : 1,
           margin: '0 auto',
           borderRadius: '8px',
           border: '1px solid #94A3B8',
@@ -218,24 +225,34 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
       );
     }
 
-    const frameHeight = isModal ? 'calc(92vh - 150px)' : minHeight;
+    const frameHeight = isModal ? 'max(790px, calc(90vh - 150px))' : minContentWidth ? `max(790px, ${minHeight})` : minHeight;
 
     return (
       <div
+        className="ctk-html-preview-stage"
+        data-testid={iframeTestId ? `${iframeTestId}-scroll-stage` : 'ctk-html-preview-scroll-stage'}
         style={{
           backgroundColor: '#E2E8F0',
-          borderRadius: '10px',
-          padding: viewportMode === 'mobile' ? '14px 8px' : '10px',
+          borderRadius: '14px',
+          padding: viewportMode === 'mobile' ? '14px 8px' : '12px',
           overflowX: 'auto',
+          overflowY: 'auto',
+          maxWidth: '100%',
+          maxHeight: isModal ? 'calc(92vh - 140px)' : 'clamp(520px, 74vh, 860px)',
+          minHeight: 0,
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-x pan-y',
           display: 'flex',
-          justifyContent: viewportMode === 'mobile' || viewportMode === 'tablet' ? 'center' : 'flex-start',
+          alignItems: 'flex-start',
+          justifyContent: 'flex-start',
+          boxSizing: 'border-box',
         }}
       >
         <div
           style={{
             ...getFrameBoxStyle(),
             backgroundColor: '#FFFFFF',
-            overflow: 'hidden',
+            overflow: 'visible',
             boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
             transition: 'width 0.2s ease',
           }}
@@ -248,13 +265,15 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
             src={src}
             srcDoc={src ? undefined : srcDoc}
             sandbox={HTML_PREVIEW_SANDBOX_ATTR}
+            scrolling="yes"
             onLoad={onLoadSuccess}
             onError={onLoadError}
             style={{
               width: '100%',
               height: frameHeight,
-              minHeight: isModal ? '600px' : '540px',
+              minHeight: isModal ? '790px' : minContentWidth ? '790px' : '540px',
               border: 'none',
+              borderRadius: 'inherit',
               display: 'block',
               backgroundColor: '#FFFFFF',
             }}
@@ -265,9 +284,10 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0, minHeight: 0 }}>
       {/* Shared Controls Toolbar */}
       <div
+        className="ctk-glass-panel"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -275,9 +295,7 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
           alignItems: 'center',
           gap: '10px',
           padding: '10px 14px',
-          borderRadius: '12px',
-          backgroundColor: '#F8FAFC',
-          border: '1px solid #E2E8F0',
+          borderRadius: '16px',
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
@@ -335,6 +353,23 @@ export const IsolatedHtmlPreviewPane: React.FC<IsolatedHtmlPreviewPaneProps> = (
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '11.5px',
+              color: '#526B7B',
+              padding: '4px 8px',
+              borderRadius: '999px',
+              backgroundColor: 'rgba(255, 255, 255, 0.72)',
+              border: '1px solid rgba(82, 107, 123, 0.16)',
+            }}
+          >
+            <Move size={12} aria-hidden="true" />
+            <span>支援上下左右雙向捲動</span>
+          </span>
+
           <button
             type="button"
             className="btn btn-outline btn-sm"
