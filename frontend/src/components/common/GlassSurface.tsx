@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useIsCoarsePointer, usePrefersReducedMotion } from '../../utils/motion';
 
 export interface GlassSurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -36,8 +36,11 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   );
 };
 
-export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface GlassCardProps extends React.HTMLAttributes<HTMLElement> {
   children: React.ReactNode;
+  as?: 'div' | 'button';
+  type?: 'button' | 'submit' | 'reset';
+  disabled?: boolean;
   interactive?: boolean;
   spotlight?: boolean;
 }
@@ -46,6 +49,7 @@ export interface GlassPointerSpotlightState {
   active: boolean;
   style: React.CSSProperties;
   onMouseMove: React.MouseEventHandler<HTMLElement>;
+  onPointerMove: React.PointerEventHandler<HTMLElement>;
   onMouseLeave: React.MouseEventHandler<HTMLElement>;
 }
 
@@ -72,17 +76,26 @@ export function useGlassPointerSpotlight(
     active: false,
   });
 
-  const onMouseMove: React.MouseEventHandler<HTMLElement> = (e) => {
-    if (!enabled || reducedMotion || isCoarse) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+  const updateFromClientPos = (el: HTMLElement, clientX: number, clientY: number) => {
+    const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const nx = (e.clientX - rect.left) / rect.width;
-    const ny = (e.clientY - rect.top) / rect.height;
+    const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
     const x = `${Math.round(nx * 100)}%`;
     const y = `${Math.round(ny * 100)}%`;
     const tiltX = `${((nx - 0.5) * 3.6).toFixed(2)}deg`;
     const tiltY = `${((0.5 - ny) * 3.2).toFixed(2)}deg`;
     setSpot({ x, y, tiltX, tiltY, active: true });
+  };
+
+  const onMouseMove: React.MouseEventHandler<HTMLElement> = (e) => {
+    if (!enabled || reducedMotion || isCoarse) return;
+    updateFromClientPos(e.currentTarget, e.clientX, e.clientY);
+  };
+
+  const onPointerMove: React.PointerEventHandler<HTMLElement> = (e) => {
+    if (!enabled || reducedMotion || isCoarse || e.pointerType === 'touch') return;
+    updateFromClientPos(e.currentTarget, e.clientX, e.clientY);
   };
 
   const onMouseLeave: React.MouseEventHandler<HTMLElement> = () => {
@@ -100,48 +113,68 @@ export function useGlassPointerSpotlight(
       '--tilt-y': spot.tiltY,
     } as React.CSSProperties,
     onMouseMove,
+    onPointerMove,
     onMouseLeave,
   };
 }
 
 /**
  * Interactive 3D frosted glass card with cursor specular refraction on fine desktop pointers.
+ * Supports polymorphic `as="button"` for accessible interactive cards.
  */
 export const GlassCard: React.FC<GlassCardProps> = ({
   children,
+  as = 'div',
+  type = 'button',
+  disabled,
   interactive = true,
   spotlight = true,
   className = '',
   style,
   onMouseMove,
+  onPointerMove,
   onMouseLeave,
   ...rest
 }) => {
-  const cardRef = useRef<HTMLDivElement | null>(null);
   const pointer = useGlassPointerSpotlight(spotlight && interactive);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleMouseMove: React.MouseEventHandler<HTMLElement> = (e) => {
     pointer.onMouseMove(e);
     onMouseMove?.(e);
   };
 
-  const handleMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handlePointerMove: React.PointerEventHandler<HTMLElement> = (e) => {
+    pointer.onPointerMove(e);
+    onPointerMove?.(e);
+  };
+
+  const handleMouseLeave: React.MouseEventHandler<HTMLElement> = (e) => {
     pointer.onMouseLeave(e);
     onMouseLeave?.(e);
   };
 
+  const commonProps = {
+    className: `ctk-glass-card ${interactive ? 'is-interactive' : ''} ${pointer.active ? 'is-spotlight-active' : ''} ${className}`.trim(),
+    style: {
+      ...pointer.style,
+      ...style,
+    },
+    onMouseMove: handleMouseMove,
+    onPointerMove: handlePointerMove,
+    onMouseLeave: handleMouseLeave,
+    ...rest,
+  };
+
+  if (as === 'button') {
+    return (
+      <button type={type} disabled={disabled} {...(commonProps as React.ButtonHTMLAttributes<HTMLButtonElement>)}>
+        <div className="ctk-glass-content">{children}</div>
+      </button>
+    );
+  }
+
   return (
-    <div
-      ref={cardRef}
-      className={`ctk-glass-card ${interactive ? 'is-interactive' : ''} ${pointer.active ? 'is-spotlight-active' : ''} ${className}`.trim()}
-      style={{
-        ...pointer.style,
-        ...style,
-      }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      {...rest}
-    >
+    <div {...(commonProps as React.HTMLAttributes<HTMLDivElement>)}>
       <div className="ctk-glass-content">{children}</div>
     </div>
   );

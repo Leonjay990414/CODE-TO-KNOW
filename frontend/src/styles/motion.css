@@ -485,7 +485,7 @@
   background-color: rgba(245, 242, 234, 0.94);
   backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(150%);
   -webkit-backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(150%);
-  z-index: 115;
+  z-index: 1010;
   padding: 16px 20px 28px 20px;
   display: flex;
   flex-direction: column;
@@ -2603,6 +2603,23 @@
   animation: ctkHeadlineSwapIn 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (max-width: 480px) {
+  .ctk-headline-swap {
+    max-width: 100%;
+    border-radius: 16px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+  .ctk-headline-swap-viewport {
+    height: auto;
+    min-height: 20px;
+    white-space: normal;
+  }
+  .ctk-headline-swap-item {
+    white-space: normal;
+  }
+}
+
 /* 5. SpotlightCard (Bright Ivory / Slate Glow) */
 .ctk-spotlight-card {
   position: relative;
@@ -3266,7 +3283,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  animation: ctkCookieSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1);
   transition: opacity 260ms ease, transform 260ms ease;
 }
 
@@ -3280,6 +3296,21 @@
     gap: 8px;
     backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(145%);
     -webkit-backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(145%);
+  }
+}
+
+@media (max-width: 374px) {
+  .ctk-cookie-banner {
+    right: 8px;
+    max-width: calc(100vw - 16px);
+    padding: 10px 12px;
+    gap: 6px;
+    max-height: calc(100dvh - 190px);
+    overflow-y: auto;
+  }
+  .ctk-cookie-banner .ctk-cookie-copy p {
+    font-size: 11px;
+    line-height: 1.4;
   }
 }
 
@@ -3671,6 +3702,16 @@
   .ctk-speed-dial {
     left: 12px;
     bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    transition: bottom 220ms ease;
+  }
+  body:has(.ctk-cookie-banner:not(.is-closing)) .ctk-speed-dial {
+    bottom: calc(244px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 374px) {
+  body:has(.ctk-cookie-banner:not(.is-closing)) .ctk-speed-dial {
+    bottom: calc(286px + env(safe-area-inset-bottom, 0px));
   }
 }
 .ctk-speed-dial-main { width: 42px; height: 42px; border-radius: 999px; border: none; background: #1E293B; color: #F5F2EA; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22); transition: transform 0.2s ease; }

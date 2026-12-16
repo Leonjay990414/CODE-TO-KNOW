@@ -29,7 +29,7 @@ import {
 import { Bot, FileText, Terminal, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { useGlassPointerSpotlight } from '../../components/common';
+import { GlassCard } from '../../components/common';
 
 interface GlassHighlightButtonCardProps {
   onClick: () => void;
@@ -53,45 +53,39 @@ const GlassHighlightButtonCard: React.FC<GlassHighlightButtonCardProps> = ({
   title,
   description,
   ctaLabel,
-}) => {
-  const pointer = useGlassPointerSpotlight(true);
-
-  return (
-    <button
-      type="button"
-      className={`ctk-glass-card is-interactive ${pointer.active ? 'is-spotlight-active' : ''}`}
-      onClick={onClick}
-      onMouseMove={pointer.onMouseMove}
-      onMouseLeave={pointer.onMouseLeave}
-      style={{
-        ...pointer.style,
-        textAlign: 'left',
-        padding: '22px',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-          <span className="icon-box icon-box-md" style={{ backgroundColor: iconBg, color: iconColor }}>
-            {icon}
-          </span>
-          <span className={`badge ${badgeClass}`}>{badgeText}</span>
-        </div>
-        <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-          {title}
-        </div>
-        <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
-          {description}
-        </p>
-        <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span>{ctaLabel}</span>
-          <ArrowRight size={14} aria-hidden="true" />
+}) => (
+  <GlassCard
+    as="button"
+    interactive
+    spotlight
+    onClick={onClick}
+    style={{
+      textAlign: 'left',
+      padding: '22px',
+      display: 'flex',
+      flexDirection: 'column',
+    }}
+  >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', height: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <span className="icon-box icon-box-md" style={{ backgroundColor: iconBg, color: iconColor }}>
+          {icon}
         </span>
+        <span className={`badge ${badgeClass}`}>{badgeText}</span>
       </div>
-    </button>
-  );
-};
+      <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+        {title}
+      </div>
+      <p className="text-pretty" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
+        {description}
+      </p>
+      <span style={{ marginTop: 'auto', paddingTop: '6px', fontSize: '12.5px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+        <span>{ctaLabel}</span>
+        <ArrowRight size={14} aria-hidden="true" />
+      </span>
+    </div>
+  </GlassCard>
+);
 
 interface HomePageProps {
   onOpenTeacherApply?: () => void;

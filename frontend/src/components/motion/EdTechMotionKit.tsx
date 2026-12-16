@@ -998,8 +998,8 @@ export const CookieBanner: React.FC = () => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         card,
-        { yPercent: 140, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.58, ease: 'back.out(1.4)', clearProps: 'transform' }
+        { y: 12, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform' }
       );
       if (icon) {
         gsap.fromTo(

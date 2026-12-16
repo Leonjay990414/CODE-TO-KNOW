@@ -348,7 +348,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
   return (
     <>
       <ScrollReadingProgressBar />
-      <header className={`ctk-header glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 125 }}>
+      <header className={`ctk-header glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 1030 }}>
         <div
           className="nav-inner-container"
           style={{

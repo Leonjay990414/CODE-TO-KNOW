@@ -1514,7 +1514,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 120;
+    z-index: 1000;
     background-color: rgba(250, 248, 242, 0.94);
     backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(150%);
     -webkit-backdrop-filter: blur(var(--glass-blur-mobile, 7px)) saturate(150%);
