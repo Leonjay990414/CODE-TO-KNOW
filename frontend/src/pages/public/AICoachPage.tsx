@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { GlassSurface, GlassPanel, GlassButton } from '../../components/common';
 import {
   BlurInHeadline,
   FlowingConnectors,
@@ -705,20 +706,21 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 </BlurInHeadline>
               </div>
 
-              <button
-                type="button"
+              <GlassButton
+                tone="ivory"
                 className="btn btn-outline btn-sm"
                 onClick={() => goToTheoryPractice('web-design-c')}
               >
                 <BookOpen size={15} />
                 <span>回學科刷題應用</span>
-              </button>
+              </GlassButton>
             </div>
           </div>
         </section>
 
         {/* Philosophy & Transparency Banner */}
         <div className="container-workspace" style={{ marginTop: '20px' }}>
+          <GlassSurface variant="surface" padding="4px" style={{ borderRadius: '16px' }}>
           <div
             className="demo-banner"
             style={{
@@ -729,7 +731,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               border: '1px solid var(--color-brand-ice-slate, #D9E2EA)',
               borderLeft: '4px solid var(--color-brand-gold, #BDA77E)',
               padding: '16px 20px',
-              borderRadius: 'var(--radius-md, 8px)',
+              borderRadius: 'var(--radius-md, 12px)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -770,6 +772,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               />
             </div>
           </div>
+          </GlassSurface>
         </div>
 
         {/* Coach Interactive Interface */}
@@ -778,7 +781,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
             {/* Left Column: Common Scenarios & Classification */}
             <aside>
               {/* Active Classification Badge */}
-              <SpotlightCard className="card" style={{ padding: '16px', marginBottom: '16px', borderLeft: '4px solid var(--color-brand-gold)' }}>
+              <SpotlightCard className="card ctk-glass-card" style={{ padding: '16px', marginBottom: '16px', borderLeft: '4px solid var(--color-brand-gold)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                   <Tag size={14} color="var(--color-brand-gold-text)" />
                   <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>當前問題技術分類</span>
@@ -791,7 +794,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 </div>
               </SpotlightCard>
 
-              <div className="card" style={{ padding: '20px', marginBottom: '20px' }}>
+              <GlassPanel style={{ padding: '20px', marginBottom: '20px' }}>
                 <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>
                   考場常見盲點題組
                 </h3>
@@ -828,10 +831,10 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     );
                   })}
                 </div>
-              </div>
+              </GlassPanel>
 
               {/* 17300 RAG Knowledge Search */}
-              <div className="card" style={{ padding: '18px', marginBottom: '20px' }}>
+              <GlassPanel style={{ padding: '18px', marginBottom: '20px' }}>
                 <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Search size={15} color="var(--color-brand-deep-slate)" />
                   <span>17300 RAG 知識即時檢索</span>
@@ -908,10 +911,10 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     ))}
                   </div>
                 )}
-              </div>
+              </GlassPanel>
 
               {/* Scaffolding Stage Explanation */}
-              <div className="card" style={{ padding: '20px' }}>
+              <GlassPanel style={{ padding: '20px' }}>
                 <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px' }}>
                   4 階鷹架階段說明
                 </h4>
@@ -929,11 +932,12 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     <strong style={{ color: 'var(--color-brand-deep-slate)' }}>4. 完整解構：</strong>推導完整語法，融會貫通。
                   </div>
                 </div>
-              </div>
+              </GlassPanel>
             </aside>
 
             {/* Right Column: Chat Dialog & Step Controller */}
-            <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', minHeight: '580px' }}>
+            <GlassSurface variant="panel" padding="10px">
+            <div className="card" style={{ padding: '24px', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', minHeight: '580px' }}>
               {/* Stepper Status Bar */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -1441,14 +1445,15 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     <span>停止生成</span>
                   </button>
                 ) : (
-                  <button
+                  <GlassButton
                     type="submit"
+                    tone="slate"
                     className="btn btn-primary btn-mobile-full"
                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
                     <Send size={15} />
                     <span>向 AI 教練提問</span>
-                  </button>
+                  </GlassButton>
                 )}
               </form>
 
@@ -1468,6 +1473,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 {AI_SAFETY_DISCLAIMER_ZH}
               </div>
             </div>
+            </GlassSurface>
           </div>
         </div>
       </main>

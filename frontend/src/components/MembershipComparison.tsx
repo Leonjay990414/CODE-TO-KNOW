@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
+import { GlassCard, GlassSurface, GlassButton } from './common';
 
 export interface MembershipComparisonProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
@@ -203,7 +204,9 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
       id="learning-options"
       className="section-padding"
       style={{
-        backgroundColor: 'var(--surface-sunken)',
+        position: 'relative',
+        overflow: 'hidden',
+        background: 'radial-gradient(circle at 18% 15%, rgba(143, 169, 184, 0.14) 0%, transparent 48%), radial-gradient(circle at 82% 85%, rgba(189, 167, 126, 0.14) 0%, transparent 50%), var(--surface-sunken)',
         borderTop: '1px solid var(--border-subtle)',
         borderBottom: '1px solid var(--border-subtle)',
       }}
@@ -240,240 +243,239 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
           }}
         >
           {/* 1. Guest Card */}
-          <div
-            className="card"
+          <GlassCard
+            interactive={false}
+            spotlight={true}
             style={{
-              backgroundColor: 'var(--surface-raised)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-lg)',
+              borderRadius: 'var(--radius-glass-lg, 26px)',
               padding: '36px 32px',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: 'var(--shadow-sm)',
-              position: 'relative',
+              height: '100%',
             }}
           >
-            <div style={{ marginBottom: '16px' }}>
-              <span className="badge badge-neutral">免登入體驗 · 本機暫存模式</span>
-            </div>
-            <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px' }}>
-              未登入訪客 (Guest)
-            </h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '24px' }}>
-              零門檻即刻體驗核心題庫與代碼工具。適合快速瀏覽試題大綱、單次自測演練與工具操作。
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <div style={{ marginBottom: '16px' }}>
+                <span className="badge badge-neutral">免登入體驗 · 本機暫存模式</span>
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px' }}>
+                未登入訪客 (Guest)
+              </h3>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '24px' }}>
+                零門檻即刻體驗核心題庫與代碼工具。適合快速瀏覽試題大綱、單次自測演練與工具操作。
+              </p>
 
-            <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 32px 0', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>自由瀏覽全站公開內容</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    完整瀏覽證照中心、各科考試大綱與官方規範
+              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 32px 0', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>自由瀏覽全站公開內容</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      完整瀏覽證照中心、各科考試大綱與官方規範
+                    </div>
                   </div>
-                </div>
-              </li>
+                </li>
 
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>學科題庫本機自主練習</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    可直接練習 17300 專業（605 題）＋共同科目（519 題）與檢視解析
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>學科題庫本機自主練習</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      可直接練習 17300 專業（605 題）＋共同科目（519 題）與檢視解析
+                    </div>
                   </div>
-                </div>
-              </li>
+                </li>
 
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>全真單次模擬測驗</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    支援 80 題／100 分鐘倒數計時、交卷評分與成績檢視
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>全真單次模擬測驗</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      支援 80 題／100 分鐘倒數計時、交卷評分與成績檢視
+                    </div>
                   </div>
-                </div>
-              </li>
+                </li>
 
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>術科五大題組與參考答案預覽</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    瀏覽 104301～104305 題組架構與單頁程式碼快速演練
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>術科五大題組與參考答案預覽</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      瀏覽 104301～104305 題組架構與單頁程式碼快速演練
+                    </div>
                   </div>
-                </div>
-              </li>
+                </li>
 
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>4 階規則引導示範體驗</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    依循 OFFLINE_RULES 四階思路提示，不直接給予完整程式碼
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>4 階規則引導示範體驗</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      依循 OFFLINE_RULES 四階思路提示，不直接給予完整程式碼
+                    </div>
                   </div>
-                </div>
-              </li>
+                </li>
 
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55, color: 'var(--text-muted)' }}>
-                <AlertCircle size={18} color="var(--status-warning)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <span>暫存限制：紀錄僅保存在當前瀏覽器</span>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    更換設備或清除快取後不會跨裝置同步
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55, color: 'var(--text-muted)' }}>
+                  <AlertCircle size={18} color="var(--status-warning)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <span>暫存限制：紀錄僅保存在當前瀏覽器</span>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      更換設備或清除快取後不會跨裝置同步
+                    </div>
                   </div>
-                </div>
-              </li>
-            </ul>
+                </li>
+              </ul>
 
-            <div style={{ marginTop: 'auto' }}>
-              <button
-                type="button"
-                className="btn btn-outline btn-lg"
-                style={{ width: '100%', justifyContent: 'center' }}
-                onClick={() => goToCertifications()}
-              >
-                <span>瀏覽證照學習中心</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Member Card */}
-          <div
-            className="card"
-            style={{
-              backgroundColor: 'var(--surface-raised)',
-              border: '1px solid rgba(189, 167, 126, 0.45)',
-              background: 'linear-gradient(180deg, rgba(189, 167, 126, 0.05) 0%, var(--surface-raised) 24%)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '36px 32px',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: 'var(--shadow-sm)',
-              position: 'relative',
-            }}
-          >
-            <div style={{ marginBottom: '16px' }}>
-              <span className="badge badge-gold">專屬學習帳號 · PostgreSQL 持久化</span>
-            </div>
-            <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px' }}>
-              已登入會員 (Member)
-            </h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '24px' }}>
-              跨裝置保存學科錯題、模擬考歷程、PDF 筆記與術科工作區檔案，隨時接續進度。
-            </p>
-
-            <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 32px 0', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Sparkles size={18} color="var(--color-brand-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong>包含訪客所有開放內容</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    完整瀏覽教材、PDF 與五大題組資源
-                  </div>
-                </div>
-              </li>
-
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong>個人學習中心 (Student Hub)</strong>
-                    <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    個人儀表板即時彙整學科與術科進度
-                  </div>
-                </div>
-              </li>
-
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong>模擬考成績與錯題本雲端同步</strong>
-                    <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    自動收錄錯題、追蹤答對覆核次數並記錄歷次測驗分數
-                  </div>
-                </div>
-              </li>
-
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong>PDF 標註筆記與術科副本保存</strong>
-                    <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    PDF 畫筆／筆記、檢核清單與五大題組程式碼跨裝置寫入帳號
-                  </div>
-                </div>
-              </li>
-
-              <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
-                <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong>AI 教練對話留存 (OFFLINE_RULES)</strong>
-                    <span className="badge badge-warning" style={{ fontSize: '11px', padding: '1px 6px' }}>規則引擎</span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    對話紀錄保存於資料庫（目前為離線規則引擎，未串接外部 LLM API）
-                  </div>
-                </div>
-              </li>
-            </ul>
-
-            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                style={{ width: '100%', justifyContent: 'center' }}
-                onClick={handleRegisterClick}
-              >
-                <span>免費註冊會員</span>
-                <ArrowRight size={16} />
-              </button>
-              <div
-                style={{
-                  textAlign: 'center',
-                  fontSize: '13px',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '4px',
-                }}
-              >
-                <span>已有帳號？</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{
-                    padding: '2px 6px',
-                    fontSize: '13px',
-                    textDecoration: 'underline',
-                    color: 'var(--color-brand-deep-slate)',
-                  }}
-                  onClick={handleLoginClick}
+              <div style={{ marginTop: 'auto' }}>
+                <GlassButton
+                  tone="ivory"
+                  style={{ width: '100%', minHeight: '46px', justifyContent: 'center', fontSize: '15px' }}
+                  onClick={() => goToCertifications()}
                 >
-                  會員登入
-                </button>
+                  <span>瀏覽證照學習中心</span>
+                  <ArrowRight size={16} />
+                </GlassButton>
               </div>
             </div>
-          </div>
+          </GlassCard>
+
+          {/* 2. Member Card (Highlighted Plan) */}
+          <GlassCard
+            interactive={true}
+            spotlight={true}
+            style={{
+              border: '1px solid rgba(189, 167, 126, 0.58)',
+              background: 'linear-gradient(165deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 245, 234, 0.84) 100%)',
+              borderRadius: 'var(--radius-glass-lg, 26px)',
+              padding: '36px 32px',
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100%',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="badge badge-gold">專屬學習帳號 · PostgreSQL 持久化</span>
+                <span className="badge badge-slate" style={{ fontSize: '11px' }}>推薦方案</span>
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginBottom: '8px' }}>
+                已登入會員 (Member)
+              </h3>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '24px' }}>
+                跨裝置保存學科錯題、模擬考歷程、PDF 筆記與術科工作區檔案，隨時接續進度。
+              </p>
+
+              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 32px 0', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Sparkles size={18} color="var(--color-brand-gold)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <strong>包含訪客所有開放內容</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      完整瀏覽教材、PDF 與五大題組資源
+                    </div>
+                  </div>
+                </li>
+
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <strong>個人學習中心 (Student Hub)</strong>
+                      <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      個人儀表板即時彙整學科與術科進度
+                    </div>
+                  </div>
+                </li>
+
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <strong>模擬考成績與錯題本雲端同步</strong>
+                      <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      自動收錄錯題、追蹤答對覆核次數並記錄歷次測驗分數
+                    </div>
+                  </div>
+                </li>
+
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <strong>PDF 標註筆記與術科副本保存</strong>
+                      <span className="badge badge-success" style={{ fontSize: '11px', padding: '1px 6px' }}>已實作</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      PDF 畫筆／筆記、檢核清單與五大題組程式碼跨裝置寫入帳號
+                    </div>
+                  </div>
+                </li>
+
+                <li style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14px', lineHeight: 1.55 }}>
+                  <Check size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <strong>AI 教練對話留存 (OFFLINE_RULES)</strong>
+                      <span className="badge badge-warning" style={{ fontSize: '11px', padding: '1px 6px' }}>規則引擎</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      對話紀錄保存於資料庫（目前為離線規則引擎，未串接外部 LLM API）
+                    </div>
+                  </div>
+                </li>
+              </ul>
+
+              <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <GlassButton
+                  tone="slate"
+                  style={{ width: '100%', minHeight: '46px', justifyContent: 'center', fontSize: '15px' }}
+                  onClick={handleRegisterClick}
+                >
+                  <span>免費註冊會員</span>
+                  <ArrowRight size={16} />
+                </GlassButton>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '13px',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <span>已有帳號？</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{
+                      padding: '2px 6px',
+                      fontSize: '13px',
+                      textDecoration: 'underline',
+                      color: 'var(--color-brand-deep-slate)',
+                    }}
+                    onClick={handleLoginClick}
+                  >
+                    會員登入
+                  </button>
+                </div>
+              </div>
+            </div>
+          </GlassCard>
         </div>
 
         {/* Detailed Comparison Table Container */}
-        <div
+        <GlassSurface
+          variant="panel"
           style={{
-            backgroundColor: 'var(--surface-raised)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-lg)',
-            boxShadow: 'var(--shadow-sm)',
+            backgroundColor: 'rgba(255, 255, 255, 0.86)',
+            borderRadius: 'var(--radius-glass-lg, 26px)',
             overflow: 'hidden',
           }}
         >
@@ -590,7 +592,7 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
               </tbody>
             </table>
           </div>
-        </div>
+        </GlassSurface>
       </div>
     </section>
   );

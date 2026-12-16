@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import {
   BottomSheet,
   ConfettiBurst,
@@ -642,13 +643,13 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
               {/* In-exam Header Timer & Action */}
               {session && !session.isSubmitted && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <GlassPanel style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', padding: '6px 10px' }}>
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      backgroundColor: secondsRemaining < 300 ? 'rgba(198, 40, 40, 0.12)' : 'var(--surface-sunken)',
+                      backgroundColor: secondsRemaining < 300 ? 'rgba(198, 40, 40, 0.12)' : '#FFFFFF',
                       padding: '8px 16px',
                       borderRadius: 'var(--radius-full)',
                       border: secondsRemaining < 300 ? '1px solid #C62828' : '1px solid var(--border-default)',
@@ -661,8 +662,8 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     <span>倒數計時：{formatTime(secondsRemaining)}</span>
                   </div>
 
-                  <button
-                    type="button"
+                  <GlassButton
+                    tone="ivory"
                     className="btn btn-outline btn-sm mock-mobile-palette-trigger"
                     onClick={() => setIsMobilePaletteOpen(true)}
                     data-testid="mock-mobile-palette-btn"
@@ -670,18 +671,18 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   >
                     <Grid3X3 size={15} />
                     <span>快速跳題卡</span>
-                  </button>
+                  </GlassButton>
 
-                  <button
-                    type="button"
+                  <GlassButton
+                    tone="slate"
                     className="btn btn-primary btn-sm"
                     onClick={() => setShowConfirmModal(true)}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
                     <FileCheck size={16} />
                     <span>交卷結算 ({answeredCount}/{totalQuestions})</span>
-                  </button>
-                </div>
+                  </GlassButton>
+                </GlassPanel>
               )}
             </div>
           </div>
@@ -702,7 +703,8 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* ========================================================================= */}
         {!session && (
           <div className="container-workspace" style={{ marginTop: '28px' }}>
-            <div className="card" style={{ maxWidth: '1080px', margin: '0 auto', padding: '36px' }}>
+            <GlassSurface variant="surface" padding="12px" style={{ maxWidth: '1080px', margin: '0 auto' }}>
+            <div className="card" style={{ padding: '32px', backgroundColor: '#FFFFFF' }}>
               <div
                 style={{
                   width: '64px',
@@ -800,7 +802,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
               {/* Mode & Strategy Selection */}
               <div className="ctk-grid-2-responsive" style={{ gap: '16px', marginBottom: '28px' }}>
-                <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
+                <GlassCard interactive={false} style={{ padding: '16px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
                     1. 測驗時限配置：
                   </label>
@@ -824,9 +826,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                       <span><strong>60 分鐘</strong>（高效自修速測模式）</span>
                     </label>
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
+                <GlassCard interactive={false} style={{ padding: '16px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
                     2. 抽題演算法策略：
                   </label>
@@ -850,7 +852,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                       <span><strong>全庫 605 題隨機</strong>（無固定項目配額）</span>
                     </label>
                   </div>
-                </div>
+                </GlassCard>
               </div>
 
               {/* Action Buttons */}
@@ -925,6 +927,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 </div>
               )}
             </div>
+            </GlassSurface>
           </div>
         )}
 
@@ -935,13 +938,15 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           <div className="container-workspace" style={{ marginTop: '20px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '24px', alignItems: 'stretch' }} className="exam-grid">
               {/* Left Column: Active Question Workspace */}
+              <GlassSurface variant="surface" padding="10px">
               <div
                 key={`q-card-${activeQuestionIdx}`}
                 className="card"
                 data-testid="mock-active-question-card"
                 data-question-id={currentQ.id}
                 style={{
-                  padding: '28px',
+                  padding: '24px',
+                  backgroundColor: '#FFFFFF',
                   animation: prefersReducedMotion ? 'none' : 'ctkFadeReveal 0.22s ease-out both',
                 }}
               >
@@ -1099,9 +1104,10 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   </button>
                 </div>
               </div>
+              </GlassSurface>
 
               {/* Right Column: 80 Questions Jump Navigator Card */}
-              <div className="card mock-desktop-palette-card" style={{ padding: '16px' }}>
+              <GlassPanel className="mock-desktop-palette-card" style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>
                     答題進度卡 (80題)
@@ -1220,7 +1226,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     className="btn btn-outline btn-xs"
                   />
                 </div>
-              </div>
+              </GlassPanel>
             </div>
 
             {/* Mobile Quick 80-Question Navigator BottomSheet (<768px) */}
@@ -1300,7 +1306,8 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
         {/* ========================================================================= */}
         {session && session.isSubmitted && (
           <div className="container-workspace" style={{ marginTop: '24px' }}>
-            <div className="card" style={{ padding: '36px', maxWidth: '1080px', margin: '0 auto' }}>
+            <GlassSurface variant="surface" padding="12px" style={{ maxWidth: '1080px', margin: '0 auto' }}>
+            <div className="card" style={{ padding: '32px', backgroundColor: '#FFFFFF' }}>
               {/* Scorecard Header */}
               <div style={{ textAlign: 'center', marginBottom: '28px' }}>
                 <div
@@ -1335,7 +1342,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
               {/* Score Metrics 3-card grid */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-                <div style={{ background: 'var(--surface-sunken)', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '20px', textAlign: 'center' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>測驗總成績</div>
                   <div style={{ fontSize: '36px', fontWeight: 800, color: session.isPassed ? '#2E7D32' : '#C62828' }}>
                     {session.score} <span style={{ fontSize: '14px', fontWeight: 500 }}>分</span>
@@ -1343,9 +1350,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
                     及格標準：60.00 分
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ background: 'var(--surface-sunken)', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '20px', textAlign: 'center' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>答題表現</div>
                   <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--color-brand-deep-slate)', marginTop: '4px' }}>
                     {session.correctCount} <span style={{ fontSize: '13px', fontWeight: 500 }}>答對 / {session.wrongCount} 答錯</span>
@@ -1353,9 +1360,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '6px' }}>
                     未作答：{session.unansweredCount} 題 ｜ 正確率：{session.correctCount !== undefined ? Math.round((session.correctCount / totalQuestions) * 100) : 0}%
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ background: 'var(--surface-sunken)', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '20px', textAlign: 'center' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>工作項目分層</div>
                   <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--color-brand-charcoal)', marginTop: '4px' }}>
                     4 大項
@@ -1363,7 +1370,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '6px' }}>
                     抽題模式：{session.strategy === 'stratified' ? '權重分層 (31/31/9/9)' : '全庫隨機抽樣'}
                   </div>
-                </div>
+                </GlassCard>
               </div>
 
               {/* Section Breakdown Radar/Bar */}
@@ -1602,6 +1609,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 </button>
               </div>
             </div>
+            </GlassSurface>
           </div>
         )}
 

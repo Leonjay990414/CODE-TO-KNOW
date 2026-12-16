@@ -267,7 +267,7 @@ describe('CODE TO KNOW Motion System, 6-Box OTP & Real Home Usage Stats Suite', 
     );
 
     expect(adminOverviewSrc).not.toContain('<div className="card" style={{ padding: \'14px 16px\', backgroundColor: \'#FFFFFF\', display: \'flex\', alignItems: \'center\', gap: \'10px\' }} onClick=');
-    expect(adminOverviewSrc).toContain('className="card interactive-card"');
+    expect(adminOverviewSrc).toContain('card interactive-card');
     expect(adminLayoutSrc).toContain('aria-label="關閉管理後台選單"');
     expect(motionCss).toContain('.ctk-otp-box:focus-visible');
     expect(statsSrc).not.toContain("color: '#8FA9B8'");

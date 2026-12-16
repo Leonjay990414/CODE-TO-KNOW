@@ -348,7 +348,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
   return (
     <>
       <ScrollReadingProgressBar />
-      <header className={`glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 125 }}>
+      <header className={`ctk-header glass-nav ${isScrolled ? 'scrolled ctk-header--shrunk' : ''}`} style={{ zIndex: 125 }}>
         <div
           className="nav-inner-container"
           style={{
@@ -525,16 +525,16 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                 <div
                   role="menu"
                   aria-label="實戰工具與學習進度選單"
-                  className="ctk-dropdown-panel"
+                  className="ctk-dropdown-panel ctk-glass-panel"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 10px)',
                     left: 0,
                     minWidth: '176px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '12px',
-                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.12)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    border: '1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72))',
+                    borderRadius: 'var(--radius-glass-md, 20px)',
+                    boxShadow: 'var(--glass-inner-bevel), var(--glass-shadow-3d)',
                     padding: '6px',
                     zIndex: 1100,
                     display: 'flex',
@@ -583,20 +583,19 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             <button
               type="button"
               data-testid="navbar-ai-assistant-trigger"
-              className="ctk-tooltip-host"
+              className="ctk-tooltip-host ctk-glass-button is-gold"
               onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
               style={{
-                border: '1px solid rgba(189, 167, 126, 0.45)',
                 borderRadius: '999px',
+                minHeight: '36px',
                 height: '36px',
-                padding: '0 11px',
+                padding: '0 12px',
                 flexShrink: 0,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
                 cursor: 'pointer',
                 color: 'var(--color-brand-gold-text, #7C663D)',
-                backgroundColor: 'rgba(189, 167, 126, 0.14)',
                 fontSize: '12px',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
@@ -617,11 +616,11 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             <button
               type="button"
               data-testid="navbar-command-trigger"
-              className="ctk-tooltip-host"
+              className="ctk-tooltip-host ctk-glass-button is-ivory"
               onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-command-palette'))}
               style={{
-                border: '1px solid var(--border-subtle)',
                 borderRadius: '999px',
+                minHeight: '36px',
                 height: '36px',
                 padding: '0 10px',
                 flexShrink: 0,
@@ -630,7 +629,6 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                 gap: '6px',
                 cursor: 'pointer',
                 color: 'var(--color-brand-deep-slate)',
-                backgroundColor: 'var(--surface-sunken)',
                 fontSize: '12px',
                 fontWeight: 600,
               }}
@@ -651,23 +649,22 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             <button
               type="button"
               data-testid="navbar-notification-bell"
-              className="ctk-tooltip-host"
+              className="ctk-tooltip-host ctk-glass-surface"
               onClick={() => setIsNotificationOpen(true)}
               style={{
                 position: 'relative',
-                border: '1px solid var(--border-subtle)',
                 borderRadius: '50%',
                 width: '38px',
                 height: '38px',
                 minWidth: '38px',
                 minHeight: '38px',
+                padding: 0,
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
                 color: 'var(--color-brand-deep-slate)',
-                backgroundColor: 'var(--surface-sunken)',
               }}
               aria-label={`站內通知中心 (${unreadCount} 則未讀)`}
             >
@@ -708,6 +705,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                 <button
                   type="button"
                   data-testid="navbar-user-pill"
+                  className="ctk-glass-button is-ivory"
                   onClick={() => navigate('#student')}
                   style={{
                     display: 'inline-flex',
@@ -715,13 +713,13 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                     gap: '5px',
                     padding: '4px 8px',
                     height: '34px',
+                    minHeight: '34px',
                     maxWidth: '170px',
                     minWidth: 0,
                     flexShrink: 0,
                     whiteSpace: 'nowrap',
-                    backgroundColor: route.page === 'student-dashboard' ? '#EFECE3' : 'var(--surface-sunken)',
-                    borderRadius: 'var(--radius-full)',
-                    border: '1px solid var(--border-subtle)',
+                    backgroundColor: route.page === 'student-dashboard' ? 'rgba(239, 236, 227, 0.92)' : undefined,
+                    borderRadius: 'var(--radius-glass-pill, 9999px)',
                     cursor: 'pointer',
                   }}
                   title={`${user.displayName} · 進入個人中心`}
@@ -880,9 +878,9 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
       >
         <div
           ref={mobileDrawerRef}
-          className="mobile-drawer-scrollable"
+          className="mobile-drawer-scrollable ctk-glass-panel"
           style={{
-            backgroundColor: 'var(--surface-base)',
+            backgroundColor: 'rgba(245, 242, 234, 0.92)',
             width: '100%',
             maxHeight: 'calc(100dvh - 104px)',
             overflowY: 'auto',
@@ -892,9 +890,9 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            borderRadius: '16px',
-            border: '1px solid var(--border-default)',
-            boxShadow: 'var(--shadow-lg)',
+            borderRadius: 'var(--radius-glass-lg, 26px)',
+            border: '1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72))',
+            boxShadow: 'var(--glass-inner-bevel), var(--glass-shadow-3d)',
             boxSizing: 'border-box',
           }}
           onClick={(e) => e.stopPropagation()}

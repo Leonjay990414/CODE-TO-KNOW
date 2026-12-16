@@ -23,12 +23,13 @@
 | `--color-brand-gold-text` | `#7C663D` | 深香檳金文字色 | 專門用於淺底上的金色重點字與標籤（對比度達 WCAG AA） |
 | `--color-brand-charcoal` | `#26343D` | 主文字與深色容器底 | 標題、`FinalCTA`、暗底展示卡（對比 >12:1） |
 
-### 1.2 語意與玻璃質感（Restrained Glassmorphism）
-- **文字階梯**：
-  - `--text-primary`: `#26343D`（標題、主要作答內文）
-  - `--text-secondary`: `#445764`（內文段落，對比 >7:1）
-  - `--text-muted`: 建議由 `#6C7F8C` 校準強化至 `#5A6D7A`（確保於 `#F5F2EA` 暖象牙底亦穩定大於 `4.5:1`）
-- **適度玻璃質感**：僅應用於黏性導覽列（`.ctk-header`）、懸浮工具條與 Spotlight 輔助卡：`background: rgba(250, 248, 242, 0.88); backdrop-filter: blur(12px);`；題庫作答與 PDF 閱讀核心區維持純淨不透明白／奶油底，降低長期閱讀疲勞。
+### 1.2 三層視覺架構與 3D 圓弧玻璃質感（Three-Layer Spatial Glassmorphism）
+參考 iPhone 精緻玻璃材質與空間深度，全站區分三個明確層次，沿用 Warm Ivory / Misty Blue Gray / Champagne Gold 既有色票：
+1. **背景層（Background Layer）**：乾淨明亮的暖象牙白 `#F5F2EA` 基底，搭配極低對比度的柔霧藍與暖金環境光暈，保留空間呼吸感。
+2. **玻璃介面層（Glass Interface Layer）**：統一圓弧邊角（`--radius-glass-sm: 14px`、`--radius-glass-md: 20px`、`--radius-glass-lg: 26px`、`--radius-glass-xl: 32px`、`--radius-glass-pill: 999px`），搭配 `backdrop-filter: blur(14px) saturate(1.18)`、半透明奶油底、`inset 0 1px 0 rgba(255,255,255,0.9)` 邊緣折射高光與多層柔和 3D 陰影；行動裝置（`<= 767px`）自動降載模糊半徑至 `6px–8px` 維持 60fps 流暢與低耗電。
+3. **互動內容層（Interactive Content Layer）**：所有文字、圖示與數據皆位於高可讀基底或高對比前景色（`#26343D` / `#526B7B` / `#7C663D`），嚴格保證 WCAG AA `>= 4.5:1`，不因玻璃透明而模糊難讀。
+
+- **標準化可重用元件與類別**：`GlassSurface`（`.ctk-glass-surface`）、`GlassCard`（`.ctk-glass-card` 含桌機游標聚光反射與輕微 3D 浮起）、`GlassPanel`（`.ctk-glass-panel` 浮動選單／抽屜／側欄／彈窗）、`GlassButton`（`.ctk-glass-button` 膠囊按壓回饋與頂緣反光）。
 
 ---
 

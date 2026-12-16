@@ -14,6 +14,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { IsolatedHtmlPreviewPane, PreviewViewportMode } from '../../components/common/IsolatedHtmlPreviewPane';
+import { GlassSurface, GlassPanel, GlassButton } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { OFFICIAL_PRACTICAL_TASKS, PracticalTaskDetail } from '../../data/practicalTasksData';
@@ -268,13 +269,13 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
 
         {/* 沙盒模式切換器：多頁網站沙盒 vs 單頁快速演練 */}
         <div className="container-workspace" style={{ marginTop: '16px' }}>
-          <div style={{ display: 'inline-flex', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', gap: '4px' }}>
+          <GlassPanel style={{ display: 'inline-flex', padding: '4px', borderRadius: '12px', gap: '4px' }}>
             <button
               type="button"
               onClick={() => setEditorMode('multipage')}
               style={{
                 padding: '6px 14px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: 'none',
                 backgroundColor: editorMode === 'multipage' ? '#FFFFFF' : 'transparent',
                 fontWeight: editorMode === 'multipage' ? 700 : 500,
@@ -290,7 +291,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
               onClick={() => setEditorMode('single')}
               style={{
                 padding: '6px 14px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: 'none',
                 backgroundColor: editorMode === 'single' ? '#FFFFFF' : 'transparent',
                 fontWeight: editorMode === 'single' ? 700 : 500,
@@ -301,7 +302,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
             >
               📄 單頁程式碼快速演練
             </button>
-          </div>
+          </GlassPanel>
         </div>
 
         {editorMode === 'multipage' ? (
@@ -311,14 +312,12 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
         ) : (
           /* Dual-Pane Code Sandbox Workspace */
           <div className="container-workspace" style={{ marginTop: '16px' }}>
+          <GlassSurface variant="surface" padding="10px">
           {/* Toolbar */}
-          <div
+          <GlassPanel
             style={{
-              backgroundColor: 'var(--surface-sunken)',
-              border: '1px solid var(--border-default)',
-              borderBottom: 'none',
-              borderTopLeftRadius: 'var(--radius-md)',
-              borderTopRightRadius: 'var(--radius-md)',
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               padding: '10px 16px',
               display: 'flex',
               justifyContent: 'space-between',
@@ -516,18 +515,18 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
                 </button>
               </div>
 
-              <button
-                type="button"
+              <GlassButton
+                tone="ivory"
                 className="btn btn-outline btn-sm"
                 onClick={handleReset}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
               >
                 <RotateCcw size={13} />
                 <span>重設骨架</span>
-              </button>
+              </GlassButton>
 
-              <button
-                type="button"
+              <GlassButton
+                tone="ivory"
                 className="btn btn-outline btn-sm"
                 onClick={handleSaveToDb}
                 disabled={saveStatus === 'saving'}
@@ -542,19 +541,19 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
               >
                 {saveStatus === 'saving' ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                 <span>{saveStatus === 'saving' ? '保存中...' : '保存至資料庫'}</span>
-              </button>
+              </GlassButton>
 
-              <button
-                type="button"
+              <GlassButton
+                tone="slate"
                 className="btn btn-primary btn-sm"
                 onClick={handleRun}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
               >
                 <Play size={13} />
                 <span>執行預覽</span>
-              </button>
+              </GlassButton>
             </div>
-          </div>
+          </GlassPanel>
 
           {/* Mobile Pane Switcher (visible only on screens <= 767px) */}
           <div
@@ -707,6 +706,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
               />
             </div>
           </div>
+          </GlassSurface>
         </div>
       )}
     </main>

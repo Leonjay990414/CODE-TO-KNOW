@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import { DrawYourSvgPad, HorizontalScrollStrip, ZigzagCascade } from '../../components/motion';
 import { ConfirmDialog } from '../../components/motion/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
@@ -179,8 +180,8 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
               </div>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
+                <GlassButton
+                  tone="slate"
                   className="btn btn-primary"
                   onClick={() => goToStudentPractical(activeTaskId, 'home')}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
@@ -188,16 +189,16 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   <Sparkles size={16} />
                   <span>進入學生專屬實作環境</span>
                   <ArrowRight size={14} />
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline"
                   onClick={() => goToCodeEditor(activeTaskId)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
                   <Code2 size={16} />
                   <span>線上程式編輯器</span>
-                </button>
+                </GlassButton>
               </div>
             </div>
           </div>
@@ -246,13 +247,13 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
 
         {/* 模式切換器：13大模組互動實作 vs 規範查核 */}
         <div className="container-workspace" style={{ marginTop: '14px' }}>
-          <div style={{ display: 'inline-flex', backgroundColor: '#E2E8F0', padding: '4px', borderRadius: '8px', gap: '4px', flexWrap: 'wrap' }}>
+          <GlassPanel style={{ display: 'inline-flex', padding: '4px', borderRadius: '12px', gap: '4px', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setViewMode('interactive')}
               style={{
                 padding: '8px 16px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: 'none',
                 backgroundColor: viewMode === 'interactive' ? '#FFFFFF' : 'transparent',
                 fontWeight: viewMode === 'interactive' ? 700 : 500,
@@ -272,7 +273,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
               onClick={() => setViewMode('spec')}
               style={{
                 padding: '8px 16px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: 'none',
                 backgroundColor: viewMode === 'spec' ? '#FFFFFF' : 'transparent',
                 fontWeight: viewMode === 'spec' ? 700 : 500,
@@ -287,7 +288,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
               <FileCheck size={15} color={viewMode === 'spec' ? '#26343D' : 'var(--color-brand-deep-slate)'} />
               <span>官方考綱規準與素材清冊 (查核版)</span>
             </button>
-          </div>
+          </GlassPanel>
         </div>
 
         {viewMode === 'interactive' ? (
@@ -426,7 +427,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                     建議時限 {task.estimatedMinutes} 分鐘
                   </div>
-                  <div style={{ fontSize: '11px', marginTop: '6px', fontWeight: 600, color: task.id === activeTaskId ? '#2E7D32' : '#B8860B' }}>
+                  <div style={{ fontSize: '11px', marginTop: '6px', fontWeight: 600, color: task.id === activeTaskId ? '#2E7D32' : 'var(--color-brand-gold-text)' }}>
                     {task.id === 5
                       ? '● 講義・素材・雙版本解答已就緒'
                       : '● 官方步驟・講義與素材已就緒'}
@@ -441,7 +442,8 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
             {/* Left Column: Requirements & Guide */}
             <div>
               {/* Task Overview Card */}
-              <div className="card" style={{ padding: '28px', marginBottom: '24px' }}>
+              <GlassSurface variant="surface" padding="10px" style={{ marginBottom: '24px' }}>
+              <div className="card" style={{ padding: '24px', backgroundColor: '#FFFFFF' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                   <span className="badge badge-gold">題目概要</span>
                   <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{currentTask.theme}</span>
@@ -758,13 +760,14 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                   </button>
                 </div>
               </div>
+              </GlassSurface>
             </div>
 
             {/* Right Column: Scoring Checklist & Disqualification Warnings */}
             <aside>
               {/* Disqualification Zero Trap Alert */}
-              <div
-                className="card"
+              <GlassCard
+                interactive={false}
                 style={{
                   padding: '24px',
                   marginBottom: '20px',
@@ -786,10 +789,10 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                     </div>
                   ))}
                 </div>
-              </div>
+              </GlassCard>
 
               {/* Scoring Checklist with LocalStorage interactive toggle for Task 5 */}
-              <div className="card" style={{ padding: '24px' }}>
+              <GlassCard interactive={false} style={{ padding: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <FileCheck size={18} color="var(--color-brand-gold)" />
@@ -834,7 +837,7 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
                     );
                   })}
                 </div>
-              </div>
+              </GlassCard>
             </aside>
           </div>
         </div>
@@ -842,27 +845,29 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
     )}
 
     <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-      <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
-        <strong style={{ display: 'block', marginBottom: '10px', fontSize: '14px', color: '#1E293B' }}>
-          五大術科題組階梯總覽
-        </strong>
-        <ZigzagCascade
-          items={[
-            { id: 't1', title: '題組一：校園社團介紹網', subtitle: '1024×768 框架與跑馬燈版面' },
-            { id: 't2', title: '題組二：運動廣場連結網', subtitle: 'GIF 動畫與按鈕連結切換' },
-            { id: 't3', title: '題組三：國家公園介紹網', subtitle: '音訊背景與 iframe 子頁切換' },
-            { id: 't4', title: '題組四：網路行銷購物網', subtitle: '多頁表單與媒體資源整合' },
-            { id: 't5', title: '題組五：書曼的旅遊相簿', subtitle: '相簿縮圖切換與音訊整合' },
-          ]}
-        />
-      </div>
+      <GlassCard interactive={false} style={{ padding: '10px' }}>
+        <div style={{ padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+          <strong style={{ display: 'block', marginBottom: '10px', fontSize: '14px', color: '#1E293B' }}>
+            五大術科題組階梯總覽
+          </strong>
+          <ZigzagCascade
+            items={[
+              { id: 't1', title: '題組一：校園社團介紹網', subtitle: '1024×768 框架與跑馬燈版面' },
+              { id: 't2', title: '題組二：運動廣場連結網', subtitle: 'GIF 動畫與按鈕連結切換' },
+              { id: 't3', title: '題組三：國家公園介紹網', subtitle: '音訊背景與 iframe 子頁切換' },
+              { id: 't4', title: '題組四：網路行銷購物網', subtitle: '多頁表單與媒體資源整合' },
+              { id: 't5', title: '題組五：書曼的旅遊相簿', subtitle: '相簿縮圖切換與音訊整合' },
+            ]}
+          />
+        </div>
+      </GlassCard>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <HorizontalScrollStrip ariaLabel="術科題組快速卡片">
           {OFFICIAL_PRACTICAL_TASKS.map((t) => (
-            <div key={t.id} style={{ minWidth: '210px', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
+            <GlassCard key={t.id} style={{ minWidth: '210px', padding: '12px' }}>
               <strong style={{ fontSize: '13px', color: '#1E293B' }}>{t.code}</strong>
               <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>{t.title}</p>
-            </div>
+            </GlassCard>
           ))}
         </HorizontalScrollStrip>
         <DrawYourSvgPad title="術科版面區塊結構草圖板" />

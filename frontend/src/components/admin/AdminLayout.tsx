@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AdminSectionKey } from '../../context/NavigationContext';
 import { BottomSheet } from '../motion';
+import { GlassButton } from '../common';
 
 export interface AdminNavItem {
   key: AdminSectionKey;
@@ -119,8 +120,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       <div
         style={{
           padding: isCollapsedDesktop ? '14px 10px' : '18px 16px',
-          borderBottom: '1px solid #E5DFD2',
-          backgroundColor: '#FAF8F2',
+          borderBottom: '1px solid rgba(229, 223, 210, 0.85)',
+          backgroundColor: 'rgba(250, 248, 242, 0.72)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: isCollapsedDesktop ? 'center' : 'space-between',
@@ -140,8 +141,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </div>
           </div>
         )}
-        <button
-          type="button"
+        <GlassButton
+          tone="ivory"
           className="btn btn-outline btn-xs"
           data-testid="admin-sidebar-collapse-toggle"
           aria-label={isCollapsedDesktop ? '展開管理後台側邊欄' : '收合管理後台側邊欄'}
@@ -150,7 +151,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px' }}
         >
           {isCollapsedDesktop ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
+        </GlassButton>
       </div>
 
       {/* Grouped Menu Items */}
@@ -259,11 +260,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     >
       {/* Desktop Fixed & Collapsible Sidebar */}
       <aside
-        className={`admin-desktop-sidebar ctk-admin-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`}
+        className={`admin-desktop-sidebar ctk-admin-sidebar ctk-glass-panel ${sidebarCollapsed ? 'is-collapsed' : ''}`}
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         style={{
           flexShrink: 0,
-          backgroundColor: '#FFFFFF',
+          borderRadius: 0,
           borderRight: '1px solid #E2DDD0',
           position: 'sticky',
           top: 0,
@@ -284,7 +285,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             backgroundColor: 'rgba(15, 23, 42, 0.45)',
           }}
         >
-          <aside style={{ width: 'min(270px, 85vw)', backgroundColor: '#FFFFFF', height: '100%' }}>
+          <aside className="ctk-glass-panel" style={{ width: 'min(270px, 85vw)', borderRadius: 0, height: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 10px 0' }}>
               <button
                 type="button"
@@ -306,8 +307,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {/* Dedicated Admin Header */}
         <header
+          className="ctk-glass-panel"
           style={{
-            backgroundColor: '#FFFFFF',
+            borderRadius: 0,
             borderBottom: '1px solid #E2DDD0',
             padding: '14px 24px',
             display: 'flex',

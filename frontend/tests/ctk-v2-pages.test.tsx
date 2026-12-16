@@ -4,6 +4,9 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StudentDashboardPage } from '../src/pages/public/StudentDashboardPage';
+import { LearningProgressPage } from '../src/pages/public/LearningProgressPage';
+import { TheoryPracticePage } from '../src/pages/public/TheoryPracticePage';
+import { ResourceCenterHubPage } from '../src/pages/public/ResourceCenterHubPage';
 import { HtmlMaterialViewerPage } from '../src/pages/public/HtmlMaterialViewerPage';
 import { MockExamPage } from '../src/pages/public/MockExamPage';
 import { AICoachPage } from '../src/pages/public/AICoachPage';
@@ -426,5 +429,115 @@ describe('CODE TO KNOW 2.0 Pages & PDF Reader Upgrade Suite', () => {
     );
     expect(adminPageSrc).toContain('DirectionalTabs');
     expect(adminPageSrc).toContain('container-workspace');
+  });
+
+  it('12. Glassmorphism 3D integration: Learning, Theory/Exam, Resource/PDF, and AI Coach pages render .ctk-glass-* primitives with crisp reading surfaces', () => {
+    const studentHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <StudentDashboardPage />
+      </NavigationProvider>
+    );
+    expect(studentHtml).toContain('ctk-glass-card');
+    expect(studentHtml).toContain('ctk-glass-panel');
+    expect(studentHtml).toContain('ctk-glass-surface');
+    expect(studentHtml).toContain('ctk-glass-button');
+    expect(studentHtml).toContain('ctk-glass-content');
+
+    const progressHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <LearningProgressPage />
+      </NavigationProvider>
+    );
+    expect(progressHtml).toContain('ctk-glass-card');
+    expect(progressHtml).toContain('ctk-glass-button');
+
+    const theoryHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <TheoryPracticePage />
+      </NavigationProvider>
+    );
+    expect(theoryHtml).toContain('ctk-glass-panel');
+    expect(theoryHtml).toContain('ctk-glass-card');
+    expect(theoryHtml).toContain('ctk-glass-surface');
+    expect(theoryHtml).toContain('ctk-glass-button');
+    expect(theoryHtml).toContain('background-color:#FFFFFF');
+    expect(theoryHtml).toContain('data-testid="theory-track-17300"');
+
+    const mockHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <MockExamPage />
+      </NavigationProvider>
+    );
+    expect(mockHtml).toContain('ctk-glass-surface');
+    expect(mockHtml).toContain('ctk-glass-card');
+    expect(mockHtml).toContain('background-color:#FFFFFF');
+
+    const resourceHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <ResourceCenterHubPage />
+      </NavigationProvider>
+    );
+    expect(resourceHtml).toContain('ctk-glass-surface');
+    expect(resourceHtml).toContain('ctk-glass-panel');
+    expect(resourceHtml).toContain('ctk-glass-card');
+    expect(resourceHtml).toContain('ctk-glass-button');
+
+    const coachHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <AICoachPage />
+      </NavigationProvider>
+    );
+    expect(coachHtml).toContain('ctk-glass-surface');
+    expect(coachHtml).toContain('ctk-glass-panel');
+    expect(coachHtml).toContain('ctk-glass-card');
+    expect(coachHtml).toContain('ctk-glass-button');
+    expect(coachHtml).toContain('background-color:#FFFFFF');
+    expect(coachHtml).toContain('data-testid="ai-coach-disclaimer"');
+
+    for (const rel of [
+      '../src/pages/public/PracticalLearningPage.tsx',
+      '../src/pages/public/CodeEditorPage.tsx',
+      '../src/pages/public/PdfReaderHubPage.tsx',
+    ]) {
+      const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+      expect(src).toMatch(/Glass(Surface|Card|Panel|Button)|ctk-glass-/);
+    }
+  });
+
+  it('13. Glassmorphism 3D integration: AdminLayout, AdminOverviewPanel, and AdminDashboardPage synchronize glass panels & KPI tiles while preserving RBAC controls', () => {
+    const adminLayoutHtml = renderToStaticMarkup(
+      <AdminLayout
+        activeSection="overview"
+        userRoles={['PLATFORM_ADMIN']}
+        userDisplayName="管理員"
+        onSelectSection={vi.fn()}
+        onExitToFront={vi.fn()}
+        onLogout={vi.fn()}
+      >
+        <div>Admin Glass Content</div>
+      </AdminLayout>
+    );
+    expect(adminLayoutHtml).toContain('ctk-glass-panel');
+    expect(adminLayoutHtml).toContain('ctk-glass-button');
+    expect(adminLayoutHtml).toContain('data-testid="admin-sidebar-collapse-toggle"');
+    expect(adminLayoutHtml).toContain('data-testid="admin-mobile-quick-sheet-btn"');
+
+    const overviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminOverviewPanel.tsx'),
+      'utf8'
+    );
+    expect(overviewSrc).toContain('GlassCard');
+    expect(overviewSrc).toContain('GlassPanel');
+    expect(overviewSrc).toContain('GlassButton');
+    expect(overviewSrc).toContain('ctk-glass-card');
+
+    const adminPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/public/AdminDashboardPage.tsx'),
+      'utf8'
+    );
+    expect(adminPageSrc).toContain('GlassSurface');
+    expect(adminPageSrc).toContain('GlassPanel');
+    expect(adminPageSrc).toContain('ctk-glass-card');
+    expect(adminPageSrc).toContain('data-testid="admin-section-forbidden"');
   });
 });

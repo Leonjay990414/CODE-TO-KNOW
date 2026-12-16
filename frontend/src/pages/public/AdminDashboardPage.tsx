@@ -41,7 +41,7 @@ import {
 } from '../../components/admin/AdminTelemetrySecurityGovernancePanels';
 import { TeacherPdfQuestionLinkPanel } from '../../components/teacher/TeacherPdfQuestionLinkPanel';
 import { GameTypeKey } from '../../utils/teacherGameTaskManager';
-import { StatCard, EmptyState } from '../../components/common';
+import { StatCard, EmptyState, GlassSurface, GlassPanel } from '../../components/common';
 import { DirectionalTabs } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation, AdminSectionKey } from '../../context/NavigationContext';
@@ -1125,14 +1125,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
           {section === 'ai' && (
             <div>
-              <div
-                className="card ctk-grid-2-responsive"
+              <GlassSurface
+                variant="card"
+                className="ctk-grid-2-responsive"
                 style={{
                   padding: '16px 20px',
                   marginBottom: '16px',
                   gap: '12px',
-                  backgroundColor: '#FAF8F2',
-                  border: '1px solid #D9D2C4',
                 }}
               >
                 <div>
@@ -1154,21 +1153,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     AI 對話與學習剖析記錄同步至 PostgreSQL 17；訪客端預覽採本機規則與 IndexedDB 暫存。
                   </div>
                 </div>
-              </div>
+              </GlassSurface>
               <AdminAiGovernancePanel />
             </div>
           )}
 
           {(section === 'system' || section === 'database') && (
             <div>
-              <div
-                className="card ctk-grid-2-responsive"
+              <GlassSurface
+                variant="card"
+                className="ctk-grid-2-responsive"
                 style={{
                   padding: '16px 20px',
                   marginBottom: '16px',
                   gap: '12px',
-                  backgroundColor: '#F8FAFC',
-                  border: '1px solid #D9E2EA',
                 }}
               >
                 <div>
@@ -1189,7 +1187,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       : '正在讀取 AI 服務端點狀態...'}
                   </div>
                 </div>
-              </div>
+              </GlassSurface>
               <AdminSystemAndDatabasePanel focusDb={section === 'database'} />
             </div>
           )}
@@ -1219,7 +1217,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 {activeTab === 'applications' && (
                   <div className="container-workspace" style={{ marginTop: '24px' }}>
                     {/* Filter and Search controls */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                    <GlassPanel style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px', padding: '10px 14px' }}>
                       <DirectionalTabs
                         ariaLabel="教師申請審核狀態篩選"
                         items={[
@@ -1283,7 +1281,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           共 {appPagination.total} 筆申請記錄 (第 {appPagination.page} / {appPagination.totalPages} 頁)
                         </span>
                       </div>
-                    </div>
+                    </GlassPanel>
 
                     {loadingApps && (
                       <div className="card" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
@@ -2065,6 +2063,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <div>
                         <div className="stats-row" style={{ marginBottom: '24px' }}>
                           <StatCard
+                            className="ctk-glass-card"
                             label="系統整體健康狀態"
                             value={healthData.status === 'healthy' ? '正常運作 (Healthy)' : '降級運作 (Degraded)'}
                             icon={Activity}
@@ -2073,6 +2072,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           />
 
                           <StatCard
+                            className="ctk-glass-card"
                             label="資料庫連線狀態"
                             value={healthData.database.status}
                             icon={Database}
@@ -2081,6 +2081,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           />
 
                           <StatCard
+                            className="ctk-glass-card"
                             label="資料庫查詢往返延遲"
                             value={healthData.database.latencyMs !== null ? `${healthData.database.latencyMs}` : 'N/A'}
                             unit={healthData.database.latencyMs !== null ? 'ms' : ''}
@@ -2744,8 +2745,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     </div>
 
                     {/* Top Toolbar */}
-                    <div
-                      className="card"
+                    <GlassPanel
                       style={{
                         padding: '16px 20px',
                         marginBottom: '20px',
@@ -2789,7 +2789,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           <span>全部重設為官方預設值</span>
                         </button>
                       </div>
-                    </div>
+                    </GlassPanel>
 
                     {loadingGameConfigs && gameDbConfigs.length === 0 ? (
                       <div className="card" style={{ padding: '28px', textAlign: 'center' }}>載入教育遊戲參數與統計資料中...</div>

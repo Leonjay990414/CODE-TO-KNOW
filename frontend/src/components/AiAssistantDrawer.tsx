@@ -579,8 +579,9 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
         position: 'fixed',
         inset: 0,
         zIndex: 1350,
-        backgroundColor: 'rgba(38, 52, 61, 0.38)',
-        backdropFilter: 'blur(3px)',
+        backgroundColor: 'rgba(38, 52, 61, 0.36)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         justifyContent: 'flex-end',
       }}
@@ -590,13 +591,14 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
         aria-modal="true"
         aria-labelledby="ctk-ai-drawer-title"
         data-testid="ai-assistant-drawer"
+        className="ctk-glass-panel ctk-glass-drawer"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(520px, 100vw)',
           height: '100%',
-          backgroundColor: 'var(--color-brand-ivory, #F5F2EA)',
-          borderLeft: '1px solid var(--border-default, #D9E2EA)',
-          boxShadow: 'var(--shadow-xl)',
+          backgroundColor: 'rgba(245, 242, 234, 0.9)',
+          borderLeft: '1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72))',
+          boxShadow: 'var(--glass-inner-bevel), var(--glass-shadow-3d-hover, var(--shadow-xl))',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -605,10 +607,12 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
       >
         {/* Header */}
         <div
+          className="ctk-glass-content"
           style={{
+            height: 'auto',
             padding: '16px 18px 14px',
-            backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
-            borderBottom: '1px solid var(--border-default, #D9E2EA)',
+            backgroundColor: 'rgba(250, 248, 242, 0.84)',
+            borderBottom: '1px solid rgba(82, 107, 123, 0.14)',
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
@@ -690,14 +694,14 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
           <button
             type="button"
             data-testid="ai-drawer-close-btn"
+            className="ctk-glass-button is-ivory"
             onClick={() => setIsOpen(false)}
             aria-label="關閉 AI 助教抽屜"
             style={{
               minWidth: '44px',
               minHeight: '44px',
-              borderRadius: '10px',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: '#FFFFFF',
+              padding: 0,
+              borderRadius: 'var(--radius-glass-sm, 14px)',
               color: 'var(--color-brand-charcoal, #26343D)',
               display: 'inline-flex',
               alignItems: 'center',
@@ -714,8 +718,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
         <div
           style={{
             padding: '12px 18px',
-            backgroundColor: '#FFFFFF',
-            borderBottom: '1px solid var(--border-subtle)',
+            backgroundColor: 'rgba(255, 255, 255, 0.84)',
+            borderBottom: '1px solid rgba(82, 107, 123, 0.12)',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -1419,8 +1423,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
         <div
           style={{
             padding: '12px 18px 14px',
-            backgroundColor: '#FFFFFF',
-            borderTop: '1px solid var(--border-default, #D9E2EA)',
+            backgroundColor: 'rgba(255, 255, 255, 0.88)',
+            borderTop: '1px solid rgba(82, 107, 123, 0.14)',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',

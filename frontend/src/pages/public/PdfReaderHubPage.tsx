@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { TiltSpotlightCard } from '../../components/motion';
+import { GlassSurface, GlassPanel, GlassButton } from '../../components/common';
 import {
   CuratedResourceAsset,
   pdfIntelligenceApi,
@@ -338,10 +339,9 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
       <main style={{ flex: 1, paddingTop: '92px', paddingBottom: '64px' }}>
         <div className="container-workspace">
           {/* Header + Upload Strip */}
-          <div
+          <GlassSurface
+            variant="surface"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
               borderRadius: '18px',
               padding: '22px',
               marginBottom: '20px',
@@ -361,22 +361,20 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
               </div>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('#resources/theory')}>
+                <GlassButton tone="ivory" className="btn btn-outline btn-sm" onClick={() => navigate('#resources/theory')}>
                   學科數位教材
-                </button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('#resources/practical')}>
+                </GlassButton>
+                <GlassButton tone="ivory" className="btn btn-outline btn-sm" onClick={() => navigate('#resources/practical')}>
                   術科數位教材
-                </button>
+                </GlassButton>
               </div>
             </div>
 
             {/* Upload Private / Teaching / Local PDF Control */}
-            <div
+            <GlassPanel
               style={{
                 padding: '14px',
                 borderRadius: '12px',
-                backgroundColor: '#FAF8F2',
-                border: '1px solid #D9D2C4',
                 display: 'flex',
                 alignItems: 'center',
                 flexWrap: 'wrap',
@@ -460,8 +458,8 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
                   {uploadMsg.text}
                 </span>
               )}
-            </div>
-          </div>
+            </GlassPanel>
+          </GlassSurface>
 
           {routeError && (
             <div
@@ -500,9 +498,8 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
           <div className="ctk-pdf-hub-grid">
             {/* Left Catalog / Uploaded / Recent Sidebar */}
             <aside
+              className="ctk-glass-panel"
               style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid var(--border-default)',
                 borderRadius: '14px',
                 padding: '14px',
                 display: 'flex',
@@ -695,35 +692,37 @@ export const PdfReaderHubPage: React.FC<PdfReaderHubPageProps> = ({
             </aside>
 
             {/* Right Active PDF Viewer */}
-            <div style={{ minWidth: 0 }}>
+            <GlassSurface variant="surface" padding="10px" style={{ minWidth: 0 }}>
               {loadingList && !activeAsset ? (
                 <div style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid var(--border-default)' }}>
                   <Loader2 size={22} className="animate-spin" style={{ margin: '0 auto 10px' }} />
                   <div style={{ fontSize: '14px', color: '#475569' }}>正在載入智慧 PDF 閱讀器...</div>
                 </div>
               ) : activeAsset ? (
-                <PdfViewerPanel
-                  asset={activeAsset}
-                  initialPage={initialPage}
-                  initialQuestionId={initialQuestionId}
-                  returnHref={returnToHash}
-                  returnLabel={returnLabel || (returnToHash ? '返回題目解析' : undefined)}
-                  onNavigateBack={
-                    returnToHash ? () => navigate(returnToHash) : undefined
-                  }
-                  isAuthenticated={isAuthenticated}
-                  userRole={primaryRole}
-                  localBlob={activeLocalBlob}
-                  onRequireLogin={() => openAuth('login')}
-                  onStateUpdated={() => void loadAllCatalogs()}
-                />
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px' }}>
+                  <PdfViewerPanel
+                    asset={activeAsset}
+                    initialPage={initialPage}
+                    initialQuestionId={initialQuestionId}
+                    returnHref={returnToHash}
+                    returnLabel={returnLabel || (returnToHash ? '返回題目解析' : undefined)}
+                    onNavigateBack={
+                      returnToHash ? () => navigate(returnToHash) : undefined
+                    }
+                    isAuthenticated={isAuthenticated}
+                    userRole={primaryRole}
+                    localBlob={activeLocalBlob}
+                    onRequireLogin={() => openAuth('login')}
+                    onStateUpdated={() => void loadAllCatalogs()}
+                  />
+                </div>
               ) : (
                 <div style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid var(--border-default)', color: '#64748B' }}>
                   <FileText size={32} style={{ margin: '0 auto 8px' }} />
                   請從左側選擇一份 PDF 教材，或於上方開啟您的私人 PDF 檔案。
                 </div>
               )}
-            </div>
+            </GlassSurface>
           </div>
         </div>
       </main>

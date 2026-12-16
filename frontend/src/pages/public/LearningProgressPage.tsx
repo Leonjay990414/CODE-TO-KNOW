@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
-import { StatCard } from '../../components/common';
+import { StatCard, GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import {
   BarChartGrow,
   CircularProgressRing,
@@ -429,30 +429,30 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                 </h1>
               </div>
 
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  type="button"
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline btn-sm"
                   onClick={fetchProgressData}
                   disabled={loading}
                 >
                   <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                   <span>整理數據</span>
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline btn-sm"
                   onClick={goToStudentDashboard}
                 >
                   返回學生中心
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="slate"
                   className="btn btn-primary btn-sm"
                   onClick={() => goToMockExam('web-design-c')}
                 >
                   前往模考驗收
-                </button>
+                </GlassButton>
               </div>
             </div>
           </div>
@@ -515,6 +515,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
             <div className="container-workspace" style={{ marginTop: '24px' }}>
               <div className="stats-row">
                 <StatCard
+                  className="ctk-glass-card"
                   label="累計研讀時數"
                   value={totalStudyHours.toFixed(1)}
                   unit="小時"
@@ -525,6 +526,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                 />
 
                 <StatCard
+                  className="ctk-glass-card"
                   label="官方學科完成率"
                   value={`${completionRate}%`}
                   unit={`/ ${totalOfficialQuestions} 題`}
@@ -534,6 +536,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                 />
 
                 <StatCard
+                  className="ctk-glass-card"
                   label="模擬考最高成績"
                   value={highestExamScore !== null ? String(highestExamScore) : '--'}
                   unit={highestExamScore !== null ? '分' : '無紀錄'}
@@ -550,6 +553,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                 />
 
                 <StatCard
+                  className="ctk-glass-card"
                   label="術科題組完成度"
                   value={String(practicalTasksVA)}
                   unit="/ 5 題組"
@@ -560,10 +564,11 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
               </div>
 
               {/* Phase 3 Spatial Controls: DirectionalTabs + SegmentedControl */}
-              <div
+              <GlassPanel
                 style={{
                   marginTop: '24px',
                   marginBottom: '22px',
+                  padding: '10px 14px',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -596,7 +601,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                     { value: 'all', label: '全期總覽' },
                   ]}
                 />
-              </div>
+              </GlassPanel>
 
               {/* Overview Spatial Charts Row (DonutChartSegments + LineChartDraw) */}
               {activeProgressTab === 'overview' && (
@@ -605,30 +610,34 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   className="ctk-grid-2-responsive"
                   style={{ gap: '20px', marginBottom: '28px', alignItems: 'stretch' }}
                 >
-                  <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                        模擬考成績變化趨勢 ({trendRange === '7d' ? '近 7 日' : trendRange === '30d' ? '近 30 日' : '全部紀錄'})
-                      </h3>
-                      <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
-                        {examTrendPoints.length > 0 ? `共 ${examTrendPoints.length} 筆測驗` : '尚無測驗數據'}
-                      </span>
+                  <GlassCard interactive={false} style={{ padding: '10px' }}>
+                    <div className="card" style={{ padding: '20px', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px', height: '100%' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                        <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                          模擬考成績變化趨勢 ({trendRange === '7d' ? '近 7 日' : trendRange === '30d' ? '近 30 日' : '全部紀錄'})
+                        </h3>
+                        <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
+                          {examTrendPoints.length > 0 ? `共 ${examTrendPoints.length} 筆測驗` : '尚無測驗數據'}
+                        </span>
+                      </div>
+                      <LineChartDraw
+                        points={examTrendPoints}
+                        height={180}
+                        strokeColor="#526B7B"
+                        title="模考得分軌跡"
+                      />
                     </div>
-                    <LineChartDraw
-                      points={examTrendPoints}
-                      height={180}
-                      strokeColor="#526B7B"
-                      title="模考得分軌跡"
-                    />
-                  </div>
+                  </GlassCard>
 
-                  <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                    <DonutChartSegments
-                      title={distributionDonut.title}
-                      totalLabel={distributionDonut.totalLabel}
-                      segments={distributionDonut.segments}
-                    />
-                  </div>
+                  <GlassCard interactive={false} style={{ padding: '10px' }}>
+                    <div className="card" style={{ padding: '20px', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
+                      <DonutChartSegments
+                        title={distributionDonut.title}
+                        totalLabel={distributionDonut.totalLabel}
+                        segments={distributionDonut.segments}
+                      />
+                    </div>
+                  </GlassCard>
                 </section>
               )}
 
@@ -648,19 +657,25 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                   {/* Dual Column: Native SVG 4-Axis Radar Chart + Primary Focus Adaptive Card */}
                   <div className="weakness-dual-grid" style={{ marginBottom: '24px' }}>
                     {/* Left: Native SVG Radar Chart Card */}
-                    <div
-                      className="card"
+                    <GlassCard
+                      interactive={false}
                       style={{
-                        padding: '24px',
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-default)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        padding: '10px',
                       }}
                     >
+                      <div
+                        className="card"
+                        style={{
+                          padding: '22px',
+                          backgroundColor: '#FFFFFF',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
                       <div
                         style={{
                           width: '100%',
@@ -684,7 +699,8 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                         selectedSubjectId={selectedSubjectId}
                         onSelectSubject={(id) => setSelectedSubjectId((prev) => (prev === id ? null : id))}
                       />
-                    </div>
+                      </div>
+                    </GlassCard>
 
                     {/* Right: Adaptive Personalized Recommendation Closed-Loop Card */}
                     <AdaptiveActionCard
@@ -776,7 +792,8 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
               {(activeProgressTab === 'overview' || activeProgressTab === 'exams-wrong') && (
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 0.8fr)', gap: '24px', alignItems: 'stretch' }} className="progress-dual-grid">
                 {/* Left: Chapter Mastery Progress Bars */}
-                <div className="card" style={{ padding: '28px' }}>
+                <GlassSurface variant="surface" padding="10px">
+                <div className="card" style={{ padding: '24px', backgroundColor: '#FFFFFF' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                     <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <TrendingUp size={18} color="var(--color-brand-deep-slate)" />
@@ -852,11 +869,12 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                     </div>
                   )}
                 </div>
+                </GlassSurface>
 
                 {/* Right: Spaced Repetition & Real Wrong Questions Notebook */}
                 <aside>
                   {/* Spaced Repetition Card */}
-                  <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+                  <GlassCard interactive={false} style={{ padding: '24px', marginBottom: '20px' }}>
                     <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Calendar size={16} color="var(--color-brand-gold)" />
                       <span>艾賓浩斯遺忘曲線 · 今日複習推播</span>
@@ -872,10 +890,11 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                     >
                       開始複習錯題 ({wrongCountUnresolved} 題)
                     </button>
-                  </div>
+                  </GlassCard>
 
                   {/* Real Server Wrong Questions Notebook */}
-                  <div className="card" style={{ padding: '24px' }}>
+                  <GlassSurface variant="surface" padding="10px">
+                  <div className="card" style={{ padding: '20px', backgroundColor: '#FFFFFF' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                       <h3 style={{ fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                         <BookmarkCheck size={16} color="var(--color-brand-deep-slate)" />
@@ -976,6 +995,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
                       </div>
                     )}
                   </div>
+                  </GlassSurface>
                 </aside>
               </div>
               )}
@@ -1161,31 +1181,35 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
         )}
 
         <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
-          <div style={{ padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <CircularProgressRing percent={highestExamScore ?? 0} label="最高模考" />
-            <div style={{ flex: 1 }}>
-              <BarChartGrow
-                title="學習領域掌握指標"
-                items={[
-                  { label: '模擬考最高分', value: Math.round(highestExamScore ?? 0), max: 100 },
-                  { label: '術科完成比例', value: Math.min(100, Math.round(practicalTasksVA * 20)), max: 100, color: '#526B7B' },
-                ]}
-              />
+          <GlassCard interactive={false} style={{ padding: '10px' }}>
+            <div style={{ padding: '16px', borderRadius: '14px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '16px', height: '100%' }}>
+              <CircularProgressRing percent={highestExamScore ?? 0} label="最高模考" />
+              <div style={{ flex: 1 }}>
+                <BarChartGrow
+                  title="學習領域掌握指標"
+                  items={[
+                    { label: '模擬考最高分', value: Math.round(highestExamScore ?? 0), max: 100 },
+                    { label: '術科完成比例', value: Math.min(100, Math.round(practicalTasksVA * 20)), max: 100, color: '#526B7B' },
+                  ]}
+                />
+              </div>
             </div>
-          </div>
-          <PickerWheel
-            title="每日學習排程目標設定"
-            selectedId={typeof window !== 'undefined' ? (window.localStorage.getItem('ctk_daily_goal_min') || '30') : '30'}
-            items={[
-              { id: '15', label: '15 分鐘／日' },
-              { id: '30', label: '30 分鐘／日' },
-              { id: '45', label: '45 分鐘／日' },
-              { id: '60', label: '60 分鐘／日' },
-            ]}
-            onSelect={(id) => {
-              try { window.localStorage.setItem('ctk_daily_goal_min', id); } catch { /* ignore */ }
-            }}
-          />
+          </GlassCard>
+          <GlassCard interactive={false} style={{ padding: '10px' }}>
+            <PickerWheel
+              title="每日學習排程目標設定"
+              selectedId={typeof window !== 'undefined' ? (window.localStorage.getItem('ctk_daily_goal_min') || '30') : '30'}
+              items={[
+                { id: '15', label: '15 分鐘／日' },
+                { id: '30', label: '30 分鐘／日' },
+                { id: '45', label: '45 分鐘／日' },
+                { id: '60', label: '60 分鐘／日' },
+              ]}
+              onSelect={(id) => {
+                try { window.localStorage.setItem('ctk_daily_goal_min', id); } catch { /* ignore */ }
+              }}
+            />
+          </GlassCard>
         </section>
       </main>
 

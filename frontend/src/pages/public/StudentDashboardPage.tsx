@@ -19,7 +19,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { AnnouncementBanner } from '../../components/AnnouncementBanner';
 import { Footer } from '../../components/Footer';
-import { StatCard } from '../../components/common';
+import { StatCard, GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import { DirectionalTabs, SpotlightCard } from '../../components/motion';
 import { StudentClassJoinModal, getEnrolledClasses, EnrolledClass } from '../../components/StudentClassJoinModal';
 import { ProfileSettingsModal } from '../../components/ProfileSettingsModal';
@@ -204,58 +204,58 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
                 {user && (
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
+                  <GlassButton
+                    tone="ivory"
                     onClick={() => setIsProfileOpen(true)}
+                    className="btn btn-outline btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <Edit3 size={14} />
                     <span>個人資料與密碼</span>
-                  </button>
+                  </GlassButton>
                 )}
                 {user && (user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
+                  <GlassButton
+                    tone="ivory"
                     onClick={() => { window.location.hash = '#teacher'; }}
+                    className="btn btn-outline btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: '6px', borderColor: 'var(--color-brand-deep-slate)' }}
                   >
                     <GraduationCap size={14} />
                     <span>前往教師工作台</span>
-                  </button>
+                  </GlassButton>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
+                <GlassButton
+                  tone="slate"
                   onClick={() => setIsJoinClassOpen(true)}
+                  className="btn btn-primary btn-sm"
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <Users size={14} />
                   <span>我的班級／加入班級</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
+                </GlassButton>
+                <GlassButton
+                  tone="gold"
                   onClick={() =>
                     window.dispatchEvent(
                       new CustomEvent('ctk:open-ai-assistant', { detail: { role: 'LEARNING_ANALYST' } })
                     )
                   }
+                  className="btn btn-outline btn-sm"
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <Sparkles size={14} />
                   <span>AI 學習分析師</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   onClick={goToLearningProgress}
+                  className="btn btn-outline btn-sm"
                 >
                   檢視詳細學習數據
-                </button>
+                </GlassButton>
               </div>
             </div>
           </div>
@@ -285,6 +285,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
           <div className="stats-row" style={{ marginBottom: '22px' }}>
             <StatCard
               index={0}
+              className="ctk-glass-card"
               label="整體準備進度"
               value={isLoadingDashboard ? '--' : `${progressPercent}%`}
               icon={Award}
@@ -293,6 +294,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             />
             <StatCard
               index={1}
+              className="ctk-glass-card"
               label="術科題組演練"
               value={practicalStartedCount}
               unit="/ 5 題組"
@@ -302,6 +304,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             />
             <StatCard
               index={2}
+              className="ctk-glass-card"
               label="待複習錯題"
               value={dashboardData ? dashboardData.wrongStats.unresolved : wrongStats.unresolvedCount}
               unit="題"
@@ -311,6 +314,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             />
             <StatCard
               index={3}
+              className="ctk-glass-card"
               label="近次模擬考成績"
               value={
                 isLoadingDashboard
@@ -336,7 +340,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             />
           </div>
 
-          <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <GlassPanel style={{ marginBottom: '20px', padding: '8px 12px', display: 'inline-flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <DirectionalTabs
               ariaLabel="學生中心功能切換"
               activeId={activeTab}
@@ -351,7 +355,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                 { id: 'shortcuts', label: '學習捷徑' },
               ]}
             />
-          </div>
+          </GlassPanel>
         </div>
 
         {/* Main Dashboard Grid */}
@@ -361,7 +365,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             {/* Left Column: Current Target Cert & Actions */}
             <div>
               {/* Primary Target Certificate Card */}
-              <SpotlightCard className="card" style={{ padding: '28px', marginBottom: '24px' }}>
+              <SpotlightCard className="card ctk-glass-card" style={{ padding: '28px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                   <div>
                     <span className="badge badge-slate" style={{ fontSize: '11px', marginBottom: '6px' }}>目標檢定項目</span>
@@ -566,7 +570,8 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
               </SpotlightCard>
 
               {/* Mock Exam History Table */}
-              <div className="card" style={{ padding: '24px' }}>
+              <GlassSurface variant="surface" padding="10px">
+              <div className="card" style={{ padding: '24px', backgroundColor: '#FFFFFF' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>
                     近期全真模擬考成績紀錄
@@ -671,12 +676,13 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                   </div>
                 )}
               </div>
+              </GlassSurface>
             </div>
 
             {/* Right Column: Teacher Notifications & Next Recommended Actions */}
             <aside>
               {/* Enrolled Classes Card */}
-              <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+              <GlassCard interactive={false} style={{ padding: '24px', marginBottom: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Users size={16} color="var(--color-brand-deep-slate)" />
@@ -750,10 +756,10 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                         ))}
                   </div>
                 )}
-              </div>
+              </GlassCard>
 
               {/* Classroom Assignments Card (PostgreSQL 17 Sandbox) */}
-              <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+              <GlassCard interactive={false} style={{ padding: '24px', marginBottom: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <ClipboardList size={16} color="var(--color-brand-deep-slate)" />
@@ -842,10 +848,10 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     })}
                   </div>
                 )}
-              </div>
+              </GlassCard>
 
               {/* Teacher Messages Card */}
-              <div className="card" style={{ padding: '24px', marginBottom: '20px' }}>
+              <GlassCard interactive={false} style={{ padding: '24px', marginBottom: '20px' }}>
                 <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Bell size={16} color="var(--color-brand-gold)" />
                   <span>指導教師回饋與通知</span>
@@ -872,10 +878,10 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>昨天</div>
                   </div>
                 </div>
-              </div>
+              </GlassCard>
 
               {/* Study Streak & Motivation */}
-              <div className="card" style={{ padding: '24px' }}>
+              <GlassCard interactive={false} style={{ padding: '24px' }}>
                 <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '10px' }}>
                   今日推薦學習任務
                 </h4>
@@ -889,7 +895,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                     <span>在沙盒演練題組二「運動廣場圖文切換」</span>
                   </div>
                 </div>
-              </div>
+              </GlassCard>
             </aside>
           </div>
           )}
@@ -1045,7 +1051,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
               ].map((shortcut) => {
                 const IconComp = shortcut.icon;
                 return (
-                  <SpotlightCard key={shortcut.title} className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <SpotlightCard key={shortcut.title} className="card ctk-glass-card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span className="icon-box icon-box-md" style={{ backgroundColor: 'var(--color-brand-ice-slate)', color: 'var(--color-brand-deep-slate)' }}>
                         <IconComp size={18} />

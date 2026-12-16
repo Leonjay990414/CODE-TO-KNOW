@@ -719,13 +719,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="card ctk-modal-panel-enter ctk-auth-dialog"
+        className="card ctk-glass-panel ctk-modal-panel-enter ctk-auth-dialog"
       >
         {/* Close Button */}
         <button
           type="button"
           onClick={handleClose}
           aria-label="關閉對話框"
+          className="ctk-glass-button is-ivory"
           style={{
             position: 'absolute',
             top: '16px',
@@ -734,15 +735,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             height: '44px',
             minWidth: '44px',
             minHeight: '44px',
+            padding: 0,
             borderRadius: '50%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: 'var(--text-muted)',
-            backgroundColor: 'var(--surface-sunken)',
             cursor: 'pointer',
-            border: 'none',
-            transition: 'background-color var(--duration-fast) var(--ease-out)',
           }}
         >
           <X size={18} />

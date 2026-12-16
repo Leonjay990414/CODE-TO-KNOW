@@ -12,6 +12,10 @@ import { Footer } from '../src/components/Footer';
 import { Hero } from '../src/components/Hero';
 import { StudentTeacherDual } from '../src/components/StudentTeacherDual';
 import { HomePage } from '../src/pages/public/HomePage';
+import { MembershipComparison } from '../src/components/MembershipComparison';
+import { AuthModal } from '../src/components/AuthModal';
+import { NotificationCenterModal } from '../src/components/NotificationCenterModal';
+import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../src/components/common';
 import { OFFICIAL_BRAND_METADATA } from '../src/utils/marketingUtils';
 import { ROUTE_SEO_MAP } from '../src/utils/useRouteSeo';
 
@@ -376,5 +380,142 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
       expect(ROUTE_SEO_MAP[key].title.length).toBeGreaterThan(5);
       expect(ROUTE_SEO_MAP[key].description.length).toBeGreaterThan(10);
     }
+  });
+
+  it('verifies 3D Translucent Glassmorphism & Arc Geometry CSS contracts in tokens.css, components.css, and motion.css', () => {
+    const tokensCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/tokens.css'),
+      'utf8'
+    );
+    const componentsCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/components.css'),
+      'utf8'
+    );
+    const motionCss = fs.readFileSync(
+      path.resolve(__dirname, '../src/styles/motion.css'),
+      'utf8'
+    );
+
+    // Tokens: Arc geometry + 3D glass tokens + drawer curve
+    expect(tokensCss).toContain('--radius-glass-sm: 14px;');
+    expect(tokensCss).toContain('--radius-glass-md: 20px;');
+    expect(tokensCss).toContain('--radius-glass-lg: 26px;');
+    expect(tokensCss).toContain('--radius-glass-xl: 32px;');
+    expect(tokensCss).toContain('--radius-glass-pill: 9999px;');
+    expect(tokensCss).toContain('--glass-shadow-3d:');
+    expect(tokensCss).toContain('--glass-shadow-3d-hover:');
+    expect(tokensCss).toContain('--glass-blur-desktop: 14px;');
+    expect(tokensCss).toContain('--glass-blur-mobile: 7px;');
+    expect(tokensCss).toContain('--ease-drawer:');
+
+    // components.css: Core glass classes, tones, reading layer, spotlight, mobile throttling & reduced-motion
+    expect(componentsCss).toContain('.ctk-glass-surface');
+    expect(componentsCss).toContain('.ctk-glass-card');
+    expect(componentsCss).toContain('.ctk-glass-panel');
+    expect(componentsCss).toContain('.ctk-glass-button');
+    expect(componentsCss).toContain('.ctk-glass-content');
+    expect(componentsCss).toContain('.ctk-glass-button.is-ivory');
+    expect(componentsCss).toContain('.ctk-glass-button.is-slate');
+    expect(componentsCss).toContain('.ctk-glass-button.is-gold');
+    expect(componentsCss).toContain('transform: scale(0.97)');
+    expect(componentsCss).toContain('var(--gx, 50%)');
+    expect(componentsCss).toContain('var(--gy, 22%)');
+    expect(componentsCss).toContain('var(--glass-blur-mobile');
+    expect(componentsCss).toContain('.ctk-header--shrunk');
+
+    const mobileSection = componentsCss.slice(componentsCss.indexOf('@media (max-width: 767px)'));
+    expect(mobileSection).toContain('--glass-blur-mobile');
+
+    const reducedMotionSection = componentsCss.slice(
+      componentsCss.indexOf('@media (prefers-reduced-motion: reduce)')
+    );
+    expect(reducedMotionSection).toContain('.ctk-glass-card');
+    expect(reducedMotionSection).toContain('.ctk-glass-button');
+
+    // motion.css: Glass drawer using --ease-drawer
+    expect(motionCss).toContain('.ctk-glass-drawer');
+    expect(motionCss).toContain('var(--ease-drawer');
+  });
+
+  it('renders GlassSurface, GlassCard, GlassPanel, and GlassButton primitives with expected classes and tones', () => {
+    const surfaceHtml = renderToStaticMarkup(
+      <GlassSurface variant="surface">Surface Content</GlassSurface>
+    );
+    expect(surfaceHtml).toContain('ctk-glass-surface');
+    expect(surfaceHtml).toContain('Surface Content');
+
+    const cardHtml = renderToStaticMarkup(
+      <GlassCard interactive spotlight>
+        <span>Card Inner</span>
+      </GlassCard>
+    );
+    expect(cardHtml).toContain('ctk-glass-card');
+    expect(cardHtml).toContain('is-interactive');
+    expect(cardHtml).toContain('ctk-glass-content');
+    expect(cardHtml).toContain('Card Inner');
+
+    const panelHtml = renderToStaticMarkup(<GlassPanel>Panel Inner</GlassPanel>);
+    expect(panelHtml).toContain('ctk-glass-panel');
+    expect(panelHtml).toContain('Panel Inner');
+
+    const ivoryBtn = renderToStaticMarkup(<GlassButton tone="ivory">Ivory</GlassButton>);
+    const slateBtn = renderToStaticMarkup(<GlassButton tone="slate">Slate</GlassButton>);
+    const goldBtn = renderToStaticMarkup(<GlassButton tone="gold">Gold</GlassButton>);
+    expect(ivoryBtn).toContain('ctk-glass-button is-ivory');
+    expect(slateBtn).toContain('ctk-glass-button is-slate');
+    expect(goldBtn).toContain('ctk-glass-button is-gold');
+  });
+
+  it('integrates 3D Glassmorphism classes cleanly across Shell, MembershipComparison, AiAssistantDrawer, AuthModal & NotificationCenterModal', () => {
+    const navHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <Navbar />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(navHtml).toContain('ctk-header glass-nav');
+    expect(navHtml).toContain('ctk-glass-button is-gold');
+
+    const heroHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <Hero />
+      </NavigationProvider>
+    );
+    expect(heroHtml).toContain('ctk-glass-surface');
+    expect(heroHtml).toContain('ctk-glass-card');
+    expect(heroHtml).toContain('ctk-glass-content');
+
+    const membershipHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <NavigationProvider>
+          <MembershipComparison />
+        </NavigationProvider>
+      </AuthProvider>
+    );
+    expect(membershipHtml).toContain('ctk-glass-card');
+    expect(membershipHtml).toContain('ctk-glass-panel');
+    expect(membershipHtml).toContain('ctk-glass-button is-slate');
+
+    const drawerHtml = renderToStaticMarkup(
+      <NavigationProvider>
+        <AiAssistantDrawer initialOpen />
+      </NavigationProvider>
+    );
+    expect(drawerHtml).toContain('ctk-glass-panel ctk-glass-drawer');
+
+    const authHtml = renderToStaticMarkup(
+      <AuthProvider>
+        <AuthModal isOpen={true} mode="login" onClose={vi.fn()} />
+      </AuthProvider>
+    );
+    expect(authHtml).toContain('ctk-glass-panel');
+    expect(authHtml).toContain('ctk-auth-dialog');
+
+    const notifHtml = renderToStaticMarkup(
+      <NotificationCenterModal isOpen={true} onClose={vi.fn()} userId="guest" />
+    );
+    expect(notifHtml).toContain('ctk-glass-panel');
+    expect(notifHtml).toContain('ctk-glass-button');
   });
 });

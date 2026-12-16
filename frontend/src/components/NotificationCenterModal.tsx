@@ -30,6 +30,7 @@ import {
   markAsRead,
   markAllAsRead,
 } from '../utils/notificationStorage';
+import { GlassButton } from './common';
 
 interface NotificationCenterModalProps {
   isOpen: boolean;
@@ -384,7 +385,8 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
         inset: 0,
         zIndex: 1100,
         backgroundColor: 'rgba(38, 52, 61, 0.48)',
-        backdropFilter: 'blur(4px)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -394,14 +396,15 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
     >
       <div
         ref={modalRef}
+        className="ctk-glass-panel ctk-modal-panel-enter"
         style={{
           width: '100%',
           maxWidth: '640px',
           maxHeight: '88vh',
-          backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
-          borderRadius: '16px',
-          border: '1px solid var(--color-brand-sand, #D9D2C4)',
-          boxShadow: 'var(--shadow-xl)',
+          backgroundColor: 'rgba(250, 248, 242, 0.92)',
+          borderRadius: 'var(--radius-glass-xl, 32px)',
+          border: '1px solid var(--glass-border-highlight, rgba(255, 255, 255, 0.72))',
+          boxShadow: 'var(--glass-inner-bevel), var(--glass-shadow-3d-hover, var(--shadow-xl))',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -412,8 +415,8 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
         <div
           style={{
             padding: '18px 20px',
-            backgroundColor: '#F5F2EA',
-            borderBottom: '1px solid #D9D2C4',
+            backgroundColor: 'rgba(245, 242, 234, 0.86)',
+            borderBottom: '1px solid rgba(82, 107, 123, 0.14)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -453,14 +456,14 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
             type="button"
             onClick={onClose}
             aria-label="關閉通知中心"
+            className="ctk-glass-button is-ivory"
             style={{
               width: '44px',
               height: '44px',
               minWidth: '44px',
               minHeight: '44px',
-              borderRadius: '8px',
-              border: '1px solid #D9D2C4',
-              backgroundColor: '#FFFFFF',
+              padding: 0,
+              borderRadius: 'var(--radius-glass-sm, 14px)',
               color: '#475569',
               cursor: 'pointer',
               display: 'flex',
@@ -646,13 +649,12 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
                       <button
                         key={cat.key}
                         type="button"
+                        className={`ctk-glass-button ${active ? 'is-slate' : 'is-ivory'}`}
                         onClick={() => setCategoryFilter(cat.key)}
                         style={{
-                          padding: '5px 10px',
+                          minHeight: '30px',
+                          padding: '5px 11px',
                           borderRadius: '999px',
-                          border: active ? '1px solid #526B7B' : '1px solid #D9E2EA',
-                          backgroundColor: active ? '#526B7B' : '#F8FAFC',
-                          color: active ? '#FFFFFF' : '#475569',
                           fontSize: '12px',
                           fontWeight: 600,
                           cursor: 'pointer',
@@ -1120,27 +1122,21 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
-                    <button
-                      type="button"
+                    <GlassButton
+                      tone="slate"
                       onClick={handleSavePreferences}
                       disabled={savingPrefs}
                       style={{
                         padding: '10px 20px',
-                        borderRadius: '10px',
-                        border: 'none',
-                        backgroundColor: savingPrefs ? '#94A3B8' : '#526B7B',
-                        color: '#FFFFFF',
+                        borderRadius: 'var(--radius-glass-pill, 9999px)',
                         fontSize: '14px',
                         fontWeight: 600,
-                        cursor: savingPrefs ? 'not-allowed' : 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
                         gap: '8px',
                       }}
                     >
                       {savingPrefs && <Loader2 size={15} className="animate-spin" />}
                       儲存偏好設定
-                    </button>
+                    </GlassButton>
                   </div>
                 </div>
               ) : null}

@@ -20,6 +20,7 @@ import { resourceApi, ResourceCatalogResponse } from '../../services/api';
 import { listGuestChecklistItems } from '../../utils/resourceLearningIdb';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
 import { ListRowFillGroup } from '../../components/motion';
+import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 
 interface ResourceCenterHubPageProps {
   onOpenTeacherApply?: () => void;
@@ -103,14 +104,12 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
       <main style={{ flex: 1, paddingTop: '92px', paddingBottom: '64px' }}>
         <div className="container-workspace">
           {/* Header Banner */}
-          <div
+          <GlassSurface
+            variant="surface"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
               borderRadius: '20px',
               padding: 'clamp(22px, 3vw, 36px)',
               marginBottom: '20px',
-              boxShadow: '0 8px 28px rgba(38, 52, 61, 0.05)',
             }}
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
@@ -141,12 +140,10 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                 </p>
               </div>
 
-              <div
+              <GlassPanel
                 style={{
                   padding: '14px 18px',
                   borderRadius: '14px',
-                  backgroundColor: '#F5F2EA',
-                  border: '1px solid #D9D2C4',
                   minWidth: '240px',
                 }}
               >
@@ -154,13 +151,13 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   目前同步狀態
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 800, color: '#26343D', marginBottom: '6px' }}>
-                  <Cloud size={16} color={isAuthenticated ? '#3D6B58' : '#9A783F'} />
+                  <Cloud size={16} color={isAuthenticated ? '#3D6B58' : '#7C663D'} />
                   <span>{isAuthenticated ? 'PostgreSQL 雲端帳號同步中' : '訪客本機 IndexedDB 模式'}</span>
                 </div>
                 <div style={{ fontSize: '12px', color: '#475569' }}>
                   術科檢核總進度：{totalChecklistStats.checked} / {totalChecklistStats.total} 項（{totalChecklistStats.pct}%）
                 </div>
-              </div>
+              </GlassPanel>
             </div>
 
             <div style={{ marginTop: '18px' }}>
@@ -170,12 +167,12 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                 onMerged={() => setReloadTick((t) => t + 1)}
               />
             </div>
-          </div>
+          </GlassSurface>
 
           {/* Primary Dual Sub-Centers (Equal Height) */}
           <div className="ctk-dual-grid ctk-filterable-grid" style={{ marginBottom: '28px' }}>
             {/* Card 1: 學科資源中心 */}
-            <section className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
+            <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <span
@@ -231,34 +228,34 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               </div>
 
               <div className="ctk-card-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <button
-                  type="button"
+                <GlassButton
+                  tone="slate"
                   className="btn btn-primary"
                   style={{ flex: '1 1 200px' }}
                   onClick={() => navigate('#resources/theory')}
                 >
                   <span>進入學科資源中心</span>
                   <ArrowRight size={16} />
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline"
                   onClick={() => navigate('#theory')}
                 >
                   純題庫模式 (#theory)
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline"
                   onClick={() => navigate('#resources/pdf')}
                 >
                   智慧 PDF 閱讀與上傳工作台
-                </button>
+                </GlassButton>
               </div>
-            </section>
+            </GlassCard>
 
             {/* Card 2: 術科資源中心 */}
-            <section className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
+            <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                   <span
@@ -304,30 +301,30 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               </div>
 
               <div className="ctk-card-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <button
-                  type="button"
+                <GlassButton
+                  tone="slate"
                   className="btn btn-primary"
                   style={{ flex: '1 1 200px' }}
                   onClick={() => navigate('#resources/practical')}
                 >
                   <span>進入術科資源中心</span>
                   <ArrowRight size={16} />
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline"
                   onClick={() => navigate('#resources/practical/1/checklist')}
                 >
                   <CheckSquare size={15} />
                   <span>題組一獨立檢核清單</span>
-                </button>
+                </GlassButton>
               </div>
-            </section>
+            </GlassCard>
           </div>
 
           {/* 3 Equal-Height Supporting Feature Cards */}
           <div className="ctk-card-grid ctk-filterable-grid">
-            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
+            <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <PenTool size={18} color="#3D6B58" />
@@ -340,9 +337,9 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               <div className="ctk-card-actions" style={{ fontSize: '12px', color: '#526B7B', fontWeight: 600 }}>
                 收錄檔案：{catalog ? `${catalog.summary.officialPdfCount} 份官方 PDF / ${catalog.summary.handoutPdfCount} 份講義` : '18 份以上實證 PDF'}
               </div>
-            </article>
+            </GlassCard>
 
-            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
+            <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Headphones size={18} color="#526B7B" />
@@ -356,12 +353,12 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                 <FileText size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }} />
                 配對清單：{catalog ? `${catalog.audioPairings.length} 組實證記錄` : '9 組已建立配對狀態'}
               </div>
-            </article>
+            </GlassCard>
 
-            <article className="card ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
+            <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                  <FolderArchive size={18} color="#9A783F" />
+                  <FolderArchive size={18} color="var(--color-brand-gold-text)" />
                   <h3 style={{ fontSize: '16px', fontWeight: 700 }}>題組素材 ZIP 與單檔下載</h3>
                 </div>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
@@ -375,7 +372,7 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                     )}）`
                   : '支援單檔與完整題組 .zip 下載'}
               </div>
-            </article>
+            </GlassCard>
           </div>
         </div>
       </main>

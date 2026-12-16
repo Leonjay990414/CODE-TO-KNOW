@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Sparkles, BookOpen, CheckCircle2, ChevronRight, Terminal, Award, Bot } from 'lucide-react';
 import { useNavigation } from '../context/NavigationContext';
+import { GlassSurface, GlassCard, GlassButton } from './common';
 import {
   DrawHighlight,
   GradientFlowText,
@@ -94,7 +95,8 @@ export const Hero: React.FC = () => {
             </div>
 
             {/* CODE TO KNOW 2.0 Quick Banner & Sitewide AI Assistant Entry */}
-            <div
+            <GlassSurface
+              variant="surface"
               data-testid="hero-v2-banner"
               style={{
                 display: 'flex',
@@ -104,10 +106,8 @@ export const Hero: React.FC = () => {
                 flexWrap: 'wrap',
                 padding: '10px 14px',
                 marginBottom: 'var(--space-4)',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'rgba(255, 255, 255, 0.85)',
-                border: '1px solid rgba(189, 167, 126, 0.42)',
-                boxShadow: 'var(--shadow-subtle)',
+                borderRadius: 'var(--radius-glass-md, 20px)',
+                border: '1px solid rgba(189, 167, 126, 0.44)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -118,17 +118,16 @@ export const Hero: React.FC = () => {
                   全站 RAG 蘇格拉底 AI 助教與智慧 PDF 工作台已就緒
                 </span>
               </div>
-              <button
-                type="button"
+              <GlassButton
+                tone="gold"
                 data-testid="hero-v2-ai-entry"
-                className="btn btn-gold btn-sm"
                 onClick={() => window.dispatchEvent(new CustomEvent('ctk:open-ai-assistant'))}
-                style={{ fontSize: '12px', fontWeight: 700, padding: '0 12px', flexShrink: 0 }}
+                style={{ fontSize: '12px', fontWeight: 700, minHeight: '34px', padding: '0 14px', flexShrink: 0 }}
               >
                 <Bot size={14} aria-hidden="true" />
                 <span>呼叫 AI 助教 (⌘J)</span>
-              </button>
-            </div>
+              </GlassButton>
+            </GlassSurface>
 
             <div style={{ marginBottom: 'var(--space-4)' }}>
               <HeadlineSwap
@@ -238,7 +237,11 @@ export const Hero: React.FC = () => {
 
           {/* Right Column: Interactive AI Scaffolding Demo Card */}
           <div style={{ position: 'relative' }}>
-            <div className="card glass-card" style={{ padding: '24px', borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-xl)', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+            <GlassCard
+              interactive={true}
+              spotlight={true}
+              style={{ padding: '24px', borderRadius: 'var(--radius-glass-xl, 32px)' }}
+            >
 
               {/* Card Header: Simulated Learning Workspace */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
@@ -256,7 +259,7 @@ export const Hero: React.FC = () => {
               </div>
 
               {/* Problem Definition */}
-              <div style={{ backgroundColor: 'var(--surface-sunken)', padding: '14px', borderRadius: 'var(--radius-sm)', marginBottom: '16px' }}>
+              <div style={{ backgroundColor: 'rgba(239, 236, 227, 0.85)', padding: '14px', borderRadius: 'var(--radius-glass-sm, 14px)', border: '1px solid rgba(82, 107, 123, 0.1)', marginBottom: '16px' }}>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Terminal size={14} color="var(--color-brand-deep-slate)" />
                   題組範例：104301 校園社團介紹網首頁版面置中與子頁連結
@@ -277,15 +280,14 @@ export const Hero: React.FC = () => {
                       key={item.step}
                       type="button"
                       onClick={() => setActiveHintStep(item.step)}
+                      className={`ctk-glass-button ${activeHintStep === item.step ? 'is-slate' : 'is-ivory'}`}
                       style={{
-                        padding: '8px 4px',
-                        borderRadius: 'var(--radius-sm)',
+                        padding: '8px 6px',
+                        minHeight: '36px',
+                        borderRadius: 'var(--radius-glass-sm, 14px)',
                         fontSize: '12px',
                         fontWeight: activeHintStep === item.step ? 700 : 500,
-                        backgroundColor: activeHintStep === item.step ? 'var(--color-brand-deep-slate)' : 'var(--color-brand-ice-slate)',
-                        color: activeHintStep === item.step ? 'var(--color-brand-ivory)' : 'var(--color-brand-charcoal)',
-                        border: '1px solid transparent',
-                        transition: 'background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), transform var(--dur-instant) var(--ease-standard)',
+                        whiteSpace: 'normal',
                       }}
                     >
                       階梯 {item.step}：{item.title}
@@ -295,7 +297,7 @@ export const Hero: React.FC = () => {
               </div>
 
               {/* Active Step Content Output */}
-              <div style={{ backgroundColor: '#FFFFFF', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)', minHeight: '140px' }}>
+              <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.92)', padding: '16px', borderRadius: 'var(--radius-glass-md, 20px)', border: '1px solid rgba(217, 226, 234, 0.85)', boxShadow: 'var(--shadow-subtle)', minHeight: '140px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-gold-text)', letterSpacing: '0.05em' }}>
                     ✦ AI 學習助教第 {activeHintStep} 階梯啟發
@@ -307,7 +309,7 @@ export const Hero: React.FC = () => {
                 <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.6, marginBottom: '10px' }}>
                   {scaffoldingSteps[activeHintStep - 1].content}
                 </p>
-                <div style={{ fontSize: '12px', color: 'var(--color-brand-gold-text)', backgroundColor: 'rgba(189, 167, 126, 0.12)', padding: '8px 12px', borderRadius: 'var(--radius-xs)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--color-brand-gold-text)', backgroundColor: 'rgba(189, 167, 126, 0.14)', padding: '8px 12px', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   {scaffoldingSteps[activeHintStep - 1].spark}
                 </div>
               </div>
@@ -319,21 +321,20 @@ export const Hero: React.FC = () => {
                   即時思考鷹架 <ChevronRight size={14} />
                 </span>
               </div>
-            </div>
+            </GlassCard>
           </div>
 
         </div>
 
         {/* Beginner Learning Flow & User Guide Entry Strip */}
-        <div
-          className="card hero-guide-strip"
+        <GlassSurface
+          variant="panel"
+          className="hero-guide-strip"
           style={{
             marginTop: 'var(--space-12)',
-            padding: '20px 24px',
-            borderRadius: 'var(--radius-lg)',
-            backgroundColor: '#FFFFFF',
-            border: '1px solid rgba(189, 167, 126, 0.35)',
-            boxShadow: 'var(--shadow-sm)',
+            padding: '22px 24px',
+            borderRadius: 'var(--radius-glass-lg, 26px)',
+            border: '1px solid rgba(189, 167, 126, 0.36)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
@@ -345,15 +346,14 @@ export const Hero: React.FC = () => {
                 不知道從哪開始？跟著 4 步進入網頁設計與程式實作軌道
               </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
+            <GlassButton
+              tone="ivory"
               onClick={goToUserGuide}
-              style={{ borderColor: 'var(--color-brand-gold)', color: 'var(--color-brand-charcoal)' }}
+              style={{ borderColor: 'rgba(189, 167, 126, 0.56)', color: 'var(--color-brand-charcoal)', minHeight: '34px', padding: '0 14px', fontSize: '12.5px' }}
             >
               <span>開啟完整使用指南</span>
               <ArrowRight size={14} />
-            </button>
+            </GlassButton>
           </div>
 
           <div className="hero-guide-steps">
@@ -366,32 +366,33 @@ export const Hero: React.FC = () => {
               <button
                 key={item.step}
                 type="button"
+                className="ctk-glass-card is-interactive"
                 onClick={() => navigate(item.hash)}
                 style={{
                   textAlign: 'left',
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--surface-sunken)',
-                  border: '1px solid var(--border-subtle)',
+                  padding: '14px 16px',
+                  borderRadius: 'var(--radius-glass-sm, 14px)',
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '4px',
                 }}
               >
-                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-brand-gold-text)' }}>
-                  STEP {item.step}
-                </span>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                  {item.title}
-                </span>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  {item.desc}
-                </span>
+                <div className="ctk-glass-content" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-brand-gold-text)' }}>
+                    STEP {item.step}
+                  </span>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+                    {item.title}
+                  </span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {item.desc}
+                  </span>
+                </div>
               </button>
             ))}
           </div>
-        </div>
+        </GlassSurface>
       </div>
 
       <style>{`

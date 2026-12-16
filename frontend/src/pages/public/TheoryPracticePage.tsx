@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
+import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import {
   FoldingCard,
   HoldToRecordVoiceNote,
@@ -747,7 +748,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               </div>
 
               {/* Action Switch Mode */}
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <GlassPanel style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', padding: '6px 10px' }}>
                 <SegmentedControl
                   ariaLabel="題庫模式切換"
                   value={viewMode}
@@ -757,16 +758,16 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                     { value: 'wrong_notebook', label: `我的錯題本 (${wrongStats.unresolvedCount})` },
                   ]}
                 />
-                <button
-                  type="button"
+                <GlassButton
+                  tone="ivory"
                   className="btn btn-outline btn-sm"
                   onClick={() => goToMockExam('web-design-c')}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   <FileCheck size={15} />
                   <span>全真模擬考模式</span>
-                </button>
-              </div>
+                </GlassButton>
+              </GlassPanel>
             </div>
           </div>
         </section>
@@ -795,7 +796,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {/* Top 4 Mastery Metric Summary Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-                <div style={{ padding: '16px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', border: '1px solid var(--border-default)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '16px', textAlign: 'center' }}>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>累計收錄錯題</div>
                   <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-brand-deep-slate)' }}>
                     {wrongStats.totalRecorded} <span style={{ fontSize: '12px', fontWeight: 500 }}>題</span>
@@ -803,9 +804,9 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                     學科練習與模擬考失分
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ padding: '16px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', border: '1px solid rgba(198, 40, 40, 0.3)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '16px', border: '1px solid rgba(198, 40, 40, 0.3)', textAlign: 'center' }}>
                   <div style={{ fontSize: '11px', color: '#C62828', marginBottom: '4px' }}>尚未掌握 (需加強)</div>
                   <div style={{ fontSize: '24px', fontWeight: 800, color: '#C62828' }}>
                     {wrongStats.unmasteredCount} <span style={{ fontSize: '12px', fontWeight: 500 }}>題</span>
@@ -813,9 +814,9 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                     連續答對 0 次
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ padding: '16px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', border: '1px solid rgba(230, 81, 0, 0.3)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '16px', border: '1px solid rgba(230, 81, 0, 0.3)', textAlign: 'center' }}>
                   <div style={{ fontSize: '11px', color: '#E65100', marginBottom: '4px' }}>複習中 (已答對1次)</div>
                   <div style={{ fontSize: '24px', fontWeight: 800, color: '#E65100' }}>
                     {wrongStats.reviewingCount} <span style={{ fontSize: '12px', fontWeight: 500 }}>題</span>
@@ -823,9 +824,9 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                     再連續答對 1 次即攻克
                   </div>
-                </div>
+                </GlassCard>
 
-                <div style={{ padding: '16px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', border: '1px solid rgba(46, 125, 50, 0.3)', textAlign: 'center' }}>
+                <GlassCard interactive={false} style={{ padding: '16px', border: '1px solid rgba(46, 125, 50, 0.3)', textAlign: 'center' }}>
                   <div style={{ fontSize: '11px', color: '#2E7D32', marginBottom: '4px' }}>已攻克掌握</div>
                   <div style={{ fontSize: '24px', fontWeight: 800, color: '#2E7D32' }}>
                     {wrongStats.masteredCount} <span style={{ fontSize: '12px', fontWeight: 500 }}>題</span>
@@ -833,7 +834,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                     達成連續答對 2 次門檻
                   </div>
-                </div>
+                </GlassCard>
               </div>
 
               {/* Interactive Review Quiz Sub-View */}
@@ -990,7 +991,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                 /* Standard Wrong Questions List & Filtering Controls */
                 <div>
                   {/* Filter & Action Toolbar */}
-                  <div style={{ padding: '16px 20px', backgroundColor: 'var(--surface-sunken)', borderRadius: '8px', border: '1px solid var(--border-default)', marginBottom: '16px' }}>
+                  <GlassPanel style={{ padding: '16px 20px', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
                       {/* Status Filter Tabs */}
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -1104,7 +1105,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </GlassPanel>
 
                   {/* Empty state */}
                   {wrongList.length === 0 ? (
@@ -1323,7 +1324,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               {/* Left Column: Chapter Filter & Study Stats */}
               <aside>
                 {/* Progress Summary Card */}
-                <div className="card" style={{ padding: '20px', marginBottom: '20px' }}>
+                <GlassCard interactive={false} style={{ padding: '20px', marginBottom: '20px' }}>
                   <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <BookOpen size={16} color="var(--color-brand-deep-slate)" />
                     <span>本次練習統計</span>
@@ -1371,10 +1372,10 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                       onChange={setSessionTargetCount}
                     />
                   </div>
-                </div>
+                </GlassCard>
 
                 {/* Track & Official Section Selector */}
-                <div className="card" style={{ padding: '20px' }}>
+                <GlassPanel style={{ padding: '20px' }}>
                   <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
                     <button
                       type="button"
@@ -1478,7 +1479,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                   <div style={{ marginTop: '16px', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, borderTop: '1px dashed var(--border-subtle)', paddingTop: '12px' }}>
                     {THEORY_QUESTIONS_NOTE}
                   </div>
-                </div>
+                </GlassPanel>
               </aside>
 
               {/* Right Column: Question Card & Answering Area */}
@@ -1501,7 +1502,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                     </button>
                   </div>
                 ) : (
-                  <div className="card" style={{ padding: '32px' }}>
+                  <GlassSurface variant="surface" padding="10px">
+                  <div className="card" style={{ padding: '28px', backgroundColor: '#FFFFFF' }}>
                     {/* PDF / Audio Integrated Helper Strip */}
                     {resourceCatalog && (
                       <div
@@ -2117,6 +2119,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                       </button>
                     </div>
                   </div>
+                  </GlassSurface>
                 )}
               </div>
             </div>
@@ -2124,7 +2127,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
         </div>
 
         <section className="container-workspace" style={{ marginTop: '20px', marginBottom: '28px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
-          <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <GlassCard interactive={false} style={{ padding: '10px' }}>
+            <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px', height: '100%' }}>
             <strong style={{ fontSize: '14px', color: '#1E293B' }}>練習檢視節奏與考點關鍵字</strong>
             <LiquidRadioGroup
               name="練習節奏"
@@ -2144,7 +2148,8 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               ]}
             />
             <TagInput tags={['17300 重點']} onChange={() => {}} placeholder="新增個人題庫筆記標籤" />
-          </div>
+            </div>
+          </GlassCard>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <ScratchRevealCard
               title="答題口訣刮刮樂挑戰"

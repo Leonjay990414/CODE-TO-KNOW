@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, AlertCircle, Database, Server, Mail, ShieldAlert, TrendingUp, Users, GraduationCap, ShieldCheck } from 'lucide-react';
 import { adminApi, AdminDashboardMetricsResponse } from '../../services/api';
 import { StatCard } from '../common/StatCard';
+import { GlassCard, GlassPanel, GlassButton } from '../common';
 import { DirectionalTabs, LineChartDraw } from '../motion';
 
 interface AdminOverviewPanelProps {
@@ -17,64 +18,66 @@ const MiniBarTrend: React.FC<{
 }> = ({ title, hasData, points, color }) => {
   const maxVal = Math.max(1, ...points.map((p) => p.value));
   return (
-    <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <div style={{ fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <TrendingUp size={15} color={color} />
-          <span>{title}</span>
+    <GlassCard interactive={false} style={{ padding: '10px' }}>
+      <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF', height: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <div style={{ fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <TrendingUp size={15} color={color} />
+            <span>{title}</span>
+          </div>
+          {!hasData && (
+            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#F1F5F9', color: '#64748B' }}>
+              資料不足
+            </span>
+          )}
         </div>
-        {!hasData && (
-          <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#F1F5F9', color: '#64748B' }}>
-            資料不足
-          </span>
+
+        {!hasData ? (
+          <div style={{ height: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '13px', backgroundColor: '#FAF8F2', borderRadius: '8px' }}>
+            目前期間尚無真實事件資料（資料不足，系統絕不推估或補造數據）
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {points.length >= 2 && (
+              <LineChartDraw
+                points={points}
+                height={130}
+                strokeColor={color}
+                title={title}
+              />
+            )}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '72px', paddingTop: '8px' }}>
+              {points.map((pt) => {
+                const hPct = pt.value > 0 ? Math.max(8, Math.round((pt.value / maxVal) * 100)) : 3;
+                return (
+                  <div
+                    key={pt.label}
+                    title={`${pt.label}: ${pt.value}`}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      height: '100%',
+                      justifyContent: 'flex-end',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '100%',
+                        height: `${hPct}%`,
+                        backgroundColor: pt.value > 0 ? color : '#E2E8F0',
+                        borderRadius: '3px 3px 0 0',
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
-
-      {!hasData ? (
-        <div style={{ height: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '13px', backgroundColor: '#FAF8F2', borderRadius: '8px' }}>
-          目前期間尚無真實事件資料（資料不足，系統絕不推估或補造數據）
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {points.length >= 2 && (
-            <LineChartDraw
-              points={points}
-              height={130}
-              strokeColor={color}
-              title={title}
-            />
-          )}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '72px', paddingTop: '8px' }}>
-            {points.map((pt) => {
-              const hPct = pt.value > 0 ? Math.max(8, Math.round((pt.value / maxVal) * 100)) : 3;
-              return (
-                <div
-                  key={pt.label}
-                  title={`${pt.label}: ${pt.value}`}
-                  style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    height: '100%',
-                    justifyContent: 'flex-end',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '100%',
-                      height: `${hPct}%`,
-                      backgroundColor: pt.value > 0 ? color : '#E2E8F0',
-                      borderRadius: '3px 3px 0 0',
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+    </GlassCard>
   );
 };
 
@@ -135,7 +138,7 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         <div style={{ fontSize: '13px', color: '#475569' }}>
           全部數據直接聚合自即時資料庫，絕不顯示推估數字。
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <GlassPanel style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', padding: '6px 10px' }}>
           <DirectionalTabs
             ariaLabel="總覽統計期間切換"
             items={[
@@ -145,16 +148,17 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
             activeId={String(range)}
             onChange={(nextId) => setRange(nextId === '30' ? 30 : 7)}
           />
-          <button type="button" className="btn btn-outline btn-sm" aria-label="重新整理總覽統計" onClick={() => loadMetrics(range)}>
+          <GlassButton tone="ivory" className="btn btn-outline btn-sm" aria-label="重新整理總覽統計" onClick={() => loadMetrics(range)}>
             <RefreshCw size={14} />
-          </button>
-        </div>
+          </GlassButton>
+        </GlassPanel>
       </div>
 
       {/* Animated Real Stat Cards Highlight Trio (GSAP Count-up + Sparkline Draw + Immediate Warnings) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
         <StatCard
           index={0}
+          className="ctk-glass-card"
           label="真實註冊學生人數"
           value={s.studentsTotal}
           unit="位"
@@ -168,6 +172,7 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         />
         <StatCard
           index={1}
+          className="ctk-glass-card"
           label="系統學習活動總次"
           value={s.mockExamsCompletedCount + s.practicalPracticesCount}
           unit="筆實測"
@@ -185,6 +190,7 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         />
         <StatCard
           index={2}
+          className="ctk-glass-card"
           label="教師資格審查與認證數"
           value={s.teachersTotal}
           unit="位認證教師"
@@ -222,13 +228,12 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
           { label: '模擬考完成次數', value: s.mockExamsCompletedCount, onClick: () => onNavigateSection('learning') },
           { label: '術科實作進度筆數', value: s.practicalPracticesCount, onClick: () => onNavigateSection('learning') },
         ].map((kpi) => (
-          <div
+          <GlassCard
             key={kpi.label}
-            className="card"
+            interactive={Boolean(kpi.onClick)}
             onClick={kpi.onClick}
             style={{
               padding: '14px 16px',
-              backgroundColor: '#FFFFFF',
               cursor: kpi.onClick ? 'pointer' : 'default',
             }}
           >
@@ -236,7 +241,7 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
             <div style={{ fontSize: '24px', fontWeight: 800, color: kpi.accent || '#26343D', marginTop: '4px' }}>
               {kpi.value}
             </div>
-          </div>
+          </GlassCard>
         ))}
       </div>
 
@@ -244,8 +249,8 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
         <button
           type="button"
-          className="card interactive-card"
-          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          className="card interactive-card ctk-glass-card"
+          style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
           onClick={() => onNavigateSection('system')}
         >
           <Server size={18} color={s.apiHealthStatus === 'healthy' ? '#2E7D32' : '#C62828'} aria-hidden="true" />
@@ -256,8 +261,8 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         </button>
         <button
           type="button"
-          className="card interactive-card"
-          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          className="card interactive-card ctk-glass-card"
+          style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
           onClick={() => onNavigateSection('database')}
         >
           <Database size={18} color={s.databaseStatus === 'connected' ? '#2E7D32' : '#C62828'} aria-hidden="true" />
@@ -270,8 +275,8 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         </button>
         <button
           type="button"
-          className="card interactive-card"
-          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          className="card interactive-card ctk-glass-card"
+          style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
           onClick={() => onNavigateSection('email')}
         >
           <Mail size={18} color="#7C663D" aria-hidden="true" />
@@ -282,8 +287,8 @@ export const AdminOverviewPanel: React.FC<AdminOverviewPanelProps> = ({
         </button>
         <button
           type="button"
-          className="card interactive-card"
-          style={{ padding: '14px 16px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
+          className="card interactive-card ctk-glass-card"
+          style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', cursor: 'pointer' }}
           onClick={() => onNavigateSection('system')}
         >
           <ShieldAlert size={18} color={s.pendingSystemAlertsCount > 0 ? '#D97706' : '#5A7D6C'} aria-hidden="true" />
