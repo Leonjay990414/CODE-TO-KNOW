@@ -4,19 +4,32 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/config/database.js';
-import { CSRF_HEADER_NAME } from '../src/middleware/csrf.js';
+import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '../src/middleware/csrf.js';
+import { SESSION_COOKIE_NAME } from '../src/middleware/authenticate.js';
 import { ForbiddenError, NotFoundError } from '../src/utils/errors.js';
 import { ragService, RagService, tokenizeForRag } from '../src/modules/ai/rag.service.js';
 import {
   clearOllamaProbeCache,
   generateWithOllamaQwen,
+  getOllamaConfig,
+  listSanitizedModels,
   probeOllamaStatus,
 } from '../src/modules/ai/providers/ollama-qwen.provider.js';
 import {
   getLangflowStatus,
   runLangflowSocraticFlow,
 } from '../src/modules/ai/providers/langflow.client.js';
-import { aiService, sanitizeAiPrompt, inspectSnippetSignals } from '../src/modules/ai/ai.service.js';
+import {
+  aiService,
+  inspectCode35Rules,
+  inspectSnippetSignals,
+  sanitizeAiPrompt,
+  STATIC_CODE_RULES_COUNT,
+} from '../src/modules/ai/ai.service.js';
+import {
+  invalidateAiGovernanceConfigCache,
+  resetAiTelemetry,
+} from '../src/modules/ai/ai.telemetry.js';
 
 describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow', () => {
   const originalEnv = { ...process.env };
@@ -24,6 +37,8 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
 
   beforeEach(() => {
     clearOllamaProbeCache();
+    invalidateAiGovernanceConfigCache();
+    resetAiTelemetry();
     vi.restoreAllMocks();
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
     process.env.OLLAMA_MODEL = 'qwen2.5:7b';
@@ -447,6 +462,497 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       expect(res.citations.length).toBeGreaterThan(0);
       expect(res.userMessage.content).toContain('[已遮蔽電子信箱]');
       expect(res.assistantMessage.content).toContain('題組一');
+    });
+  });
+
+  describe('5. Qwen3 Provider Upgrade, Sanitized Models, Health & Privacy Guards', () => {
+    const app = createApp();
+
+    function mockUserSession(
+      roleName: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN' | 'SYSTEM_OPERATOR',
+      userId = `user-${roleName.toLowerCase()}-1`
+    ) {
+      vi.spyOn(prisma.session, 'findUnique').mockResolvedValue({
+        id: `sess-${userId}`,
+        userId,
+        tokenHash: 'mock-hash',
+        expiresAt: new Date(Date.now() + 3600_000),
+        revokedAt: null,
+        user: {
+          id: userId,
+          email: `${roleName.toLowerCase()}@codetoknow.local`,
+          displayName: `測試${roleName}`,
+          status: 'ACTIVE',
+          deletedAt: null,
+          emailVerifiedAt: new Date(),
+          roles: [{ role: { name: roleName } }],
+        },
+      } as any);
+      return userId;
+    }
+
+    it('defaults OLLAMA_MODEL to qwen3:1.7b, dynamically matches Qwen3/Qwen2.5 tags, and sanitizes model metadata', async () => {
+      delete process.env.OLLAMA_MODEL;
+      expect(getOllamaConfig().model).toBe('qwen3:1.7b');
+
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          models: [
+            {
+              name: 'qwen3:4b',
+              size: 2500000000,
+              details: { family: 'qwen3' },
+            },
+            {
+              name: 'qwen2.5:7b',
+              size: 4700000000,
+              details: { family: 'qwen2' },
+            },
+          ],
+        }),
+      }) as any;
+
+      const status = await probeOllamaStatus({ bypassCache: true });
+      expect(status.ollamaReachable).toBe(true);
+      expect(status.qwenModelReady).toBe(true);
+
+      const models = await listSanitizedModels();
+      expect(models).toEqual([
+        { name: 'qwen3:4b', sizeBytes: 2500000000, family: 'qwen3', license: 'Apache-2.0' },
+        { name: 'qwen2.5:7b', sizeBytes: 4700000000, family: 'qwen2', license: 'Apache-2.0' },
+      ]);
+      expect(JSON.stringify(models)).not.toContain('11434');
+      expect(JSON.stringify(models)).not.toContain('7860');
+    });
+
+    it('honors caller AbortSignal in generateWithOllamaQwen', async () => {
+      const controller = new AbortController();
+      controller.abort();
+
+      globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        return { ok: true, status: 200, json: async () => ({}) } as any;
+      }) as any;
+
+      const result = await generateWithOllamaQwen({
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        signal: controller.signal,
+      });
+      expect(result.ok).toBe(false);
+    });
+
+    it('GET /api/ai/health is public, reports telemetry & status, and never leaks internal URLs or ports', async () => {
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+      process.env.LANGFLOW_API_URL = 'http://127.0.0.1:7860';
+      process.env.LANGFLOW_FLOW_ID = 'flow-1';
+
+      await aiService.askAssistant(null, {
+        prompt: '題組一置中',
+        assistantRole: 'GENERAL_ASSISTANT',
+        stage: 1,
+      });
+
+      const res = await request(app).get('/api/ai/health');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toMatchObject({
+        status: 'healthy',
+        aiEnabled: true,
+        mode: 'LOCAL_RAG_SOCRATIC',
+        ollamaReachable: false,
+        qwenModelReady: false,
+        langflowConfigured: true,
+      });
+      expect(res.body.data.telemetry.requestsTotal).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.telemetry.byEndpoint.ask).toBeGreaterThanOrEqual(1);
+
+      const serialized = JSON.stringify(res.body);
+      expect(serialized).not.toContain('11434');
+      expect(serialized).not.toContain('7860');
+      expect(serialized).not.toContain('127.0.0.1');
+    });
+
+    it('GET /api/ai/models requires authentication and returns Apache-2.0 models without internal URLs', async () => {
+      const unauth = await request(app).get('/api/ai/models');
+      expect(unauth.status).toBe(401);
+
+      mockUserSession('STUDENT');
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          models: [{ name: 'qwen3:1.7b', size: 1350000000, details: { family: 'qwen3' } }],
+        }),
+      }) as any;
+
+      const res = await request(app)
+        .get('/api/ai/models')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`]);
+      expect(res.status).toBe(200);
+      expect(res.body.data.models[0]).toEqual({
+        name: 'qwen3:1.7b',
+        sizeBytes: 1350000000,
+        family: 'qwen3',
+        license: 'Apache-2.0',
+      });
+      expect(res.body.data.licenseNotice).toContain('Apache-2.0');
+      expect(JSON.stringify(res.body)).not.toContain('11434');
+      expect(JSON.stringify(res.body)).not.toContain('7860');
+    });
+
+    it('POST /api/ai/ask protects unauthenticated privacy for WRONG_COACH & LEARNING_ANALYST', async () => {
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+      const wrongCountSpy = vi.spyOn(prisma.wrongQuestionRecord, 'count');
+
+      for (const role of ['WRONG_COACH', 'LEARNING_ANALYST'] as const) {
+        const res = await request(app)
+          .post('/api/ai/ask')
+          .set('Cookie', [`${CSRF_COOKIE_NAME}=csrf-priv`])
+          .set(CSRF_HEADER_NAME, 'csrf-priv')
+          .send({
+            prompt: '幫我看看我錯了哪些題目與學習進度',
+            assistantRole: role,
+            stage: 1,
+          });
+        expect(res.status).toBe(200);
+        expect(res.body.data.studentContext).toEqual({
+          authenticated: false,
+          unresolvedWrongCount: null,
+          requiresLoginForPersonalRecords: true,
+        });
+        expect(res.body.data.answer).toContain('登入');
+        expect(res.body.data.citations.length).toBeGreaterThan(0);
+      }
+      expect(wrongCountSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('6. New AI Endpoints (/chat, /explain, /code-review, /study-assistant), Kill-Switch & Admin AI Config', () => {
+    const app = createApp();
+
+    function mockUserSession(
+      roleName: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PLATFORM_ADMIN' | 'SYSTEM_OPERATOR',
+      userId = `user-ai-${roleName.toLowerCase()}`
+    ) {
+      vi.spyOn(prisma.session, 'findUnique').mockResolvedValue({
+        id: `sess-${userId}`,
+        userId,
+        tokenHash: 'mock-hash',
+        expiresAt: new Date(Date.now() + 3600_000),
+        revokedAt: null,
+        user: {
+          id: userId,
+          email: `${roleName.toLowerCase()}@codetoknow.local`,
+          displayName: `測試${roleName}`,
+          status: 'ACTIVE',
+          deletedAt: null,
+          emailVerifiedAt: new Date(),
+          roles: [{ role: { name: roleName } }],
+        },
+      } as any);
+      return userId;
+    }
+
+    it('POST /api/ai/chat requires auth, supports optional sessionId persistence, and enforces IDOR', async () => {
+      const unauth = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', [`${CSRF_COOKIE_NAME}=c1`])
+        .set(CSRF_HEADER_NAME, 'c1')
+        .send({ prompt: '題組一置中' });
+      expect(unauth.status).toBe(401);
+
+      const stuId = mockUserSession('STUDENT', 'student-chat-owner');
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+
+      // Without sessionId
+      const statelessRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c1`])
+        .set(CSRF_HEADER_NAME, 'c1')
+        .send({ prompt: '請問題組一 iframe target 怎麼設定？' });
+      expect(statelessRes.status).toBe(200);
+      expect(statelessRes.body.data.persisted).toBe(false);
+      expect(statelessRes.body.data.sessionId).toBeNull();
+      expect(statelessRes.body.data.citations.length).toBeGreaterThan(0);
+
+      // IDOR check when sessionId belongs to another user
+      const otherSessionUuid = '11111111-1111-4111-a111-111111111111';
+      vi.spyOn(prisma.aIChatSession, 'findUnique').mockResolvedValue({
+        id: otherSessionUuid,
+        userId: 'other-student',
+        contextType: 'CODE_DEBUG',
+        contextId: null,
+      } as any);
+      const idorRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c1`])
+        .set(CSRF_HEADER_NAME, 'c1')
+        .send({ prompt: '繼續問', sessionId: otherSessionUuid });
+      expect(idorRes.status).toBe(403);
+
+      // With own sessionId -> persists USER + ASSISTANT messages
+      const ownSessionUuid = '22222222-2222-4222-a222-222222222222';
+      vi.spyOn(prisma.aIChatSession, 'findUnique').mockResolvedValue({
+        id: ownSessionUuid,
+        userId: stuId,
+        contextType: 'PRACTICAL_STEP',
+        contextId: '17300-104301',
+      } as any);
+      vi.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) =>
+        cb({
+          aIChatMessage: {
+            create: vi.fn().mockImplementation(async ({ data }: any) => ({
+              id: `msg-${data.role.toLowerCase()}`,
+              role: data.role,
+              content: data.content,
+              scaffoldingStage: data.scaffoldingStage,
+              createdAt: new Date('2026-12-15T00:00:00Z'),
+            })),
+          },
+          aIChatSession: { update: vi.fn().mockResolvedValue({}) },
+        })
+      );
+
+      const persistedRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c1`])
+        .set(CSRF_HEADER_NAME, 'c1')
+        .send({ prompt: '請檢查我的頁首寬度', sessionId: ownSessionUuid });
+      expect(persistedRes.status).toBe(200);
+      expect(persistedRes.body.data.persisted).toBe(true);
+      expect(persistedRes.body.data.sessionId).toBe(ownSessionUuid);
+      expect(persistedRes.body.data.userMessage.role).toBe('USER');
+      expect(persistedRes.body.data.assistantMessage.role).toBe('ASSISTANT');
+    });
+
+    it('POST /api/ai/explain separates officialAnswerNote from aiExplanation', async () => {
+      mockUserSession('STUDENT');
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+
+      vi.spyOn(prisma.question, 'findFirst').mockResolvedValue({
+        id: 'q-db-1',
+        officialNumber: 1,
+        questionText: '全球資訊網 WWW 的主要通訊協定為何？',
+        correctAnswer: 'A',
+        explanation: 'HTTP 為全球資訊網主要應用層協定。',
+        subject: { code: '17300-01', title: '工作項目01：網頁設計概念' },
+        options: [],
+      } as any);
+
+      const res = await request(app)
+        .post('/api/ai/explain')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c2`])
+        .set(CSRF_HEADER_NAME, 'c2')
+        .send({
+          questionKey: 'q17300-01-001',
+          questionText: '全球資訊網 WWW 的主要通訊協定為何？',
+          userAnswer: 'B',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.officialSourceMatched).toBe(true);
+      expect(res.body.data.officialAnswerNote).toContain('標準答案：A');
+      expect(res.body.data.aiExplanation).toContain('LOCAL_RAG_SOCRATIC');
+      expect(res.body.data.officialAnswerNote).not.toBe(res.body.data.aiExplanation);
+    });
+
+    it('POST /api/ai/code-review runs 35 static rules and explicitly states AI does not auto-modify code', async () => {
+      mockUserSession('STUDENT');
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+
+      const sampleCode =
+        '<html><head></head><body><img src="logo.png"><a href="#">go</a><script>var x=1; eval("x");</script></body></html>';
+      const localCheck = inspectCode35Rules(sampleCode, 'mixed');
+      expect(localCheck.rulesEvaluated).toBe(35);
+      expect(STATIC_CODE_RULES_COUNT).toBe(35);
+      expect(localCheck.findings.length).toBeGreaterThanOrEqual(4);
+
+      const res = await request(app)
+        .post('/api/ai/code-review')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c3`])
+        .set(CSRF_HEADER_NAME, 'c3')
+        .send({
+          code: sampleCode,
+          language: 'mixed',
+          taskNumber: 1,
+          questionPrompt: '請幫我檢查這段程式碼',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.rulesEvaluated).toBe(35);
+      expect(res.body.data.autoModifyApplied).toBe(false);
+      expect(res.body.data.staticSignals.length).toBeGreaterThanOrEqual(4);
+      expect(res.body.data.review).toContain('不會自動修改');
+      expect(res.body.data.disclaimerZh).toContain('不會自動修改');
+    });
+
+    it('POST /api/ai/study-assistant strictly scopes queries to actor.id and handles offline DB gracefully', async () => {
+      const stuId = mockUserSession('STUDENT', 'student-study-99');
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+
+      // Rejects forged userId via IDOR ownership guard (403)
+      const forgedRes = await request(app)
+        .post('/api/ai/study-assistant')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c4`])
+        .set(CSRF_HEADER_NAME, 'c4')
+        .send({ userId: 'other-student-id', focusArea: 'ALL' });
+      expect(forgedRes.status).toBe(403);
+
+      const wrongSpy = vi.spyOn(prisma.wrongQuestionRecord, 'findMany').mockResolvedValue([
+        {
+          wrongCount: 3,
+          isResolved: false,
+          question: {
+            id: 'q1',
+            officialNumber: 10,
+            questionText: 'HTML 語意標籤',
+            subject: { code: '17300-01', title: '網頁設計概念' },
+          },
+        },
+      ] as any);
+      const examSpy = vi.spyOn(prisma.examAttempt, 'findMany').mockResolvedValue([
+        {
+          id: 'att-1',
+          status: 'SUBMITTED',
+          score: 78.5,
+          isPassed: true,
+          correctCount: 63,
+          wrongCount: 17,
+          startedAt: new Date(),
+          submittedAt: new Date(),
+        },
+      ] as any);
+
+      const okRes = await request(app)
+        .post('/api/ai/study-assistant')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c4`])
+        .set(CSRF_HEADER_NAME, 'c4')
+        .send({ focusArea: 'WRONG_QUESTIONS' });
+
+      expect(okRes.status).toBe(200);
+      expect(wrongSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: stuId } })
+      );
+      expect(examSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: stuId } })
+      );
+      expect(okRes.body.data.studySummary).toMatchObject({
+        dbAvailable: true,
+        unresolvedWrongCount: 1,
+        latestScore: 78.5,
+      });
+
+      // Graceful offline DB fallback
+      wrongSpy.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      const offlineDbRes = await request(app)
+        .post('/api/ai/study-assistant')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c4`])
+        .set(CSRF_HEADER_NAME, 'c4')
+        .send({ focusArea: 'PRACTICAL' });
+      expect(offlineDbRes.status).toBe(200);
+      expect(offlineDbRes.body.data.studySummary.dbAvailable).toBe(false);
+    });
+
+    it('enforces ai_service_mode = DISABLED kill-switch (503) across all interactive endpoints', async () => {
+      mockUserSession('STUDENT', 'student-kill-1');
+      vi.spyOn((prisma as any).systemSetting, 'findUnique').mockImplementation(async ({ where }: any) => {
+        if (where?.key === 'ai_service_mode') {
+          return { key: 'ai_service_mode', valueJson: { mode: 'DISABLED' } };
+        }
+        return null;
+      });
+
+      const endpoints = [
+        { path: '/api/ai/ask', body: { prompt: '題組一' } },
+        { path: '/api/ai/chat', body: { prompt: '題組一' } },
+        { path: '/api/ai/explain', body: { questionText: 'WWW 協定為何' } },
+        { path: '/api/ai/code-review', body: { code: '<div>hi</div>', language: 'html' } },
+        { path: '/api/ai/study-assistant', body: { focusArea: 'ALL' } },
+      ];
+
+      for (const ep of endpoints) {
+        const res = await request(app)
+          .post(ep.path)
+          .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-stu`, `${CSRF_COOKIE_NAME}=c5`])
+          .set(CSRF_HEADER_NAME, 'c5')
+          .send(ep.body);
+        expect(res.status).toBe(503);
+        expect(res.body.error.code).toBe('AI_SERVICE_DISABLED');
+        expect(res.body.error.message).toBe('AI 服務目前已由管理員暫停使用');
+      }
+
+      const healthRes = await request(app).get('/api/ai/health');
+      expect(healthRes.status).toBe(200);
+      expect(healthRes.body.data.aiEnabled).toBe(false);
+      expect(healthRes.body.data.status).toBe('disabled');
+    });
+
+    it('enforces PLATFORM_ADMIN RBAC on PATCH /api/admin/ai/config and enriches GET /api/admin/ai-status', async () => {
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as any;
+      vi.spyOn((prisma as any).systemSetting, 'findUnique').mockResolvedValue(null);
+      vi.spyOn(prisma.aIChatSession, 'count').mockResolvedValue(3);
+      vi.spyOn(prisma.aIChatMessage, 'count').mockResolvedValue(12);
+      vi.spyOn(prisma.studentWeaknessAnalysis, 'count').mockResolvedValue(2);
+
+      // ADMIN can read /api/admin/ai-status
+      mockUserSession('ADMIN', 'admin-reader');
+      const statusRes = await request(app)
+        .get('/api/admin/ai-status')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-adm`]);
+      expect(statusRes.status).toBe(200);
+      expect(statusRes.body.data.providerMode).toBe('OFFLINE_RULES');
+      expect(statusRes.body.data.localLlm).toMatchObject({
+        ollamaReachable: false,
+        qwenModelReady: false,
+        langflowConfigured: false,
+        aiEnabled: true,
+      });
+      expect(statusRes.body.data.localLlm.ragCorpusCount).toBeGreaterThan(1100);
+      expect(JSON.stringify(statusRes.body)).not.toContain('11434');
+
+      // STUDENT, TEACHER, ADMIN, SYSTEM_OPERATOR must be rejected with 403 on PATCH /api/admin/ai/config
+      for (const forbiddenRole of ['STUDENT', 'TEACHER', 'ADMIN', 'SYSTEM_OPERATOR'] as const) {
+        mockUserSession(forbiddenRole);
+        const r = await request(app)
+          .patch('/api/admin/ai/config')
+          .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-${forbiddenRole}`, `${CSRF_COOKIE_NAME}=c6`])
+          .set(CSRF_HEADER_NAME, 'c6')
+          .send({ aiEnabled: false });
+        expect(r.status).toBe(403);
+      }
+
+      // PLATFORM_ADMIN is allowed -> upserts SystemSetting & writes AuditLog
+      mockUserSession('PLATFORM_ADMIN', 'pa-ai-1');
+      const upsertSpy = vi.spyOn((prisma as any).systemSetting, 'upsert').mockResolvedValue({
+        key: 'ai_service_mode',
+        valueJson: { mode: 'DISABLED' },
+      });
+      const auditSpy = vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({ id: 'aud-ai-1' } as any);
+      vi.spyOn((prisma as any).securityEvent, 'create').mockResolvedValue({ id: 'sec-ai-1' });
+
+      const paRes = await request(app)
+        .patch('/api/admin/ai/config')
+        .set('Cookie', [`${SESSION_COOKIE_NAME}=tok-pa`, `${CSRF_COOKIE_NAME}=c6`])
+        .set(CSRF_HEADER_NAME, 'c6')
+        .send({ aiEnabled: false, rateLimitPerMinute: 30, maxPromptLength: 1500 });
+
+      expect(paRes.status).toBe(200);
+      expect(paRes.body.data).toMatchObject({
+        aiEnabled: false,
+        mode: 'DISABLED',
+        usageLimits: { rateLimitPerMinute: 30, maxPromptLength: 1500 },
+      });
+      expect(upsertSpy).toHaveBeenCalledTimes(2);
+      expect(auditSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: 'ADMIN_AI_CONFIG_UPDATED' }),
+        })
+      );
     });
   });
 });

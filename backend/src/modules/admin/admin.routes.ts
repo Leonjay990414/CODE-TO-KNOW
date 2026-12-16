@@ -57,6 +57,7 @@ import {
   QuestionKeyParamSchema,
   UpdateAdminExplanationBodySchema,
 } from '../questions/question.schema.js';
+import { updateAdminAiConfigSchema } from '../ai/ai.schema.js';
 
 const router = Router();
 
@@ -197,6 +198,13 @@ router.get(
   '/ai-status',
   requireRoles(['ADMIN', 'SYSTEM_OPERATOR']),
   (req, res, next) => adminController.getAiServiceGovernance(req, res, next)
+);
+
+router.patch(
+  '/ai/config',
+  requireRoles(['PLATFORM_ADMIN']),
+  validateBody(updateAdminAiConfigSchema),
+  (req, res, next) => adminController.updateAiConfig(req, res, next)
 );
 
 // System health, DB & Storage telemetry, Alerts, Security Events (ADMIN + SYSTEM_OPERATOR)

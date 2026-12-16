@@ -459,6 +459,24 @@ export class AdminController {
     }
   }
 
+  async updateAiConfig(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.updateAiConfig(
+        req.user!.id,
+        req.user!.roles,
+        req.body,
+        req
+      );
+      return res.status(200).json({
+        success: true,
+        data,
+        message: 'AI 服務治理設定已更新並寫入稽核日誌',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async getSystemHealth(_req: Request, res: Response, next: NextFunction) {
     try {
       const data = await adminGovernanceService.getSystemHealthAndTelemetry();

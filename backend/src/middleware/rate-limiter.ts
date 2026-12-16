@@ -128,3 +128,16 @@ export const sandboxPreviewRateLimiter = rateLimit({
   ),
   skip: () => env.NODE_ENV === 'test',
 });
+
+export const aiRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: env.NODE_ENV === 'production' ? 20 : 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'aiRateLimiter',
+    'TOO_MANY_REQUESTS',
+    'AI 學習助教請求過於頻繁，請於 1 分鐘後再試'
+  ),
+  skip: () => env.NODE_ENV === 'test',
+});

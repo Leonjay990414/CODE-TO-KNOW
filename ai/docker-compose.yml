@@ -1,0 +1,92 @@
+# CODE TO KNOW 2.0 — Isolated Local AI Stack (Ollama + Qwen3 + Langflow)
+# Strictly isolated from CODE TO KNOW main PostgreSQL (5432) and PG17 sandbox (5433).
+# Bound to 127.0.0.1 only so internal AI services and Langflow Admin UI are never exposed to LAN/public.
+
+services:
+  ctk-ollama:
+    image: ollama/ollama:latest
+    container_name: ctk_ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    environment:
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-10m}
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+    volumes:
+      - ctk_ollama_models:/root/.ollama
+    networks:
+      - ctk_ai_isolated_net
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  ctk-langflow-db:
+    image: postgres:16-alpine
+    container_name: ctk_langflow_db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=langflow
+      - POSTGRES_PASSWORD=${LANGFLOW_POSTGRES_PASSWORD}
+      - POSTGRES_DB=langflow
+    volumes:
+      - ctk_langflow_pgdata:/var/lib/postgresql/data
+    networks:
+      - ctk_ai_isolated_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langflow -d langflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ctk-langflow:
+    image: langflowai/langflow:latest
+    container_name: ctk_langflow
+    restart: unless-stopped
+    depends_on:
+      ctk-langflow-db:
+        condition: service_healthy
+      ctk-ollama:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7860:7860"
+    environment:
+      - LANGFLOW_AUTO_LOGIN=${LANGFLOW_AUTO_LOGIN:-false}
+      - LANGFLOW_SUPERUSER=${LANGFLOW_SUPERUSER:-ctk_langflow_admin}
+      - LANGFLOW_SUPERUSER_PASSWORD=${LANGFLOW_SUPERUSER_PASSWORD}
+      - LANGFLOW_DATABASE_URL=postgresql+psycopg://langflow:${LANGFLOW_POSTGRES_PASSWORD}@ctk-langflow-db:5432/langflow
+      - OLLAMA_BASE_URL=http://ctk-ollama:11434
+      - LANGFLOW_SSRF_ALLOWED_HOSTS=ctk-ollama
+    volumes:
+      - ctk_langflow_data:/app/langflow
+    networks:
+      - ctk_ai_isolated_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/health', timeout=3)\""]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  ctk_ollama_models:
+    name: ctk_ollama_models
+  ctk_langflow_pgdata:
+    name: ctk_langflow_pgdata
+  ctk_langflow_data:
+    name: ctk_langflow_data
+
+networks:
+  ctk_ai_isolated_net:
+    name: ctk_ai_isolated_net
+    driver: bridge

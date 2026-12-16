@@ -7,6 +7,45 @@ import { recordSecurityEventSafely, resolveRequestId } from '../../utils/securit
 import { invalidateMaintenanceCache } from '../../middleware/maintenance.js';
 import { getApmSnapshot } from '../../utils/apm-metrics.js';
 import type { Request } from 'express';
+import {
+  AiRuntimeTelemetrySnapshot,
+  AiUsageLimits,
+  getAiGovernanceConfig,
+  getAiTelemetrySnapshot,
+  invalidateAiGovernanceConfigCache,
+} from '../ai/ai.telemetry.js';
+import {
+  probeOllamaStatus,
+  resolveActiveQwenModel,
+} from '../ai/providers/ollama-qwen.provider.js';
+import { getLangflowStatus } from '../ai/providers/langflow.client.js';
+import { ragService } from '../ai/rag.service.js';
+import type { UpdateAdminAiConfigInput } from '../ai/ai.schema.js';
+
+export interface AiServiceGovernanceSnapshot {
+  generatedAt: string;
+  providerMode: string;
+  externalProviderConnected: boolean;
+  usage: {
+    aiCoachSessions: number;
+    aiCoachMessages: number;
+    weaknessDiagnosesCount: number;
+    tokenUsage: number | null;
+    estimatedCostUsd: number | null;
+    averageLatencyMs: number | null;
+  };
+  localLlm?: {
+    ollamaReachable: boolean;
+    qwenModelReady: boolean;
+    activeModel: string;
+    langflowConfigured: boolean;
+    ragCorpusCount: number;
+    aiEnabled: boolean;
+    usageLimits: AiUsageLimits;
+    runtimeStats: AiRuntimeTelemetrySnapshot;
+  };
+  transparencyNotice: string;
+}
 
 const PROD_SUPABASE_REF = 'ypibmyfxfhsyfdwxprpi';
 const SECRET_KEY_PATTERN = /(secret|password|token|service_key|hmac|credential|private_key)/i;
@@ -689,24 +728,45 @@ export class AdminGovernanceService {
     };
   }
 
-  async getAiServiceGovernance() {
-    const [sessionCount, messageCount, weaknessCount, aiModeSetting] = await Promise.all([
-      prisma.aIChatSession.count(),
-      prisma.aIChatMessage.count(),
-      prisma.studentWeaknessAnalysis.count(),
-      (prisma as any).systemSetting?.findUnique
-        ? (prisma as any).systemSetting.findUnique({ where: { key: 'ai_service_mode' } }).catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  async getAiServiceGovernance(): Promise<AiServiceGovernanceSnapshot> {
+    const [sessionCount, messageCount, weaknessCount, govConfig, ollama, langflow] =
+      await Promise.all([
+        prisma.aIChatSession.count().catch(() => 0),
+        prisma.aIChatMessage.count().catch(() => 0),
+        prisma.studentWeaknessAnalysis.count().catch(() => 0),
+        getAiGovernanceConfig({ bypassCache: true }),
+        probeOllamaStatus(),
+        Promise.resolve(getLangflowStatus()),
+      ]);
 
-    const configuredMode =
-      (aiModeSetting?.valueJson as { mode?: string } | null)?.mode === 'DISABLED'
-        ? 'DISABLED'
+    const ragCorpusCount = ragService.getCorpusCount();
+    const telemetry = getAiTelemetrySnapshot();
+    const llmConnected =
+      govConfig.aiEnabled &&
+      govConfig.modeSetting !== 'OFFLINE_RULES' &&
+      ollama.ollamaReachable &&
+      ollama.qwenModelReady;
+
+    const providerMode = !govConfig.aiEnabled
+      ? 'DISABLED'
+      : llmConnected
+        ? 'OLLAMA_QWEN_RAG'
         : 'OFFLINE_RULES';
+
+    const activeModel =
+      ollama.ollamaReachable && ollama.qwenModelReady
+        ? resolveActiveQwenModel(ollama.availableModels, ollama.ollamaModel)
+        : ollama.ollamaModel;
+
+    const transparencyNotice = !govConfig.aiEnabled
+      ? 'AI 互動服務目前已由平台總管理員暫停使用（DISABLED）。'
+      : llmConnected
+        ? `目前平台 AI 教練採「本地 Ollama (${activeModel}) ＋ 本地知識庫 RAG (${ragCorpusCount} 筆) ＋ 四層鷹架引擎 (OLLAMA_QWEN_RAG)」，未串接任何付費外部雲端 LLM API。`
+        : '目前平台 AI 教練採「離線四層鷹架規則引擎 (OFFLINE_RULES)」，尚未串接任何付費外部雲端 LLM API，故不統計且不顯示模擬 Token 用量或 API 費用。';
 
     return {
       generatedAt: new Date().toISOString(),
-      providerMode: configuredMode,
+      providerMode,
       externalProviderConnected: false,
       usage: {
         aiCoachSessions: sessionCount,
@@ -714,10 +774,124 @@ export class AdminGovernanceService {
         weaknessDiagnosesCount: weaknessCount,
         tokenUsage: null,
         estimatedCostUsd: null,
-        averageLatencyMs: null,
+        averageLatencyMs: telemetry.averageLatencyMs,
       },
-      transparencyNotice:
-        '目前平台 AI 教練採「離線四層鷹架規則引擎 (OFFLINE_RULES)」，尚未串接任何付費外部雲端 LLM API，故不統計且不顯示模擬 Token 用量或 API 費用。',
+      localLlm: {
+        ollamaReachable: ollama.ollamaReachable,
+        qwenModelReady: ollama.qwenModelReady,
+        activeModel,
+        langflowConfigured: langflow.langflowConfigured,
+        ragCorpusCount,
+        aiEnabled: govConfig.aiEnabled,
+        usageLimits: govConfig.usageLimits,
+        runtimeStats: telemetry,
+      },
+      transparencyNotice,
+    };
+  }
+
+  async updateAiConfig(
+    actorId: string,
+    actorRoles: string[],
+    input: UpdateAdminAiConfigInput,
+    req?: Request
+  ) {
+    if (!actorRoles.includes('PLATFORM_ADMIN')) {
+      throw new ForbiddenError('權限不足：僅平台總管理員可修改 AI 服務治理設定', 'INSUFFICIENT_PERMISSIONS');
+    }
+
+    if (
+      input.aiEnabled === undefined &&
+      input.rateLimitPerMinute === undefined &&
+      input.maxPromptLength === undefined
+    ) {
+      throw new BadRequestError('請至少提供一項要更新的 AI 治理設定（aiEnabled、rateLimitPerMinute 或 maxPromptLength）');
+    }
+
+    const currentConfig = await getAiGovernanceConfig({ bypassCache: true });
+    let nextMode = currentConfig.modeSetting;
+    let nextAiEnabled = currentConfig.aiEnabled;
+    const nextUsageLimits: AiUsageLimits = {
+      maxPromptLength: input.maxPromptLength ?? currentConfig.usageLimits.maxPromptLength,
+      rateLimitPerMinute: input.rateLimitPerMinute ?? currentConfig.usageLimits.rateLimitPerMinute,
+    };
+
+    if (input.aiEnabled !== undefined) {
+      nextAiEnabled = input.aiEnabled;
+      nextMode = input.aiEnabled ? 'ENABLED' : 'DISABLED';
+      await (prisma as any).systemSetting.upsert({
+        where: { key: 'ai_service_mode' },
+        create: {
+          key: 'ai_service_mode',
+          category: 'AI',
+          valueJson: { mode: nextMode },
+          description: 'AI 服務啟用與引擎模式設定',
+          isPublic: false,
+          updatedById: actorId,
+        },
+        update: {
+          valueJson: { mode: nextMode },
+          updatedById: actorId,
+        },
+      });
+    }
+
+    if (input.rateLimitPerMinute !== undefined || input.maxPromptLength !== undefined) {
+      await (prisma as any).systemSetting.upsert({
+        where: { key: 'ai_usage_limits' },
+        create: {
+          key: 'ai_usage_limits',
+          category: 'AI',
+          valueJson: nextUsageLimits,
+          description: 'AI 提問長度與每分鐘請求上限設定',
+          isPublic: false,
+          updatedById: actorId,
+        },
+        update: {
+          valueJson: nextUsageLimits,
+          updatedById: actorId,
+        },
+      });
+    }
+
+    invalidateAiGovernanceConfigCache();
+
+    await logAuditEvent({
+      userId: actorId,
+      action: 'ADMIN_AI_CONFIG_UPDATED',
+      details: {
+        previous: {
+          aiEnabled: currentConfig.aiEnabled,
+          mode: currentConfig.modeSetting,
+          usageLimits: currentConfig.usageLimits,
+        },
+        updated: {
+          aiEnabled: nextAiEnabled,
+          mode: nextMode,
+          usageLimits: nextUsageLimits,
+        },
+        requestId: req ? resolveRequestId(req) : null,
+      },
+      req,
+    });
+
+    await recordSecurityEventSafely({
+      eventType: 'SENSITIVE_ADMIN_ACTION',
+      severity: 'INFO',
+      userId: actorId,
+      req,
+      details: {
+        action: 'ADMIN_AI_CONFIG_UPDATED',
+        aiEnabled: nextAiEnabled,
+        usageLimits: nextUsageLimits,
+      },
+    });
+
+    return {
+      aiEnabled: nextAiEnabled,
+      mode: nextMode,
+      usageLimits: nextUsageLimits,
+      updatedAt: new Date().toISOString(),
     };
   }
 
@@ -1176,8 +1350,15 @@ export class AdminGovernanceService {
       {
         key: 'ai_service_mode',
         category: 'AI',
-        valueJson: { mode: 'OFFLINE_RULES' },
-        description: 'AI 教練引擎模式（僅支援 OFFLINE_RULES / DISABLED，未對接付費外部 LLM）',
+        valueJson: { mode: 'ENABLED' },
+        description: 'AI 教練引擎模式（支援 ENABLED / OFFLINE_RULES / DISABLED）',
+        isPublic: false,
+      },
+      {
+        key: 'ai_usage_limits',
+        category: 'AI',
+        valueJson: { maxPromptLength: 2000, rateLimitPerMinute: 20 },
+        description: 'AI 服務字元上限與每分鐘流量控制設定',
         isPublic: false,
       },
       {
@@ -1237,6 +1418,7 @@ export class AdminGovernanceService {
 
     const allowedKeys = new Set([
       'ai_service_mode',
+      'ai_usage_limits',
       'security_retention_days',
       'teacher_doc_retention_days',
       'maintenance_notice',
@@ -1248,6 +1430,7 @@ export class AdminGovernanceService {
 
     const categoryMap: Record<string, string> = {
       ai_service_mode: 'AI',
+      ai_usage_limits: 'AI',
       security_retention_days: 'SECURITY',
       teacher_doc_retention_days: 'SECURITY',
       maintenance_notice: 'MAINTENANCE',
@@ -1295,6 +1478,9 @@ export class AdminGovernanceService {
 
     if (key === 'maintenance_notice') {
       invalidateMaintenanceCache();
+    }
+    if (key === 'ai_service_mode' || key === 'ai_usage_limits') {
+      invalidateAiGovernanceConfigCache();
     }
 
     return saved;
