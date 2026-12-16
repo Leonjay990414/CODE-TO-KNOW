@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { AuthProvider } from '../src/context/AuthContext';
 import { NavigationProvider } from '../src/context/NavigationContext';
 import { AiAssistantDrawer } from '../src/components/AiAssistantDrawer';
+import { aiApi, adminApi } from '../src/services/api';
 import { Navbar } from '../src/components/Navbar';
 import { Footer } from '../src/components/Footer';
 import { Hero } from '../src/components/Hero';
@@ -120,6 +121,10 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
     expect(openHtml).toContain('data-testid="ai-stage-3"');
     expect(openHtml).toContain('data-testid="ai-stage-4"');
     expect(openHtml).toContain('ctk-ai-rag-search');
+    expect(openHtml).toContain('data-testid="ai-drawer-disclaimer"');
+    expect(openHtml).toContain(
+      'AI 輔助生成僅供學習參考，可能存在誤差，無法取代官方標準答案；未經確認不會自動修改您的程式碼'
+    );
 
     const drawerSrc = fs.readFileSync(
       path.resolve(__dirname, '../src/components/AiAssistantDrawer.tsx'),
@@ -131,6 +136,107 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
     expect(drawerSrc).toContain('aiApi.getStatus()');
     expect(drawerSrc).toContain('aiApi.ask(');
     expect(drawerSrc).toContain('aiApi.ragSearch(');
+    expect(drawerSrc).toContain('aiApi.studyAssistant(');
+    expect(drawerSrc).toContain('aiApi.codeReview(');
+    expect(drawerSrc).toContain('AbortController');
+    expect(drawerSrc).toContain('停止生成');
+    expect(drawerSrc).toContain('重新提問');
+    expect(drawerSrc).toContain('複製回答');
+    expect(drawerSrc).toContain('已複製');
+    expect(drawerSrc).toContain('AI_SERVICE_DISABLED');
+    expect(drawerSrc).toContain('navigator.clipboard?.writeText');
+    expect(drawerSrc).not.toContain('11434');
+    expect(drawerSrc).not.toContain('7860');
+  });
+
+  it('verifies api.ts native AI endpoints, AbortSignal forwarding, and adminApi.updateAiConfig', async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchCalls: Array<{ url: string; init?: RequestInit }> = [];
+
+    globalThis.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      fetchCalls.push({ url: String(url), init });
+      if (String(url).includes('/auth/csrf-token')) {
+        return {
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ success: true, data: { csrfToken: 'csrf-v2-ai' } }),
+        };
+      }
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({
+          success: true,
+          data: {
+            status: 'healthy',
+            ollamaReachable: false,
+            qwenModelReady: false,
+            ollamaModel: 'qwen2.5:7b',
+            ragCorpusCount: 120,
+            activeModel: 'qwen2.5:7b',
+            availableModels: ['qwen2.5:7b'],
+            mode: 'LOCAL_RAG_SOCRATIC',
+            provider: 'LOCAL_RAG',
+            model: null,
+            llmConnected: false,
+            hasCheatingIntent: false,
+            scaffoldingStage: 1,
+            answer: '測試回應',
+            citations: [],
+            snippetFindings: [],
+            config: { aiEnabled: true, rateLimitPerMinute: 30, maxPromptLength: 2000 },
+          },
+        }),
+      };
+    }) as any;
+
+    try {
+      const controller = new AbortController();
+
+      const healthRes = await aiApi.getHealth({ signal: controller.signal });
+      expect(healthRes.success).toBe(true);
+      expect(fetchCalls.some((c) => c.url.endsWith('/ai/health'))).toBe(true);
+
+      const modelsRes = await aiApi.getModels({ signal: controller.signal });
+      expect(modelsRes.success).toBe(true);
+      expect(fetchCalls.some((c) => c.url.endsWith('/ai/models'))).toBe(true);
+
+      await aiApi.ask({ prompt: '問答測試' }, { signal: controller.signal });
+      await aiApi.chat({ prompt: '對話測試' }, { signal: controller.signal });
+      await aiApi.explain({ prompt: '解析測試' }, { signal: controller.signal });
+      await aiApi.codeReview({ codeSnippet: '<div></div>' }, { signal: controller.signal });
+      await aiApi.studyAssistant(
+        { prompt: '錯題診斷', assistantRole: 'WRONG_COACH' },
+        { signal: controller.signal }
+      );
+
+      for (const endpoint of ['/ai/ask', '/ai/chat', '/ai/explain', '/ai/code-review', '/ai/study-assistant']) {
+        const match = fetchCalls.find((c) => c.url.endsWith(endpoint));
+        expect(match).toBeDefined();
+        expect(match?.init?.method).toBe('POST');
+        expect(match?.init?.signal).toBeDefined();
+      }
+
+      const patchRes = await adminApi.updateAiConfig({
+        aiEnabled: false,
+        rateLimitPerMinute: 20,
+        maxPromptLength: 1500,
+      });
+      expect(patchRes.success).toBe(true);
+      const patchCall = fetchCalls.find((c) => c.url.endsWith('/admin/ai/config'));
+      expect(patchCall).toBeDefined();
+      expect(patchCall?.init?.method).toBe('PATCH');
+      expect(String(patchCall?.init?.body)).toContain('"aiEnabled":false');
+
+      // Caller-aborted signal returns REQUEST_ABORTED cleanly without throwing
+      const abortedController = new AbortController();
+      abortedController.abort();
+      const abortedRes = await aiApi.ask({ prompt: '中止測試' }, { signal: abortedController.signal });
+      expect(abortedRes.success).toBe(false);
+      expect(abortedRes.error?.code).toBe('REQUEST_ABORTED');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('verifies App.tsx mounts AiAssistantDrawer, deduplicates ripple/Ctrl+K effect, removes dead system-ops case, and imports utils/useRouteSeo', () => {

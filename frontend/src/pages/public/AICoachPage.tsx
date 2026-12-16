@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Send,
@@ -6,12 +6,19 @@ import {
   ChevronRight,
   BookOpen,
   ShieldCheck,
+  ShieldAlert,
   Tag,
   Lightbulb,
   Code2,
   Database,
   Search,
   Cpu,
+  Copy,
+  Check,
+  RotateCcw,
+  Square,
+  Loader2,
+  LogIn,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
@@ -20,6 +27,7 @@ import { useNavigation } from '../../context/NavigationContext';
 import {
   aiApi,
   isDemoMode,
+  AiAssistantRoleType,
   AiServiceStatusResponse,
   AiRagCitation,
 } from '../../services/api';
@@ -49,6 +57,18 @@ interface CoachScenario {
   stage4: string; // 完整解構
 }
 
+const AI_SAFETY_DISCLAIMER_ZH =
+  'AI 輔助生成僅供學習參考，可能存在誤差，無法取代官方標準答案；未經確認不會自動修改您的程式碼';
+
+const COACH_ROLES: Array<{ id: AiAssistantRoleType; label: string; memberOnly?: boolean }> = [
+  { id: 'RESOURCE_TUTOR', label: '教材助教' },
+  { id: 'QUESTION_EXPLAINER', label: '題目解析' },
+  { id: 'CODE_HELPER', label: '程式除錯' },
+  { id: 'WRONG_COACH', label: '錯題教練', memberOnly: true },
+  { id: 'LEARNING_ANALYST', label: '學習分析', memberOnly: true },
+  { id: 'GENERAL_ASSISTANT', label: '全站問答' },
+];
+
 interface ChatMessage {
   role: 'user' | 'ai';
   text: string;
@@ -59,6 +79,52 @@ interface ChatMessage {
   nextStep?: string;
   citations?: AiRagCitation[];
   providerLabel?: string;
+  promptForRetry?: string;
+  assistantRole?: AiAssistantRoleType;
+  codeSnippetForRetry?: string;
+  disclaimerZh?: string;
+}
+
+interface CoachErrorState {
+  code: string;
+  message: string;
+  actionHint?: string;
+}
+
+function isCoachAbort(err: unknown, code?: string): boolean {
+  if (code === 'REQUEST_ABORTED') return true;
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  return false;
+}
+
+function formatCoachError(code?: string, message?: string): CoachErrorState {
+  const normalized = (code || '').toUpperCase();
+  if (normalized === 'AI_SERVICE_DISABLED') {
+    return {
+      code: 'AI_SERVICE_DISABLED',
+      message: 'AI 輔助服務目前已由管理員暫停停用（AI_SERVICE_DISABLED）。',
+      actionHint: '您仍可使用左側 17300 RAG 知識庫檢索、示範題組或前往學科刷題練習。',
+    };
+  }
+  if (normalized === 'TOO_MANY_REQUESTS' || normalized === 'RATE_LIMITED' || normalized === 'HTTP_429') {
+    return {
+      code: normalized,
+      message: '提問頻率過高（429 流量限制），請稍候約 30–60 秒後再點擊「重新提問」。',
+      actionHint: '等待期間可先瀏覽左側考場盲點題組與 17300 教材知識片段。',
+    };
+  }
+  if (normalized === 'REQUEST_TIMEOUT' || normalized === 'TIMEOUT') {
+    return {
+      code: normalized,
+      message: 'AI 回應逾時，請點擊「重新提問」或精簡程式碼片段後再試。',
+      actionHint: '若本地模型冷啟動中，重新送出通常可在數秒內完成回應。',
+    };
+  }
+  return {
+    code: normalized || 'AI_OFFLINE',
+    message: message || '目前無法連線至 AI 後端服務，請稍後重試。',
+    actionHint: '您可點擊「重新提問」或切換左側離線示範題組進行自主思考練習。',
+  };
 }
 
 const COACH_SCENARIOS: CoachScenario[] = [
@@ -106,11 +172,16 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
   );
   const [currentStage, setCurrentStage] = useState<ScaffoldingStage>(1);
   const [customQuery, setCustomQuery] = useState<string>('');
+  const [selectedRole, setSelectedRole] = useState<AiAssistantRoleType>('RESOURCE_TUTOR');
   const [codeSnippet, setCodeSnippet] = useState<string>('');
   const [showCodeCheck, setShowCodeCheck] = useState<boolean>(false);
   const [lintResult, setLintResult] = useState<CodeLintAnalysisResult | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [safetyNotice, setSafetyNotice] = useState<string | null>(null);
+  const [memberNotice, setMemberNotice] = useState<string | null>(null);
+  const [coachError, setCoachError] = useState<CoachErrorState | null>(null);
+  const [cancelledNotice, setCancelledNotice] = useState<string | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
   const [aiStatus, setAiStatus] = useState<AiServiceStatusResponse | null>(null);
@@ -118,6 +189,20 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
   const [ragResults, setRagResults] = useState<AiRagCitation[]>([]);
   const [ragCorpusCount, setRagCorpusCount] = useState<number | null>(null);
   const [isSearchingRag, setIsSearchingRag] = useState<boolean>(false);
+
+  const coachAbortRef = useRef<AbortController | null>(null);
+  const lastCoachRequestRef = useRef<{
+    query: string;
+    role: AiAssistantRoleType;
+    codeSnippet: string;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      coachAbortRef.current?.abort();
+      coachAbortRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -250,38 +335,137 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
     }
   };
 
-  const handleSendCustomQuery = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customQuery.trim() || isGenerating) return;
+  const handleStopGeneration = () => {
+    if (coachAbortRef.current) {
+      coachAbortRef.current.abort();
+      coachAbortRef.current = null;
+    }
+    setIsGenerating(false);
+    setCoachError(null);
+    setCancelledNotice('已停止本次 AI 教練生成，您可以修改題目或點擊「重新提問」。');
+  };
 
-    const safetyCheck = sanitizeAndCheckPrompt(customQuery);
+  const handleCopyAnswer = async (idx: number, text: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedIdx(idx);
+        window.setTimeout(() => {
+          setCopiedIdx((prev) => (prev === idx ? null : prev));
+        }, 2000);
+      }
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  const executeCustomQuery = async (
+    rawText: string,
+    roleOverride?: AiAssistantRoleType,
+    snippetOverride?: string
+  ) => {
+    if (!rawText.trim() || isGenerating) return;
+
+    const safetyCheck = sanitizeAndCheckPrompt(rawText);
     setSafetyNotice(safetyCheck.pedagogicalDisclaimerZh);
 
     const userText = safetyCheck.sanitizedPrompt;
-    const snippetToCheck = codeSnippet.trim();
+    const snippetToCheck = (snippetOverride ?? codeSnippet).trim();
+    const effectiveRole: AiAssistantRoleType =
+      roleOverride ?? (snippetToCheck ? 'CODE_HELPER' : selectedRole);
+
     if (snippetToCheck) {
       setLintResult(lintExamCode(snippetToCheck));
     }
 
+    lastCoachRequestRef.current = {
+      query: userText,
+      role: effectiveRole,
+      codeSnippet: snippetToCheck,
+    };
+
     setCustomQuery('');
     setIsCustomMode(true);
+    setCoachError(null);
+    setCancelledNotice(null);
+    setMemberNotice(null);
     setCurrentQueryText(userText);
     const cat = classifyTechnology(userText);
     setCurrentCategory(cat);
     const targetStage: ScaffoldingStage = safetyCheck.enforceSocraticMode ? 1 : 1;
     setCurrentStage(targetStage);
 
+    const isDeepMemberMode = effectiveRole === 'WRONG_COACH' || effectiveRole === 'LEARNING_ANALYST';
+    if (isDeepMemberMode && !isAuthenticatedUser) {
+      setMemberNotice('「錯題教練 / 學習分析」登入會員後可存取個人錯題與學習歷程；目前先為您提供 17300 RAG 知識庫引導。');
+    }
+
     setMessages((prev) => [...prev, { role: 'user', text: userText }]);
+
+    coachAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    coachAbortRef.current = controller;
     setIsGenerating(true);
 
-    // 1. Try grounded 17300 RAG + Socratic endpoint (available to both guests & members)
     try {
-      const askRes = await aiApi.ask({
-        prompt: userText,
-        assistantRole: snippetToCheck ? 'CODE_HELPER' : 'RESOURCE_TUTOR',
-        stage: targetStage,
-        codeSnippet: snippetToCheck || undefined,
-      });
+      let askRes;
+      if (snippetToCheck && isAuthenticatedUser) {
+        askRes = await aiApi.codeReview(
+          {
+            prompt: userText,
+            codeSnippet: snippetToCheck,
+            stage: targetStage,
+          },
+          { signal: controller?.signal }
+        );
+        if (!askRes.success && askRes.error?.code === 'HTTP_404') {
+          askRes = await aiApi.ask(
+            {
+              prompt: userText,
+              assistantRole: effectiveRole,
+              stage: targetStage,
+              codeSnippet: snippetToCheck,
+            },
+            { signal: controller?.signal }
+          );
+        }
+      } else if (isDeepMemberMode && isAuthenticatedUser) {
+        askRes = await aiApi.studyAssistant(
+          {
+            prompt: userText,
+            assistantRole: effectiveRole,
+            stage: targetStage,
+            codeSnippet: snippetToCheck || undefined,
+          },
+          { signal: controller?.signal }
+        );
+        if (!askRes.success && askRes.error?.code === 'HTTP_404') {
+          askRes = await aiApi.ask(
+            {
+              prompt: userText,
+              assistantRole: effectiveRole,
+              stage: targetStage,
+              codeSnippet: snippetToCheck || undefined,
+            },
+            { signal: controller?.signal }
+          );
+        }
+      } else {
+        askRes = await aiApi.ask(
+          {
+            prompt: userText,
+            assistantRole: effectiveRole,
+            stage: targetStage,
+            codeSnippet: snippetToCheck || undefined,
+          },
+          { signal: controller?.signal }
+        );
+      }
+
+      if (isCoachAbort(null, askRes.error?.code) || controller?.signal.aborted) {
+        setCancelledNotice('已停止本次 AI 教練生成。');
+        return;
+      }
 
       if (askRes.success && askRes.data?.answer) {
         const data = askRes.data;
@@ -313,6 +497,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
           })();
         }
 
+        const findings = data.snippetFindings ?? data.snippetSignals ?? [];
         setMessages((prev) => [
           ...prev,
           {
@@ -323,20 +508,48 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
             categoryName: `${cat.nameZh} · ${data.mode}`,
             providerLabel: data.model ? `${data.provider} (${data.model})` : data.provider,
             citations: data.citations || [],
+            promptForRetry: userText,
+            assistantRole: effectiveRole,
+            codeSnippetForRetry: snippetToCheck || undefined,
+            disclaimerZh: data.disclaimerZh,
             guidingQuestion:
-              data.snippetFindings && data.snippetFindings.length > 0
-                ? data.snippetFindings.join('；')
+              findings.length > 0
+                ? findings.join('；')
                 : safetyCheck.enforceSocraticMode
                 ? '請依上述 17300 教材線索先嘗試修正，再與教練核對思考脈絡。'
                 : undefined,
           },
         ]);
-        setIsGenerating(false);
         return;
       }
-    } catch {
-      // Fall through to authenticated session or local offline rules
+
+      // Surface disabled / 429 / timeout explicitly with actionable recovery
+      const errCode = (askRes.error?.code || '').toUpperCase();
+      if (
+        errCode === 'AI_SERVICE_DISABLED' ||
+        errCode === 'TOO_MANY_REQUESTS' ||
+        errCode === 'RATE_LIMITED' ||
+        errCode === 'HTTP_429' ||
+        errCode === 'REQUEST_TIMEOUT' ||
+        errCode === 'TIMEOUT'
+      ) {
+        setCoachError(formatCoachError(errCode, askRes.error?.message));
+        return;
+      }
+    } catch (err) {
+      if (isCoachAbort(err) || controller?.signal.aborted) {
+        setCancelledNotice('已停止本次 AI 教練生成。');
+        return;
+      }
+      // Fall through to offline resilience below
+    } finally {
+      if (coachAbortRef.current === controller) {
+        coachAbortRef.current = null;
+      }
+      setIsGenerating(false);
     }
+
+    if (controller?.signal.aborted) return;
 
     if (isAuthenticatedUser) {
       try {
@@ -366,12 +579,14 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 stage: targetStage,
                 source: 'OFFLINE',
                 categoryName: `${cat.nameZh} · PostgreSQL 同步`,
+                promptForRetry: userText,
+                assistantRole: effectiveRole,
+                codeSnippetForRetry: snippetToCheck || undefined,
                 guidingQuestion: safetyCheck.enforceSocraticMode
                   ? '請依上述規則線索先行修正一小段再測試結果。'
                   : undefined,
               },
             ]);
-            setIsGenerating(false);
             return;
           }
         }
@@ -380,26 +595,32 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
       }
     }
 
-    setTimeout(() => {
-      const fallback = generateFallbackResponse(userText, targetStage, {
-        isDemoScenario: false,
-        hasActiveLlmKey: false,
-      });
+    setCoachError(formatCoachError('NETWORK_ERROR', '後端 AI 服務目前離線，已自動切換本機離線規則引導。'));
+    const fallback = generateFallbackResponse(userText, targetStage, {
+      isDemoScenario: false,
+      hasActiveLlmKey: false,
+    });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'ai',
-          text: fallback.contentZh,
-          stage: targetStage,
-          source: fallback.source,
-          categoryName: fallback.categoryName,
-          guidingQuestion: fallback.guidingQuestionZh,
-          nextStep: fallback.nextStepZh,
-        },
-      ]);
-      setIsGenerating(false);
-    }, 280);
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'ai',
+        text: fallback.contentZh,
+        stage: targetStage,
+        source: fallback.source,
+        categoryName: fallback.categoryName,
+        guidingQuestion: fallback.guidingQuestionZh,
+        nextStep: fallback.nextStepZh,
+        promptForRetry: userText,
+        assistantRole: effectiveRole,
+        codeSnippetForRetry: snippetToCheck || undefined,
+      },
+    ]);
+  };
+
+  const handleSendCustomQuery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeCustomQuery(customQuery);
   };
 
   return (
@@ -602,8 +823,14 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                           cursor: 'pointer',
                         }}
                       >
-                        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
-                          [{cit.sourceType}] {cit.title}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-deep-slate)' }}>
+                            [{cit.sourceType}] {cit.title}
+                          </span>
+                          <span style={{ fontSize: '10px', color: 'var(--color-brand-gold-text)', fontWeight: 700 }}>
+                            {cit.taskNumber !== undefined ? `題組 ${cit.taskNumber}` : ''}
+                            {cit.page !== undefined ? ` 第 ${cit.page} 頁` : ''}
+                          </span>
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                           {cit.snippet.slice(0, 80)}...
@@ -747,8 +974,14 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                               {m.citations.map((c) => (
                                 <div key={c.id} style={{ padding: '6px 8px', backgroundColor: 'var(--surface-sunken)', borderRadius: '4px' }}>
-                                  <div style={{ fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                                    {c.title} <span style={{ fontWeight: 500, color: 'var(--color-brand-deep-slate)' }}>({c.sourceType})</span>
+                                  <div style={{ fontWeight: 700, color: 'var(--color-brand-charcoal)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                                    <span>
+                                      {c.title} <span style={{ fontWeight: 500, color: 'var(--color-brand-deep-slate)' }}>({c.sourceType})</span>
+                                    </span>
+                                    <span style={{ fontSize: '10.5px', color: 'var(--color-brand-gold-text)' }}>
+                                      {c.taskNumber !== undefined ? `題組 ${c.taskNumber}` : ''}
+                                      {c.page !== undefined ? `${c.taskNumber !== undefined ? ' · ' : ''}第 ${c.page} 頁` : ''}
+                                    </span>
                                   </div>
                                   <div style={{ color: 'var(--text-secondary)', fontSize: '11px', marginTop: '2px' }}>{c.snippet}</div>
                                 </div>
@@ -766,12 +999,46 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                             <div style={{ color: 'var(--text-secondary)' }}>{m.guidingQuestion}</div>
                           </div>
                         )}
+
+                        {isAi && (
+                          <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              data-testid={`ai-coach-copy-${idx}`}
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => void handleCopyAnswer(idx, m.text)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', color: 'var(--color-brand-deep-slate)' }}
+                            >
+                              {copiedIdx === idx ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                              <span>{copiedIdx === idx ? '已複製' : '複製回答'}</span>
+                            </button>
+                            {m.promptForRetry && (
+                              <button
+                                type="button"
+                                data-testid={`ai-coach-retry-${idx}`}
+                                className="btn btn-ghost btn-xs"
+                                disabled={isGenerating}
+                                onClick={() =>
+                                  void executeCustomQuery(
+                                    m.promptForRetry!,
+                                    m.assistantRole,
+                                    m.codeSnippetForRetry
+                                  )
+                                }
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', color: 'var(--color-brand-deep-slate)' }}
+                              >
+                                <RotateCcw size={12} aria-hidden="true" />
+                                <span>重新提問</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
                 })}
                 {isGenerating && (
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  <div data-testid="ai-coach-thinking" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <div
                       style={{
                         width: '36px',
@@ -785,7 +1052,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                         flexShrink: 0,
                       }}
                     >
-                      <Sparkles size={18} color="#BDA77E" />
+                      <Loader2 size={18} color="#BDA77E" className="animate-spin" aria-hidden="true" />
                     </div>
                     <div
                       style={{
@@ -797,15 +1064,141 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                         border: '1px solid var(--border-subtle)',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '8px',
+                        gap: '10px',
+                        flexWrap: 'wrap',
                       }}
                     >
-                      <span className="spinner" style={{ width: '14px', height: '14px' }} />
-                      <span>AI 本機備援引擎正在為你梳理觀念引導步驟...</span>
+                      <span>AI 教練正在檢索 17300 教材並組織蘇格拉底引導步驟...</span>
+                      <button
+                        type="button"
+                        data-testid="ai-coach-stop-btn"
+                        className="btn btn-outline btn-xs"
+                        onClick={handleStopGeneration}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px' }}
+                      >
+                        <Square size={11} aria-hidden="true" />
+                        <span>停止生成</span>
+                      </button>
                     </div>
                   </div>
                 )}
               </div>
+
+              {memberNotice && (
+                <div
+                  data-testid="ai-coach-member-prompt"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    padding: '10px 14px',
+                    marginBottom: '10px',
+                    borderRadius: 'var(--radius-sm, 6px)',
+                    backgroundColor: 'var(--status-info-bg, #EDF3F7)',
+                    border: '1px solid var(--border-default, #D9E2EA)',
+                    fontSize: '12px',
+                    color: 'var(--color-brand-deep-slate, #526B7B)',
+                  }}
+                >
+                  <span>{memberNotice}</span>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={() => openAuth('login')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <LogIn size={12} aria-hidden="true" />
+                    <span>登入會員</span>
+                  </button>
+                </div>
+              )}
+
+              {cancelledNotice && !isGenerating && (
+                <div
+                  data-testid="ai-coach-cancelled-notice"
+                  style={{
+                    padding: '8px 12px',
+                    marginBottom: '10px',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--surface-sunken)',
+                    border: '1px solid var(--border-default)',
+                    fontSize: '12px',
+                    color: 'var(--color-brand-deep-slate)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span>{cancelledNotice}</span>
+                  {lastCoachRequestRef.current && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => {
+                        const last = lastCoachRequestRef.current;
+                        if (last) void executeCustomQuery(last.query, last.role, last.codeSnippet);
+                      }}
+                    >
+                      <RotateCcw size={12} aria-hidden="true" />
+                      <span>重新提問</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {coachError && (
+                <div
+                  role="alert"
+                  data-testid="ai-coach-error-alert"
+                  style={{
+                    padding: '10px 14px',
+                    marginBottom: '10px',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--status-error-bg, #F8EFEF)',
+                    border: '1px solid rgba(162, 75, 70, 0.3)',
+                    color: 'var(--status-error, #A24B46)',
+                    fontSize: '12.5px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                    <ShieldAlert size={14} aria-hidden="true" />
+                    <span>{coachError.message}</span>
+                  </div>
+                  {coachError.actionHint && (
+                    <div style={{ fontSize: '12px', color: 'var(--color-brand-charcoal)' }}>{coachError.actionHint}</div>
+                  )}
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {lastCoachRequestRef.current && coachError.code !== 'AI_SERVICE_DISABLED' && (
+                      <button
+                        type="button"
+                        data-testid="ai-coach-error-retry-btn"
+                        className="btn btn-outline btn-xs"
+                        onClick={() => {
+                          const last = lastCoachRequestRef.current;
+                          if (last) void executeCustomQuery(last.query, last.role, last.codeSnippet);
+                        }}
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />
+                        <span>重新提問</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => goToTheoryPractice('web-design-c')}
+                    >
+                      <span>前往學科題庫練習</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* CTK-AUDIT-010: Educational Integrity & Independent Thinking Prompt */}
               <div
@@ -911,6 +1304,35 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 </div>
               )}
 
+              {/* Coach Role Selector */}
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }} role="group" aria-label="選擇 AI 教練專長模式">
+                {COACH_ROLES.map((r) => {
+                  const active = selectedRole === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      data-testid={`ai-coach-role-${r.id}`}
+                      aria-pressed={active}
+                      onClick={() => setSelectedRole(r.id)}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: '999px',
+                        border: active ? '1px solid var(--color-brand-deep-slate)' : '1px solid var(--border-default)',
+                        backgroundColor: active ? 'var(--color-brand-deep-slate)' : 'var(--color-brand-cream)',
+                        color: active ? '#FFFFFF' : 'var(--color-brand-charcoal)',
+                        fontSize: '12px',
+                        fontWeight: active ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {r.label}
+                      {r.memberOnly ? '（會員）' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Input Form for custom question */}
               <form onSubmit={handleSendCustomQuery} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <input
@@ -929,15 +1351,44 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                     fontSize: '13px',
                   }}
                 />
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-mobile-full"
-                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <Send size={15} />
-                  <span>向 AI 教練提問</span>
-                </button>
+                {isGenerating ? (
+                  <button
+                    type="button"
+                    data-testid="ai-coach-footer-stop-btn"
+                    className="btn btn-outline btn-mobile-full"
+                    onClick={handleStopGeneration}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                  >
+                    <Square size={13} aria-hidden="true" />
+                    <span>停止生成</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-mobile-full"
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                  >
+                    <Send size={15} />
+                    <span>向 AI 教練提問</span>
+                  </button>
+                )}
               </form>
+
+              <div
+                data-testid="ai-coach-disclaimer"
+                style={{
+                  marginTop: '10px',
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: '11.5px',
+                  lineHeight: 1.5,
+                  color: 'var(--text-muted, #566875)',
+                }}
+              >
+                {AI_SAFETY_DISCLAIMER_ZH}
+              </div>
             </div>
           </div>
         </div>

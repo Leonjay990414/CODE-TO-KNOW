@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { StudentDashboardPage } from '../src/pages/public/StudentDashboardPage';
 import { HtmlMaterialViewerPage } from '../src/pages/public/HtmlMaterialViewerPage';
 import { MockExamPage } from '../src/pages/public/MockExamPage';
+import { AICoachPage } from '../src/pages/public/AICoachPage';
 import { AdminLayout } from '../src/components/admin/AdminLayout';
+import { AdminAiGovernancePanel } from '../src/components/admin/AdminTelemetrySecurityGovernancePanels';
 import { NavigationProvider } from '../src/context/NavigationContext';
 import { findAllPdfTextHits, getPagesToRender } from '../src/components/resources/PdfViewerPanel';
 
@@ -67,6 +69,58 @@ vi.mock('../src/services/api', () => ({
   },
   adminApi: {
     getPublicHtmlMaterialMeta: vi.fn().mockResolvedValue({ success: false }),
+    getAiServiceGovernance: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        generatedAt: '2026-12-15T14:00:00.000Z',
+        providerMode: 'OLLAMA_QWEN_RAG',
+        externalProviderConnected: false,
+        usage: {
+          aiCoachSessions: 12,
+          aiCoachMessages: 48,
+          weaknessDiagnosesCount: 5,
+          tokenUsage: null,
+          estimatedCostUsd: null,
+          averageLatencyMs: null,
+        },
+        localLlm: {
+          enabled: true,
+          ollamaReachable: true,
+          qwenModelReady: true,
+          activeModel: 'qwen2.5:7b',
+          license: 'Apache-2.0',
+          langflowConnected: false,
+          ragIndexCount: 380,
+          requestsTotal: 25,
+          errorsTotal: 1,
+          rateLimitPerMinute: 30,
+          maxPromptLength: 2000,
+        },
+        config: {
+          aiEnabled: true,
+          rateLimitPerMinute: 30,
+          maxPromptLength: 2000,
+        },
+        transparencyNotice: '本機 Ollama + 17300 RAG 知識庫運行中',
+      },
+    }),
+    updateAiConfig: vi.fn().mockResolvedValue({
+      success: true,
+      data: { config: { aiEnabled: false, rateLimitPerMinute: 20, maxPromptLength: 1500 } },
+    }),
+  },
+  authApi: {
+    getMe: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'admin-v2-01',
+          email: 'admin@codetoknow.edu',
+          displayName: '平台管理員',
+          roles: ['PLATFORM_ADMIN'],
+        },
+      },
+    }),
   },
   announcementsApi: {
     list: vi.fn().mockResolvedValue({ success: true, data: { announcements: [] } }),
@@ -182,5 +236,58 @@ describe('CODE TO KNOW 2.0 Pages & PDF Reader Upgrade Suite', () => {
     expect(html).toContain('資源與音訊PDF');
     expect(html).toContain('AI 與系統維運');
     expect(html).toContain('遊戲學習參數');
+  });
+
+  it('6. AICoachPage renders Stop/Retry/Copy controls, AI disclaimer, role modes, and excludes internal ports', () => {
+    const html = renderToStaticMarkup(
+      <NavigationProvider>
+        <AICoachPage />
+      </NavigationProvider>
+    );
+
+    expect(html).toContain('data-testid="ai-coach-disclaimer"');
+    expect(html).toContain(
+      'AI 輔助生成僅供學習參考，可能存在誤差，無法取代官方標準答案；未經確認不會自動修改您的程式碼'
+    );
+    expect(html).toContain('複製回答');
+    expect(html).toContain('data-testid="ai-coach-role-WRONG_COACH"');
+    expect(html).toContain('data-testid="ai-coach-role-LEARNING_ANALYST"');
+    expect(html).not.toContain('11434');
+    expect(html).not.toContain('7860');
+
+    const coachSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/public/AICoachPage.tsx'),
+      'utf8'
+    );
+    expect(coachSrc).toContain('停止生成');
+    expect(coachSrc).toContain('重新提問');
+    expect(coachSrc).toContain('複製回答');
+    expect(coachSrc).toContain('已複製');
+    expect(coachSrc).toContain('AbortController');
+    expect(coachSrc).toContain('aiApi.studyAssistant(');
+    expect(coachSrc).toContain('aiApi.codeReview(');
+    expect(coachSrc).toContain('AI_SERVICE_DISABLED');
+  });
+
+  it('7. AdminAiGovernancePanel preserves usage telemetry and includes localLlm cards & PLATFORM_ADMIN controls', () => {
+    const initialHtml = renderToStaticMarkup(<AdminAiGovernancePanel userRoles={['PLATFORM_ADMIN']} />);
+    expect(initialHtml).toContain('載入 AI 服務真實遙測');
+
+    const panelSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/admin/AdminTelemetrySecurityGovernancePanels.tsx'),
+      'utf8'
+    );
+    expect(panelSrc).toContain('data.providerMode');
+    expect(panelSrc).toContain('data.usage.aiCoachSessions');
+    expect(panelSrc).toContain('data.usage.aiCoachMessages');
+    expect(panelSrc).toContain('admin-ai-local-llm-cards');
+    expect(panelSrc).toContain('Apache-2.0');
+    expect(panelSrc).toContain('Langflow');
+    expect(panelSrc).toContain('RAG 知識庫索引');
+    expect(panelSrc).toContain('adminApi.updateAiConfig');
+    expect(panelSrc).toContain('PLATFORM_ADMIN');
+    expect(panelSrc).toContain('admin-ai-toggle-btn');
+    expect(panelSrc).toContain('admin-ai-rate-limit-input');
+    expect(panelSrc).toContain('admin-ai-max-prompt-input');
   });
 });

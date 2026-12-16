@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   adminApi,
+  authApi,
   AdminAiGovernanceResponse,
   AdminSystemHealthTelemetryResponse,
   AdminSystemAlertItem,
@@ -22,18 +23,52 @@ import {
   AdminDeploymentLogItem,
 } from '../../services/api';
 
-// 08. AI 服務管理（誠實區分 OFFLINE_RULES 與 Disabled，絕不顯示偽造 Token/費用）
-export const AdminAiGovernancePanel: React.FC = () => {
+// 08. AI 服務管理（誠實區分 OFFLINE_RULES / OLLAMA_QWEN_RAG / LOCAL_RAG_SOCRATIC 與 Disabled，絕不顯示偽造 Token/費用）
+export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ userRoles }) => {
   const [data, setData] = useState<AdminAiGovernanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [resolvedRoles, setResolvedRoles] = useState<string[]>(userRoles || []);
+
+  const [aiEnabledDraft, setAiEnabledDraft] = useState<boolean>(true);
+  const [rateLimitDraft, setRateLimitDraft] = useState<string>('30');
+  const [maxPromptDraft, setMaxPromptDraft] = useState<string>('2000');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configFeedback, setConfigFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (userRoles) {
+      setResolvedRoles(userRoles);
+    }
+  }, [userRoles]);
+
+  const isPlatformAdmin = resolvedRoles.includes('PLATFORM_ADMIN');
+
+  const syncDraftsFromData = (gov: AdminAiGovernanceResponse) => {
+    const enabled =
+      gov.config?.aiEnabled ??
+      gov.localLlm?.enabled ??
+      gov.providerMode !== 'DISABLED';
+    const rate = gov.config?.rateLimitPerMinute ?? gov.localLlm?.rateLimitPerMinute ?? 30;
+    const maxLen = gov.config?.maxPromptLength ?? gov.localLlm?.maxPromptLength ?? 2000;
+    setAiEnabledDraft(Boolean(enabled));
+    setRateLimitDraft(String(rate));
+    setMaxPromptDraft(String(maxLen));
+  };
 
   const loadAiTelemetry = async () => {
     setLoading(true);
     setErrMsg(null);
-    const r = await adminApi.getAiServiceGovernance();
+    const [r, meRes] = await Promise.all([
+      adminApi.getAiServiceGovernance(),
+      userRoles ? Promise.resolve(null) : authApi.getMe().catch(() => null),
+    ]);
+    if (!userRoles && meRes?.success && meRes.data?.user?.roles) {
+      setResolvedRoles(meRes.data.user.roles);
+    }
     if (r.success && r.data) {
       setData(r.data);
+      syncDraftsFromData(r.data);
     } else {
       setErrMsg(r.error?.message || '無法取得 AI 服務治理遙測狀態');
     }
@@ -43,6 +78,65 @@ export const AdminAiGovernancePanel: React.FC = () => {
   useEffect(() => {
     void loadAiTelemetry();
   }, []);
+
+  const handleToggleAiEnabled = async () => {
+    if (!isPlatformAdmin || savingConfig) return;
+    const nextEnabled = !aiEnabledDraft;
+    setSavingConfig(true);
+    setConfigFeedback(null);
+    const res = await adminApi.updateAiConfig({ aiEnabled: nextEnabled });
+    if (res.success) {
+      setAiEnabledDraft(nextEnabled);
+      setConfigFeedback({
+        type: 'success',
+        text: `已${nextEnabled ? '啟用' : '停用'}全站 AI 助教服務並寫入稽核紀錄`,
+      });
+      await loadAiTelemetry();
+    } else {
+      setConfigFeedback({
+        type: 'error',
+        text: res.error?.message || '更新 AI 啟停狀態失敗（需 PLATFORM_ADMIN 權限）',
+      });
+    }
+    setSavingConfig(false);
+  };
+
+  const handleSaveAiConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isPlatformAdmin || savingConfig) return;
+    const rateLimitPerMinute = Number(rateLimitDraft);
+    const maxPromptLength = Number(maxPromptDraft);
+
+    if (!Number.isInteger(rateLimitPerMinute) || rateLimitPerMinute < 1 || rateLimitPerMinute > 600) {
+      setConfigFeedback({ type: 'error', text: '每分鐘頻率限制需為 1 至 600 之整數' });
+      return;
+    }
+    if (!Number.isInteger(maxPromptLength) || maxPromptLength < 100 || maxPromptLength > 10000) {
+      setConfigFeedback({ type: 'error', text: '最大提問字數需為 100 至 10000 之整數' });
+      return;
+    }
+
+    setSavingConfig(true);
+    setConfigFeedback(null);
+    const res = await adminApi.updateAiConfig({
+      aiEnabled: aiEnabledDraft,
+      rateLimitPerMinute,
+      maxPromptLength,
+    });
+    if (res.success) {
+      setConfigFeedback({
+        type: 'success',
+        text: `已更新 AI 治理組態（${aiEnabledDraft ? '啟用' : '停用'} · ${rateLimitPerMinute} 次/分 · 上限 ${maxPromptLength} 字）`,
+      });
+      await loadAiTelemetry();
+    } else {
+      setConfigFeedback({
+        type: 'error',
+        text: res.error?.message || '儲存 AI 治理組態失敗',
+      });
+    }
+    setSavingConfig(false);
+  };
 
   if (loading) return <div className="card" style={{ padding: '32px', backgroundColor: '#FFFFFF' }}>載入 AI 服務真實遙測...</div>;
   if (errMsg || !data) {
@@ -56,39 +150,234 @@ export const AdminAiGovernancePanel: React.FC = () => {
     );
   }
 
+  const localLlm = data.localLlm;
+  const ollamaConnected = Boolean(localLlm?.ollamaReachable ?? localLlm?.ollamaConnected);
+  const activeModel = localLlm?.activeModel || localLlm?.ollamaModel || 'qwen2.5:7b';
+  const modelLicense = localLlm?.license || 'Apache-2.0';
+  const langflowConnected = Boolean(localLlm?.langflowConnected ?? localLlm?.langflowConfigured);
+  const ragIndexCount = localLlm?.ragIndexCount ?? localLlm?.ragCorpusCount ?? 0;
+  const requestsTotal = localLlm?.requestsTotal ?? 0;
+  const errorsTotal = localLlm?.errorsTotal ?? 0;
+  const isDisabledMode = data.providerMode === 'DISABLED' || data.config?.aiEnabled === false;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="card" style={{ padding: '18px', backgroundColor: '#FFFFFF', border: '1px solid #E2D9C5' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-          <Bot size={20} color="#5A7D6C" />
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>AI 服務真實狀態與用量監控</h3>
-          <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: data.providerMode === 'OFFLINE_RULES' ? '#EBF2EE' : '#FEF2F2', color: data.providerMode === 'OFFLINE_RULES' ? '#2E4C3E' : '#991B1B' }}>
-            {data.providerMode}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Bot size={20} color="#5A7D6C" />
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>AI 服務真實狀態與用量監控</h3>
+            <span
+              data-testid="admin-ai-provider-mode"
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                backgroundColor: isDisabledMode ? '#FEF2F2' : '#EBF2EE',
+                color: isDisabledMode ? '#991B1B' : '#2E4C3E',
+              }}
+            >
+              {data.providerMode}
+            </span>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAiTelemetry()}>
+            <RefreshCw size={14} /> 重新整理
+          </button>
         </div>
-        <div style={{ padding: '10px 12px', backgroundColor: '#FAF8F2', borderRadius: '8px', fontSize: '12px', color: '#475569', display: 'flex', gap: '8px' }}>
-          <Info size={16} color="#8D6E63" style={{ flexShrink: 0 }} />
+        <div style={{ padding: '10px 12px', backgroundColor: '#FAF8F2', borderRadius: '8px', fontSize: '12px', color: 'var(--color-brand-deep-slate, #526B7B)', display: 'flex', gap: '8px' }}>
+          <Info size={16} color="#7C663D" style={{ flexShrink: 0 }} />
           <span>{data.transparencyNotice}</span>
         </div>
       </div>
 
+      {/* Existing Usage & Fallback Transparency Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
         <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-          <div style={{ fontSize: '12px', color: '#64748B' }}>外部雲端 AI Provider</div>
-          <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>未串接 (OFFLINE_RULES)</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)' }}>外部雲端 AI Provider</div>
+          <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px', color: 'var(--color-brand-charcoal)' }}>
+            {data.externalProviderConnected ? '已連線' : `未串接 (${data.providerMode})`}
+          </div>
         </div>
         <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-          <div style={{ fontSize: '12px', color: '#64748B' }}>AI 教練對話 Session</div>
-          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{data.usage.aiCoachSessions}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)' }}>AI 教練對話 Session</div>
+          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px', color: 'var(--color-brand-charcoal)' }}>{data.usage.aiCoachSessions}</div>
         </div>
         <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-          <div style={{ fontSize: '12px', color: '#64748B' }}>AI 鷹架訊息數</div>
-          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{data.usage.aiCoachMessages}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)' }}>AI 鷹架訊息數</div>
+          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px', color: 'var(--color-brand-charcoal)' }}>{data.usage.aiCoachMessages}</div>
         </div>
         <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
-          <div style={{ fontSize: '12px', color: '#64748B' }}>Token 用量 / 預估費用</div>
-          <div style={{ fontSize: '15px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}>不適用（無外部 LLM API）</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)' }}>Token 用量 / 預估費用</div>
+          <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-muted, #566875)', marginTop: '4px' }}>
+            {data.usage.tokenUsage !== null ? `${data.usage.tokenUsage} tokens` : '不適用（無外部 LLM API）'}
+          </div>
         </div>
+      </div>
+
+      {/* Live Local LLM, Qwen + Apache-2.0, Langflow & RAG Telemetry Cards */}
+      <div
+        data-testid="admin-ai-local-llm-cards"
+        className="ctk-grid-3-responsive"
+        style={{ gap: '12px' }}
+      >
+        <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)', marginBottom: '6px' }}>
+            Ollama 本地模型狀態
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span
+              data-testid="admin-ai-ollama-status"
+              className={`badge ${ollamaConnected ? 'badge-sage' : 'badge-neutral'}`}
+            >
+              {ollamaConnected ? 'Ollama 已連線' : 'Ollama 離線備援'}
+            </span>
+            <span className="badge badge-gold" style={{ fontSize: '11px' }}>
+              {modelLicense}
+            </span>
+          </div>
+          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginTop: '8px' }}>
+            模型：{activeModel}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--color-brand-deep-slate)', marginTop: '2px' }}>
+            {localLlm?.qwenModelReady ? 'Qwen 權重已就緒' : '尚未偵測到本地 Qwen 權重（使用 RAG 規則引導）'}
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)', marginBottom: '6px' }}>
+            Langflow 編排連線與 RAG 索引
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span
+              data-testid="admin-ai-langflow-status"
+              className={`badge ${langflowConnected ? 'badge-sage' : 'badge-neutral'}`}
+            >
+              Langflow：{langflowConnected ? '已連線' : '未連線 / 停用'}
+            </span>
+          </div>
+          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-brand-charcoal)', marginTop: '8px' }}>
+            RAG 知識庫索引：{ragIndexCount} 筆
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--color-brand-deep-slate)', marginTop: '2px' }}>
+            涵蓋 17300 學科題庫、共同科目與 35 條術科評分規則
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)', marginBottom: '6px' }}>
+            推論請求與異常累計
+          </div>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-brand-charcoal)' }}>
+            總請求 {requestsTotal} 次
+          </div>
+          <div style={{ fontSize: '12px', color: errorsTotal > 0 ? '#A24B46' : 'var(--color-brand-deep-slate)', marginTop: '6px', fontWeight: 600 }}>
+            異常／失敗次數：{errorsTotal} 次
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted, #566875)', marginTop: '2px' }}>
+            限流：{rateLimitDraft} 次/分 · Prompt 上限：{maxPromptDraft} 字
+          </div>
+        </div>
+      </div>
+
+      {/* PLATFORM_ADMIN AI Governance Controls */}
+      <div
+        data-testid="admin-ai-config-controls"
+        className="card"
+        style={{ padding: '18px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: '12px' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <Settings size={17} color="#526B7B" />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
+              AI 服務治理與配額控制 (PLATFORM_ADMIN)
+            </h4>
+            {!isPlatformAdmin && (
+              <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
+                唯讀模式（僅 PLATFORM_ADMIN 可異動 AI 組態）
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="admin-ai-toggle-btn"
+            disabled={!isPlatformAdmin || savingConfig}
+            className={`btn btn-sm ${aiEnabledDraft ? 'btn-outline' : 'btn-primary'}`}
+            onClick={() => void handleToggleAiEnabled()}
+          >
+            {aiEnabledDraft ? '停用 AI 服務' : '啟用 AI 服務'}
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveAiConfig} style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 600 }}>
+            <span>目前 AI 服務狀態</span>
+            <select
+              data-testid="admin-ai-enabled-select"
+              disabled={!isPlatformAdmin || savingConfig}
+              value={aiEnabledDraft ? 'enabled' : 'disabled'}
+              onChange={(e) => setAiEnabledDraft(e.target.value === 'enabled')}
+              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}
+            >
+              <option value="enabled">已啟用 (Enabled)</option>
+              <option value="disabled">已停用 (Disabled)</option>
+            </select>
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 600 }}>
+            <span>每分鐘請求上限 (Rate Limit / min)</span>
+            <input
+              type="number"
+              min={1}
+              max={600}
+              data-testid="admin-ai-rate-limit-input"
+              disabled={!isPlatformAdmin || savingConfig}
+              value={rateLimitDraft}
+              onChange={(e) => setRateLimitDraft(e.target.value)}
+              style={{ width: '150px', padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12.5px' }}
+            />
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--color-brand-deep-slate)', fontWeight: 600 }}>
+            <span>最大提問長度 (Max Prompt Length)</span>
+            <input
+              type="number"
+              min={100}
+              max={10000}
+              data-testid="admin-ai-max-prompt-input"
+              disabled={!isPlatformAdmin || savingConfig}
+              value={maxPromptDraft}
+              onChange={(e) => setMaxPromptDraft(e.target.value)}
+              style={{ width: '170px', padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12.5px' }}
+            />
+          </label>
+
+          <button
+            type="submit"
+            data-testid="admin-ai-save-config-btn"
+            disabled={!isPlatformAdmin || savingConfig}
+            className="btn btn-primary btn-sm"
+          >
+            {savingConfig ? '儲存中...' : '儲存 AI 治理組態'}
+          </button>
+        </form>
+
+        {configFeedback && (
+          <div
+            role={configFeedback.type === 'error' ? 'alert' : 'status'}
+            data-testid="admin-ai-config-feedback"
+            style={{
+              padding: '9px 12px',
+              borderRadius: '6px',
+              fontSize: '12.5px',
+              backgroundColor: configFeedback.type === 'success' ? '#ECFDF5' : '#FEF2F2',
+              color: configFeedback.type === 'success' ? '#065F46' : '#991B1B',
+              border: `1px solid ${configFeedback.type === 'success' ? '#A7F3D0' : '#FECACA'}`,
+            }}
+          >
+            {configFeedback.text}
+          </div>
+        )}
       </div>
     </div>
   );

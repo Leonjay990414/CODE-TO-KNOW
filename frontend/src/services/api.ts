@@ -329,6 +329,15 @@ async function request<T = unknown>(
     // For mutating HTTP requests, attach CSRF token header
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       const csrfToken = await getCsrfToken();
+      if (options.signal?.aborted) {
+        return {
+          success: false,
+          error: {
+            code: 'REQUEST_ABORTED',
+            message: '已停止生成（使用者取消）',
+          },
+        };
+      }
       if (!csrfToken && lastCsrfFailure) {
         return {
           success: false,
@@ -340,11 +349,29 @@ async function request<T = unknown>(
       }
     }
 
-    const requestTimeoutMs = endpoint.startsWith('/auth/') ? 20_000 : 25_000;
+    const requestTimeoutMs = endpoint.startsWith('/auth/')
+      ? 20_000
+      : endpoint.startsWith('/ai/')
+        ? 45_000
+        : 25_000;
     const maxAttempts = method === 'GET' && !options.signal ? 2 : 1;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (options.signal?.aborted) {
+        return {
+          success: false,
+          error: {
+            code: 'REQUEST_ABORTED',
+            message: '已停止生成（使用者取消）',
+          },
+        };
+      }
+
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const onCallerAbort = () => controller?.abort();
+      if (options.signal && controller) {
+        options.signal.addEventListener('abort', onCallerAbort, { once: true });
+      }
       const timeoutId = controller ? setTimeout(() => controller.abort(), requestTimeoutMs) : null;
 
       let response: Response;
@@ -353,23 +380,29 @@ async function request<T = unknown>(
           ...options,
           headers,
           credentials: 'include', // Transmit session cookie
-          signal: options.signal ?? controller?.signal,
+          signal: controller?.signal ?? options.signal,
         });
       } catch (networkError) {
-        const isTimeout = networkError instanceof Error && networkError.name === 'AbortError';
+        const isCallerAborted = Boolean(options.signal?.aborted);
+        const isTimeout = !isCallerAborted && networkError instanceof Error && networkError.name === 'AbortError';
         return {
           success: false,
           error: {
-            code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-            message: formatApiConnectionMessage(
-              API_BASE_URL,
-              isTimeout ? 'request_timeout' : 'request_network'
-            ),
+            code: isCallerAborted ? 'REQUEST_ABORTED' : isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+            message: isCallerAborted
+              ? '已停止生成（使用者取消）'
+              : formatApiConnectionMessage(
+                  API_BASE_URL,
+                  isTimeout ? 'request_timeout' : 'request_network'
+                ),
             details: networkError,
           },
         };
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
+        if (options.signal && controller) {
+          options.signal.removeEventListener('abort', onCallerAbort);
+        }
       }
 
       if (response.status === 503 && attempt < maxAttempts) {
@@ -1741,6 +1774,25 @@ export const adminApi = {
     });
   },
 
+  updateAiConfig: async (payload: {
+    aiEnabled?: boolean;
+    rateLimitPerMinute?: number;
+    maxPromptLength?: number;
+  }) => {
+    return request<{
+      config: {
+        aiEnabled: boolean;
+        rateLimitPerMinute: number;
+        maxPromptLength: number;
+        updatedAt?: string;
+      };
+      message?: string;
+    }>('/admin/ai/config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
   getSystemHealthTelemetry: async () => {
     return request<AdminSystemHealthTelemetryResponse>('/admin/system/health', {
       method: 'GET',
@@ -2467,15 +2519,38 @@ export interface AdminLearningAnalyticsResponse {
 
 export interface AdminAiGovernanceResponse {
   generatedAt: string;
-  providerMode: 'OFFLINE_RULES' | 'DISABLED';
-  externalProviderConnected: false;
+  providerMode: 'OFFLINE_RULES' | 'DISABLED' | 'OLLAMA_QWEN_RAG' | 'LOCAL_RAG_SOCRATIC' | string;
+  externalProviderConnected: boolean;
   usage: {
     aiCoachSessions: number;
     aiCoachMessages: number;
     weaknessDiagnosesCount: number;
-    tokenUsage: null;
-    estimatedCostUsd: null;
-    averageLatencyMs: null;
+    tokenUsage: number | null;
+    estimatedCostUsd: number | null;
+    averageLatencyMs: number | null;
+  };
+  localLlm?: {
+    enabled?: boolean;
+    ollamaReachable?: boolean;
+    ollamaConnected?: boolean;
+    qwenModelReady?: boolean;
+    activeModel?: string;
+    ollamaModel?: string;
+    license?: string;
+    langflowConfigured?: boolean;
+    langflowConnected?: boolean;
+    ragCorpusCount?: number;
+    ragIndexCount?: number;
+    requestsTotal?: number;
+    errorsTotal?: number;
+    rateLimitPerMinute?: number;
+    maxPromptLength?: number;
+  };
+  config?: {
+    aiEnabled: boolean;
+    rateLimitPerMinute: number;
+    maxPromptLength: number;
+    updatedAt?: string;
   };
   transparencyNotice: string;
 }
@@ -5786,17 +5861,62 @@ export async function uploadUserPdfWithProgress(
   });
 }
 
+export type AiAssistantRoleType =
+  | 'RESOURCE_TUTOR'
+  | 'QUESTION_EXPLAINER'
+  | 'CODE_HELPER'
+  | 'WRONG_COACH'
+  | 'LEARNING_ANALYST'
+  | 'GENERAL_ASSISTANT';
+
+export interface AiRequestOptions {
+  signal?: AbortSignal;
+}
+
 export interface AiServiceStatusResponse {
-  mode: 'OFFLINE_RULES' | 'LOCAL_RAG_SOCRATIC' | 'OLLAMA_QWEN_RAG' | string;
+  mode: 'OFFLINE_RULES' | 'LOCAL_RAG_SOCRATIC' | 'OLLAMA_QWEN_RAG' | 'DISABLED' | string;
   provider: string;
   llmConnected: boolean;
+  aiEnabled?: boolean;
   ollamaReachable?: boolean;
   qwenModelReady?: boolean;
   ollamaModel?: string;
+  license?: string;
   langflowConfigured?: boolean;
+  langflowConnected?: boolean;
   ragCorpusCount?: number;
+  rateLimitPerMinute?: number;
+  maxPromptLength?: number;
   supportsPersistence: boolean;
   disclaimerZh: string;
+}
+
+export interface AiHealthResponse {
+  status: 'healthy' | 'degraded' | 'disabled' | string;
+  aiEnabled?: boolean;
+  ollamaReachable: boolean;
+  qwenModelReady: boolean;
+  ollamaModel: string;
+  license?: string;
+  langflowConfigured?: boolean;
+  langflowConnected?: boolean;
+  ragCorpusCount: number;
+  checkedAt?: string;
+}
+
+export interface AiModelItem {
+  name: string;
+  family?: string;
+  license?: string;
+  parameterSize?: string;
+  ready?: boolean;
+}
+
+export interface AiModelsResponse {
+  activeModel: string;
+  availableModels: string[];
+  models?: AiModelItem[];
+  ollamaReachable: boolean;
 }
 
 export interface AiRagCitation {
@@ -5807,6 +5927,7 @@ export interface AiRagCitation {
   score: number;
   subjectCode?: string;
   taskNumber?: number;
+  page?: number | string;
 }
 
 export interface AiAskResponse {
@@ -5818,8 +5939,14 @@ export interface AiAskResponse {
   scaffoldingStage: number;
   answer: string;
   citations: AiRagCitation[];
-  snippetFindings: string[];
-  disclaimerZh: string;
+  snippetFindings?: string[];
+  snippetSignals?: string[];
+  disclaimerZh?: string;
+  assistantRole?: AiAssistantRoleType;
+  studentContext?: {
+    authenticated: boolean;
+    unresolvedWrongCount: number | null;
+  };
 }
 
 export interface AiChatSessionSummary {
@@ -5841,27 +5968,130 @@ export interface AiChatMessageItem {
 }
 
 export const aiApi = {
-  getStatus: async () => {
-    return request<AiServiceStatusResponse>('/ai/status', { method: 'GET' });
-  },
-
-  ragSearch: async (query: string, limit = 5) => {
-    const qs = new URLSearchParams({ q: query, limit: String(limit) });
-    return request<{ corpusCount: number; results: AiRagCitation[] }>(`/ai/rag-search?${qs.toString()}`, {
+  getStatus: async (options?: AiRequestOptions) => {
+    return request<AiServiceStatusResponse>('/ai/status', {
       method: 'GET',
+      signal: options?.signal,
     });
   },
 
-  ask: async (payload: {
-    prompt: string;
-    assistantRole?: 'RESOURCE_TUTOR' | 'QUESTION_EXPLAINER' | 'CODE_HELPER' | 'WRONG_COACH' | 'LEARNING_ANALYST' | 'GENERAL_ASSISTANT';
-    stage?: 1 | 2 | 3 | 4;
-    codeSnippet?: string;
-    contextId?: string | null;
-  }) => {
+  getHealth: async (options?: AiRequestOptions) => {
+    return request<AiHealthResponse>('/ai/health', {
+      method: 'GET',
+      signal: options?.signal,
+    });
+  },
+
+  getModels: async (options?: AiRequestOptions) => {
+    return request<AiModelsResponse>('/ai/models', {
+      method: 'GET',
+      signal: options?.signal,
+    });
+  },
+
+  ragSearch: async (query: string, limit = 5, options?: AiRequestOptions) => {
+    const qs = new URLSearchParams({ q: query, limit: String(limit) });
+    return request<{ corpusCount: number; results: AiRagCitation[] }>(`/ai/rag-search?${qs.toString()}`, {
+      method: 'GET',
+      signal: options?.signal,
+    });
+  },
+
+  ask: async (
+    payload: {
+      prompt: string;
+      assistantRole?: AiAssistantRoleType;
+      stage?: 1 | 2 | 3 | 4;
+      codeSnippet?: string;
+      contextId?: string | null;
+      signal?: AbortSignal;
+    },
+    options?: AiRequestOptions
+  ) => {
+    const { signal: payloadSignal, ...body } = payload;
     return request<AiAskResponse>('/ai/ask', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
+      signal: options?.signal ?? payloadSignal,
+    });
+  },
+
+  chat: async (
+    payload: {
+      prompt?: string;
+      message?: string;
+      messages?: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+      sessionId?: string;
+      assistantRole?: AiAssistantRoleType;
+      stage?: 1 | 2 | 3 | 4;
+      codeSnippet?: string;
+      contextId?: string | null;
+      signal?: AbortSignal;
+    },
+    options?: AiRequestOptions
+  ) => {
+    const { signal: payloadSignal, ...body } = payload;
+    return request<AiAskResponse>('/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: options?.signal ?? payloadSignal,
+    });
+  },
+
+  explain: async (
+    payload: {
+      prompt: string;
+      questionId?: string | null;
+      subjectCode?: string;
+      stage?: 1 | 2 | 3 | 4;
+      contextId?: string | null;
+      signal?: AbortSignal;
+    },
+    options?: AiRequestOptions
+  ) => {
+    const { signal: payloadSignal, ...body } = payload;
+    return request<AiAskResponse>('/ai/explain', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: options?.signal ?? payloadSignal,
+    });
+  },
+
+  codeReview: async (
+    payload: {
+      prompt?: string;
+      codeSnippet: string;
+      taskNumber?: number;
+      stage?: 1 | 2 | 3 | 4;
+      contextId?: string | null;
+      signal?: AbortSignal;
+    },
+    options?: AiRequestOptions
+  ) => {
+    const { signal: payloadSignal, ...body } = payload;
+    return request<AiAskResponse>('/ai/code-review', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: options?.signal ?? payloadSignal,
+    });
+  },
+
+  studyAssistant: async (
+    payload: {
+      prompt: string;
+      assistantRole?: AiAssistantRoleType;
+      stage?: 1 | 2 | 3 | 4;
+      codeSnippet?: string;
+      contextId?: string | null;
+      signal?: AbortSignal;
+    },
+    options?: AiRequestOptions
+  ) => {
+    const { signal: payloadSignal, ...body } = payload;
+    return request<AiAskResponse>('/ai/study-assistant', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: options?.signal ?? payloadSignal,
     });
   },
 

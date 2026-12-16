@@ -2,21 +2,28 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bot,
   BookOpen,
+  Check,
   Code2,
   Compass,
+  Copy,
   ExternalLink,
   HelpCircle,
   LineChart,
   Loader2,
+  LogIn,
   RotateCcw,
   Search,
   Send,
+  ShieldAlert,
   Sparkles,
+  Square,
   Target,
   X,
 } from 'lucide-react';
 import {
   aiApi,
+  authApi,
+  isDemoMode,
   AiAskResponse,
   AiRagCitation,
   AiServiceStatusResponse,
@@ -127,13 +134,72 @@ const SOCRATIC_STAGES: Array<{ stage: 1 | 2 | 3 | 4; label: string; hint: string
   { stage: 4, label: '4 階 · 自檢確認', hint: '給出驗證準則與考場避坑清單' },
 ];
 
+const AI_SAFETY_DISCLAIMER_ZH =
+  'AI 輔助生成僅供學習參考，可能存在誤差，無法取代官方標準答案；未經確認不會自動修改您的程式碼';
+
 interface DrawerExchange {
   id: string;
   role: AiAssistantRoleId;
   stage: 1 | 2 | 3 | 4;
   prompt: string;
   codeSnippet?: string;
+  endpointUsed?: string;
   response: AiAskResponse;
+}
+
+interface AskErrorState {
+  code: string;
+  message: string;
+  actionHint?: string;
+}
+
+function isAbortLike(err: unknown, code?: string): boolean {
+  if (code === 'REQUEST_ABORTED') return true;
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  return false;
+}
+
+function formatAiErrorState(code?: string, message?: string): AskErrorState {
+  const normalized = (code || '').toUpperCase();
+  if (normalized === 'AI_SERVICE_DISABLED') {
+    return {
+      code: 'AI_SERVICE_DISABLED',
+      message: 'AI 輔助服務目前已由系統管理員暫停停用。',
+      actionHint: '您仍可使用下方的「17300 知識庫檢索」或前往學科題庫／PDF 教材中心繼續練習。',
+    };
+  }
+  if (normalized === 'TOO_MANY_REQUESTS' || normalized === 'RATE_LIMITED' || normalized === 'HTTP_429') {
+    return {
+      code: normalized,
+      message: '提問頻率已達目前上限（429 流量限制），請稍候約 30–60 秒再試。',
+      actionHint: '建議先瀏覽上方 RAG 教材引導片段，稍後點擊「重新提問」。',
+    };
+  }
+  if (normalized === 'REQUEST_TIMEOUT' || normalized === 'TIMEOUT') {
+    return {
+      code: normalized,
+      message: 'AI 回應逾時（本地推理模型可能正在冷啟動或負載較高）。',
+      actionHint: '可點擊「重新提問」再試一次，或縮短提問／程式碼片段長度。',
+    };
+  }
+  if (
+    normalized === 'NETWORK_ERROR' ||
+    normalized === 'SERVICE_UNAVAILABLE' ||
+    normalized === 'SERVICE_WAKING_UP' ||
+    normalized === 'HTTP_502' ||
+    normalized === 'HTTP_503'
+  ) {
+    return {
+      code: normalized,
+      message: '目前無法連線至 AI 後端服務（離線或喚醒中）。',
+      actionHint: '請確認網路或後端服務狀態後點擊「重新提問」，或先使用離線學科題庫。',
+    };
+  }
+  return {
+    code: normalized || 'AI_REQUEST_FAILED',
+    message: message || 'AI 助教目前無法回應，請稍後再試。',
+    actionHint: '您可以點擊「重新提問」，或改用 17300 知識庫檢索查詢規範。',
+  };
 }
 
 function formatModeLabel(mode?: string): { label: string; tone: 'sage' | 'gold' | 'slate' } {
@@ -143,12 +209,16 @@ function formatModeLabel(mode?: string): { label: string; tone: 'sage' | 'gold' 
   if (mode === 'LOCAL_RAG_SOCRATIC') {
     return { label: 'LOCAL_RAG_SOCRATIC · 本機 RAG 引導', tone: 'gold' };
   }
+  if (mode === 'DISABLED') {
+    return { label: 'DISABLED · 管理員暫停服務', tone: 'slate' };
+  }
   return { label: mode || 'LOCAL_RAG_SOCRATIC', tone: 'slate' };
 }
 
 export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpen = false }) => {
   const { navigate } = useNavigation();
   const [isOpen, setIsOpen] = useState(initialOpen);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRole] = useState<AiAssistantRoleId>('GENERAL_ASSISTANT');
   const [stage, setStage] = useState<1 | 2 | 3 | 4>(1);
   const [prompt, setPrompt] = useState('');
@@ -160,8 +230,11 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
   const [statusLoading, setStatusLoading] = useState(false);
 
   const [askLoading, setAskLoading] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
+  const [askError, setAskError] = useState<AskErrorState | null>(null);
+  const [cancelledNotice, setCancelledNotice] = useState<string | null>(null);
+  const [memberPromptNotice, setMemberPromptNotice] = useState<string | null>(null);
   const [exchanges, setExchanges] = useState<DrawerExchange[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [ragQuery, setRagQuery] = useState('');
   const [ragLoading, setRagLoading] = useState(false);
@@ -170,14 +243,35 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
   const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
 
   const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const askAbortRef = useRef<AbortController | null>(null);
+  const lastRequestRef = useRef<{
+    prompt: string;
+    role: AiAssistantRoleId;
+    stage: 1 | 2 | 3 | 4;
+    codeSnippet?: string;
+    contextId?: string | null;
+  } | null>(null);
 
   const refreshStatus = useCallback(async () => {
     setStatusLoading(true);
     try {
-      const res = await aiApi.getStatus();
-      if (res.success && res.data) {
-        setStatus(res.data);
+      const [statusRes, meRes] = await Promise.all([
+        aiApi.getStatus(),
+        isDemoMode ? Promise.resolve(null) : authApi.getMe().catch(() => null),
+      ]);
+      if (statusRes.success && statusRes.data) {
+        setStatus(statusRes.data);
       }
+      const userObj = meRes?.success ? meRes.data?.user : null;
+      setIsAuthenticated(
+        Boolean(
+          userObj &&
+            userObj.id &&
+            userObj.id !== 'demo-student' &&
+            userObj.id !== 'demo-teacher' &&
+            !isDemoMode
+        )
+      );
     } catch {
       // Keep graceful fallback without throwing
     } finally {
@@ -186,13 +280,26 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+      return;
+    }
     void refreshStatus();
     const timer = window.setTimeout(() => {
       promptInputRef.current?.focus();
     }, 80);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [isOpen, refreshStatus]);
+
+  useEffect(() => {
+    return () => {
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const onOpenEvent = (ev: Event) => {
@@ -231,32 +338,158 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
 
   const activeRole = ROLE_CONFIGS.find((item) => item.id === role) || ROLE_CONFIGS[0];
 
-  const handleAskSubmit = async (overridePrompt?: string) => {
+  const handleStopGeneration = () => {
+    if (askAbortRef.current) {
+      askAbortRef.current.abort();
+      askAbortRef.current = null;
+    }
+    setAskLoading(false);
+    setAskError(null);
+    setCancelledNotice('已停止本次 AI 生成，您可修改問題或點擊「重新提問」。');
+  };
+
+  const handleCopyAnswer = async (id: string, text: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedId(id);
+        window.setTimeout(() => {
+          setCopiedId((prev) => (prev === id ? null : prev));
+        }, 2000);
+      }
+    } catch {
+      // Clipboard API may be blocked in non-HTTPS contexts; fail silently
+    }
+  };
+
+  const handleAskSubmit = async (
+    overridePrompt?: string,
+    overrideOpts?: {
+      role?: AiAssistantRoleId;
+      stage?: 1 | 2 | 3 | 4;
+      codeSnippet?: string;
+      contextId?: string | null;
+    }
+  ) => {
     const trimmedPrompt = (overridePrompt ?? prompt).trim();
     if (!trimmedPrompt || askLoading) return;
 
+    const targetRole = overrideOpts?.role ?? role;
+    const targetStage = overrideOpts?.stage ?? stage;
+    const targetSnippet = (overrideOpts?.codeSnippet ?? codeSnippet).trim();
+    const targetContextId = overrideOpts?.contextId !== undefined ? overrideOpts.contextId : contextId;
+
+    lastRequestRef.current = {
+      prompt: trimmedPrompt,
+      role: targetRole,
+      stage: targetStage,
+      codeSnippet: targetSnippet || undefined,
+      contextId: targetContextId,
+    };
+
+    askAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    askAbortRef.current = controller;
+
     setAskLoading(true);
     setAskError(null);
+    setCancelledNotice(null);
+    setMemberPromptNotice(null);
+
+    const isDeepMemberMode = targetRole === 'WRONG_COACH' || targetRole === 'LEARNING_ANALYST';
+    if (isDeepMemberMode && !isAuthenticated) {
+      setMemberPromptNotice(
+        `「${ROLE_CONFIGS.find((r) => r.id === targetRole)?.label || '專屬教練'}」登入會員後可結合個人錯題與學習歷程分析；目前先為您提供 17300 RAG 知識庫引導。`
+      );
+    }
+
     try {
-      const res = await aiApi.ask({
-        prompt: trimmedPrompt,
-        assistantRole: role,
-        stage,
-        codeSnippet: codeSnippet.trim() || undefined,
-        contextId: contextId || undefined,
-      });
+      let endpointUsed = '/api/ai/ask';
+      let res;
+
+      if (targetSnippet && isAuthenticated) {
+        endpointUsed = '/api/ai/code-review';
+        res = await aiApi.codeReview(
+          {
+            prompt: trimmedPrompt,
+            codeSnippet: targetSnippet,
+            stage: targetStage,
+            contextId: targetContextId || undefined,
+          },
+          { signal: controller?.signal }
+        );
+        if (!res.success && res.error?.code === 'HTTP_404') {
+          endpointUsed = '/api/ai/ask';
+          res = await aiApi.ask(
+            {
+              prompt: trimmedPrompt,
+              assistantRole: targetRole,
+              stage: targetStage,
+              codeSnippet: targetSnippet,
+              contextId: targetContextId || undefined,
+            },
+            { signal: controller?.signal }
+          );
+        }
+      } else if (isDeepMemberMode && isAuthenticated) {
+        endpointUsed = '/api/ai/study-assistant';
+        res = await aiApi.studyAssistant(
+          {
+            prompt: trimmedPrompt,
+            assistantRole: targetRole,
+            stage: targetStage,
+            codeSnippet: targetSnippet || undefined,
+            contextId: targetContextId || undefined,
+          },
+          { signal: controller?.signal }
+        );
+        if (!res.success && res.error?.code === 'HTTP_404') {
+          endpointUsed = '/api/ai/ask';
+          res = await aiApi.ask(
+            {
+              prompt: trimmedPrompt,
+              assistantRole: targetRole,
+              stage: targetStage,
+              codeSnippet: targetSnippet || undefined,
+              contextId: targetContextId || undefined,
+            },
+            { signal: controller?.signal }
+          );
+        }
+      } else {
+        res = await aiApi.ask(
+          {
+            prompt: trimmedPrompt,
+            assistantRole: targetRole,
+            stage: targetStage,
+            codeSnippet: targetSnippet || undefined,
+            contextId: targetContextId || undefined,
+          },
+          { signal: controller?.signal }
+        );
+      }
+
+      if (isAbortLike(null, res.error?.code) || controller?.signal.aborted) {
+        setCancelledNotice('已停止本次 AI 生成。');
+        return;
+      }
 
       if (res.success && res.data) {
         const data = res.data;
+        const snippetFindings = data.snippetFindings ?? data.snippetSignals ?? [];
         setExchanges((prev) => [
           ...prev,
           {
             id: `${Date.now()}-${prev.length}`,
-            role,
-            stage,
+            role: targetRole,
+            stage: targetStage,
             prompt: trimmedPrompt,
-            codeSnippet: codeSnippet.trim() || undefined,
-            response: data,
+            codeSnippet: targetSnippet || undefined,
+            endpointUsed,
+            response: {
+              ...data,
+              snippetFindings,
+            },
           },
         ]);
         if (data.citations && data.citations.length > 0) {
@@ -266,13 +499,31 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
           setPrompt('');
         }
       } else {
-        setAskError(res.error?.message || 'AI 助教目前無法回應，請稍後再試。');
+        setAskError(formatAiErrorState(res.error?.code, res.error?.message));
       }
-    } catch {
-      setAskError('連線 AI 助教服務時發生異常，請確認網路或稍後重試。');
+    } catch (err) {
+      if (isAbortLike(err) || controller?.signal.aborted) {
+        setCancelledNotice('已停止本次 AI 生成。');
+        return;
+      }
+      setAskError(formatAiErrorState('NETWORK_ERROR', '連線 AI 助教服務時發生異常，請確認網路或稍後重試。'));
     } finally {
+      if (askAbortRef.current === controller) {
+        askAbortRef.current = null;
+      }
       setAskLoading(false);
     }
+  };
+
+  const handleRetryLast = () => {
+    const last = lastRequestRef.current;
+    if (!last) return;
+    void handleAskSubmit(last.prompt, {
+      role: last.role,
+      stage: last.stage,
+      codeSnippet: last.codeSnippet,
+      contextId: last.contextId,
+    });
   };
 
   const handleRagSearch = async (e?: React.FormEvent) => {
@@ -634,127 +885,370 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
             </div>
           )}
 
-          {/* Exchanges */}
-          {exchanges.map((ex) => (
-            <div key={ex.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div
-                style={{
-                  alignSelf: 'flex-end',
-                  maxWidth: '90%',
-                  backgroundColor: 'var(--color-brand-deep-slate, #526B7B)',
-                  color: '#FFFFFF',
-                  padding: '10px 14px',
-                  borderRadius: '12px 12px 4px 12px',
-                  fontSize: '13px',
-                  lineHeight: 1.6,
+          {/* Member-only deep mode prompt */}
+          {memberPromptNotice && (
+            <div
+              data-testid="ai-drawer-member-prompt"
+              style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--status-info-bg, #EDF3F7)',
+                border: '1px solid var(--border-default, #D9E2EA)',
+                color: 'var(--color-brand-deep-slate, #526B7B)',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ flex: '1 1 200px', lineHeight: 1.5 }}>{memberPromptNotice}</span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('#student');
                 }}
+                style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 10px' }}
               >
-                <div style={{ fontSize: '10.5px', opacity: 0.85, marginBottom: '4px' }}>
-                  {ROLE_CONFIGS.find((r) => r.id === ex.role)?.label} · 第 {ex.stage} 階引導
-                </div>
-                <div>{ex.prompt}</div>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-default, #D9E2EA)',
-                  borderRadius: '12px 12px 12px 4px',
-                  padding: '14px',
-                  boxShadow: 'var(--shadow-subtle)',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    marginBottom: '8px',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: 'var(--color-brand-gold-text, #7C663D)',
-                    }}
-                  >
-                    ✦ 第 {ex.response.scaffoldingStage} 階蘇格拉底引導
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '10.5px',
-                      fontFamily: 'var(--font-mono)',
-                      color: 'var(--text-muted, #566875)',
-                    }}
-                  >
-                    {ex.response.mode}
-                    {ex.response.model ? ` (${ex.response.model})` : ''}
-                  </span>
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '13.5px',
-                    lineHeight: 1.7,
-                    color: 'var(--color-brand-charcoal, #26343D)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  {ex.response.answer}
-                </div>
-
-                {ex.response.snippetFindings && ex.response.snippetFindings.length > 0 && (
-                  <div
-                    style={{
-                      marginTop: '10px',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--status-info-bg, #EDF3F7)',
-                      fontSize: '12px',
-                      color: 'var(--color-brand-deep-slate, #526B7B)',
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, marginBottom: '4px' }}>程式碼初檢觀察</div>
-                    <ul style={{ margin: 0, paddingLeft: '16px' }}>
-                      {ex.response.snippetFindings.map((finding, idx) => (
-                        <li key={idx}>{finding}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {ex.response.disclaimerZh && (
-                  <div
-                    style={{
-                      marginTop: '10px',
-                      fontSize: '11px',
-                      color: 'var(--text-muted, #566875)',
-                      borderTop: '1px solid var(--border-subtle)',
-                      paddingTop: '8px',
-                    }}
-                  >
-                    {ex.response.disclaimerZh}
-                  </div>
-                )}
-              </div>
+                <LogIn size={12} aria-hidden="true" />
+                <span>前往登入</span>
+              </button>
             </div>
-          ))}
+          )}
+
+          {/* Exchanges */}
+          {exchanges.map((ex) => {
+            const isCopied = copiedId === ex.id;
+            return (
+              <div key={ex.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div
+                  style={{
+                    alignSelf: 'flex-end',
+                    maxWidth: '90%',
+                    backgroundColor: 'var(--color-brand-deep-slate, #526B7B)',
+                    color: '#FFFFFF',
+                    padding: '10px 14px',
+                    borderRadius: '12px 12px 4px 12px',
+                    fontSize: '13px',
+                    lineHeight: 1.6,
+                  }}
+                >
+                  <div style={{ fontSize: '10.5px', opacity: 0.9, marginBottom: '4px' }}>
+                    {ROLE_CONFIGS.find((r) => r.id === ex.role)?.label} · 第 {ex.stage} 階引導
+                  </div>
+                  <div>{ex.prompt}</div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid var(--border-default, #D9E2EA)',
+                    borderRadius: '12px 12px 12px 4px',
+                    padding: '14px',
+                    boxShadow: 'var(--shadow-subtle)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        color: 'var(--color-brand-gold-text, #7C663D)',
+                      }}
+                    >
+                      ✦ 第 {ex.response.scaffoldingStage} 階蘇格拉底引導
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontFamily: 'var(--font-mono)',
+                        color: 'var(--text-muted, #566875)',
+                      }}
+                    >
+                      {ex.response.mode}
+                      {ex.response.model ? ` (${ex.response.model})` : ''}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '13.5px',
+                      lineHeight: 1.7,
+                      color: 'var(--color-brand-charcoal, #26343D)',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {ex.response.answer}
+                  </div>
+
+                  {ex.response.snippetFindings && ex.response.snippetFindings.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: '10px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--status-info-bg, #EDF3F7)',
+                        fontSize: '12px',
+                        color: 'var(--color-brand-deep-slate, #526B7B)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, marginBottom: '4px' }}>程式碼初檢觀察</div>
+                      <ul style={{ margin: 0, paddingLeft: '16px' }}>
+                        {ex.response.snippetFindings.map((finding, idx) => (
+                          <li key={idx}>{finding}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {ex.response.citations && ex.response.citations.length > 0 && (
+                    <div
+                      data-testid={`ai-drawer-exchange-citations-${ex.id}`}
+                      style={{
+                        marginTop: '10px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+                        border: '1px solid var(--border-subtle)',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: 'var(--color-brand-deep-slate, #526B7B)',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        RAG 引用來源 ({ex.response.citations.length})
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {ex.response.citations.map((cit) => (
+                          <div
+                            key={cit.id}
+                            style={{
+                              padding: '6px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: '#FFFFFF',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '6px',
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <span style={{ fontWeight: 700, color: 'var(--color-brand-charcoal, #26343D)' }}>
+                                {cit.title}
+                              </span>
+                              <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                                  {cit.sourceType}
+                                </span>
+                                {cit.taskNumber !== undefined && (
+                                  <span className="badge badge-gold" style={{ fontSize: '10px' }}>
+                                    題組 {cit.taskNumber}
+                                  </span>
+                                )}
+                                {cit.page !== undefined && (
+                                  <span className="badge badge-slate" style={{ fontSize: '10px' }}>
+                                    第 {cit.page} 頁
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div style={{ fontSize: '11.5px', color: 'var(--text-muted, #566875)', marginTop: '3px' }}>
+                              {cit.snippet}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Copy & Retry Actions */}
+                  <div
+                    style={{
+                      marginTop: '10px',
+                      paddingTop: '8px',
+                      borderTop: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        data-testid={`ai-drawer-copy-${ex.id}`}
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void handleCopyAnswer(ex.id, ex.response.answer)}
+                        style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 8px' }}
+                      >
+                        {isCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                        <span>{isCopied ? '已複製' : '複製回答'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`ai-drawer-retry-${ex.id}`}
+                        className="btn btn-ghost btn-sm"
+                        disabled={askLoading}
+                        onClick={() =>
+                          void handleAskSubmit(ex.prompt, {
+                            role: ex.role,
+                            stage: ex.stage,
+                            codeSnippet: ex.codeSnippet,
+                          })
+                        }
+                        style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 8px' }}
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />
+                        <span>重新提問</span>
+                      </button>
+                    </div>
+                    {ex.response.disclaimerZh && (
+                      <span style={{ fontSize: '10.5px', color: 'var(--text-muted, #566875)' }}>
+                        {ex.response.disclaimerZh}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {askLoading && (
+            <div
+              data-testid="ai-drawer-thinking"
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid var(--border-default, #D9E2EA)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--color-brand-deep-slate, #526B7B)' }}>
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                <span>AI 學習助教正在檢索 17300 教材並組織蘇格拉底引導...</span>
+              </div>
+              <button
+                type="button"
+                data-testid="ai-drawer-stop-btn"
+                className="btn btn-outline btn-sm"
+                onClick={handleStopGeneration}
+                style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 10px' }}
+              >
+                <Square size={11} aria-hidden="true" />
+                <span>停止生成</span>
+              </button>
+            </div>
+          )}
+
+          {cancelledNotice && !askLoading && (
+            <div
+              data-testid="ai-drawer-cancelled-notice"
+              style={{
+                padding: '9px 12px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--surface-sunken, #EFECE3)',
+                border: '1px solid var(--border-default, #D9E2EA)',
+                color: 'var(--color-brand-deep-slate, #526B7B)',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>{cancelledNotice}</span>
+              {lastRequestRef.current && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleRetryLast}
+                  style={{ fontSize: '11.5px', minHeight: '28px', padding: '0 8px' }}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                  <span>重新提問</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {askError && (
             <div
               role="alert"
+              data-testid="ai-drawer-error-alert"
               style={{
                 padding: '10px 12px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--status-error-bg, #F8EFEF)',
+                border: '1px solid rgba(162, 75, 70, 0.28)',
                 color: 'var(--status-error, #A24B46)',
                 fontSize: '12.5px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
               }}
             >
-              {askError}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                <ShieldAlert size={14} aria-hidden="true" />
+                <span>{askError.message}</span>
+              </div>
+              {askError.actionHint && (
+                <div style={{ fontSize: '11.5px', color: 'var(--color-brand-charcoal, #26343D)' }}>
+                  {askError.actionHint}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
+                {lastRequestRef.current && askError.code !== 'AI_SERVICE_DISABLED' && (
+                  <button
+                    type="button"
+                    data-testid="ai-drawer-error-retry-btn"
+                    className="btn btn-outline btn-sm"
+                    onClick={handleRetryLast}
+                    style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 10px' }}
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                    <span>重新提問</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate('#theory');
+                  }}
+                  style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 10px' }}
+                >
+                  <span>前往 17300 學科題庫</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -840,9 +1334,21 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                           <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
                             {cit.title}
                           </span>
-                          <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
-                            {cit.sourceType}
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                            <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                              {cit.sourceType}
+                            </span>
+                            {cit.taskNumber !== undefined && (
+                              <span className="badge badge-gold" style={{ fontSize: '10px' }}>
+                                題組 {cit.taskNumber}
+                              </span>
+                            )}
+                            {cit.page !== undefined && (
+                              <span className="badge badge-slate" style={{ fontSize: '10px' }}>
+                                第 {cit.page} 頁
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <span
                           style={{
@@ -977,18 +1483,46 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
               >
                 完整 AI 教練
               </button>
-              <button
-                type="button"
-                data-testid="ai-drawer-send-btn"
-                className="btn btn-primary btn-sm"
-                disabled={askLoading || !prompt.trim()}
-                onClick={() => void handleAskSubmit()}
-                style={{ minHeight: '36px', padding: '0 14px' }}
-              >
-                {askLoading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                <span>送出提問</span>
-              </button>
+              {askLoading ? (
+                <button
+                  type="button"
+                  data-testid="ai-drawer-footer-stop-btn"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleStopGeneration}
+                  style={{ minHeight: '36px', padding: '0 14px' }}
+                >
+                  <Square size={12} aria-hidden="true" />
+                  <span>停止生成</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="ai-drawer-send-btn"
+                  className="btn btn-primary btn-sm"
+                  disabled={!prompt.trim()}
+                  onClick={() => void handleAskSubmit()}
+                  style={{ minHeight: '36px', padding: '0 14px' }}
+                >
+                  <Send size={14} />
+                  <span>送出提問</span>
+                </button>
+              )}
             </div>
+          </div>
+
+          <div
+            data-testid="ai-drawer-disclaimer"
+            style={{
+              fontSize: '11px',
+              lineHeight: 1.5,
+              color: 'var(--text-muted, #566875)',
+              backgroundColor: 'var(--color-brand-cream, #FAF8F2)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '8px',
+              padding: '6px 10px',
+            }}
+          >
+            {AI_SAFETY_DISCLAIMER_ZH}
           </div>
         </div>
       </aside>
