@@ -1,8 +1,37 @@
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { Request, Response, NextFunction } from 'express';
-import { NotFoundError } from '../../utils/errors.js';
+import { AppError, NotFoundError } from '../../utils/errors.js';
 import { resourceService } from './resource.service.js';
+
+/**
+ * Parse an RFC 9110 single-range byte header (supports `bytes=start-end`, `bytes=start-`,
+ * and suffix ranges `bytes=-suffixLength`). Returns `null` when invalid/unsatisfiable.
+ */
+export function parseByteRangeHeader(
+  rangeHeader: string,
+  totalBytes: number
+): { start: number; end: number } | null {
+  if (!Number.isFinite(totalBytes) || totalBytes <= 0) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!match) return null;
+  const [, startRaw, endRaw] = match;
+  if (!startRaw && !endRaw) return null;
+
+  if (!startRaw && endRaw) {
+    const suffixLength = Number(endRaw);
+    if (!Number.isInteger(suffixLength) || suffixLength <= 0) return null;
+    const start = Math.max(0, totalBytes - suffixLength);
+    return { start, end: totalBytes - 1 };
+  }
+
+  const start = Number(startRaw);
+  const end = endRaw ? Math.min(totalBytes - 1, Number(endRaw)) : totalBytes - 1;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || start >= totalBytes) {
+    return null;
+  }
+  return { start, end };
+}
 import {
   CreateAdminResourceInput,
   resourceSyncService,
@@ -91,18 +120,19 @@ export class ResourceController {
 
       const rangeHeader = req.headers.range;
       if (rangeHeader) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
-        if (match) {
-          const total = resolved.fileSizeBytes;
-          const start = match[1] ? Number(match[1]) : 0;
-          const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
-          if (start <= end && start < total) {
-            res.status(206);
-            res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
-            res.setHeader('Content-Length', String(end - start + 1));
-            return fs.createReadStream(resolved.absPath, { start, end }).pipe(res);
-          }
+        const parsedRange = parseByteRangeHeader(rangeHeader, resolved.fileSizeBytes);
+        if (!parsedRange) {
+          res.setHeader('Content-Range', `bytes */${resolved.fileSizeBytes}`);
+          return res.status(416).end();
         }
+        const { start, end } = parsedRange;
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${resolved.fileSizeBytes}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        if (req.method === 'HEAD') return res.end();
+        const stream = fs.createReadStream(resolved.absPath, { start, end });
+        res.on('close', () => stream.destroy());
+        return stream.pipe(res);
       }
 
       if (resolved.mimeType.startsWith('text/html') && !rangeHeader) {
@@ -122,11 +152,14 @@ export class ResourceController {
     try {
       const assetKey = req.params.assetKey;
       const forceDownload = req.query.download === '1' || req.query.download === 'true';
+      const isAudioKey = assetKey.includes('audio');
       const action = forceDownload
         ? assetKey.includes('b13')
           ? 'DOWNLOAD_B13'
-          : 'DOWNLOAD_STARTER'
-        : assetKey.includes('audio')
+          : isAudioKey
+            ? 'DOWNLOAD_AUDIO'
+            : 'DOWNLOAD_STARTER'
+        : isAudioKey
           ? 'STREAM_AUDIO'
           : 'VIEW_PDF';
 
@@ -158,13 +191,21 @@ export class ResourceController {
           return res.status(200).json({ success: true, data: { signedUrl: result.signedUrl, asset: result.asset } });
         }
 
-        if (rangeHeader && !/^bytes=\d*-\d*$/.test(rangeHeader)) {
+        if (rangeHeader && !/^bytes=(?:\d+-\d*|\d*-\d+)$/.test(rangeHeader.trim())) {
           return res.status(416).end();
         }
 
+        const abortController = new AbortController();
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            abortController.abort();
+          }
+        });
+
         const upstream = await fetch(result.signedUrl, {
           method: req.method === 'HEAD' ? 'HEAD' : 'GET',
-          headers: rangeHeader ? { Range: rangeHeader } : undefined,
+          headers: rangeHeader ? { Range: rangeHeader.trim() } : undefined,
+          signal: abortController.signal,
         });
 
         if (upstream.status === 416) {
@@ -174,7 +215,23 @@ export class ResourceController {
         }
 
         if (!upstream.ok && upstream.status !== 206) {
-          throw new NotFoundError('遠端儲存桶資源暫時無法讀取，請確認儲存桶檔案同步狀態', 'RESOURCE_BINARY_UNAVAILABLE');
+          if (upstream.status === 404 || upstream.status === 400) {
+            throw new NotFoundError(
+              '雲端儲存桶找不到此資源檔案，請確認教材音訊資產已上傳同步',
+              'RESOURCE_STORAGE_OBJECT_MISSING'
+            );
+          }
+          if (upstream.status === 401 || upstream.status === 403) {
+            throw new NotFoundError(
+              '遠端儲存桶存取簽章已過期或權限不足，請重新整理後再試',
+              'RESOURCE_SIGNED_URL_INVALID'
+            );
+          }
+          throw new AppError(
+            502,
+            '遠端儲存桶暫時無法回應串流請求，請稍後再試',
+            'RESOURCE_UPSTREAM_UNAVAILABLE'
+          );
         }
 
         res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -194,6 +251,9 @@ export class ResourceController {
         }
 
         const nodeStream = Readable.fromWeb(upstream.body as any);
+        res.on('close', () => {
+          nodeStream.destroy();
+        });
         nodeStream.on('error', () => {
           if (!res.headersSent) {
             res.status(502).end();
@@ -214,25 +274,25 @@ export class ResourceController {
       res.setHeader('Content-Disposition', disposition);
 
       if (rangeHeader) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
-        if (!match) {
+        const parsedRange = parseByteRangeHeader(rangeHeader, total);
+        if (!parsedRange) {
           return res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
         }
-        const start = match[1] ? Number(match[1]) : 0;
-        const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
-        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
-          return res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
-        }
+        const { start, end } = parsedRange;
         res.status(206);
         res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
         res.setHeader('Content-Length', String(end - start + 1));
         if (req.method === 'HEAD') return res.end();
-        return fs.createReadStream(absPath, { start, end }).pipe(res);
+        const stream = fs.createReadStream(absPath, { start, end });
+        res.on('close', () => stream.destroy());
+        return stream.pipe(res);
       }
 
       res.setHeader('Content-Length', String(total));
       if (req.method === 'HEAD') return res.end();
-      return fs.createReadStream(absPath).pipe(res);
+      const stream = fs.createReadStream(absPath);
+      res.on('close', () => stream.destroy());
+      return stream.pipe(res);
     } catch (err) {
       return next(err);
     }

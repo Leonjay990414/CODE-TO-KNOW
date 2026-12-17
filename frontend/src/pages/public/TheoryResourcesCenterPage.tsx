@@ -27,6 +27,7 @@ import {
 import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
 import {
   CuratedResourceAsset,
+  downloadResourceSafely,
   resolveResourceUrl,
   resourceApi,
   ResourceCatalogResponse,
@@ -108,6 +109,7 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
   const [expandedDeepQuestionId, setExpandedDeepQuestionId] = useState<string | null>(null);
   const [returnPdfInfo, setReturnPdfInfo] = useState<{ assetKey: string; page: number } | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [audioDownloadErrorByCode, setAudioDownloadErrorByCode] = useState<Record<string, string>>({});
 
   // Sync URL hash query (?track=...&questionId=...&fromPdf=...&fromPage=...)
   useEffect(() => {
@@ -937,12 +939,32 @@ export const TheoryResourcesCenterPage: React.FC<TheoryResourcesCenterPageProps>
                               href={resolveResourceUrl(audioAsset.downloadUrl)}
                               download={audioAsset.fileName}
                               className="btn btn-outline btn-sm"
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                setAudioDownloadErrorByCode((prev) => {
+                                  const next = { ...prev };
+                                  delete next[subj.code];
+                                  return next;
+                                });
+                                const result = await downloadResourceSafely(
+                                  resolveResourceUrl(audioAsset.downloadUrl),
+                                  audioAsset.fileName
+                                );
+                                if (!result.ok && result.message) {
+                                  setAudioDownloadErrorByCode((prev) => ({ ...prev, [subj.code]: result.message! }));
+                                }
+                              }}
                             >
                               <Download size={13} />
                               <span style={{ marginLeft: '4px' }}>下載 MP3</span>
                             </a>
                           )}
                         </div>
+                        {audioDownloadErrorByCode[subj.code] && (
+                          <div role="alert" style={{ marginTop: '8px', fontSize: '12px', color: '#B91C1C' }}>
+                            {audioDownloadErrorByCode[subj.code]}
+                          </div>
+                        )}
                       </article>
                     );
                   })}

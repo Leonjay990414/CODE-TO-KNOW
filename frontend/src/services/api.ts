@@ -5490,6 +5490,64 @@ export function resolveResourceUrl(apiRelativePath: string): string {
   return `${base}${apiRelativePath.startsWith('/') ? '' : '/'}${apiRelativePath}`;
 }
 
+export async function downloadResourceSafely(
+  resourceUrl: string,
+  fileName?: string
+): Promise<{ ok: boolean; status?: number; message?: string }> {
+  if (!resourceUrl) {
+    return { ok: false, message: '找不到可下載的資源網址。' };
+  }
+
+  const triggerAnchorDownload = () => {
+    if (typeof document === 'undefined') return;
+    const anchor = document.createElement('a');
+    anchor.href = resourceUrl;
+    anchor.download = fileName || '';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  };
+
+  if (resourceUrl.startsWith('blob:') || resourceUrl.startsWith('data:')) {
+    triggerAnchorDownload();
+    return { ok: true };
+  }
+
+  try {
+    const head = await fetch(resourceUrl, { method: 'HEAD', credentials: 'include' });
+    if (!head.ok) {
+      if (head.status === 401 || head.status === 403) {
+        return {
+          ok: false,
+          status: head.status,
+          message: `無法下載（HTTP ${head.status}）：此音訊資源需要授權或登入後存取。`,
+        };
+      }
+      if (head.status === 404) {
+        return {
+          ok: false,
+          status: 404,
+          message: '找不到音訊檔案（HTTP 404），請確認教材音訊資產是否已同步至伺服器。',
+        };
+      }
+      return {
+        ok: false,
+        status: head.status,
+        message: `無法下載（伺服器回應 HTTP ${head.status}）。`,
+      };
+    }
+
+    triggerAnchorDownload();
+    return { ok: true, status: head.status };
+  } catch {
+    return {
+      ok: false,
+      message: '無法下載音訊檔案（請確認後端串流服務連線是否正常）。',
+    };
+  }
+}
+
 export const resourceApi = {
   getCatalog: async () => {
     return request<ResourceCatalogResponse>('/resources/catalog', { method: 'GET' });

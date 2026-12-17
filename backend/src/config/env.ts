@@ -170,6 +170,11 @@ const envSchema = z.object({
     z.string().min(1).max(100).default('learning-resources')
   ),
 
+  RESOURCE_LOCAL_FALLBACK: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() !== 'false' : v === undefined ? true : Boolean(v)),
+    z.boolean().default(true)
+  ),
+
   AVATAR_STORAGE_BUCKET: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
     z.string().min(1).max(100).default('user-avatars')

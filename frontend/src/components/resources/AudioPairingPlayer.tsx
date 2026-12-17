@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Volume2, AlertTriangle, CheckCircle2, HelpCircle, Download } from 'lucide-react';
-import { CuratedResourceAsset, ResourceAudioPairingItem, resolveResourceUrl } from '../../services/api';
+import { CuratedResourceAsset, ResourceAudioPairingItem, downloadResourceSafely, resolveResourceUrl } from '../../services/api';
 import { formatBytes, formatDuration } from '../../data/ctkResourceCatalog';
 import { AudioWaveformPlayer } from '../motion/AudioWaveformPlayer';
 
@@ -46,6 +46,7 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
   audioAsset,
 }) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const badge = STATUS_BADGE[pairing.status] || STATUS_BADGE.MANUAL_REVIEW;
 
   const streamUrl = audioAsset ? resolveResourceUrl(audioAsset.contentUrl) : '';
@@ -146,10 +147,18 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
             title={pairing.subjectTitle}
             subtitle={`檔案：${audioAsset.fileName}`}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
             <a
               href={downloadUrl}
               download={audioAsset.fileName}
+              onClick={async (e) => {
+                e.preventDefault();
+                setDownloadError(null);
+                const result = await downloadResourceSafely(downloadUrl, audioAsset.fileName);
+                if (!result.ok && result.message) {
+                  setDownloadError(result.message);
+                }
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -167,6 +176,11 @@ export const AudioPairingPlayer: React.FC<AudioPairingPlayerProps> = ({
               <Download size={13} />
               <span>下載音訊檔案</span>
             </a>
+            {downloadError && (
+              <span role="alert" style={{ fontSize: '11px', color: '#B91C1C' }}>
+                {downloadError}
+              </span>
+            )}
           </div>
         </div>
       ) : null}

@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { resolveResourceUrl } from '../../services/api';
+import { downloadResourceSafely, resolveResourceUrl } from '../../services/api';
 
 export interface AudioWaveformPlayerProps {
   src: string;
@@ -51,6 +51,7 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
   showSpeedControls = true,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const scrubbingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -202,6 +203,15 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
     setCurrentTime(nextTime);
   };
 
+  const handleDownloadClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    setAudioError(null);
+    const result = await downloadResourceSafely(effectiveDownloadUrl, downloadFileName);
+    if (!result.ok && result.message) {
+      setAudioError(result.message);
+    }
+  };
+
   return (
     <div
       data-testid="audio-waveform-player"
@@ -328,6 +338,7 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
           <a
             href={effectiveDownloadUrl}
             download={downloadFileName || true}
+            onClick={(e) => void handleDownloadClick(e)}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -357,7 +368,31 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
         aria-valuenow={Math.round(currentTime)}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          seekToRatio((e.clientX - rect.left) / rect.width);
+          if (rect.width > 0) {
+            seekToRatio((e.clientX - rect.left) / rect.width);
+          }
+        }}
+        onPointerDown={(e) => {
+          scrubbingRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (rect.width > 0) {
+            seekToRatio((e.clientX - rect.left) / rect.width);
+          }
+        }}
+        onPointerMove={(e) => {
+          if (!scrubbingRef.current) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (rect.width > 0) {
+            seekToRatio((e.clientX - rect.left) / rect.width);
+          }
+        }}
+        onPointerUp={(e) => {
+          scrubbingRef.current = false;
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }}
+        onPointerCancel={() => {
+          scrubbingRef.current = false;
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' && duration > 0) {
@@ -376,6 +411,7 @@ export const AudioWaveformPlayer: React.FC<AudioWaveformPlayerProps> = ({
           height: '34px',
           cursor: 'pointer',
           padding: '4px 0',
+          touchAction: 'none',
         }}
       >
         {bars.map((heightRatio, idx) => {

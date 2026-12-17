@@ -833,6 +833,77 @@ export class ResourceService {
     };
   }
 
+  private async signRemoteStorageObject(storageKey: string): Promise<
+    | { ok: true; signedUrl: string }
+    | {
+        ok: false;
+        reason:
+          | 'NOT_CONFIGURED'
+          | 'RESOURCE_STORAGE_OBJECT_MISSING'
+          | 'RESOURCE_STORAGE_AUTH_ERROR'
+          | 'RESOURCE_STORAGE_UNREACHABLE';
+        status?: number;
+      }
+  > {
+    if (!env.SUPABASE_STORAGE_URL || !env.SUPABASE_STORAGE_SERVICE_KEY || !storageKey) {
+      return { ok: false, reason: 'NOT_CONFIGURED' };
+    }
+
+    const storageUrl = env.SUPABASE_STORAGE_URL.trim().replace(/\/+$/, '');
+    if (storageUrl.includes(PROD_SUPABASE_REF)) {
+      throw new ForbiddenError('禁止存取 Production 儲存桶資源', 'PRODUCTION_STORAGE_BLOCKED');
+    }
+
+    const bucket = env.LEARNING_RESOURCES_BUCKET || 'learning-resources';
+    const encodedKey = storageKey
+      .split('/')
+      .map((s) => encodeURIComponent(s))
+      .join('/');
+    const signEndpoint = `${storageUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedKey}`;
+
+    try {
+      const signResp = await fetch(signEndpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.SUPABASE_STORAGE_SERVICE_KEY}`,
+          apikey: env.SUPABASE_STORAGE_SERVICE_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ expiresIn: 180 }),
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (signResp.ok) {
+        const signData = (await signResp.json()) as { signedURL?: string; signedUrl?: string };
+        const rawSigned = signData.signedURL || signData.signedUrl;
+        if (rawSigned) {
+          const fullSignedUrl = rawSigned.startsWith('http')
+            ? rawSigned
+            : `${storageUrl}/storage/v1${rawSigned.startsWith('/') ? '' : '/'}${rawSigned}`;
+          return { ok: true, signedUrl: fullSignedUrl };
+        }
+      }
+
+      console.warn(
+        `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${storageKey}, status=${signResp.status})`
+      );
+      const reason =
+        signResp.status === 401 || signResp.status === 403
+          ? 'RESOURCE_STORAGE_AUTH_ERROR'
+          : signResp.status === 400 || signResp.status === 404
+            ? 'RESOURCE_STORAGE_OBJECT_MISSING'
+            : 'RESOURCE_STORAGE_UNREACHABLE';
+      return { ok: false, reason, status: signResp.status };
+    } catch (err) {
+      console.warn(
+        `[RESOURCE STORAGE] Remote object sign request failed for key=${storageKey}: ${
+          err instanceof Error ? err.message : 'unknown error'
+        }`
+      );
+      return { ok: false, reason: 'RESOURCE_STORAGE_UNREACHABLE' };
+    }
+  }
+
   async resolveAssetForStream(
     assetKey: string,
     userId: string | undefined,
@@ -884,89 +955,93 @@ export class ResourceService {
       // Non-fatal in offline mode or before DB migration
     }
 
-    // 1. Prefer prepared storage bundle artifact under tmp/ctk-storage-bundle/
+    // 1. Prioritize Cloud Storage (Supabase Private Storage) whenever Storage is configured
+    let remoteStorageFailure: Exclude<
+      Awaited<ReturnType<ResourceService['signRemoteStorageObject']>>,
+      { ok: true; signedUrl: string }
+    > | null = null;
     if (asset.storageKey) {
-      const bundleAbs = path.resolve(STORAGE_BUNDLE_ROOT, asset.storageKey);
-      if (bundleAbs.startsWith(STORAGE_BUNDLE_ROOT + path.sep) && fs.existsSync(bundleAbs) && fs.statSync(bundleAbs).isFile()) {
-        return { asset, localAbsPath: bundleAbs, signedUrl: null };
+      const signed = await this.signRemoteStorageObject(asset.storageKey);
+      if (signed.ok) {
+        return { asset, localAbsPath: null, signedUrl: signed.signedUrl };
+      }
+      if (signed.reason !== 'NOT_CONFIGURED') {
+        remoteStorageFailure = signed;
       }
     }
 
-    // 2. Fallback read-only to original repository path ONLY if explicitly listed in manifest
-    if (asset.originalRelPath && !asset.storageKey?.endsWith('-web.mp3') && !asset.storageKey?.endsWith('.zip')) {
-      const origAbs = path.resolve(PROJECT_ROOT, asset.originalRelPath);
-      if (origAbs.startsWith(PROJECT_ROOT + path.sep) && fs.existsSync(origAbs) && fs.statSync(origAbs).isFile()) {
-        return { asset, localAbsPath: origAbs, signedUrl: null };
-      }
-    }
+    // 2. Explicit Local Fallback (only when enabled AND not overriding a configured Cloud Storage failure with mismatched versions)
+    const verifyFileShaMatch = (absPath: string, expectedSha?: string | null): boolean => {
+      if (!expectedSha) return false;
+      const actual = crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(absPath))
+        .digest('hex')
+        .toUpperCase();
+      return actual === expectedSha.trim().toUpperCase();
+    };
 
-    // 3. Remote Staging Supabase Private Storage Signed URL (checked before raw M4A fallback so uploaded web MP3s take precedence)
-    if (env.SUPABASE_STORAGE_URL && env.SUPABASE_STORAGE_SERVICE_KEY && asset.storageKey) {
-      const storageUrl = env.SUPABASE_STORAGE_URL.trim().replace(/\/+$/, '');
-      if (storageUrl.includes(PROD_SUPABASE_REF)) {
-        throw new ForbiddenError('禁止存取 Production 儲存桶資源', 'PRODUCTION_STORAGE_BLOCKED');
+    if (env.RESOURCE_LOCAL_FALLBACK !== false) {
+      if (asset.storageKey) {
+        const bundleAbs = path.resolve(STORAGE_BUNDLE_ROOT, asset.storageKey);
+        if (
+          bundleAbs.startsWith(STORAGE_BUNDLE_ROOT + path.sep) &&
+          fs.existsSync(bundleAbs) &&
+          fs.statSync(bundleAbs).isFile() &&
+          (!remoteStorageFailure || verifyFileShaMatch(bundleAbs, asset.sha256))
+        ) {
+          return { asset, localAbsPath: bundleAbs, signedUrl: null };
+        }
       }
-      const bucket = env.LEARNING_RESOURCES_BUCKET || 'learning-resources';
-      const encodedKey = asset.storageKey
-        .split('/')
-        .map((s) => encodeURIComponent(s))
-        .join('/');
-      const signEndpoint = `${storageUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedKey}`;
-      try {
-        const signResp = await fetch(signEndpoint, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.SUPABASE_STORAGE_SERVICE_KEY}`,
-            apikey: env.SUPABASE_STORAGE_SERVICE_KEY,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ expiresIn: 180 }),
-        });
-        if (signResp.ok) {
-          const signData = (await signResp.json()) as { signedURL?: string; signedUrl?: string };
-          const rawSigned = signData.signedURL || signData.signedUrl;
-          if (rawSigned) {
-            const fullSignedUrl = rawSigned.startsWith('http')
-              ? rawSigned
-              : `${storageUrl}/storage/v1${rawSigned.startsWith('/') ? '' : '/'}${rawSigned}`;
-            return { asset, localAbsPath: null, signedUrl: fullSignedUrl };
+
+      if (asset.originalRelPath && !asset.storageKey?.endsWith('-web.mp3') && !asset.storageKey?.endsWith('.zip')) {
+        const origAbs = path.resolve(PROJECT_ROOT, asset.originalRelPath);
+        if (
+          origAbs.startsWith(PROJECT_ROOT + path.sep) &&
+          fs.existsSync(origAbs) &&
+          fs.statSync(origAbs).isFile() &&
+          (!remoteStorageFailure || verifyFileShaMatch(origAbs, asset.sha256))
+        ) {
+          return { asset, localAbsPath: origAbs, signedUrl: null };
+        }
+      }
+
+      // Never downgrade transcoded web MP3s to raw M4A/source files when Cloud Storage is configured
+      if (!remoteStorageFailure && asset.category === 'PRACTICAL_AUDIO' && asset.taskNumber) {
+        const taskRelFallback: Record<number, string> = {
+          3: path.join('original', 'set3', 'others', 'park.mp3'),
+          4: path.join('original', 'set4', 'music', '0401.mp3'),
+          5: path.join('original', 'set5', 'music', '0501.mp3'),
+        };
+        const relFallback = taskRelFallback[asset.taskNumber];
+        if (relFallback) {
+          const refAbs = path.resolve(PRACTICAL_REF_ROOT, relFallback);
+          if (refAbs.startsWith(PRACTICAL_REF_ROOT + path.sep) && fs.existsSync(refAbs) && fs.statSync(refAbs).isFile()) {
+            return {
+              asset: {
+                ...asset,
+                mimeType: detectActualMimeType(refAbs),
+                fileSizeBytes: fs.statSync(refAbs).size,
+              },
+              localAbsPath: refAbs,
+              signedUrl: null,
+            };
           }
-        } else {
-          console.warn(
-            `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${asset.storageKey}, status=${signResp.status})`
-          );
         }
-      } catch (err) {
-        console.warn(
-          `[RESOURCE STORAGE] Remote object sign request failed for key=${asset.storageKey}: ${
-            err instanceof Error ? err.message : 'unknown error'
-          }`
-        );
       }
     }
 
-    // 4. Practical audio fallback to verified original practical-ref file with accurate detected MIME (e.g. audio/mp4)
-    if (asset.category === 'PRACTICAL_AUDIO' && asset.taskNumber) {
-      const taskRelFallback: Record<number, string> = {
-        3: path.join('original', 'set3', 'others', 'park.mp3'),
-        4: path.join('original', 'set4', 'music', '0401.mp3'),
-        5: path.join('original', 'set5', 'music', '0501.mp3'),
-      };
-      const relFallback = taskRelFallback[asset.taskNumber];
-      if (relFallback) {
-        const refAbs = path.resolve(PRACTICAL_REF_ROOT, relFallback);
-        if (refAbs.startsWith(PRACTICAL_REF_ROOT + path.sep) && fs.existsSync(refAbs) && fs.statSync(refAbs).isFile()) {
-          return {
-            asset: {
-              ...asset,
-              mimeType: detectActualMimeType(refAbs),
-              fileSizeBytes: fs.statSync(refAbs).size,
-            },
-            localAbsPath: refAbs,
-            signedUrl: null,
-          };
-        }
-      }
+    if (remoteStorageFailure?.reason === 'RESOURCE_STORAGE_OBJECT_MISSING') {
+      throw new NotFoundError(
+        '雲端儲存桶（learning-resources）尚未同步此資源檔案，請確認教材音訊資產已上傳',
+        'RESOURCE_STORAGE_OBJECT_MISSING'
+      );
+    }
+    if (remoteStorageFailure?.reason === 'RESOURCE_STORAGE_AUTH_ERROR') {
+      throw new ForbiddenError(
+        '雲端儲存桶存取金鑰授權無效，請檢查 Staging Storage Service Key 設定',
+        'RESOURCE_STORAGE_AUTH_ERROR'
+      );
     }
 
     throw new NotFoundError('資源實體檔案尚未同步至目前環境之儲存庫', 'RESOURCE_BINARY_UNAVAILABLE');
