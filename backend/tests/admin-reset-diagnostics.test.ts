@@ -22,6 +22,15 @@ describe('classifyResetFailure', () => {
     expect(result).not.toContain('secret-host');
   });
 
+  it('classifies missing Staging database URL and identity mismatch', () => {
+    expect(classifyResetFailure(new Error('Staging database URL is missing.'))).toBe(
+      'STAGING_DATABASE_URL_MISSING'
+    );
+    expect(classifyResetFailure(new Error('Staging database identity check failed.'))).toBe(
+      'STAGING_DATABASE_IDENTITY_MISMATCH'
+    );
+  });
+
   it('maps safe Prisma connectivity and authentication codes', () => {
     expect(classifyResetFailure({ code: 'P1000' })).toBe(
       'STAGING_DATABASE_AUTHENTICATION_FAILED'
