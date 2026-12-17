@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     'Staging Supabase Session Pooler DATABASE_URL (hidden input): '
   );
   if (!stagingDatabaseUrl.trim()) {
-    throw new Error('Staging project reference is missing or invalid.');
+    throw new Error('Staging database URL is missing.');
   }
 
   prepareIsolatedStagingRuntime(stagingDatabaseUrl.trim());
