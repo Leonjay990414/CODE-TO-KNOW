@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../../config/env.js';
+import { buildSupabaseStorageAuthHeaders } from '../../utils/supabase-storage-auth.js';
 import { AppError, BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024; // 2 MB strict cap
@@ -165,8 +166,7 @@ export class SupabaseAvatarStorageAdapter implements AvatarStorageAdapter {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
+        ...buildSupabaseStorageAuthHeaders(this.serviceKey),
         'Content-Type': params.mimeType,
         'x-upsert': 'false',
       },
@@ -184,10 +184,7 @@ export class SupabaseAvatarStorageAdapter implements AvatarStorageAdapter {
     const endpoint = `${this.baseUrl}/storage/v1/object/authenticated/${encodeURIComponent(params.bucket)}/${this.encodeObjectPath(params.key)}`;
     const response = await fetch(endpoint, {
       method: 'GET',
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
-      },
+      headers: buildSupabaseStorageAuthHeaders(this.serviceKey),
       signal: AbortSignal.timeout(15000),
     });
 
@@ -205,10 +202,7 @@ export class SupabaseAvatarStorageAdapter implements AvatarStorageAdapter {
     const endpoint = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(params.bucket)}/${this.encodeObjectPath(params.key)}`;
     const response = await fetch(endpoint, {
       method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
-      },
+      headers: buildSupabaseStorageAuthHeaders(this.serviceKey),
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok && response.status !== 404) {

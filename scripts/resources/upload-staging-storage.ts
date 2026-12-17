@@ -25,6 +25,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSupabaseStorageAuthHeaders } from '../../backend/src/utils/supabase-storage-auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -376,10 +377,7 @@ export async function inspectRemoteObject(params: {
 }): Promise<RemoteObjectCheck> {
   const encodedKey = encodeStorageObjectPath(params.objectKey);
   const endpoint = `${params.storageUrl}/storage/v1/object/${encodeURIComponent(params.bucket)}/${encodedKey}`;
-  const authHeaders = {
-    Authorization: `Bearer ${params.serviceKey}`,
-    apikey: params.serviceKey,
-  };
+  const authHeaders = buildSupabaseStorageAuthHeaders(params.serviceKey);
 
   let headResp: Response;
   try {
@@ -456,10 +454,7 @@ export async function verifyUploadedObject(params: {
 
   const encodedKey = encodeStorageObjectPath(params.objectKey);
   const endpoint = `${params.storageUrl}/storage/v1/object/${encodeURIComponent(params.bucket)}/${encodedKey}`;
-  const authHeaders = {
-    Authorization: `Bearer ${params.serviceKey}`,
-    apikey: params.serviceKey,
-  };
+  const authHeaders = buildSupabaseStorageAuthHeaders(params.serviceKey);
 
   try {
     const resp = await fetchWithRetry(endpoint, () => ({ method: 'GET', headers: authHeaders }), params);
@@ -516,8 +511,7 @@ async function uploadStandardPost(params: {
       () => ({
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${params.serviceKey}`,
-          apikey: params.serviceKey,
+          ...buildSupabaseStorageAuthHeaders(params.serviceKey),
           'Content-Type': params.mimeType,
           'x-upsert': 'false',
         },
@@ -573,8 +567,7 @@ async function uploadTusResumable(params: {
         () => ({
           method: 'HEAD',
           headers: {
-            Authorization: `Bearer ${params.serviceKey}`,
-            apikey: params.serviceKey,
+            ...buildSupabaseStorageAuthHeaders(params.serviceKey),
             'Tus-Resumable': '1.0.0',
           },
         }),
@@ -608,8 +601,7 @@ async function uploadTusResumable(params: {
         () => ({
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${params.serviceKey}`,
-            apikey: params.serviceKey,
+            ...buildSupabaseStorageAuthHeaders(params.serviceKey),
             'Tus-Resumable': '1.0.0',
             'Upload-Length': String(params.fileBytes),
             'Upload-Metadata': uploadMetadata,
@@ -656,8 +648,7 @@ async function uploadTusResumable(params: {
           () => ({
             method: 'PATCH',
             headers: {
-              Authorization: `Bearer ${params.serviceKey}`,
-              apikey: params.serviceKey,
+              ...buildSupabaseStorageAuthHeaders(params.serviceKey),
               'Tus-Resumable': '1.0.0',
               'Upload-Offset': String(offset),
               'Content-Type': 'application/offset+octet-stream',

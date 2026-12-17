@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { env } from '../config/env.js';
+import { buildSupabaseStorageAuthHeaders } from '../utils/supabase-storage-auth.js';
 import { AppError, BadRequestError } from '../utils/errors.js';
 
 export const MAX_TEACHER_DOC_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -267,8 +268,7 @@ export class SupabasePrivateStorageAdapter implements TeacherDocumentStorageAdap
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
+        ...buildSupabaseStorageAuthHeaders(serviceKey),
         'Content-Type': params.contentType,
         'x-upsert': 'false',
       },
@@ -306,8 +306,7 @@ export class SupabasePrivateStorageAdapter implements TeacherDocumentStorageAdap
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
+        ...buildSupabaseStorageAuthHeaders(serviceKey),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ expiresIn: params.expiresInSeconds }),
@@ -344,10 +343,7 @@ export class SupabasePrivateStorageAdapter implements TeacherDocumentStorageAdap
 
     const response = await fetch(url, {
       method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-      },
+      headers: buildSupabaseStorageAuthHeaders(serviceKey),
     });
 
     if (!response.ok && response.status !== 404) {

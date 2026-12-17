@@ -1,5 +1,6 @@
 import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
+import { buildSupabaseStorageAuthHeaders } from '../../utils/supabase-storage-auth.js';
 import { GasEmailProvider } from '../../services/gas-email.provider.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
@@ -1025,7 +1026,7 @@ export class AdminGovernanceService {
         try {
           const resp = await fetch(`${storageUrl}/storage/v1/bucket`, {
             method: 'GET',
-            headers: { Authorization: `Bearer ${storageKey}`, apikey: storageKey },
+            headers: buildSupabaseStorageAuthHeaders(storageKey),
           });
           if (resp.ok) {
             const allBuckets = (await resp.json()) as Array<{ name: string; public: boolean }>;

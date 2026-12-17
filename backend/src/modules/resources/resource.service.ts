@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
+import { buildSupabaseStorageAuthHeaders } from '../../utils/supabase-storage-auth.js';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 
@@ -865,8 +866,7 @@ export class ResourceService {
       const signResp = await fetch(signEndpoint, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.SUPABASE_STORAGE_SERVICE_KEY}`,
-          apikey: env.SUPABASE_STORAGE_SERVICE_KEY,
+          ...buildSupabaseStorageAuthHeaders(env.SUPABASE_STORAGE_SERVICE_KEY),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ expiresIn: 180 }),

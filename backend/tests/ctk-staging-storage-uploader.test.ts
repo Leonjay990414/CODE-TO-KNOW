@@ -603,4 +603,61 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
     expect(serialized).not.toContain(fakeServiceKey);
     expect(serialized).not.toContain('locationUrl');
   });
+
+  it('29. sends apikey ONLY (no Authorization Bearer) for sb_secret_... keys, and both headers for legacy JWTs', async () => {
+    const content = Buffer.from('sb-secret-auth-test');
+    const { bundleDir, manifestPath, tusStateDir } = makeTempFixture([
+      { relPath: 'pdfs/handouts/task-1-part-1.pdf', content },
+    ]);
+
+    const sbCalls: Array<{ method: string; auth: string | null; apikey: string | null }> = [];
+    const fetchSb = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      const m = init?.method || 'GET';
+      sbCalls.push({ method: m, auth: h.get('authorization'), apikey: h.get('apikey') });
+      if (m === 'HEAD') return new Response(null, { status: 404 });
+      if (m === 'POST') return new Response('{}', { status: 200 });
+      if (m === 'GET') return streamResponse(content, 200);
+      return new Response(null, { status: 500 });
+    });
+
+    const sbKey = 'sb_secret_test_opaque_key_only';
+    const res1 = await runStorageSync({
+      execute: true,
+      bundleDir,
+      manifestPath,
+      tusStateDir,
+      storageUrl: stagingUrl,
+      serviceKey: sbKey,
+      fetchImpl: fetchSb as unknown as typeof fetch,
+      baseRetryDelayMs: 0,
+    });
+    expect(res1.verified).toBe(1);
+    expect(sbCalls.every((c) => c.auth === null && c.apikey === sbKey)).toBe(true);
+
+    const jwtCalls: Array<{ method: string; auth: string | null; apikey: string | null }> = [];
+    const fetchJwt = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      const m = init?.method || 'GET';
+      jwtCalls.push({ method: m, auth: h.get('authorization'), apikey: h.get('apikey') });
+      if (m === 'HEAD') return new Response(null, { status: 404 });
+      if (m === 'POST') return new Response('{}', { status: 200 });
+      if (m === 'GET') return streamResponse(content, 200);
+      return new Response(null, { status: 500 });
+    });
+
+    const jwtKey = 'eyJhbGciOiJIUzI1NiJ9.legacy_jwt_payload.sig';
+    const res2 = await runStorageSync({
+      execute: true,
+      bundleDir,
+      manifestPath,
+      tusStateDir,
+      storageUrl: stagingUrl,
+      serviceKey: jwtKey,
+      fetchImpl: fetchJwt as unknown as typeof fetch,
+      baseRetryDelayMs: 0,
+    });
+    expect(res2.verified).toBe(1);
+    expect(jwtCalls.every((c) => c.auth === `Bearer ${jwtKey}` && c.apikey === jwtKey)).toBe(true);
+  });
 });
