@@ -1,5 +1,7 @@
--- Grant only the trusted backend runtime role access to the newly provisioned Staging tables.
+-- Grant only the trusted backend runtime role access to newly provisioned Staging tables.
 -- No public or authenticated-client policies are added.
+REVOKE ALL PRIVILEGES ON TABLE public."VerificationChallenge" FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."VerificationChallenge" TO app_runtime;
 REVOKE ALL PRIVILEGES ON TABLE public."ProfileChangeLog" FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."ProfileChangeLog" TO app_runtime;
 REVOKE ALL PRIVILEGES ON TABLE public."SyncOutboxEvent" FROM anon, authenticated;
@@ -25,6 +27,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user_private_identities" T
 
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='VerificationChallenge' AND policyname='app_runtime_rw') THEN
+    EXECUTE 'CREATE POLICY app_runtime_rw ON public."VerificationChallenge" FOR ALL TO app_runtime USING (true) WITH CHECK (true)';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='ProfileChangeLog' AND policyname='app_runtime_rw') THEN
     EXECUTE 'CREATE POLICY app_runtime_rw ON public."ProfileChangeLog" FOR ALL TO app_runtime USING (true) WITH CHECK (true)';
   END IF;
