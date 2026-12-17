@@ -19,6 +19,12 @@ export function classifyResetFailure(error: unknown): string {
   if (message.includes('Explicit Staging reset confirmation is missing')) {
     return 'STAGING_CONFIRMATION_MISSING';
   }
+  if (message.includes('Staging database URL is missing')) {
+    return 'STAGING_DATABASE_URL_MISSING';
+  }
+  if (message.includes('Staging database identity check failed')) {
+    return 'STAGING_DATABASE_IDENTITY_MISMATCH';
+  }
   if (message.includes('Password must be at least')) {
     return 'TEMPORARY_PASSWORD_POLICY_FAILED';
   }
