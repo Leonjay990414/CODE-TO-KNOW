@@ -34,10 +34,51 @@ export function classifyResetFailure(error: unknown): string {
   if (message.includes('does not have PLATFORM_ADMIN')) {
     return 'TARGET_ADMIN_ROLE_MISMATCH';
   }
-  if (
-    message.startsWith('[RUNTIME CONFIG ERROR]') ||
-    message.startsWith('[STAGING CONFIG ERROR]')
-  ) {
+  // Map validator failures to allow-listed reason codes. Never return the raw
+  // message because it can contain a hostname, role, project ref, or URL part.
+  if (message.includes('Invalid cloud runtime connection URL format')) {
+    return 'STAGING_DATABASE_URL_FORMAT_INVALID';
+  }
+  if (message.includes('must use postgresql: or postgres: protocol')) {
+    return 'STAGING_DATABASE_URL_PROTOCOL_INVALID';
+  }
+  if (message.includes('Host is missing')) {
+    return 'STAGING_DATABASE_HOST_MISSING';
+  }
+  if (message.includes('cannot target local hostnames')) {
+    return 'STAGING_DATABASE_LOCAL_HOST_BLOCKED';
+  }
+  if (message.includes('not an approved Supabase domain')) {
+    return 'STAGING_DATABASE_HOST_DOMAIN_INVALID';
+  }
+  if (message.includes('not the approved pooler') || message.includes('not the approved pooler')) {
+    return 'STAGING_DATABASE_POOLER_HOST_NOT_APPROVED';
+  }
+  if (message.includes('pooler username') && message.includes('format')) {
+    return 'STAGING_DATABASE_POOLER_USERNAME_FORMAT_INVALID';
+  }
+  if (message.includes('project ref') && message.includes('does not match expected')) {
+    return 'STAGING_DATABASE_POOLER_PROJECT_REF_MISMATCH';
+  }
+  if (message.includes('not an approved runtime role') || message.includes('strictly prohibited in runtime') || message.includes('strictly reserved for schema migrations')) {
+    return 'STAGING_DATABASE_RUNTIME_ROLE_NOT_ALLOWED';
+  }
+  if (message.includes('Database name is missing')) {
+    return 'STAGING_DATABASE_NAME_MISSING';
+  }
+  if (message.includes('Invalid URL-encoded database name')) {
+    return 'STAGING_DATABASE_NAME_ENCODING_INVALID';
+  }
+  if (message.includes('not an approved database')) {
+    return 'STAGING_DATABASE_NAME_NOT_ALLOWED';
+  }
+  if (message.includes('port') && message.includes('not an approved port')) {
+    return 'STAGING_DATABASE_PORT_NOT_ALLOWED';
+  }
+  if (message.includes('must explicitly enable SSL')) {
+    return 'STAGING_DATABASE_SSL_REQUIRED';
+  }
+  if (message.startsWith('[RUNTIME CONFIG ERROR]') || message.startsWith('[STAGING CONFIG ERROR]')) {
     return 'STAGING_DATABASE_TARGET_VALIDATION_FAILED';
   }
 
