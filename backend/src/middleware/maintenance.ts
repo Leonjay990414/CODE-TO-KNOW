@@ -39,7 +39,10 @@ export async function getPublicMaintenanceStatus(bypassCache = false): Promise<M
     cachedAt = now;
     return snapshot;
   } catch {
-    return cachedSnapshot ?? { enabled: false, message: '' };
+    const fallback = cachedSnapshot ?? { enabled: false, message: '' };
+    cachedSnapshot = fallback;
+    cachedAt = now;
+    return fallback;
   }
 }
 

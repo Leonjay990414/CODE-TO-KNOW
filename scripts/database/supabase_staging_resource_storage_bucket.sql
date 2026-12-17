@@ -5,8 +5,10 @@
 -- =============================================================================
 -- Security guarantees:
 -- 1. Bucket `learning-resources` is strictly PRIVATE (`public = false`).
--- 2. Enforces 100 MB (104857600 bytes) ceiling & explicit MIME allowlist for
---    PDF handouts/banks, transcoded web MP3 audio, starter ZIP/7z kits, & HTML refs.
+-- 2. Enforces Supabase Free plan 50 MiB (52428800 bytes) object size ceiling
+--    & explicit MIME allowlist for PDF handouts/banks, transcoded web MP3 audio,
+--    starter ZIP kits, & HTML refs (oversized >50 MiB archives are skipped unless
+--    upgraded to Pro).
 -- 3. Zero anonymous (`anon`) or direct client (`authenticated`) Storage RLS policies:
 --    ALL signed downloads and media streaming flow exclusively through the
 --    authenticated Express backend (`requireAuth` + `ResourceAccessLog`).
@@ -19,7 +21,7 @@ VALUES (
   'learning-resources',
   'learning-resources',
   false,
-  104857600,
+  52428800,
   ARRAY[
     'application/pdf',
     'audio/mpeg',
@@ -40,7 +42,7 @@ VALUES (
 )
 ON CONFLICT (id) DO UPDATE SET
   public = false,
-  file_size_limit = 104857600,
+  file_size_limit = 52428800,
   allowed_mime_types = ARRAY[
     'application/pdf',
     'audio/mpeg',
@@ -59,6 +61,8 @@ ON CONFLICT (id) DO UPDATE SET
     'image/webp'
   ];
 
+-- Explicitly drop only legacy learning_resources_* policies on storage.objects
+-- (does not affect teacher-verification-docs or user-avatars policies).
 DROP POLICY IF EXISTS "learning_resources_public_read" ON storage.objects;
 DROP POLICY IF EXISTS "learning_resources_anon_access" ON storage.objects;
 DROP POLICY IF EXISTS "learning_resources_authenticated_read" ON storage.objects;

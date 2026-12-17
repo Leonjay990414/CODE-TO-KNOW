@@ -18,6 +18,8 @@ describe('CTK Audio Streaming, Range, HEAD, Download, Storage-First & Error Hand
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(prisma.resourceAccessLog, 'create').mockResolvedValue({ id: 'log-audio-1' } as any);
+    vi.spyOn(prisma.resourceAudioPairing, 'findMany').mockResolvedValue([] as any);
+    vi.spyOn(prisma.adminManagedResource, 'findMany').mockResolvedValue([] as any);
   });
 
   it('serves MP3 GET 200, HEAD 200, Range 206, RFC 9110 suffix Range 206, invalid 416, and Attachment Download', async () => {
