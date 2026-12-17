@@ -9,7 +9,13 @@ import {
   Image as ImageIcon,
   Upload,
 } from 'lucide-react';
-import { authApi, studentApi, User, AvatarPresetDto } from '../services/api';
+import {
+  authApi,
+  studentApi,
+  User,
+  AvatarPresetDto,
+  UserSessionDto,
+} from '../services/api';
 import { DEFAULT_AVATAR_PRESETS, UserAvatarBadge } from './UserAvatarBadge';
 import { getPreferredDisplayName } from '../utils/userDisplay';
 
@@ -60,6 +66,16 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordOtp, setPasswordOtp] = useState('');
 
+  // Private Legal Identity (UserPrivateIdentity, strictly isolated from public displayName/nickname)
+  const [legalName, setLegalName] = useState('');
+  const [legalNameVerifiedAt, setLegalNameVerifiedAt] = useState<string | null>(null);
+  const [legalNameSource, setLegalNameSource] = useState<string | null>(null);
+  const [savingLegalName, setSavingLegalName] = useState(false);
+
+  // Active Sessions State
+  const [sessions, setSessions] = useState<UserSessionDto[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [otpSendingKey, setOtpSendingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -103,6 +119,26 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           setPresets(res.data.presets);
         }
       });
+      if (typeof authApi.getLegalIdentity === 'function') {
+        void authApi.getLegalIdentity().then((res) => {
+          if (res.success && res.data) {
+            setLegalName(res.data.legalName || '');
+            setLegalNameVerifiedAt(res.data.legalNameVerifiedAt || null);
+            setLegalNameSource(res.data.legalNameSource || null);
+          }
+        });
+      }
+      if (typeof authApi.listSessions === 'function') {
+        setLoadingSessions(true);
+        void authApi
+          .listSessions()
+          .then((res) => {
+            if (res.success && res.data?.sessions) {
+              setSessions(res.data.sessions);
+            }
+          })
+          .finally(() => setLoadingSessions(false));
+      }
     }
   }, [isOpen, user]);
 
@@ -335,6 +371,81 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       setErrorMsg('無法連線至伺服器，請稍後再試');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSaveLegalIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const trimmed = legalName.trim();
+    if (trimmed && trimmed.length < 2) {
+      setErrorMsg('真實姓名若填寫至少需 2 個字元，或清空以移除');
+      return;
+    }
+    if (typeof authApi.updateLegalIdentity !== 'function') return;
+    setSavingLegalName(true);
+    try {
+      const res = await authApi.updateLegalIdentity(trimmed || null);
+      if (res.success && res.data) {
+        setLegalName(res.data.legalName || '');
+        setLegalNameVerifiedAt(res.data.legalNameVerifiedAt || null);
+        setLegalNameSource(res.data.legalNameSource || null);
+        setSuccessMsg('真實姓名已更新並儲存於隔離隱私資料表，不會對外公開或顯示於排行榜。');
+      } else {
+        setErrorMsg(res.error?.message || '更新真實身分資料失敗');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器，請稍後再試');
+    } finally {
+      setSavingLegalName(false);
+    }
+  };
+
+  const refreshSessionList = async () => {
+    if (typeof authApi.listSessions !== 'function') return;
+    setLoadingSessions(true);
+    try {
+      const res = await authApi.listSessions();
+      if (res.success && res.data?.sessions) {
+        setSessions(res.data.sessions);
+      }
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
+  const handleRevokeSession = async (sessionId: string) => {
+    if (typeof authApi.revokeSession !== 'function') return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await authApi.revokeSession(sessionId);
+      if (res.success) {
+        setSuccessMsg('已成功登出指定裝置連線階段。');
+        await refreshSessionList();
+      } else {
+        setErrorMsg(res.error?.message || '無法登出指定裝置');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器');
+    }
+  };
+
+  const handleLogoutOtherDevices = async () => {
+    if (typeof authApi.logoutAll !== 'function') return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await authApi.logoutAll(false);
+      if (res.success) {
+        setSuccessMsg(`已登出其他裝置（共撤銷 ${res.data?.revokedCount ?? 0} 筆連線階段），目前裝置維持登入。`);
+        await refreshSessionList();
+      } else {
+        setErrorMsg(res.error?.message || '操作失敗');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器');
     }
   };
 
@@ -581,6 +692,66 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </button>
               </div>
             </form>
+
+            <form
+              onSubmit={handleSaveLegalIdentity}
+              data-testid="legal-identity-section"
+              style={{
+                display: 'grid',
+                gap: '10px',
+                padding: '14px',
+                borderRadius: '8px',
+                backgroundColor: '#F5F2EA',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>
+                  真實姓名與身分隔離區（不對外公開）
+                </div>
+                <span
+                  data-testid="legal-identity-status-badge"
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    backgroundColor: legalNameVerifiedAt ? '#DCFCE7' : '#E2E8F0',
+                    color: legalNameVerifiedAt ? '#166534' : '#334155',
+                  }}
+                >
+                  {legalNameVerifiedAt ? '已實名驗證' : legalNameSource ? '自行申報（未驗證）' : '尚未填寫'}
+                </span>
+              </div>
+              <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>
+                系統嚴格區分「顯示名稱／暱稱（對外顯示）」與「真實姓名（僅本人與授權行政查核可見，永不出現在排行榜或公開清單）」。
+              </div>
+              <div>
+                <label htmlFor="profile-legal-name-input" style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                  真實姓名（選填，僅限身分核對與行政審查使用）
+                </label>
+                <input
+                  id="profile-legal-name-input"
+                  data-testid="profile-legal-name-input"
+                  type="text"
+                  value={legalName}
+                  placeholder="輸入真實姓名（不會自動沿用顯示暱稱）"
+                  onChange={(e) => setLegalName(e.target.value)}
+                  maxLength={80}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px', backgroundColor: '#FFFFFF' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="submit"
+                  data-testid="profile-save-legal-name-btn"
+                  className="btn btn-outline btn-sm"
+                  disabled={savingLegalName}
+                >
+                  {savingLegalName ? '儲存中...' : '儲存真實身分欄位'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 
@@ -705,6 +876,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         )}
 
         {activeTab === 'password' && (
+          <div style={{ display: 'grid', gap: '16px' }}>
           <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: '12px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>目前密碼</label>
@@ -769,6 +941,82 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               </button>
             </div>
           </form>
+
+          <div
+            data-testid="active-sessions-section"
+            style={{
+              padding: '14px',
+              borderRadius: '8px',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid var(--border-subtle)',
+              display: 'grid',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>
+                有效登入裝置與階段管理 ({sessions.length})
+              </div>
+              <button
+                type="button"
+                data-testid="logout-other-devices-btn"
+                className="btn btn-outline btn-sm"
+                onClick={() => void handleLogoutOtherDevices()}
+              >
+                登出其他所有裝置
+              </button>
+            </div>
+            {loadingSessions ? (
+              <div style={{ fontSize: '12px', color: '#64748B' }}>載入裝置連線中...</div>
+            ) : sessions.length === 0 ? (
+              <div style={{ fontSize: '12px', color: '#64748B' }}>目前無其他有效階段紀錄。</div>
+            ) : (
+              <div style={{ display: 'grid', gap: '8px', maxHeight: '160px', overflowY: 'auto' }}>
+                {sessions.map((sess) => (
+                  <div
+                    key={sess.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid var(--border-subtle)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, color: '#1E293B', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px' }}>
+                          {sess.userAgent}
+                        </span>
+                        {sess.isCurrent && (
+                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', backgroundColor: '#DBEAFE', color: '#1D4ED8' }}>
+                            目前裝置
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ color: '#64748B', fontSize: '11px' }}>
+                        IP: {sess.ipAddressMasked || 'N/A'} ・ 建立於 {new Date(sess.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    {!sess.isCurrent && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => void handleRevokeSession(sess.id)}
+                      >
+                        登出
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          </div>
         )}
       </div>
     </div>

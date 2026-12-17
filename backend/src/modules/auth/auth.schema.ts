@@ -131,6 +131,20 @@ export const changePasswordSchema = z.object({
   verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確').optional(),
 });
 
+export const updateLegalIdentitySchema = z.object({
+  legalName: z
+    .string()
+    .trim()
+    .min(2, '真實姓名至少需 2 個字元')
+    .max(80, '真實姓名長度不得超過 80 個字元')
+    .regex(/^[^\x00-\x1f\x7f<>]+$/, '真實姓名不可包含控制符號或尖括號')
+    .nullable(),
+});
+
+export const logoutAllSchema = z.object({
+  includeCurrent: z.boolean().optional().default(false),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
@@ -139,6 +153,8 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ResetPasswordWithCodeInput = z.infer<typeof resetPasswordWithCodeSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdateSensitiveProfileInput = z.infer<typeof updateSensitiveProfileSchema>;
+export type UpdateLegalIdentityInput = z.infer<typeof updateLegalIdentitySchema>;
+export type LogoutAllInput = z.infer<typeof logoutAllSchema>;
 export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type VerificationPurpose = z.infer<typeof verificationPurposeSchema>;

@@ -576,6 +576,21 @@ export interface TeacherApplication {
   };
 }
 
+export interface LegalIdentityDto {
+  legalName: string | null;
+  legalNameVerifiedAt: string | null;
+  legalNameSource: string | null;
+}
+
+export interface UserSessionDto {
+  id: string;
+  ipAddressMasked: string | null;
+  userAgent: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
 export const authApi = {
   login: async (data: { email: string; password: string }) => {
     clearApiCache();
@@ -864,6 +879,91 @@ export const authApi = {
     }).then((res) => {
       if (res.success) invalidateUserSnapshotInFlight();
       return res;
+    });
+  },
+
+  getLegalIdentity: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          legalName: null,
+          legalNameVerifiedAt: null,
+          legalNameSource: null,
+        } as LegalIdentityDto,
+      };
+    }
+    return request<LegalIdentityDto>('/auth/identity/legal', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  },
+
+  updateLegalIdentity: async (legalName: string | null) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          legalName: legalName ? legalName.trim() : null,
+          legalNameVerifiedAt: null,
+          legalNameSource: legalName && legalName.trim() ? 'SELF_DECLARED' : null,
+        } as LegalIdentityDto,
+        message: '【展示模式模擬】真實身分資料僅保存於個人隔離區。',
+      };
+    }
+    return request<LegalIdentityDto>('/auth/identity/legal', {
+      method: 'PATCH',
+      body: JSON.stringify({ legalName }),
+    });
+  },
+
+  listSessions: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          sessions: [
+            {
+              id: 'demo-current-session',
+              ipAddressMasked: '127.0.0.*',
+              userAgent: 'Demo Browser Session',
+              createdAt: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+              isCurrent: true,
+            },
+          ] as UserSessionDto[],
+        },
+      };
+    }
+    return request<{ sessions: UserSessionDto[] }>('/auth/sessions', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  },
+
+  revokeSession: async (sessionId: string) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { revokedSessionId: sessionId, revokedCurrent: false },
+      };
+    }
+    return request<{ revokedSessionId: string; revokedCurrent: boolean }>(
+      `/auth/sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  logoutAll: async (includeCurrent = false) => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: { revokedCount: 0, includeCurrent },
+      };
+    }
+    return request<{ revokedCount: number; includeCurrent: boolean }>('/auth/logout-all', {
+      method: 'POST',
+      body: JSON.stringify({ includeCurrent }),
     });
   },
 };

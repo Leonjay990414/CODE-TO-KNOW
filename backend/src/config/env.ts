@@ -170,6 +170,11 @@ const envSchema = z.object({
     z.string().min(1).max(100).default('learning-resources')
   ),
 
+  AVATAR_STORAGE_BUCKET: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
+    z.string().min(1).max(100).default('user-avatars')
+  ),
+
   EMAIL_SERVICE_URL: optionalTrimmedString,
 
   EMAIL_SERVICE_API_KEY: optionalTrimmedString,

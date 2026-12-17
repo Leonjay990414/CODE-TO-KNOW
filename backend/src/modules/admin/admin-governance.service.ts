@@ -349,6 +349,59 @@ export class AdminGovernanceService {
     };
   }
 
+  /**
+   * Explicitly audited admin lookup for isolated legal identity (UserPrivateIdentity).
+   */
+  async getUserLegalIdentity(
+    adminId: string,
+    targetUserId: string,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const user = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        displayName: true,
+        deletedAt: true,
+        privateIdentity: {
+          select: {
+            legalName: true,
+            legalNameVerifiedAt: true,
+            legalNameSource: true,
+            updatedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!user || user.deletedAt !== null) {
+      throw new NotFoundError('找不到指定的使用者帳號');
+    }
+
+    await logAuditEvent({
+      userId: adminId,
+      action: 'ADMIN_LEGAL_IDENTITY_VIEWED',
+      details: {
+        targetUserId,
+        hasLegalName: Boolean(user.privateIdentity?.legalName),
+      },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      userId: user.id,
+      displayName: user.displayName,
+      legalName: user.privateIdentity?.legalName ?? null,
+      legalNameVerifiedAt: user.privateIdentity?.legalNameVerifiedAt
+        ? user.privateIdentity.legalNameVerifiedAt.toISOString()
+        : null,
+      legalNameSource: user.privateIdentity?.legalNameSource ?? null,
+      updatedAt: user.privateIdentity?.updatedAt ? user.privateIdentity.updatedAt.toISOString() : null,
+    };
+  }
+
   async listStudents(query: { search?: string; page: number; limit: number }) {
     const skip = (query.page - 1) * query.limit;
     const where: any = {

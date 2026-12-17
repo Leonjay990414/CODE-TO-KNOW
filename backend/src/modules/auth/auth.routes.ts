@@ -12,11 +12,14 @@ import {
   verifyVerificationCodeSchema,
   updateProfileSchema,
   updateSensitiveProfileSchema,
+  updateLegalIdentitySchema,
+  logoutAllSchema,
   confirmEmailChangeSchema,
   changePasswordSchema,
 } from './auth.schema.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
 import { authRateLimiter, emailResendRateLimiter } from '../../middleware/rate-limiter.js';
+import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
 const router = Router();
 
@@ -127,6 +130,38 @@ router.post(
   authRateLimiter,
   validateBody(confirmEmailChangeSchema),
   (req, res, next) => authController.confirmEmailChange(req, res, next)
+);
+
+router.get('/identity/legal', authenticate, (req, res, next) =>
+  authController.getLegalIdentity(req, res, next)
+);
+
+router.patch(
+  '/identity/legal',
+  authenticate,
+  authRateLimiter,
+  rejectForgedOwnerFields(
+    ['id', 'userId', 'legalNameVerifiedAt', 'legalNameSource', 'updatedByUserId'],
+    { resourceName: '真實身分資料' }
+  ),
+  validateBody(updateLegalIdentitySchema),
+  (req, res, next) => authController.updateLegalIdentity(req, res, next)
+);
+
+router.get('/sessions', authenticate, (req, res, next) =>
+  authController.listSessions(req, res, next)
+);
+
+router.delete('/sessions/:sessionId', authenticate, (req, res, next) =>
+  authController.revokeSession(req, res, next)
+);
+
+router.post(
+  '/logout-all',
+  authenticate,
+  authRateLimiter,
+  validateBody(logoutAllSchema),
+  (req, res, next) => authController.logoutAll(req, res, next)
 );
 
 export const authRoutes = router;

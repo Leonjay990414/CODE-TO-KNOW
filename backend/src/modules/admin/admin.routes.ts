@@ -145,6 +145,13 @@ router.get(
   (req, res, next) => adminController.getUserDetail(req, res, next)
 );
 
+router.get(
+  '/users/:id/legal-identity',
+  requireRoles(['ADMIN']),
+  validateParams(userIdParamSchema),
+  (req, res, next) => adminController.getUserLegalIdentity(req, res, next)
+);
+
 router.patch(
   '/users/:id/status',
   requireRoles(['ADMIN']),

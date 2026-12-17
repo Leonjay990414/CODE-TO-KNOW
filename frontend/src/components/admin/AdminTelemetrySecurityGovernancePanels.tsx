@@ -432,9 +432,9 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
       adminApi.listDeploymentLogs(),
     ]);
     if (hRes.success && hRes.data) setHealth(hRes.data);
-    if (aRes.success && aRes.data) setAlerts(aRes.data.alerts);
-    if (bRes.success && bRes.data) setBackups(bRes.data.backups);
-    if (dRes.success && dRes.data) setDeployments(dRes.data.logs);
+    if (aRes.success && aRes.data) setAlerts(Array.isArray(aRes.data.alerts) ? aRes.data.alerts : []);
+    if (bRes.success && bRes.data) setBackups(Array.isArray(bRes.data.backups) ? bRes.data.backups : []);
+    if (dRes.success && dRes.data) setDeployments(Array.isArray(dRes.data.logs) ? dRes.data.logs : []);
     setLoading(false);
   };
 
@@ -505,26 +505,26 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
             <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
               <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}><Activity size={16} color="#5A7D6C" /> API 執行與 APM 延遲</div>
-              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.api.status}</strong> ({health.api.environment})</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.api?.status ?? 'UNKNOWN'}</strong> ({health.api?.environment ?? 'local'})</div>
               <div style={{ fontSize: '12px', color: '#475569' }}>
                 P50：{health.apm?.p50LatencyMs ?? '--'} ms · P95：{health.apm?.p95LatencyMs ?? '--'} ms
               </div>
               <div style={{ fontSize: '11px', color: '#64748B' }}>
-                近15分請求 {health.apm?.recentRequests ?? 0} ({health.apm?.requestsPerMinute ?? 0}/min) · 錯誤率 {health.apm?.errorRatePct ?? 0}% · 429限流 {health.api.rateLimited24h ?? 0}
+                近15分請求 {health.apm?.recentRequests ?? 0} ({health.apm?.requestsPerMinute ?? 0}/min) · 錯誤率 {health.apm?.errorRatePct ?? 0}% · 429限流 {health.api?.rateLimited24h ?? 0}
               </div>
             </div>
 
             <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
               <div style={{ fontWeight: 700 }}>Render 部署來源資訊</div>
-              <div style={{ fontSize: '13px', marginTop: '6px' }}>SHA：<strong>{health.render.deployedGitSha || '本機/未綁定 Render ENV'}</strong></div>
-              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.render.note}</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>SHA：<strong>{health.render?.deployedGitSha || '本機/未綁定 Render ENV'}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.render?.note ?? ''}</div>
             </div>
 
             <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
               <div style={{ fontWeight: 700 }}>Storage Bucket 狀態</div>
-              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.storage.status}</strong></div>
-              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.storage.note}</div>
-              {health.storage.buckets.map((b) => (
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.storage?.status ?? 'UNKNOWN'}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.storage?.note ?? ''}</div>
+              {(health.storage?.buckets || []).map((b) => (
                 <div key={b.name} style={{ fontSize: '11px' }}>
                   {b.name}: {b.exists === null ? '未知' : b.exists ? (b.public ? '存在(誤公開!)' : '存在(Private)') : '未建立'}
                 </div>
@@ -533,8 +533,8 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
 
             <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
               <div style={{ fontWeight: 700 }}>GAS Webhook 實測</div>
-              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.gas.status}</strong></div>
-              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.gas.detail}</div>
+              <div style={{ fontSize: '13px', marginTop: '6px' }}>狀態：<strong>{health.gas?.status ?? 'UNKNOWN'}</strong></div>
+              <div style={{ fontSize: '11px', color: '#64748B' }}>{health.gas?.detail ?? ''}</div>
             </div>
           </div>
 
@@ -582,7 +582,7 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
             );
           })()}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
-            {health.database.requiredTablesStatus.map((t) => (
+            {(health.database?.requiredTablesStatus || []).map((t) => (
               <span
                 key={t.tableName}
                 style={{
@@ -600,9 +600,9 @@ export const AdminSystemAndDatabasePanel: React.FC<{ focusDb?: boolean }> = ({ f
           </div>
           <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>已套用 Prisma Migrations：</div>
           <div style={{ maxHeight: '180px', overflowY: 'auto', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#F8FAFC', padding: '8px', borderRadius: '6px' }}>
-            {health.database.migrationsApplied.length === 0
+            {(health.database?.migrationsApplied || []).length === 0
               ? '（查無 Migration 紀錄或資料庫未連線）'
-              : health.database.migrationsApplied.map((m, idx) => (
+              : (health.database?.migrationsApplied || []).map((m, idx) => (
                   <div key={`${m.migration_name}-${idx}`}>{m.migration_name} — {m.finished_at || 'pending'}</div>
                 ))}
           </div>

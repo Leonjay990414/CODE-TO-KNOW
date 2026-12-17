@@ -298,6 +298,123 @@ export class AuthController {
       return next(error);
     }
   }
+
+  async getLegalIdentity(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      const data = await authService.getLegalIdentity(
+        req.user.id,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateLegalIdentity(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const data = await authService.updateLegalIdentity(
+        req.user.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({
+        success: true,
+        data,
+        message: '真實身分資料已更新（此資料受隔離保護，不會對外公開）',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listSessions(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      const sessions = await authService.listSessions(req.user.id, req.sessionId);
+      return res.status(200).json({ success: true, data: { sessions } });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async revokeSession(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const sessionIdParam = String(req.params.sessionId || '');
+      const data = await authService.revokeSessionById(
+        req.user.id,
+        sessionIdParam,
+        req.sessionId,
+        req.ip,
+        req.headers['user-agent']
+      );
+      if (data.revokedCurrent) {
+        res.clearCookie(SESSION_COOKIE_NAME, {
+          httpOnly: true,
+          secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+          sameSite: env.COOKIE_SAME_SITE,
+          path: '/',
+          domain: env.COOKIE_DOMAIN || undefined,
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        data,
+        message: data.revokedCurrent ? '已登出目前裝置階段' : '已成功撤銷指定裝置登入階段',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async logoutAll(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const includeCurrent = Boolean(req.body?.includeCurrent);
+      const data = await authService.logoutAll(
+        req.user.id,
+        req.sessionId,
+        includeCurrent,
+        req.ip,
+        req.headers['user-agent']
+      );
+      if (includeCurrent) {
+        res.clearCookie(SESSION_COOKIE_NAME, {
+          httpOnly: true,
+          secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+          sameSite: env.COOKIE_SAME_SITE,
+          path: '/',
+          domain: env.COOKIE_DOMAIN || undefined,
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        data,
+        message: includeCurrent
+          ? '已登出所有裝置的登入階段'
+          : '已登出其他所有裝置的登入階段，保留目前裝置連線',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const authController = new AuthController();

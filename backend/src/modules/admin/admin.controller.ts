@@ -405,6 +405,20 @@ export class AdminController {
     }
   }
 
+  async getUserLegalIdentity(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await adminGovernanceService.getUserLegalIdentity(
+        req.user!.id,
+        req.params.id as string,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async listStudents(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await adminGovernanceService.listStudents({

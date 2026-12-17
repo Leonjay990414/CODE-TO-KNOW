@@ -104,6 +104,7 @@ model User {
   // 會員驗證與雙向同步稽核關聯 (CTK-MEMBER-SYNC Additive Relations)
   verificationChallenges        VerificationChallenge[]
   profileChangeLogs             ProfileChangeLog[]
+  privateIdentity               UserPrivateIdentity?
 
   @@index([email])
   @@index([status])
@@ -1883,5 +1884,21 @@ model AnalyticsRetentionLog {
 
   @@index([createdAt])
   @@map("analytics_retention_logs")
+}
+
+model UserPrivateIdentity {
+  id                  String    @id @default(uuid())
+  userId              String    @unique
+  legalName           String?   @db.VarChar(80)
+  legalNameVerifiedAt DateTime?
+  legalNameSource     String?   @db.VarChar(48) // SELF_DECLARED, TEACHER_VERIFICATION, ADMIN_VERIFIED
+  updatedByUserId     String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([legalNameVerifiedAt])
+  @@map("user_private_identities")
 }
 

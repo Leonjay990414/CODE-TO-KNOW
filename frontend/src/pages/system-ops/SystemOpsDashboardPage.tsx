@@ -14,6 +14,8 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { StatCard, EmptyState } from '../../components/common';
+import { UserAvatarBadge } from '../../components/UserAvatarBadge';
+import { getPreferredDisplayName } from '../../utils/userDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import {
@@ -28,7 +30,7 @@ interface SystemOpsDashboardPageProps {
 }
 
 export const SystemOpsDashboardPage: React.FC<SystemOpsDashboardPageProps> = ({ onOpenTeacherApply }) => {
-  const { openAuth } = useAuth();
+  const { user, openAuth, openProfileSettings } = useAuth();
   const { goToHome, goToAdminDashboard } = useNavigation();
 
   // Active Subsystem Tab: 'health' | 'audit'
@@ -143,7 +145,25 @@ export const SystemOpsDashboardPage: React.FC<SystemOpsDashboardPageProps> = ({ 
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {user && (
+                  <button
+                    type="button"
+                    data-testid="system-ops-profile-settings-btn"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => openProfileSettings()}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                  >
+                    <UserAvatarBadge
+                      avatarUrl={user.avatarUrl}
+                      avatarType={user.avatarType}
+                      avatarPresetId={user.avatarPresetId}
+                      displayName={getPreferredDisplayName(user, '維運管理員')}
+                      size={22}
+                    />
+                    <span>{getPreferredDisplayName(user, '維運管理員')} ・ 個人資料設定</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"

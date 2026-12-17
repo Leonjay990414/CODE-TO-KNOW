@@ -36,7 +36,7 @@ export interface ModelOwnershipEntry {
 }
 
 /**
- * Exhaustive ownership & access-scope inventory for all 81 Prisma models in backend/prisma/schema.prisma.
+ * Exhaustive ownership & access-scope inventory for all 82 Prisma models in backend/prisma/schema.prisma.
  * Avoids assuming every table has a direct `userId` column and records explicit API implementation state.
  */
 export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = [
@@ -45,6 +45,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'Role', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (catalog)', adminOverride: 'ADMIN / PLATFORM_ADMIN manage; System assign-on-register', apiStatus: 'IMPLEMENTED', notes: 'Static RBAC lookup table; no user owner' },
   { model: 'UserRole', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN approve TEACHER role', apiStatus: 'IMPLEMENTED', notes: 'Read own via /api/auth/me; client body role ignored' },
   { model: 'UserProfile', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN read support', apiStatus: 'IMPLEMENTED', notes: 'Created during registration; future edit routes must bind req.user.id' },
+  { model: 'UserPrivateIdentity', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN audited read only (/api/admin/users/:id/legal-identity)', apiStatus: 'IMPLEMENTED', notes: 'Isolated PII (legalName); owner read/write via /api/auth/identity/legal; blocked from public User projections' },
   { model: 'Session', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN revoke/audit only', apiStatus: 'IMPLEMENTED', notes: 'Token hash verified server-side; logout/reset revokes req.user.id sessions' },
   { model: 'TeacherApplication', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN list & review (/api/admin/teacher-applications)', apiStatus: 'IMPLEMENTED', notes: 'Users submit/read own via /api/teachers/*; admin reviews by UUID :id' },
   { model: 'EmailVerificationToken', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'None (token-possession + active account status check)', apiStatus: 'IMPLEMENTED', notes: 'AuthService.verifyEmail verifies token hash + user deletedAt/status' },

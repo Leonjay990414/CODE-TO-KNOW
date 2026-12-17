@@ -177,6 +177,7 @@ export class PersistentEmailService {
   private emailEnvironmentOverride?: string;
   private testRecipientAllowlistOverride?: string;
   private hasCustomProviderOverride: boolean;
+  private dueQueueSweepInFlight = false;
 
   constructor(deps?: {
     prisma?: typeof defaultPrisma;
@@ -1100,6 +1101,7 @@ export class PersistentEmailService {
 
   /**
    * Sweeps due QUEUED / RETRYING non-token jobs (safe for Render Free wake-up recovery).
+   * Guarded by an in-process overlap mutex + atomic DB LOCKED claim to avoid duplicate sends.
    */
   public async processDueQueue(limit: number = 10): Promise<{
     processed: number;
@@ -1107,66 +1109,101 @@ export class PersistentEmailService {
     deferredOrFailed: number;
     recoveredLocks: number;
   }> {
-    const recoveredLocks = await this.recoverStaleLocks();
-    const safeLimit = Math.min(Math.max(limit, 1), 25);
-    const dueItems = await this.prismaClient.emailQueue.findMany({
-      where: {
-        status: { in: ['QUEUED', 'RETRYING'] },
-        nextRetryAt: { lte: new Date() },
-      },
-      orderBy: [{ priority: 'asc' }, { nextRetryAt: 'asc' }],
-      take: safeLimit,
-      include: { notification: true },
-    });
+    if (this.dueQueueSweepInFlight) {
+      return {
+        processed: 0,
+        succeeded: 0,
+        deferredOrFailed: 0,
+        recoveredLocks: 0,
+      };
+    }
 
-    let succeeded = 0;
-    let deferredOrFailed = 0;
+    this.dueQueueSweepInFlight = true;
+    try {
+      const recoveredLocks = await this.recoverStaleLocks();
+      const safeLimit = Math.min(Math.max(limit, 1), 25);
+      const dueItems = await this.prismaClient.emailQueue.findMany({
+        where: {
+          status: { in: ['QUEUED', 'RETRYING'] },
+          nextRetryAt: { lte: new Date() },
+        },
+        orderBy: [{ priority: 'asc' }, { nextRetryAt: 'asc' }],
+        take: safeLimit,
+        include: { notification: true },
+      });
 
-    for (const item of dueItems) {
-      if (!item.notification) continue;
-      if (NON_RETRYABLE_ONE_TIME_CATEGORIES.includes(item.notification.category)) {
-        await this.prismaClient.emailQueue.update({
-          where: { id: item.id },
-          data: {
-            status: 'DEAD_LETTER',
-            lastErrorCode: 'ONE_TIME_TOKEN_NOT_RETRYABLE',
-            lastError: 'One-time verification/reset tokens are never persisted or retried.',
-          },
+      let processed = 0;
+      let succeeded = 0;
+      let deferredOrFailed = 0;
+
+      for (const item of dueItems) {
+        if (!item.notification) continue;
+        if (NON_RETRYABLE_ONE_TIME_CATEGORIES.includes(item.notification.category)) {
+          await this.prismaClient.emailQueue.update({
+            where: { id: item.id },
+            data: {
+              status: 'DEAD_LETTER',
+              lastErrorCode: 'ONE_TIME_TOKEN_NOT_RETRYABLE',
+              lastError: 'One-time verification/reset tokens are never persisted or retried.',
+            },
+          });
+          processed += 1;
+          deferredOrFailed += 1;
+          continue;
+        }
+
+        // Atomic cross-worker claim when Prisma updateMany is available
+        if (typeof (this.prismaClient.emailQueue as any)?.updateMany === 'function') {
+          const claim = await (this.prismaClient.emailQueue as any).updateMany({
+            where: {
+              id: item.id,
+              status: { in: ['QUEUED', 'RETRYING'] },
+            },
+            data: {
+              status: 'LOCKED',
+              lockedAt: new Date(),
+              lockedBy: `pid-${process.pid}`,
+            },
+          });
+          if (claim && typeof claim.count === 'number' && claim.count === 0) {
+            continue;
+          }
+        }
+
+        const rawPayload =
+          item.notification.payloadJson && typeof item.notification.payloadJson === 'object'
+            ? (item.notification.payloadJson as Record<string, unknown>)
+            : {};
+        const variables: Record<string, string | number | boolean> = {};
+        for (const [k, v] of Object.entries(rawPayload)) {
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            variables[k] = v;
+          }
+        }
+
+        const result = await this.dispatchQueueRecord({
+          notification: item.notification,
+          queueItem: item,
+          variables,
         });
-        deferredOrFailed += 1;
-        continue;
-      }
 
-      const rawPayload =
-        item.notification.payloadJson && typeof item.notification.payloadJson === 'object'
-          ? (item.notification.payloadJson as Record<string, unknown>)
-          : {};
-      const variables: Record<string, string | number | boolean> = {};
-      for (const [k, v] of Object.entries(rawPayload)) {
-        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-          variables[k] = v;
+        processed += 1;
+        if (result.status === 'SENT_TO_GAS') {
+          succeeded += 1;
+        } else {
+          deferredOrFailed += 1;
         }
       }
 
-      const result = await this.dispatchQueueRecord({
-        notification: item.notification,
-        queueItem: item,
-        variables,
-      });
-
-      if (result.status === 'SENT_TO_GAS') {
-        succeeded += 1;
-      } else {
-        deferredOrFailed += 1;
-      }
+      return {
+        processed,
+        succeeded,
+        deferredOrFailed,
+        recoveredLocks,
+      };
+    } finally {
+      this.dueQueueSweepInFlight = false;
     }
-
-    return {
-      processed: dueItems.length,
-      succeeded,
-      deferredOrFailed,
-      recoveredLocks,
-    };
   }
 
   // ==========================================
@@ -1457,7 +1494,21 @@ export class PersistentEmailService {
     ]);
 
     return {
-      logs,
+      logs: logs.map((entry) => ({
+        ...entry,
+        deliveryStageLabel:
+          entry.status === 'ACCEPTED_BY_GAS'
+            ? '已由 GAS／郵件閘道受理（尚未代表收件匣最終送達）'
+            : entry.status === 'FAILED'
+              ? '投遞失敗'
+              : entry.status === 'RETRY_SCHEDULED'
+                ? '已排入退避重試'
+                : entry.status === 'QUOTA_EXCEEDED'
+                  ? '配額保留延後'
+                  : entry.status === 'REJECTED_SIGNATURE'
+                    ? '簽章驗證遭拒'
+                    : entry.status,
+      })),
       pagination: {
         page,
         limit,

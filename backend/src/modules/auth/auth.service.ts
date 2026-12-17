@@ -22,10 +22,39 @@ import {
   ResetPasswordWithCodeInput,
   UpdateProfileInput,
   UpdateSensitiveProfileInput,
+  UpdateLegalIdentityInput,
   ConfirmEmailChangeInput,
   ChangePasswordInput,
   VerificationPurpose,
 } from './auth.schema.js';
+
+function maskSessionIp(ip?: string | null): string | null {
+  if (!ip) return null;
+  const trimmed = ip.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes('.')) {
+    const parts = trimmed.split('.');
+    if (parts.length === 4) {
+      return `${parts[0]}.${parts[1]}.${parts[2]}.*`;
+    }
+  }
+  if (trimmed.includes(':')) {
+    const segs = trimmed.split(':').filter(Boolean);
+    if (segs.length >= 2) {
+      return `${segs.slice(0, 2).join(':')}::*`;
+    }
+  }
+  return trimmed;
+}
+
+function isEmailDispatchFailed(
+  result: { status?: string; attemptStatus?: string | null } | null | undefined
+): boolean {
+  if (!result) return true;
+  if (result.status === 'FAILED' || result.status === 'SUPPRESSED') return true;
+  if (result.attemptStatus === 'DISABLED') return true;
+  return false;
+}
 
 export class AuthService {
   /**
@@ -619,12 +648,43 @@ export class AuthService {
       );
     }
 
+    const dispatchFailed = isEmailDispatchFailed(dispatchResult);
+    if (dispatchFailed) {
+      const revokedAt = new Date();
+      if (typeof (prisma.emailVerificationToken as any)?.updateMany === 'function') {
+        await prisma.emailVerificationToken
+          .updateMany({
+            where: { tokenHash: hashedToken, usedAt: null },
+            data: { usedAt: revokedAt },
+          })
+          .catch(() => null);
+      }
+      if (typeof (prisma as any)?.auditLog?.create === 'function') {
+        await logAuditEvent({
+          userId: user.id,
+          action: 'EMAIL_VERIFICATION_DISPATCH_ABORTED',
+          details: {
+            reason: dispatchResult?.status ?? 'DISPATCH_UNAVAILABLE',
+            attemptStatus: dispatchResult?.attemptStatus ?? null,
+            suppressedReason: dispatchResult?.suppressedReason ?? null,
+          },
+          ipAddress,
+          userAgent,
+        }).catch(() => null);
+      }
+    }
+
     return {
       success: true,
       data: {
         cooldownSeconds: 60,
-        deliveryStatus: dispatchResult?.status ?? 'PENDING',
-        message: '系統已處理您的驗證信重新寄送請求，請留意您的收件匣與垃圾信件匣。',
+        dispatched: !dispatchFailed,
+        tokenRevoked: dispatchFailed,
+        deliveryStatus: dispatchResult?.status ?? 'DISPATCH_UNAVAILABLE',
+        attemptStatus: dispatchResult?.attemptStatus ?? null,
+        message: dispatchFailed
+          ? '目前郵件傳送未成功或受環境控管暫停，系統已撤銷無效驗證權杖，不會保留孤兒驗證碼。'
+          : '系統已將驗證信排入傳送佇列／郵件閘道，請留意您的收件匣與垃圾信件匣。',
       },
     };
   }
@@ -705,6 +765,30 @@ export class AuthService {
       console.warn(
         `[AUTH] Password reset dispatch status=${persistentResetRes.status} attemptStatus=${persistentResetRes.attemptStatus || 'NONE'} reason=${persistentResetRes.suppressedReason || 'NONE'}`
       );
+    }
+
+    if (isEmailDispatchFailed(persistentResetRes)) {
+      if (typeof (prisma.passwordResetToken as any)?.updateMany === 'function') {
+        await prisma.passwordResetToken
+          .updateMany({
+            where: { tokenHash: hashedToken, usedAt: null },
+            data: { usedAt: new Date() },
+          })
+          .catch(() => null);
+      }
+      if (typeof (prisma as any)?.auditLog?.create === 'function') {
+        await logAuditEvent({
+          userId: user.id,
+          action: 'PASSWORD_RESET_DISPATCH_ABORTED',
+          details: {
+            reason: persistentResetRes?.status ?? 'DISPATCH_UNAVAILABLE',
+            attemptStatus: persistentResetRes?.attemptStatus ?? null,
+            suppressedReason: persistentResetRes?.suppressedReason ?? null,
+          },
+          ipAddress,
+          userAgent,
+        }).catch(() => null);
+      }
     }
 
     return {
@@ -1308,6 +1392,236 @@ export class AuthService {
         email: updated.email,
         emailVerifiedAt: updated.emailVerifiedAt,
       },
+    };
+  }
+
+  /**
+   * 讀取使用者個人隔離儲存的真實姓名／法定身分（永不自動將 displayName 當作已驗證真實姓名）。
+   */
+  async getLegalIdentity(userId: string, ipAddress?: string, userAgent?: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt !== null) {
+      throw new NotFoundError('找不到此帳號');
+    }
+
+    const identity =
+      typeof (prisma as any)?.userPrivateIdentity?.findUnique === 'function'
+        ? await (prisma as any).userPrivateIdentity.findUnique({
+            where: { userId },
+          })
+        : null;
+
+    if (typeof (prisma as any)?.auditLog?.create === 'function') {
+      await logAuditEvent({
+        userId,
+        action: 'LEGAL_IDENTITY_VIEWED',
+        details: { hasLegalName: Boolean(identity?.legalName), verified: Boolean(identity?.legalNameVerifiedAt) },
+        ipAddress,
+        userAgent,
+      }).catch(() => null);
+    }
+
+    return {
+      legalName: identity?.legalName ?? null,
+      legalNameVerifiedAt: identity?.legalNameVerifiedAt
+        ? new Date(identity.legalNameVerifiedAt).toISOString()
+        : null,
+      legalNameSource: identity?.legalNameSource ?? null,
+    };
+  }
+
+  /**
+   * 更新使用者個人自填真實姓名（儲存在隔離表 UserPrivateIdentity，且維持未驗證狀態 SELF_DECLARED）。
+   */
+  async updateLegalIdentity(
+    userId: string,
+    input: UpdateLegalIdentityInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, status: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt !== null || user.status !== 'ACTIVE') {
+      throw new ForbiddenError('目前帳號狀態不允許更新真實身分資料');
+    }
+
+    const normalizedLegalName = input.legalName ? input.legalName.trim() : null;
+    const prevRecord =
+      typeof (prisma as any)?.userPrivateIdentity?.findUnique === 'function'
+        ? await (prisma as any).userPrivateIdentity.findUnique({ where: { userId } })
+        : null;
+
+    const saved = await prisma.$transaction(async (tx) => {
+      const identity = await (tx as any).userPrivateIdentity.upsert({
+        where: { userId },
+        create: {
+          userId,
+          legalName: normalizedLegalName,
+          legalNameVerifiedAt: null,
+          legalNameSource: normalizedLegalName ? 'SELF_DECLARED' : null,
+          updatedByUserId: userId,
+        },
+        update: {
+          legalName: normalizedLegalName,
+          legalNameVerifiedAt: null,
+          legalNameSource: normalizedLegalName ? 'SELF_DECLARED' : null,
+          updatedByUserId: userId,
+        },
+      });
+
+      if (typeof (tx as any).profileChangeLog?.create === 'function') {
+        await (tx as any).profileChangeLog.create({
+          data: {
+            userId,
+            changedFields: ['legalName'],
+            previousSnapshot: { hasLegalName: Boolean(prevRecord?.legalName), source: prevRecord?.legalNameSource ?? null },
+            newSnapshot: { hasLegalName: Boolean(normalizedLegalName), source: normalizedLegalName ? 'SELF_DECLARED' : null },
+            ipAddress: ipAddress ?? null,
+          },
+        });
+      }
+
+      await logAuditEvent(
+        {
+          userId,
+          action: 'LEGAL_IDENTITY_UPDATED',
+          details: {
+            cleared: normalizedLegalName === null,
+            source: normalizedLegalName ? 'SELF_DECLARED' : null,
+          },
+          ipAddress,
+          userAgent,
+        },
+        tx
+      );
+
+      return identity;
+    });
+
+    return {
+      legalName: saved.legalName ?? null,
+      legalNameVerifiedAt: saved.legalNameVerifiedAt ? new Date(saved.legalNameVerifiedAt).toISOString() : null,
+      legalNameSource: saved.legalNameSource ?? null,
+    };
+  }
+
+  /**
+   * 列出目前登入使用者有效中的裝置連線階段。
+   */
+  async listSessions(userId: string, currentSessionId?: string) {
+    const now = new Date();
+    const sessions = await prisma.session.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        ipAddress: true,
+        userAgent: true,
+        createdAt: true,
+        expiresAt: true,
+      },
+    });
+
+    return sessions.map((s) => ({
+      id: s.id,
+      ipAddressMasked: maskSessionIp(s.ipAddress),
+      userAgent: s.userAgent ?? '未知裝置或瀏覽器',
+      createdAt: s.createdAt.toISOString(),
+      expiresAt: s.expiresAt.toISOString(),
+      isCurrent: Boolean(currentSessionId && s.id === currentSessionId),
+    }));
+  }
+
+  /**
+   * 撤銷指定裝置 Session（嚴格驗證所有權）。
+   */
+  async revokeSessionById(
+    userId: string,
+    targetSessionId: string,
+    currentSessionId?: string,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const session = await prisma.session.findUnique({
+      where: { id: targetSessionId },
+    });
+    if (!session) {
+      throw new NotFoundError('找不到指定的登入階段');
+    }
+    if (session.userId !== userId) {
+      throw new ForbiddenError('禁止撤銷其他會員的登入階段', 'FORBIDDEN_SESSION_ACCESS');
+    }
+
+    const now = new Date();
+    if (!session.revokedAt) {
+      await prisma.session.update({
+        where: { id: targetSessionId },
+        data: { revokedAt: now },
+      });
+    }
+
+    await logAuditEvent({
+      userId,
+      action: 'SESSION_REVOKED',
+      details: {
+        revokedSessionId: targetSessionId,
+        revokedCurrent: Boolean(currentSessionId && targetSessionId === currentSessionId),
+      },
+      ipAddress,
+      userAgent,
+    }).catch(() => null);
+
+    return {
+      revokedSessionId: targetSessionId,
+      revokedCurrent: Boolean(currentSessionId && targetSessionId === currentSessionId),
+    };
+  }
+
+  /**
+   * 登出其他所有裝置（或連同目前裝置全面登出）。
+   */
+  async logoutAll(
+    userId: string,
+    currentSessionId?: string,
+    includeCurrent: boolean = false,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const now = new Date();
+    const whereClause =
+      !includeCurrent && currentSessionId
+        ? { userId, revokedAt: null, id: { not: currentSessionId } }
+        : { userId, revokedAt: null };
+
+    const res = await prisma.session.updateMany({
+      where: whereClause,
+      data: { revokedAt: now },
+    });
+
+    await logAuditEvent({
+      userId,
+      action: 'ALL_SESSIONS_REVOKED',
+      details: {
+        includeCurrent,
+        revokedCount: res.count,
+      },
+      ipAddress,
+      userAgent,
+    }).catch(() => null);
+
+    return {
+      revokedCount: res.count,
+      includeCurrent,
     };
   }
 }

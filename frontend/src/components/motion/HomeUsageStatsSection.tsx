@@ -152,14 +152,15 @@ export const HomeUsageStatsSection: React.FC<HomeUsageStatsSectionProps> = ({
   }, [stats, seriesKey]);
 
   const breakdownRows = useMemo(() => {
-    if (!stats) return [];
-    const total = Math.max(0, stats.totalLearningActionsCount);
+    if (!stats || !stats.learningBreakdown) return [];
+    const total = Math.max(0, stats.totalLearningActionsCount || 0);
+    const breakdown = stats.learningBreakdown;
     const items = [
-      { label: '學科單題練習', value: stats.learningBreakdown.theoryUnits, color: '#526B7B' },
-      { label: '全真模擬測驗', value: stats.learningBreakdown.mockExams, color: '#BDA77E' },
-      { label: '術科題組實作', value: stats.learningBreakdown.practicalTasks, color: '#5A7D6C' },
-      { label: 'AI 學習助教對話', value: stats.learningBreakdown.aiSessions, color: '#4F6D7A' },
-      { label: '教材資源開啟', value: stats.learningBreakdown.resourceViews, color: '#7C663D' },
+      { label: '學科單題練習', value: breakdown.theoryUnits ?? 0, color: '#526B7B' },
+      { label: '全真模擬測驗', value: breakdown.mockExams ?? 0, color: '#BDA77E' },
+      { label: '術科題組實作', value: breakdown.practicalTasks ?? 0, color: '#5A7D6C' },
+      { label: 'AI 學習助教對話', value: breakdown.aiSessions ?? 0, color: '#4F6D7A' },
+      { label: '教材資源開啟', value: breakdown.resourceViews ?? 0, color: '#7C663D' },
     ];
     return items.map((item) => ({
       ...item,

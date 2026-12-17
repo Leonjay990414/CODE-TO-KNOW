@@ -68,6 +68,7 @@ export class StudentController {
       });
 
       const currentUser = await prisma.user.findUnique({ where: { id: userId } });
+      const previousAvatarUrl = (currentUser as { avatarUrl?: string | null } | null)?.avatarUrl ?? null;
       const prevSync = (currentUser as any)?.syncVersion ?? 1;
       const nextSync = prevSync + 1;
 
@@ -79,6 +80,8 @@ export class StudentController {
           syncVersion: nextSync,
         },
       });
+
+      await avatarService.deletePreviousUserAvatar(userId, previousAvatarUrl).catch(() => false);
 
       try {
         await bidirectionalSyncService.enqueueOutboxEvent({
@@ -100,6 +103,7 @@ export class StudentController {
           avatarType: 'UPLOAD',
           mime: saved.mime,
           bytes: saved.bytes,
+          storageDriver: saved.storageDriver,
         },
         message: '個人頭像上傳成功',
       });
