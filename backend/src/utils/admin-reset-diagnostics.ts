@@ -51,7 +51,7 @@ export function classifyResetFailure(error: unknown): string {
   if (message.includes('not an approved Supabase domain')) {
     return 'STAGING_DATABASE_HOST_DOMAIN_INVALID';
   }
-  if (message.includes('not the approved pooler') || message.includes('not the approved pooler')) {
+  if (message.includes('not the approved pooler')) {
     return 'STAGING_DATABASE_POOLER_HOST_NOT_APPROVED';
   }
   if (message.includes('pooler username') && message.includes('format')) {
