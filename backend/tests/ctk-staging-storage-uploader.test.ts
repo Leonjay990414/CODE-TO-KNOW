@@ -278,6 +278,38 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
     expect(report.files[0].errorCode).toBe('POST_UPLOAD_SHA256_MISMATCH');
   });
 
+  it('records only the safe Supabase Storage error code for failed uploads', async () => {
+    const content = Buffer.from('storage-error-diagnostics');
+    const { bundleDir, manifestPath, tusStateDir } = makeTempFixture([
+      { relPath: 'pdfs/handouts/storage-error.pdf', content },
+    ]);
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method || 'GET';
+      if (method === 'HEAD') return new Response(null, { status: 404 });
+      if (method === 'POST') {
+        return new Response(
+          JSON.stringify({ code: 'InvalidJWT', message: 'do not expose this message' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(null, { status: 500 });
+    });
+    const report = await runStorageSync({
+      execute: true,
+      bundleDir,
+      manifestPath,
+      tusStateDir,
+      storageUrl: stagingUrl,
+      serviceKey: fakeServiceKey,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      maxRetries: 0,
+      baseRetryDelayMs: 0,
+    });
+    expect(report.failed).toBe(1);
+    expect(report.files[0].errorCode).toBe('UPLOAD_HTTP_400_SUPABASE_INVALIDJWT');
+    expect(report.files[0].errorCode).not.toContain('do not expose');
+  });
+
   it('11. marks VERIFY_FAILED when post-upload remote download fails', async () => {
     const content = Buffer.from('upload-ok-download-fail');
     const { bundleDir, manifestPath, tusStateDir } = makeTempFixture([
