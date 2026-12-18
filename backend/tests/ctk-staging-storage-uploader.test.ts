@@ -604,7 +604,7 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
     expect(serialized).not.toContain('locationUrl');
   });
 
-  it('29. sends apikey ONLY (no Authorization Bearer) for sb_secret_... keys, and both headers for legacy JWTs', async () => {
+  it('29. sends both apikey and Authorization Bearer for opaque sb_secret_... keys and legacy JWTs', async () => {
     const content = Buffer.from('sb-secret-auth-test');
     const { bundleDir, manifestPath, tusStateDir } = makeTempFixture([
       { relPath: 'pdfs/handouts/task-1-part-1.pdf', content },
@@ -633,7 +633,7 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
       baseRetryDelayMs: 0,
     });
     expect(res1.verified).toBe(1);
-    expect(sbCalls.every((c) => c.auth === null && c.apikey === sbKey)).toBe(true);
+    expect(sbCalls.every((c) => c.auth === `Bearer ${sbKey}` && c.apikey === sbKey)).toBe(true);
 
     const jwtCalls: Array<{ method: string; auth: string | null; apikey: string | null }> = [];
     const fetchJwt = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
