@@ -77,7 +77,7 @@ const CORE_MODULES: CoreModuleCard[] = [
     title: 'AI 四階段蘇格拉底引導',
     line1: '先聚焦觀念與破題邊界，逐步拆解考場常見扣分陷阱。',
     line2: '協助建立獨立除錯能力，絕不直接代寫整份作業程式碼。',
-    href: '#ai-coach',
+    href: '#ai-learning',
     accent: '#7C663D',
     icon: Sparkles,
   },
