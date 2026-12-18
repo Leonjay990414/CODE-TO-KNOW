@@ -278,6 +278,18 @@ export function loadManifestChecksums(manifestPath: string): Map<string, Manifes
   return map;
 }
 
+async function getSafeSupabaseStorageErrorCode(resp: Response): Promise<string | null> {
+  try {
+    const payload = (await resp.clone().json()) as { code?: unknown };
+    if (typeof payload.code !== 'string' || !/^[A-Za-z0-9_.-]{1,80}$/.test(payload.code)) {
+      return null;
+    }
+    return payload.code.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  } catch {
+    return null;
+  }
+}
+
 function isRetryableStatus(status: number): boolean {
   return status === 429 || (status >= 500 && status <= 599);
 }
@@ -520,7 +532,12 @@ async function uploadStandardPost(params: {
       params
     );
     if (resp.ok) return { ok: true, status: resp.status, errorCode: null };
-    return { ok: false, status: resp.status, errorCode: `UPLOAD_HTTP_${resp.status}` };
+    const storageErrorCode = await getSafeSupabaseStorageErrorCode(resp);
+    return {
+      ok: false,
+      status: resp.status,
+      errorCode: `UPLOAD_HTTP_${resp.status}${storageErrorCode ? `_SUPABASE_${storageErrorCode}` : ''}`,
+    };
   } catch {
     return { ok: false, status: 0, errorCode: 'UPLOAD_NETWORK_ERROR' };
   }
@@ -611,7 +628,13 @@ async function uploadTusResumable(params: {
         params
       );
       if (!createResp.ok) {
-        return { ok: false, status: createResp.status, errorCode: `TUS_CREATE_HTTP_${createResp.status}`, statePath };
+        const storageErrorCode = await getSafeSupabaseStorageErrorCode(createResp);
+        return {
+          ok: false,
+          status: createResp.status,
+          errorCode: `TUS_CREATE_HTTP_${createResp.status}${storageErrorCode ? `_SUPABASE_${storageErrorCode}` : ''}`,
+          statePath,
+        };
       }
       const loc = createResp.headers.get('location');
       if (!loc) {
@@ -658,7 +681,13 @@ async function uploadTusResumable(params: {
           params
         );
         if (!patchResp.ok) {
-          return { ok: false, status: patchResp.status, errorCode: `TUS_PATCH_HTTP_${patchResp.status}`, statePath };
+          const storageErrorCode = await getSafeSupabaseStorageErrorCode(patchResp);
+          return {
+            ok: false,
+            status: patchResp.status,
+            errorCode: `TUS_PATCH_HTTP_${patchResp.status}${storageErrorCode ? `_SUPABASE_${storageErrorCode}` : ''}`,
+            statePath,
+          };
         }
         const nextOffsetHeader = patchResp.headers.get('upload-offset');
         const nextOffset = nextOffsetHeader ? Number(nextOffsetHeader) : offset + bytesRead;
