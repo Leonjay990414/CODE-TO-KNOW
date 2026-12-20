@@ -4,6 +4,8 @@ import { adminGovernanceService } from './admin-governance.service.js';
 import { adminExtendedService } from './admin-extended.service.js';
 import { teacherService } from '../teachers/teacher.service.js';
 import { questionExplanationService } from '../questions/explanation.service.js';
+import { env } from '../../config/env.js';
+import { classifySupabaseStorageKey } from '../../utils/supabase-storage-auth.js';
 
 function parseValidatedPositiveInt(raw: unknown, fallback: number): number {
   if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1) {
@@ -495,6 +497,60 @@ export class AdminController {
     try {
       const data = await adminGovernanceService.getSystemHealthAndTelemetry();
       return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  /**
+   * Non-secret cloud service diagnostics for Admin dashboard (no tokens, keys, URLs with credentials, or PII).
+   */
+  async getCloudStatus(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const storageUrlConfigured = Boolean(env.SUPABASE_STORAGE_URL?.trim());
+      const serviceKeyConfigured = Boolean(env.SUPABASE_STORAGE_SERVICE_KEY?.trim());
+      const keyKind = serviceKeyConfigured
+        ? classifySupabaseStorageKey(env.SUPABASE_STORAGE_SERVICE_KEY || '')
+        : 'none';
+      const hasAuthorizationJwt = Boolean(env.SUPABASE_STORAGE_AUTHORIZATION_JWT?.trim());
+      const commitSha = (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT_SHA || '').slice(0, 7) || null;
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          commit: commitSha,
+          nodeEnv: env.NODE_ENV,
+          timestamp: new Date().toISOString(),
+          supabaseStorage: {
+            urlConfigured: storageUrlConfigured,
+            bucket: env.LEARNING_RESOURCES_BUCKET,
+            serviceKeyConfigured,
+            serviceKeyKind: keyKind,
+            authorizationJwtConfigured: hasAuthorizationJwt,
+            localFallbackEnabled: env.RESOURCE_LOCAL_FALLBACK,
+          },
+          gcs: {
+            backupEnabled: env.GCS_BACKUP_ENABLED,
+            readFallbackEnabled: env.GCS_READ_FALLBACK_ENABLED,
+            projectIdConfigured: Boolean(env.GCS_PROJECT_ID?.trim()),
+            bucketConfigured: Boolean(env.GCS_BUCKET?.trim()),
+          },
+          googleOAuth: {
+            configured: Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim()),
+          },
+          email: {
+            provider: env.EMAIL_PROVIDER,
+            gasEnvironment: env.GAS_ENVIRONMENT || null,
+            gasWebhookConfigured: Boolean(env.GAS_WEBHOOK_URL?.trim()),
+            gmailOAuthConfigured: Boolean(
+              env.GMAIL_OAUTH_CLIENT_ID?.trim() &&
+              env.GMAIL_OAUTH_CLIENT_SECRET?.trim() &&
+              env.GMAIL_OAUTH_REFRESH_TOKEN?.trim()
+            ),
+            testAllowlistConfigured: Boolean(env.EMAIL_TEST_RECIPIENT_ALLOWLIST?.trim()),
+          },
+        },
+      });
     } catch (error) {
       return next(error);
     }

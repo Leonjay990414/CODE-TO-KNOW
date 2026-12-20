@@ -222,6 +222,12 @@ router.get(
 );
 
 router.get(
+  '/cloud-status',
+  requireRoles(['ADMIN', 'SYSTEM_OPERATOR']),
+  (req, res, next) => adminController.getCloudStatus(req, res, next)
+);
+
+router.get(
   '/system/alerts',
   requireRoles(['ADMIN', 'SYSTEM_OPERATOR']),
   validateQuery(listSystemAlertsQuerySchema),
