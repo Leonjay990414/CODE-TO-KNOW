@@ -8,6 +8,9 @@ import {
   Mail,
   Image as ImageIcon,
   Upload,
+  Link2,
+  Unlink,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   authApi,
@@ -15,6 +18,7 @@ import {
   User,
   AvatarPresetDto,
   UserSessionDto,
+  AuthIdentitiesSummaryDto,
 } from '../services/api';
 import { DEFAULT_AVATAR_PRESETS, UserAvatarBadge } from './UserAvatarBadge';
 import { getPreferredDisplayName } from '../utils/userDisplay';
@@ -35,7 +39,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   onClose,
   onProfileUpdated,
 }) => {
-  const [activeTab, setActiveTab] = useState<'profile' | 'avatar' | 'email' | 'password'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'avatar' | 'email' | 'password' | 'identities'>('profile');
 
   // Sensitive Identity Fields (require Email Verification Code)
   const [displayName, setDisplayName] = useState('');
@@ -76,6 +80,15 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [sessions, setSessions] = useState<UserSessionDto[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
 
+  // Connected Identities / Google OAuth State (G-01)
+  const [identitiesSummary, setIdentitiesSummary] = useState<AuthIdentitiesSummaryDto | null>(null);
+  const [loadingIdentities, setLoadingIdentities] = useState(false);
+  const [googleLinkPassword, setGoogleLinkPassword] = useState('');
+  const [googleLinkOtp, setGoogleLinkOtp] = useState('');
+  const [confirmUnlinkGoogle, setConfirmUnlinkGoogle] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [unlinkingGoogle, setUnlinkingGoogle] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [otpSendingKey, setOtpSendingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -111,6 +124,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       setNewPassword('');
       setConfirmPassword('');
       setPasswordOtp('');
+      setGoogleLinkPassword('');
+      setGoogleLinkOtp('');
+      setConfirmUnlinkGoogle(false);
       setErrorMsg(null);
       setSuccessMsg(null);
 
@@ -139,6 +155,17 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           })
           .finally(() => setLoadingSessions(false));
       }
+      if (typeof authApi.listIdentities === 'function') {
+        setLoadingIdentities(true);
+        void authApi
+          .listIdentities()
+          .then((res) => {
+            if (res.success && res.data) {
+              setIdentitiesSummary(res.data);
+            }
+          })
+          .finally(() => setLoadingIdentities(false));
+      }
     }
   }, [isOpen, user]);
 
@@ -158,8 +185,34 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
   const preferredName = getPreferredDisplayName(user, '會員');
 
+  const hasLocalPassword =
+    identitiesSummary?.hasLocalPassword ?? user.hasLocalPassword !== false;
+  const googleLinked =
+    identitiesSummary?.googleLinked ?? Boolean(user.googleLinked);
+  const googleEmailVerified =
+    identitiesSummary?.googleEmailVerified ?? Boolean(user.googleEmailVerified);
+  const googleOAuthConfigured =
+    identitiesSummary?.googleOAuthConfigured ?? false;
+  const canUnlinkGoogle =
+    identitiesSummary?.canUnlinkGoogle ?? (googleLinked && hasLocalPassword);
+  const googleIdentity =
+    identitiesSummary?.identities?.find((id) => id.provider === 'GOOGLE') ?? null;
+
+  const refreshIdentities = async () => {
+    if (typeof authApi.listIdentities !== 'function') return;
+    setLoadingIdentities(true);
+    try {
+      const res = await authApi.listIdentities();
+      if (res.success && res.data) {
+        setIdentitiesSummary(res.data);
+      }
+    } finally {
+      setLoadingIdentities(false);
+    }
+  };
+
   const handleSendOtp = async (
-    purpose: 'PROFILE_UPDATE' | 'EMAIL_CHANGE_OLD' | 'EMAIL_CHANGE_NEW' | 'PASSWORD_CHANGE',
+    purpose: 'PROFILE_UPDATE' | 'EMAIL_CHANGE_OLD' | 'EMAIL_CHANGE_NEW' | 'PASSWORD_CHANGE' | 'GOOGLE_LINK',
     targetEmail?: string
   ) => {
     setErrorMsg(null);
@@ -351,26 +404,111 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       return;
     }
 
+    if (!hasLocalPassword && !/^\d{6,8}$/.test(passwordOtp.trim())) {
+      setErrorMsg('首次設定本機密碼前，請先取得並輸入 Email 安全驗證碼');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await authApi.changePassword({
-        currentPassword,
-        newPassword,
-        ...(passwordOtp.trim() ? { verificationCode: passwordOtp.trim() } : {}),
-      });
+      const payload = hasLocalPassword
+        ? {
+            currentPassword,
+            newPassword,
+            ...(passwordOtp.trim() ? { verificationCode: passwordOtp.trim() } : {}),
+          }
+        : {
+            newPassword,
+            verificationCode: passwordOtp.trim(),
+          };
+      const res = await authApi.changePassword(payload);
       if (res.success) {
-        setSuccessMsg('密碼已透過安全升級完成變更，其他裝置的舊登入階段已全面撤銷。');
+        setSuccessMsg(
+          hasLocalPassword
+            ? '密碼已透過安全升級完成變更，其他裝置的舊登入階段已全面撤銷。'
+            : '首次本機密碼設定完成！現在您可以同時使用 Email 密碼或 Google 帳號登入。'
+        );
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         setPasswordOtp('');
+        await refreshIdentities();
+        await onProfileUpdated();
       } else {
-        setErrorMsg(res.error?.message || '密碼變更失敗，請確認目前密碼或驗證碼是否正確');
+        setErrorMsg(
+          res.error?.message ||
+            (hasLocalPassword
+              ? '密碼變更失敗，請確認目前密碼或驗證碼是否正確'
+              : '首次密碼設定失敗，請確認 Email 驗證碼是否正確')
+        );
       }
     } catch {
       setErrorMsg('無法連線至伺服器，請稍後再試');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleStartGoogleLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (!googleOAuthConfigured) {
+      setErrorMsg('平台目前尚未完成 Google OAuth 設定，暫時無法連結 Google 帳號。');
+      return;
+    }
+    const trimmedPassword = googleLinkPassword.trim();
+    const trimmedOtp = googleLinkOtp.trim();
+    if (!trimmedPassword && !/^\d{6,8}$/.test(trimmedOtp)) {
+      setErrorMsg('基於帳號安全，連結 Google 帳號前請輸入目前密碼，或取得並輸入 Email 安全驗證碼。');
+      return;
+    }
+    if (typeof authApi.startGoogleLink !== 'function') return;
+    setLinkingGoogle(true);
+    try {
+      const res = await authApi.startGoogleLink({
+        ...(trimmedPassword ? { currentPassword: trimmedPassword } : {}),
+        ...(trimmedOtp ? { verificationCode: trimmedOtp } : {}),
+        returnTo: '#dashboard',
+      });
+      if (res.success && res.data?.authorizationUrl) {
+        setSuccessMsg('驗證成功，正在導向 Google 授權頁面...');
+        setGoogleLinkPassword('');
+        setGoogleLinkOtp('');
+        window.location.assign(res.data.authorizationUrl);
+      } else {
+        setErrorMsg(res.error?.message || '無法啟動 Google 帳號連結，請確認密碼或驗證碼是否正確。');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器，請稍後再試。');
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (!canUnlinkGoogle) {
+      setErrorMsg('這是您最後一種登入方式。請先完成首次本機密碼設定後，再解除 Google 帳號連結。');
+      return;
+    }
+    if (typeof authApi.unlinkGoogle !== 'function') return;
+    setUnlinkingGoogle(true);
+    try {
+      const res = await authApi.unlinkGoogle();
+      if (res.success) {
+        setSuccessMsg(res.data?.message || '已成功解除 Google 帳號連結。');
+        setConfirmUnlinkGoogle(false);
+        await refreshIdentities();
+        await onProfileUpdated();
+      } else {
+        setErrorMsg(res.error?.message || '解除 Google 連結失敗，請確認是否仍保留其他登入方式。');
+      }
+    } catch {
+      setErrorMsg('無法連線至伺服器，請稍後再試。');
+    } finally {
+      setUnlinkingGoogle(false);
     }
   };
 
@@ -518,7 +656,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               { key: 'profile', label: '基本資料', icon: UserIcon },
               { key: 'avatar', label: '個人頭像', icon: ImageIcon },
               { key: 'email', label: '更換信箱', icon: Mail },
-              { key: 'password', label: '變更密碼', icon: Lock },
+              { key: 'password', label: hasLocalPassword ? '變更密碼' : '設定密碼', icon: Lock },
+              { key: 'identities', label: '連結帳號', icon: Link2 },
             ] as const
           ).map(({ key, label, icon: Icon }) => (
             <button
@@ -877,24 +1016,45 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
         {activeTab === 'password' && (
           <div style={{ display: 'grid', gap: '16px' }}>
-          <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>目前密碼</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
-              />
+          {!hasLocalPassword && (
+            <div
+              data-testid="google-only-set-password-notice"
+              style={{
+                padding: '12px 14px',
+                borderRadius: '8px',
+                backgroundColor: '#EDF3F7',
+                border: '1px solid #C5D5E0',
+                color: '#26343D',
+                fontSize: '12px',
+                lineHeight: 1.6,
+              }}
+            >
+              <strong>首次設定本機密碼：</strong>您目前僅使用 Google 帳號登入，尚未設定本機密碼。請先寄送並輸入 Email 安全驗證碼，設定完成後即可同時使用 Email 密碼與 Google 登入（亦可安全解除 Google 連結）。
             </div>
+          )}
+          <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: '12px' }}>
+            {hasLocalPassword && (
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>目前密碼</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                />
+              </div>
+            )}
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                新密碼（至少 9 碼，必須包含英文大寫、小寫與數字，可含符號）
+                {hasLocalPassword
+                  ? '新密碼（至少 9 碼，必須包含英文大寫、小寫與數字，可含符號）'
+                  : '設定本機密碼（至少 9 碼，必須包含英文大寫、小寫與數字，可含符號）'}
               </label>
               <input
                 type="password"
+                data-testid="profile-new-password-input"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -907,6 +1067,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>再次確認新密碼</label>
               <input
                 type="password"
+                data-testid="profile-confirm-password-input"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -920,14 +1081,17 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 type="text"
                 inputMode="numeric"
                 maxLength={8}
-                placeholder="Email 驗證碼（建議發送驗證）"
+                data-testid="profile-password-otp-input"
+                placeholder={hasLocalPassword ? 'Email 驗證碼（建議發送驗證）' : '輸入 Email 驗證碼（必填）'}
                 value={passwordOtp}
+                required={!hasLocalPassword}
                 onChange={(e) => setPasswordOtp(e.target.value)}
                 style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
               />
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
+                data-testid="profile-send-password-otp-btn"
                 disabled={otpSendingKey === 'PASSWORD_CHANGE'}
                 onClick={() => void handleSendOtp('PASSWORD_CHANGE')}
               >
@@ -936,8 +1100,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
               <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
-                {submitting ? '更新中...' : '確認變更密碼'}
+              <button
+                type="submit"
+                data-testid="profile-submit-password-btn"
+                className="btn btn-primary btn-sm"
+                disabled={submitting}
+              >
+                {submitting ? '更新中...' : hasLocalPassword ? '確認變更密碼' : '確認設定本機密碼'}
               </button>
             </div>
           </form>
@@ -1016,6 +1185,274 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               </div>
             )}
           </div>
+          </div>
+        )}
+        {activeTab === 'identities' && (
+          <div data-testid="identities-tab-panel" style={{ display: 'grid', gap: '16px' }}>
+            <div
+              style={{
+                padding: '14px',
+                borderRadius: '8px',
+                backgroundColor: '#F5F2EA',
+                border: '1px solid var(--border-subtle)',
+                display: 'grid',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700, color: '#26343D' }}>
+                <ShieldCheck size={16} />
+                <span>已連結的登入身分</span>
+              </div>
+
+              {loadingIdentities && (
+                <div style={{ fontSize: '12px', color: '#64748B' }}>載入登入身分資訊中...</div>
+              )}
+
+              {/* Email / Password row */}
+              <div
+                data-testid="identity-row-email"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>Email 與本機密碼</div>
+                  <div style={{ fontSize: '12px', color: '#64748B', wordBreak: 'break-all' }}>{user.email}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      backgroundColor: hasLocalPassword ? '#DCFCE7' : '#FEF3C7',
+                      color: hasLocalPassword ? '#166534' : '#92400E',
+                    }}
+                  >
+                    {hasLocalPassword ? '已設定密碼' : '尚未設定密碼'}
+                  </span>
+                  {!hasLocalPassword && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setActiveTab('password');
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                      }}
+                    >
+                      前往設定
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Google identity row */}
+              <div
+                data-testid="identity-row-google"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>Google 帳號登入</div>
+                  <div style={{ fontSize: '12px', color: '#64748B', wordBreak: 'break-all' }}>
+                    {googleLinked
+                      ? `${googleIdentity?.providerEmail || user.email}${googleEmailVerified ? '（已驗證）' : ''}`
+                      : '尚未連結 Google 帳號'}
+                  </div>
+                </div>
+                <span
+                  data-testid="google-identity-status-badge"
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    backgroundColor: googleLinked ? '#DCFCE7' : '#E2E8F0',
+                    color: googleLinked ? '#166534' : '#334155',
+                  }}
+                >
+                  {googleLinked ? '已連結' : '未連結'}
+                </span>
+              </div>
+            </div>
+
+            {googleLinked ? (
+              <div
+                data-testid="google-unlink-section"
+                style={{
+                  padding: '14px',
+                  borderRadius: '8px',
+                  backgroundColor: '#F8FAFC',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>解除 Google 帳號連結</div>
+                {!canUnlinkGoogle ? (
+                  <div
+                    data-testid="last-login-method-warning"
+                    style={{ fontSize: '12px', color: '#92400E', backgroundColor: '#FFFBEB', padding: '10px 12px', borderRadius: '6px', border: '1px solid #FDE68A', lineHeight: 1.6 }}
+                  >
+                    這是您目前唯一的登入方式，系統已鎖定解除連結以防止帳號無法登入。請先前往「設定密碼」分頁完成首次本機密碼設定後，再解除 Google 連結。
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                    解除連結後，您仍可使用 Email 與本機密碼登入。您隨時可於本頁重新驗證並連結 Google 帳號。
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                  {!canUnlinkGoogle && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setActiveTab('password');
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                      }}
+                    >
+                      前往設定本機密碼
+                    </button>
+                  )}
+                  {!confirmUnlinkGoogle ? (
+                    <button
+                      type="button"
+                      data-testid="google-unlink-trigger-btn"
+                      className="btn btn-outline btn-sm"
+                      disabled={!canUnlinkGoogle || unlinkingGoogle}
+                      onClick={() => setConfirmUnlinkGoogle(true)}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <Unlink size={14} />
+                      <span>解除 Google 連結</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={unlinkingGoogle}
+                        onClick={() => setConfirmUnlinkGoogle(false)}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="google-unlink-confirm-btn"
+                        className="btn btn-primary btn-sm"
+                        disabled={!canUnlinkGoogle || unlinkingGoogle}
+                        onClick={() => void handleUnlinkGoogle()}
+                        style={{ backgroundColor: '#B91C1C', borderColor: '#B91C1C' }}
+                      >
+                        {unlinkingGoogle ? '解除中...' : '確認解除連結'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleStartGoogleLink}
+                data-testid="google-link-form"
+                style={{
+                  padding: '14px',
+                  borderRadius: '8px',
+                  backgroundColor: '#F8FAFC',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'grid',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E293B' }}>安全連結 Google 帳號</div>
+                <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                  為防止帳號冒用，連結 Google 前必須先重新驗證身分（輸入目前密碼，或使用 Email 安全驗證碼）。系統不會僅因相同 Email 自動合併帳號。
+                </div>
+
+                {!googleOAuthConfigured && (
+                  <div
+                    data-testid="google-oauth-unconfigured-notice"
+                    style={{ fontSize: '12px', color: '#475569', backgroundColor: '#E2E8F0', padding: '10px 12px', borderRadius: '6px', lineHeight: 1.5 }}
+                  >
+                    平台目前尚未完成 Google OAuth 憑證設定，暫時無法啟動外部連結流程。
+                  </div>
+                )}
+
+                {hasLocalPassword && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                      目前本機密碼（與下方驗證碼擇一填寫）
+                    </label>
+                    <input
+                      type="password"
+                      data-testid="google-link-password-input"
+                      value={googleLinkPassword}
+                      onChange={(e) => setGoogleLinkPassword(e.target.value)}
+                      autoComplete="current-password"
+                      disabled={!googleOAuthConfigured || linkingGoogle}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                    />
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    data-testid="google-link-otp-input"
+                    placeholder="或輸入 GOOGLE_LINK Email 驗證碼"
+                    value={googleLinkOtp}
+                    disabled={!googleOAuthConfigured || linkingGoogle}
+                    onChange={(e) => setGoogleLinkOtp(e.target.value)}
+                    style={{ flex: 1, padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '13px' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    data-testid="google-link-send-otp-btn"
+                    disabled={!googleOAuthConfigured || otpSendingKey === 'GOOGLE_LINK'}
+                    onClick={() => void handleSendOtp('GOOGLE_LINK')}
+                  >
+                    {otpSendingKey === 'GOOGLE_LINK' ? '寄送中...' : '寄送驗證碼'}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>關閉</button>
+                  <button
+                    type="submit"
+                    data-testid="google-link-submit-btn"
+                    className="btn btn-primary btn-sm"
+                    disabled={!googleOAuthConfigured || linkingGoogle}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Link2 size={14} />
+                    <span>{linkingGoogle ? '驗證中...' : '驗證並連結 Google'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         )}
       </div>

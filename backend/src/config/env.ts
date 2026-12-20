@@ -58,7 +58,7 @@ const envSchema = z.object({
     z.enum(['development', 'production', 'test']).default('development')
   ),
 
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4001),
 
   DATABASE_URL: z.preprocess(
     (v) => (typeof v === 'string' ? v.trim() : v),
@@ -401,11 +401,10 @@ if (config.NODE_ENV === 'production') {
       }
     }
 
+    validateGoogleOAuthConfig(config, { requireHttps: true });
+
     if (config.GOOGLE_CALLBACK_URL) {
       const googleCallbackUrl = new URL(config.GOOGLE_CALLBACK_URL);
-      if (googleCallbackUrl.protocol !== 'https:') {
-        throw new Error('GOOGLE_CALLBACK_URL must use HTTPS in production.');
-      }
       if (isStagingContext && blockedProdHosts.has(googleCallbackUrl.hostname.toLowerCase())) {
         throw new Error(
           'Staging GOOGLE_CALLBACK_URL cannot point to a Production origin (AUTH-03).'
@@ -551,10 +550,56 @@ export function resolveEnvironmentIdentitySummary(
   };
 }
 
+export function validateGoogleOAuthConfig(
+  runtimeConfig: Pick<
+    typeof config,
+    'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'GOOGLE_CALLBACK_URL'
+  >,
+  options: { requireHttps?: boolean } = {}
+): void {
+  const hasId = Boolean(runtimeConfig.GOOGLE_CLIENT_ID?.trim());
+  const hasSecret = Boolean(runtimeConfig.GOOGLE_CLIENT_SECRET?.trim());
+  const hasCallback = Boolean(runtimeConfig.GOOGLE_CALLBACK_URL?.trim());
+
+  if (!hasId && !hasSecret && !hasCallback) {
+    return;
+  }
+
+  const missing: string[] = [];
+  if (!hasId) missing.push('GOOGLE_CLIENT_ID');
+  if (!hasSecret) missing.push('GOOGLE_CLIENT_SECRET');
+  if (!hasCallback) missing.push('GOOGLE_CALLBACK_URL');
+  if (missing.length > 0) {
+    throw new Error(
+      `Incomplete Google OAuth configuration. Missing required variables: ${missing.join(', ')}.`
+    );
+  }
+
+  const parsedCallback = new URL(runtimeConfig.GOOGLE_CALLBACK_URL!.trim());
+  if (options.requireHttps) {
+    if (parsedCallback.protocol !== 'https:') {
+      throw new Error('GOOGLE_CALLBACK_URL must use HTTPS in production.');
+    }
+  } else if (!['http:', 'https:'].includes(parsedCallback.protocol)) {
+    throw new Error('GOOGLE_CALLBACK_URL must use http or https protocol.');
+  }
+
+  if (parsedCallback.search || parsedCallback.hash) {
+    throw new Error('GOOGLE_CALLBACK_URL must not contain query parameters or URL fragments.');
+  }
+
+  const normalizedPath = parsedCallback.pathname.replace(/\/+$/, '');
+  if (normalizedPath !== '/api/auth/google/callback') {
+    throw new Error('GOOGLE_CALLBACK_URL path must end with /api/auth/google/callback.');
+  }
+}
+
 export function validateDevelopmentEnvironmentConsistency(runtimeConfig: typeof config): void {
   if (runtimeConfig.NODE_ENV !== 'development') {
     return;
   }
+
+  validateGoogleOAuthConfig(runtimeConfig, { requireHttps: false });
 
   if (runtimeConfig.STAGING_SUPABASE_PROJECT_REF) {
     throw new Error(

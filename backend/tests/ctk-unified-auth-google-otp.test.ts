@@ -1003,4 +1003,84 @@ describe('CODE TO KNOW Unified Authentication System (Google OAuth 2.0 / OIDC + 
       .set('Cookie', `${SESSION_COOKIE_NAME}=${studentCookie}`);
     expect(forbiddenAdmin.status).toBe(403);
   });
+
+  it('G-02 & G-04: validates Google OAuth env completeness/callback format and exempts /auth/google/status from maintenance mode', async () => {
+    const { validateGoogleOAuthConfig } = await import('../src/config/env.js');
+    const { invalidateMaintenanceCache } = await import('../src/middleware/maintenance.js');
+
+    // All empty is valid (unconfigured mode)
+    expect(() =>
+      validateGoogleOAuthConfig(
+        { GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined, GOOGLE_CALLBACK_URL: undefined },
+        { requireHttps: true }
+      )
+    ).not.toThrow();
+
+    // Valid production HTTPS config
+    expect(() =>
+      validateGoogleOAuthConfig(
+        {
+          GOOGLE_CLIENT_ID: '12345.apps.googleusercontent.com',
+          GOOGLE_CLIENT_SECRET: 'placeholder-secret-value',
+          GOOGLE_CALLBACK_URL: 'https://code-to-know-staging-api.onrender.com/api/auth/google/callback',
+        },
+        { requireHttps: true }
+      )
+    ).not.toThrow();
+
+    // Partial config rejected
+    expect(() =>
+      validateGoogleOAuthConfig(
+        {
+          GOOGLE_CLIENT_ID: '12345.apps.googleusercontent.com',
+          GOOGLE_CLIENT_SECRET: undefined,
+          GOOGLE_CALLBACK_URL: undefined,
+        },
+        { requireHttps: false }
+      )
+    ).toThrow(/Incomplete Google OAuth configuration/);
+
+    // HTTP rejected when HTTPS required
+    expect(() =>
+      validateGoogleOAuthConfig(
+        {
+          GOOGLE_CLIENT_ID: '12345.apps.googleusercontent.com',
+          GOOGLE_CLIENT_SECRET: 'placeholder-secret-value',
+          GOOGLE_CALLBACK_URL: 'http://localhost:4001/api/auth/google/callback',
+        },
+        { requireHttps: true }
+      )
+    ).toThrow(/HTTPS/);
+
+    // Wrong callback path rejected
+    expect(() =>
+      validateGoogleOAuthConfig(
+        {
+          GOOGLE_CLIENT_ID: '12345.apps.googleusercontent.com',
+          GOOGLE_CLIENT_SECRET: 'placeholder-secret-value',
+          GOOGLE_CALLBACK_URL: 'https://code-to-know-staging-api.onrender.com/wrong/callback',
+        },
+        { requireHttps: true }
+      )
+    ).toThrow(/\/api\/auth\/google\/callback/);
+
+    // G-04: Maintenance mode exempts /api/auth/google/status
+    const origSystemSetting = (prisma as any).systemSetting;
+    (prisma as any).systemSetting = {
+      findUnique: vi.fn(async () => ({
+        key: 'maintenance_notice',
+        valueJson: { enabled: true, message: '系統維護中' },
+      })),
+    };
+    invalidateMaintenanceCache();
+    try {
+      const app = createApp();
+      const res = await request(app).get('/api/auth/google/status');
+      expect(res.status).toBe(200);
+      expect(res.body?.success).toBe(true);
+    } finally {
+      (prisma as any).systemSetting = origSystemSetting;
+      invalidateMaintenanceCache();
+    }
+  });
 });

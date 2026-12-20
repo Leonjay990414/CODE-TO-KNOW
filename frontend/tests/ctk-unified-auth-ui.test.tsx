@@ -117,19 +117,38 @@ describe('CODE TO KNOW Unified Auth Minimal Google Entry & UI Protection', () =>
     }
   });
 
-  it('preserves baseline ProfileSettingsModal tabs and UI without unauthorized visible sections', () => {
+  it('renders ProfileSettingsModal with baseline tabs plus G-01 connected accounts tab and Google-only password setup label', () => {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(ProfileSettingsModal, {
         isOpen: true,
         user: baseUser,
         onClose: () => {},
-        onUpdated: () => {},
+        onProfileUpdated: () => {},
       })
     );
 
     expect(html).toContain('基本資料');
     expect(html).toContain('變更密碼');
-    expect(html).not.toContain('connected-identities-section');
+    expect(html).toContain('連結帳號');
+    // Default tab is `profile`; identities form is rendered inside the `連結帳號` tab
     expect(html).not.toContain('google-link-submit-btn');
+
+    const googleOnlyUser: User = {
+      ...baseUser,
+      hasLocalPassword: false,
+      authProviders: ['GOOGLE'],
+      googleLinked: true,
+      googleEmailVerified: true,
+    };
+    const googleOnlyHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(ProfileSettingsModal, {
+        isOpen: true,
+        user: googleOnlyUser,
+        onClose: () => {},
+        onProfileUpdated: () => {},
+      })
+    );
+    expect(googleOnlyHtml).toContain('設定密碼');
+    expect(googleOnlyHtml).toContain('連結帳號');
   });
 });
