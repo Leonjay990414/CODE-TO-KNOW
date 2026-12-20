@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { prisma } from '../../config/database.js';
+import { env } from '../../config/env.js';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { hasAdminOverrideRole, OwnershipActor } from '../../utils/ownership.js';
 import { logAuditEvent } from '../../utils/audit.js';
@@ -11,7 +12,17 @@ import { resourceService } from './resource.service.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_USER_PDF_BYTES = 25 * 1024 * 1024; // 25 MB ceiling
+const PROD_SUPABASE_REF = 'ypibmyfxfhsyfdwxprpi';
 const PDF_UPLOAD_STORAGE_DIR = path.resolve(process.cwd(), 'storage/user-pdfs');
+
+interface PdfMetadataInspection {
+  pageCount: number;
+  hasTextLayer: boolean;
+  isScanned: boolean;
+  ocrStatus: 'NOT_NEEDED' | 'NEEDS_OCR_OR_MANUAL';
+}
+
+const curatedPdfMetadataCache = new Map<string, PdfMetadataInspection>();
 
 function findRepoRoot(): string {
   const candidates = [
@@ -247,6 +258,103 @@ async function loadPdfJsLib() {
   return null;
 }
 
+function isAllowedSignedStorageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes(PROD_SUPABASE_REF)) return false;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) {
+      return false;
+    }
+    if (env.SUPABASE_STORAGE_URL) {
+      const configuredHost = new URL(env.SUPABASE_STORAGE_URL).hostname.toLowerCase();
+      return host === configuredHost || host === `${configuredHost.split('.')[0]}.storage.supabase.co`;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function inspectPdfBufferMetadata(
+  buffer: Buffer,
+  cacheKey?: string
+): Promise<PdfMetadataInspection | null> {
+  if (cacheKey && curatedPdfMetadataCache.has(cacheKey)) {
+    return curatedPdfMetadataCache.get(cacheKey)!;
+  }
+  if (!buffer || buffer.byteLength < 5 || buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    return null;
+  }
+  try {
+    const pdfjs = await loadPdfJsLib();
+    if (!pdfjs) return null;
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), verbosity: 0 }).promise;
+    const pageCount = doc.numPages;
+    let chars = 0;
+    const maxScanPages = Math.min(pageCount, 5);
+    for (let p = 1; p <= maxScanPages; p++) {
+      const pg = await doc.getPage(p);
+      const tc = await pg.getTextContent();
+      chars += tc.items.map((it: any) => it.str || '').join('').trim().length;
+    }
+    const hasTextLayer = chars > 20;
+    const isScanned = !hasTextLayer;
+    const result: PdfMetadataInspection = {
+      pageCount,
+      hasTextLayer,
+      isScanned,
+      ocrStatus: isScanned ? 'NEEDS_OCR_OR_MANUAL' : 'NOT_NEEDED',
+    };
+    if (cacheKey) {
+      curatedPdfMetadataCache.set(cacheKey, result);
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+async function inspectLocalCuratedPdfMetadata(asset: {
+  originalRelPath?: string | null;
+  storageKey?: string | null;
+  sha256?: string | null;
+}): Promise<PdfMetadataInspection | null> {
+  const cacheKey = asset.sha256 ? asset.sha256.trim().toUpperCase() : undefined;
+  if (cacheKey && curatedPdfMetadataCache.has(cacheKey)) {
+    return curatedPdfMetadataCache.get(cacheKey)!;
+  }
+
+  const candidatePaths: string[] = [];
+  if (asset.storageKey) {
+    const bundleRoot = path.resolve(REPO_ROOT, 'tmp', 'ctk-storage-bundle');
+    const bundleAbs = path.resolve(bundleRoot, asset.storageKey);
+    if (bundleAbs.startsWith(bundleRoot + path.sep)) {
+      candidatePaths.push(bundleAbs);
+    }
+  }
+  if (asset.originalRelPath) {
+    const origAbs = path.resolve(REPO_ROOT, asset.originalRelPath);
+    if (origAbs.startsWith(REPO_ROOT + path.sep)) {
+      candidatePaths.push(origAbs);
+    }
+  }
+
+  for (const absPath of candidatePaths) {
+    if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
+      try {
+        const buf = fs.readFileSync(absPath);
+        const inspected = await inspectPdfBufferMetadata(buf, cacheKey);
+        if (inspected) return inspected;
+      } catch {
+        // continue to next candidate
+      }
+    }
+  }
+  return null;
+}
+
 async function resolvePdfBinaryForInspection(resource: {
   resourceKey: string;
   storageType: string;
@@ -267,12 +375,33 @@ async function resolvePdfBinaryForInspection(resource: {
     if (resolved.localAbsPath && fs.existsSync(resolved.localAbsPath)) {
       return fs.readFileSync(resolved.localAbsPath);
     }
-  } catch {
+    if (resolved.signedUrl) {
+      if (!isAllowedSignedStorageUrl(resolved.signedUrl)) {
+        throw new ForbiddenError('禁止存取非 Staging 或 Production 儲存桶 PDF', 'PRODUCTION_STORAGE_BLOCKED');
+      }
+      const resp = await fetch(resolved.signedUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (resp.ok) {
+        const declaredLen = Number(resp.headers.get('content-length') || '0');
+        if (!declaredLen || declaredLen <= MAX_USER_PDF_BYTES) {
+          const arrBuf = await resp.arrayBuffer();
+          const buf = Buffer.from(arrBuf);
+          if (buf.byteLength > 0 && buf.byteLength <= MAX_USER_PDF_BYTES && buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+            return buf;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof ForbiddenError) throw err;
     // Fallback check bundle directly
   }
   if (resource.storageKey) {
-    const bundleAbs = path.resolve(REPO_ROOT, 'tmp', 'ctk-storage-bundle', resource.storageKey);
-    if (fs.existsSync(bundleAbs)) {
+    const bundleRoot = path.resolve(REPO_ROOT, 'tmp', 'ctk-storage-bundle');
+    const bundleAbs = path.resolve(bundleRoot, resource.storageKey);
+    if (bundleAbs.startsWith(bundleRoot + path.sep) && fs.existsSync(bundleAbs)) {
       return fs.readFileSync(bundleAbs);
     }
   }
@@ -350,18 +479,37 @@ export class PdfIntelligenceService {
       const certCode = asset.fileName.startsWith('11900') ? '11900' : '17300';
       const existing = await prisma.pdfResource.findUnique({
         where: { resourceKey: asset.assetKey },
-        select: { id: true, domain: true, subjectCode: true },
+        select: { id: true, domain: true, subjectCode: true, pageCount: true },
       });
       if (existing) {
-        if (existing.domain !== domain || existing.subjectCode !== inferredSubject) {
+        const needsMetadataBackfill = !existing.pageCount || existing.pageCount <= 0;
+        const inspected = needsMetadataBackfill ? await inspectLocalCuratedPdfMetadata(asset) : null;
+        if (
+          existing.domain !== domain ||
+          existing.subjectCode !== inferredSubject ||
+          (inspected && inspected.pageCount > 0)
+        ) {
           await prisma.pdfResource.update({
             where: { id: existing.id },
-            data: { domain, subjectCode: inferredSubject, certificationCode: certCode },
+            data: {
+              domain,
+              subjectCode: inferredSubject,
+              certificationCode: certCode,
+              ...(inspected && inspected.pageCount > 0
+                ? {
+                    pageCount: inspected.pageCount,
+                    hasTextLayer: inspected.hasTextLayer,
+                    isScanned: inspected.isScanned,
+                    ocrStatus: inspected.ocrStatus,
+                  }
+                : {}),
+            },
           });
         }
         continue;
       }
 
+      const inspected = await inspectLocalCuratedPdfMetadata(asset);
       await prisma.pdfResource.create({
         data: {
           resourceKey: asset.assetKey,
@@ -376,10 +524,10 @@ export class PdfIntelligenceService {
           sha256: asset.sha256 || null,
           versionNumber: 1,
           versionTag: asset.fileName.replace(/\.pdf$/i, ''),
-          pageCount: 0,
-          hasTextLayer: false,
-          isScanned: false,
-          ocrStatus: 'NOT_NEEDED',
+          pageCount: inspected?.pageCount ?? 0,
+          hasTextLayer: inspected?.hasTextLayer ?? false,
+          isScanned: inspected?.isScanned ?? false,
+          ocrStatus: inspected?.ocrStatus ?? 'NOT_NEEDED',
           visibility: 'PUBLIC',
           storageType: 'BUNDLE',
           storageKey: asset.storageKey,

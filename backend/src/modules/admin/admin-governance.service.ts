@@ -269,67 +269,96 @@ export class AdminGovernanceService {
   }
 
   async getUserDetail(targetUserId: string) {
-    const user = await prisma.user.findUnique({
-      where: { id: targetUserId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        avatarUrl: true,
-        status: true,
-        emailVerifiedAt: true,
-        createdAt: true,
-        updatedAt: true,
-        deletedAt: true,
-        profile: true,
-        roles: { select: { role: { select: { name: true, description: true } }, createdAt: true } },
-        teacherProfile: true,
-        teacherApplications: {
-          orderBy: { createdAt: 'desc' },
-          take: 5,
-          select: {
-            id: true,
-            schoolName: true,
-            subject: true,
-            status: true,
-            createdAt: true,
-            updatedAt: true,
-          },
+    const baseSelect = {
+      id: true,
+      email: true,
+      displayName: true,
+      avatarUrl: true,
+      status: true,
+      emailVerifiedAt: true,
+      passwordHash: true,
+      createdAt: true,
+      updatedAt: true,
+      deletedAt: true,
+      profile: true,
+      roles: { select: { role: { select: { name: true, description: true } }, createdAt: true } },
+      teacherProfile: true,
+      teacherApplications: {
+        orderBy: { createdAt: 'desc' as const },
+        take: 5,
+        select: {
+          id: true,
+          schoolName: true,
+          subject: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
         },
-        createdClasses: {
-          select: { id: true, name: true, status: true, joinCode: true, _count: { select: { enrollments: true } } },
-        },
-        classEnrollments: {
-          include: {
-            class: {
-              select: { id: true, name: true, status: true, creator: { select: { displayName: true } } },
-            },
-          },
-        },
-        sessions: {
-          orderBy: { createdAt: 'desc' },
-          take: 5,
-          select: { id: true, createdAt: true, expiresAt: true, revokedAt: true, ipAddress: true },
-        },
-        examAttempts: {
-          orderBy: { startedAt: 'desc' },
-          take: 10,
-          select: { id: true, score: true, submittedAt: true, startedAt: true },
-        },
-        practicalProgresses: {
-          orderBy: { updatedAt: 'desc' },
-          select: { id: true, taskId: true, status: true, practiceCount: true, completedAt: true, updatedAt: true },
-        },
-        _count: {
-          select: {
-            wrongQuestions: true,
-            questionBookmarks: true,
-            studyTimeLogs: true,
-            aiChatSessions: true,
+      },
+      createdClasses: {
+        select: { id: true, name: true, status: true, joinCode: true, _count: { select: { enrollments: true } } },
+      },
+      classEnrollments: {
+        include: {
+          class: {
+            select: { id: true, name: true, status: true, creator: { select: { displayName: true } } },
           },
         },
       },
-    });
+      sessions: {
+        orderBy: { createdAt: 'desc' as const },
+        take: 5,
+        select: { id: true, createdAt: true, expiresAt: true, revokedAt: true, ipAddress: true },
+      },
+      examAttempts: {
+        orderBy: { startedAt: 'desc' as const },
+        take: 10,
+        select: { id: true, score: true, submittedAt: true, startedAt: true },
+      },
+      practicalProgresses: {
+        orderBy: { updatedAt: 'desc' as const },
+        select: { id: true, taskId: true, status: true, practiceCount: true, completedAt: true, updatedAt: true },
+      },
+      _count: {
+        select: {
+          wrongQuestions: true,
+          questionBookmarks: true,
+          studyTimeLogs: true,
+          aiChatSessions: true,
+        },
+      },
+    };
+
+    let user: any;
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: {
+          ...baseSelect,
+          identities: {
+            orderBy: { linkedAt: 'asc' },
+            select: {
+              id: true,
+              provider: true,
+              providerEmail: true,
+              providerEmailVerified: true,
+              displayName: true,
+              linkedAt: true,
+              lastLoginAt: true,
+            },
+          },
+        },
+      });
+    } catch (err: any) {
+      const code = err?.code || err?.meta?.code;
+      if (code !== 'P2021' && code !== 'P2022' && !String(err?.message || '').includes('user_identities')) {
+        throw err;
+      }
+      user = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: baseSelect,
+      });
+    }
 
     if (!user || user.deletedAt !== null) {
       throw new NotFoundError('找不到指定的使用者帳號');
@@ -342,9 +371,35 @@ export class AdminGovernanceService {
       select: { id: true, action: true, details: true, ipAddress: true, createdAt: true },
     });
 
+    // Explicitly omit passwordHash from returned payload
+    const { passwordHash, identities: rawIdentities, ...safeUser } = user;
+    const identities = Array.isArray(rawIdentities)
+      ? rawIdentities.map((item: any) => ({
+          id: item.id,
+          provider: item.provider,
+          providerEmail: item.providerEmail ?? null,
+          providerEmailVerified: Boolean(item.providerEmailVerified),
+          displayName: item.displayName ?? null,
+          linkedAt: item.linkedAt ? new Date(item.linkedAt).toISOString() : null,
+          lastLoginAt: item.lastLoginAt ? new Date(item.lastLoginAt).toISOString() : null,
+        }))
+      : [];
+    const hasLocalPassword = passwordHash === undefined ? true : Boolean(passwordHash);
+    const googleIdentity = identities.find((i: any) => i.provider === 'GOOGLE');
+    const authProviders: Array<'EMAIL' | 'GOOGLE'> = [];
+    if (hasLocalPassword) authProviders.push('EMAIL');
+    if (googleIdentity) authProviders.push('GOOGLE');
+    if (authProviders.length === 0) authProviders.push('EMAIL');
+
     return {
-      ...user,
-      roles: user.roles.map((r) => r.role.name),
+      ...safeUser,
+      roles: user.roles.map((r: any) => r.role.name),
+      emailVerified: Boolean(user.emailVerifiedAt),
+      hasLocalPassword,
+      authProviders,
+      googleLinked: Boolean(googleIdentity),
+      googleEmailVerified: Boolean(googleIdentity?.providerEmailVerified),
+      identities,
       lastLoginAt: user.sessions[0]?.createdAt ? user.sessions[0].createdAt.toISOString() : null,
       recentAuditLogs,
     };

@@ -141,3 +141,29 @@ export const aiRateLimiter = rateLimit({
   ),
   skip: () => env.NODE_ENV === 'test',
 });
+
+export const otpIssueRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes per IP
+  max: env.NODE_ENV === 'production' ? 12 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'otpIssueRateLimiter',
+    'OTP_IP_RATE_LIMIT_EXCEEDED',
+    '此網路來源申請驗證碼次數過多，請稍後再試'
+  ),
+  skip: () => env.NODE_ENV === 'test',
+});
+
+export const oauthRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes per IP
+  max: env.NODE_ENV === 'production' ? 30 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'oauthRateLimiter',
+    'OAUTH_RATE_LIMITED',
+    'Google 第三方登入請求過於頻繁，請稍後再試'
+  ),
+  skip: () => env.NODE_ENV === 'test',
+});

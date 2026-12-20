@@ -188,6 +188,16 @@ const envSchema = z.object({
 
   VERIFICATION_CODE_LENGTH: z.coerce.number().int().min(6).max(8).default(6),
 
+  OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(30).default(15),
+
+  OTP_IP_HOURLY_CAP: z.coerce.number().int().min(5).max(500).default(25),
+
+  GOOGLE_CLIENT_ID: optionalTrimmedString,
+
+  GOOGLE_CLIENT_SECRET: optionalTrimmedString,
+
+  GOOGLE_CALLBACK_URL: optionalTrimmedString,
+
   SYNC_ENV_NAME: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim().toLowerCase()) : v),
     z.enum(['local', 'staging', 'production']).default('local')
@@ -391,6 +401,18 @@ if (config.NODE_ENV === 'production') {
       }
     }
 
+    if (config.GOOGLE_CALLBACK_URL) {
+      const googleCallbackUrl = new URL(config.GOOGLE_CALLBACK_URL);
+      if (googleCallbackUrl.protocol !== 'https:') {
+        throw new Error('GOOGLE_CALLBACK_URL must use HTTPS in production.');
+      }
+      if (isStagingContext && blockedProdHosts.has(googleCallbackUrl.hostname.toLowerCase())) {
+        throw new Error(
+          'Staging GOOGLE_CALLBACK_URL cannot point to a Production origin (AUTH-03).'
+        );
+      }
+    }
+
     if (isStagingContext) {
       const frontendUrl = new URL(config.FRONTEND_URL);
       if (blockedProdHosts.has(frontendUrl.hostname.toLowerCase())) {
@@ -563,6 +585,9 @@ export function validateDevelopmentEnvironmentConsistency(runtimeConfig: typeof 
     ...(runtimeConfig.EMAIL_APP_BASE_URL
       ? [['EMAIL_APP_BASE_URL', runtimeConfig.EMAIL_APP_BASE_URL] as const]
       : []),
+    ...(runtimeConfig.GOOGLE_CALLBACK_URL
+      ? [['GOOGLE_CALLBACK_URL', runtimeConfig.GOOGLE_CALLBACK_URL] as const]
+      : []),
   ] as const) {
     for (const entry of rawValue.split(',').map((s) => s.trim()).filter(Boolean)) {
       const parsedOrigin = new URL(entry);
@@ -571,6 +596,30 @@ export function validateDevelopmentEnvironmentConsistency(runtimeConfig: typeof 
           `Local development ${label} (${parsedOrigin.hostname}) cannot point to deployed Staging or Production origins.`
         );
       }
+    }
+  }
+
+  if (runtimeConfig.EMAIL_PROVIDER === 'gas' || runtimeConfig.EMAIL_PROVIDER === 'gmail_oauth') {
+    if (runtimeConfig.EMAIL_FROM.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM) {
+      throw new Error(
+        `Local development EMAIL_FROM must equal the official designated address (${DESIGNATED_OFFICIAL_EMAIL_FROM}).`
+      );
+    }
+    if (
+      runtimeConfig.GMAIL_SENDER_EMAIL &&
+      runtimeConfig.GMAIL_SENDER_EMAIL.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM
+    ) {
+      throw new Error(
+        `Local development GMAIL_SENDER_EMAIL must equal the official designated address (${DESIGNATED_OFFICIAL_EMAIL_FROM}).`
+      );
+    }
+    if (
+      runtimeConfig.GAS_EXPECTED_SENDER_EMAIL &&
+      runtimeConfig.GAS_EXPECTED_SENDER_EMAIL.toLowerCase() !== DESIGNATED_OFFICIAL_EMAIL_FROM
+    ) {
+      throw new Error(
+        `Local development GAS_EXPECTED_SENDER_EMAIL must equal ${DESIGNATED_OFFICIAL_EMAIL_FROM}.`
+      );
     }
   }
 }

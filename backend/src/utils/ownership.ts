@@ -36,15 +36,16 @@ export interface ModelOwnershipEntry {
 }
 
 /**
- * Exhaustive ownership & access-scope inventory for all 82 Prisma models in backend/prisma/schema.prisma.
+ * Exhaustive ownership & access-scope inventory for all 83 Prisma models in backend/prisma/schema.prisma.
  * Avoids assuming every table has a direct `userId` column and records explicit API implementation state.
  */
 export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = [
-  // 1. Core Identity & Security (9 Models)
+  // 1. Core Identity & Security (10 Models)
   { model: 'User', strategy: 'USER_SELF', ownerFieldOrPath: 'id', adminOverride: 'ADMIN / PLATFORM_ADMIN (read/moderate only)', apiStatus: 'IMPLEMENTED', notes: 'Auth endpoints resolve actor strictly via req.user.id' },
   { model: 'Role', strategy: 'ADMIN_MANAGED_CATALOG', ownerFieldOrPath: 'N/A (catalog)', adminOverride: 'ADMIN / PLATFORM_ADMIN manage; System assign-on-register', apiStatus: 'IMPLEMENTED', notes: 'Static RBAC lookup table; no user owner' },
   { model: 'UserRole', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN approve TEACHER role', apiStatus: 'IMPLEMENTED', notes: 'Read own via /api/auth/me; client body role ignored' },
   { model: 'UserProfile', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN read support', apiStatus: 'IMPLEMENTED', notes: 'Created during registration; future edit routes must bind req.user.id' },
+  { model: 'UserIdentity', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN read sanitized provider/email metadata only (providerSubject never exposed)', apiStatus: 'IMPLEMENTED', notes: 'External OIDC identities (Google) linked/unlinked strictly via req.user.id + CSRF + re-auth (/api/auth/identities, /api/auth/google/link)' },
   { model: 'UserPrivateIdentity', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN audited read only (/api/admin/users/:id/legal-identity)', apiStatus: 'IMPLEMENTED', notes: 'Isolated PII (legalName); owner read/write via /api/auth/identity/legal; blocked from public User projections' },
   { model: 'Session', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN revoke/audit only', apiStatus: 'IMPLEMENTED', notes: 'Token hash verified server-side; logout/reset revokes req.user.id sessions' },
   { model: 'TeacherApplication', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'userId', adminOverride: 'ADMIN / PLATFORM_ADMIN list & review (/api/admin/teacher-applications)', apiStatus: 'IMPLEMENTED', notes: 'Users submit/read own via /api/teachers/*; admin reviews by UUID :id' },

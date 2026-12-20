@@ -3,7 +3,11 @@ import { authService } from './auth.service.js';
 import { env } from '../../config/env.js';
 import { SESSION_COOKIE_NAME } from '../../middleware/authenticate.js';
 import { setCsrfCookie, CSRF_COOKIE_NAME } from '../../middleware/csrf.js';
-import { UnauthorizedError } from '../../utils/errors.js';
+import { UnauthorizedError, AppError } from '../../utils/errors.js';
+import {
+  googleOAuthService,
+  GOOGLE_OAUTH_TX_COOKIE_NAME,
+} from './google-oauth.service.js';
 
 export class AuthController {
   async register(req: Request, res: Response, next: NextFunction) {
@@ -410,6 +414,252 @@ export class AuthController {
         message: includeCurrent
           ? '已登出所有裝置的登入階段'
           : '已登出其他所有裝置的登入階段，保留目前裝置連線',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  getGoogleStatus(_req: Request, res: Response) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    return res.status(200).json({
+      success: true,
+      data: googleOAuthService.getPublicStatus(),
+    });
+  }
+
+  private buildFrontendCallbackRedirect(params: Record<string, string | undefined>): string {
+    const base = env.FRONTEND_URL.replace(/\/+$/, '');
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') {
+        query.set(k, v);
+      }
+    }
+    return `${base}/#auth-callback?${query.toString()}`;
+  }
+
+  startGoogleAuth(req: Request, res: Response, next: NextFunction) {
+    try {
+      const returnTo = typeof req.query.returnTo === 'string' ? req.query.returnTo : undefined;
+      const wantsJson =
+        req.query.format === 'json' ||
+        (req.headers.accept || '').includes('application/json');
+
+      if (!googleOAuthService.isConfigured()) {
+        if (wantsJson) {
+          return res.status(503).json({
+            success: false,
+            error: {
+              code: 'GOOGLE_OAUTH_NOT_CONFIGURED',
+              message: 'Google 第三方登入尚未完成設定，請確認後端環境變數',
+            },
+          });
+        }
+        return res.redirect(
+          302,
+          this.buildFrontendCallbackRedirect({
+            google: 'error',
+            code: 'GOOGLE_OAUTH_NOT_CONFIGURED',
+          })
+        );
+      }
+
+      const flow = googleOAuthService.startLoginFlow(returnTo);
+      res.cookie(
+        GOOGLE_OAUTH_TX_COOKIE_NAME,
+        flow.encryptedTxCookie,
+        googleOAuthService.getTxCookieOptions()
+      );
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      if (wantsJson) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            authorizationUrl: flow.authorizationUrl,
+          },
+        });
+      }
+
+      return res.redirect(302, flow.authorizationUrl);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async handleGoogleCallback(req: Request, res: Response) {
+    const clearTxCookie = () => {
+      const opts = googleOAuthService.getTxCookieOptions();
+      res.clearCookie(GOOGLE_OAUTH_TX_COOKIE_NAME, {
+        httpOnly: opts.httpOnly,
+        secure: opts.secure,
+        sameSite: opts.sameSite,
+        path: opts.path,
+        domain: opts.domain,
+      });
+    };
+
+    const rawTxCookie = req.cookies?.[GOOGLE_OAUTH_TX_COOKIE_NAME] as string | undefined;
+    clearTxCookie();
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+    const wantsJson =
+      req.query.format === 'json' ||
+      (req.headers.accept || '').includes('application/json');
+
+    try {
+      const result = await googleOAuthService.handleCallback({
+        code: typeof req.query.code === 'string' ? req.query.code : undefined,
+        state: typeof req.query.state === 'string' ? req.query.state : undefined,
+        error: typeof req.query.error === 'string' ? req.query.error : undefined,
+        encryptedTxCookie: rawTxCookie,
+        authenticatedUserId: req.user?.id,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+
+      if (result.mode === 'login') {
+        res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+          httpOnly: true,
+          secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+          sameSite: env.COOKIE_SAME_SITE,
+          path: '/',
+          expires: result.expiresAt,
+          domain: env.COOKIE_DOMAIN || undefined,
+        });
+        const csrfToken = setCsrfCookie(res);
+
+        if (wantsJson) {
+          return res.status(200).json({
+            success: true,
+            data: {
+              mode: 'login',
+              isNewUser: result.isNewUser,
+              user: result.user,
+              csrfToken,
+            },
+          });
+        }
+
+        return res.redirect(
+          302,
+          this.buildFrontendCallbackRedirect({
+            google: 'success',
+            newUser: result.isNewUser ? '1' : '0',
+            returnTo: result.returnTo,
+          })
+        );
+      }
+
+      if (wantsJson) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            mode: 'link',
+            alreadyLinked: result.alreadyLinked,
+            providerEmail: result.providerEmail,
+          },
+        });
+      }
+
+      return res.redirect(
+        302,
+        this.buildFrontendCallbackRedirect({
+          google: 'linked',
+          returnTo: result.returnTo,
+        })
+      );
+    } catch (error) {
+      const statusCode = error instanceof AppError ? error.statusCode : 500;
+      const errorCode =
+        error instanceof AppError && error.code ? error.code : 'GOOGLE_OAUTH_FAILED';
+      const errorMessage =
+        error instanceof AppError ? error.message : 'Google 帳號登入失敗，請稍後再試';
+
+      if (wantsJson) {
+        return res.status(statusCode).json({
+          success: false,
+          error: {
+            code: errorCode,
+            message: errorMessage,
+          },
+        });
+      }
+
+      return res.redirect(
+        302,
+        this.buildFrontendCallbackRedirect({
+          google: errorCode === 'OAUTH_ACCESS_DENIED' ? 'cancelled' : 'error',
+          code: errorCode,
+        })
+      );
+    }
+  }
+
+  async startGoogleLink(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const flow = await googleOAuthService.startLinkFlow({
+        userId: req.user.id,
+        currentPassword: req.body?.currentPassword,
+        verificationCode: req.body?.verificationCode,
+        returnTo: typeof req.body?.returnTo === 'string' ? req.body.returnTo : '#hero',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+
+      res.cookie(
+        GOOGLE_OAUTH_TX_COOKIE_NAME,
+        flow.encryptedTxCookie,
+        googleOAuthService.getTxCookieOptions()
+      );
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          authorizationUrl: flow.authorizationUrl,
+        },
+        message: '身分驗證通過，正在前往 Google 完成帳號連結',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async unlinkGoogle(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const result = await googleOAuthService.unlinkGoogleIdentity(
+        req.user.id,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async listIdentities(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      const data = await googleOAuthService.listIdentities(req.user.id);
+      return res.status(200).json({
+        success: true,
+        data,
       });
     } catch (error) {
       return next(error);

@@ -515,19 +515,66 @@ export const AppContent: React.FC = () => {
   const [initialResetToken, setInitialResetToken] = useState<string | undefined>(undefined);
   const [emailVerifyModal, setEmailVerifyModal] = useState<{
     open: boolean;
+    title?: string;
     status: 'verifying' | 'success' | 'error';
     message: string;
   }>({ open: false, status: 'verifying', message: '' });
 
-  // Handle /verify-email?token=... or /#verify-email?token=... and /reset-password?token=... or /#reset-password?token=...
+  // Handle /verify-email, /reset-password, and #auth-callback (Google OAuth 2.0 / OIDC)
   useEffect(() => {
-    const parseAuthLinkAction = (): { kind: 'verify-email' | 'reset-password'; token: string } | null => {
+    const mapGoogleOAuthError = (code?: string | null): string => {
+      switch (code) {
+        case 'OAUTH_ACCESS_DENIED':
+          return '您已取消 Google 帳號授權登入。您隨時可重新點擊 Google 登入，或改用 Email 與密碼登入。';
+        case 'GOOGLE_ACCOUNT_LINK_REQUIRED':
+          return '此電子郵件已註冊為既有會員帳號。為確保帳號安全，系統不會自動合併帳號；請先使用原本的 Email 與密碼登入後，至「個人設定 → 密碼與登入安全」完成 Google 帳號連結。';
+        case 'GOOGLE_EMAIL_NOT_VERIFIED':
+          return '您的 Google 帳號信箱尚未通過 Google 官方驗證，為保護會員安全無法使用此帳號登入。';
+        case 'GOOGLE_SUBJECT_ALREADY_LINKED':
+          return '此 Google 帳號已連結至其他會員帳號，無法重複連結。';
+        case 'GOOGLE_ALREADY_LINKED':
+          return '您的會員帳號已連結 Google 帳號，無需重複連結。';
+        case 'GOOGLE_OAUTH_NOT_CONFIGURED':
+          return '此環境尚未完成 Google OAuth 設定，請改用 Email 與密碼登入或聯繫管理員。';
+        case 'ACCOUNT_DISABLED':
+          return '此帳號目前已停用或凍結，請聯繫管理員處理。';
+        case 'OAUTH_STATE_EXPIRED':
+        case 'OAUTH_STATE_MISMATCH':
+        case 'OAUTH_STATE_REPLAYED':
+          return 'Google 登入安全驗證狀態已逾期或失效，請重新點擊「使用 Google 帳號登入」。';
+        default:
+          return 'Google 帳號驗證未完成，請重新嘗試或改用 Email 與密碼登入。';
+      }
+    };
+
+    const parseAuthLinkAction = ():
+      | { kind: 'verify-email' | 'reset-password'; token: string }
+      | {
+          kind: 'google-callback';
+          status: string;
+          code?: string;
+          newUser?: boolean;
+          returnTo?: string;
+        }
+      | null => {
       const path = window.location.pathname.replace(/\/+$/, '');
       const searchParams = new URLSearchParams(window.location.search);
       const hashRaw = window.location.hash.replace(/^#\/?/, '');
       const [hashPath, hashQuery = ''] = hashRaw.split('?');
       const hashParams = new URLSearchParams(hashQuery);
 
+      if (path === '/auth-callback' || hashPath === 'auth-callback') {
+        const googleStatus = (hashParams.get('google') || searchParams.get('google') || '').trim();
+        if (googleStatus) {
+          return {
+            kind: 'google-callback',
+            status: googleStatus,
+            code: (hashParams.get('code') || searchParams.get('code') || '').trim() || undefined,
+            newUser: (hashParams.get('newUser') || searchParams.get('newUser')) === '1',
+            returnTo: (hashParams.get('returnTo') || searchParams.get('returnTo') || '').trim() || undefined,
+          };
+        }
+      }
       if (path === '/verify-email' || hashPath === 'verify-email') {
         const token = (searchParams.get('token') || hashParams.get('token') || '').trim();
         if (token) return { kind: 'verify-email', token };
@@ -543,11 +590,75 @@ export const AppContent: React.FC = () => {
       const action = parseAuthLinkAction();
       if (!action) return;
 
-      // Immediately strip sensitive one-time token from URL bar & browser history
+      // Immediately strip callback/token parameters from URL bar & browser history
       try {
         window.history.replaceState(null, '', '/#hero');
       } catch {
         // ignore history errors
+      }
+
+      if (action.kind === 'google-callback') {
+        if (action.status === 'success') {
+          void refreshUser()
+            .then((freshUser) => {
+              if (freshUser) {
+                setEmailVerifyModal({
+                  open: true,
+                  title: action.newUser ? 'Google 帳號註冊並登入成功' : 'Google 帳號登入成功',
+                  status: 'success',
+                  message: action.newUser
+                    ? '歡迎加入 CODE TO KNOW｜碼上學！已為您自動建立學員帳號並完成信箱驗證。'
+                    : '已透過 Google 安全驗證完成登入！',
+                });
+                try {
+                  const intended = sessionStorage.getItem(INTENDED_ROUTE_STORAGE_KEY);
+                  if (intended) {
+                    sessionStorage.removeItem(INTENDED_ROUTE_STORAGE_KEY);
+                    navigate(intended);
+                  } else if (action.returnTo && action.returnTo.startsWith('#') && action.returnTo !== '#auth-callback') {
+                    navigate(action.returnTo);
+                  }
+                } catch {
+                  // ignore storage error
+                }
+              } else {
+                setEmailVerifyModal({
+                  open: true,
+                  title: 'Google 登入狀態同步失敗',
+                  status: 'error',
+                  message: '已完成 Google 驗證，但尚未同步會員工作階段。請確認瀏覽器允許網站 Cookie 後重新嘗試登入。',
+                });
+              }
+            })
+            .catch(() => {
+              setEmailVerifyModal({
+                open: true,
+                title: 'Google 登入狀態同步失敗',
+                status: 'error',
+                message: '已完成 Google 驗證，但連線至伺服器同步工作階段時發生異常，請稍後再試。',
+              });
+            });
+          return;
+        }
+
+        if (action.status === 'linked') {
+          void refreshUser({ silent: true });
+          setEmailVerifyModal({
+            open: true,
+            title: 'Google 帳號連結成功',
+            status: 'success',
+            message: '已安全連結您的 Google 帳號！您現在可使用 Google 或原本的 Email 密碼登入。',
+          });
+          return;
+        }
+
+        setEmailVerifyModal({
+          open: true,
+          title: action.status === 'cancelled' ? '已取消 Google 登入' : 'Google 帳號驗證未完成',
+          status: 'error',
+          message: mapGoogleOAuthError(action.code || (action.status === 'cancelled' ? 'OAUTH_ACCESS_DENIED' : undefined)),
+        });
+        return;
       }
 
       if (action.kind === 'reset-password') {
@@ -1022,11 +1133,12 @@ export const AppContent: React.FC = () => {
                 color: 'var(--color-brand-charcoal, #26343D)',
               }}
             >
-              {emailVerifyModal.status === 'verifying'
-                ? '正在驗證電子郵件'
-                : emailVerifyModal.status === 'success'
-                  ? '電子郵件驗證成功'
-                  : '電子郵件驗證未完成'}
+              {emailVerifyModal.title ||
+                (emailVerifyModal.status === 'verifying'
+                  ? '正在驗證電子郵件'
+                  : emailVerifyModal.status === 'success'
+                    ? '電子郵件驗證成功'
+                    : '電子郵件驗證未完成')}
             </h2>
             <p
               style={{

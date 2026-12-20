@@ -16,9 +16,15 @@ import {
   logoutAllSchema,
   confirmEmailChangeSchema,
   changePasswordSchema,
+  startGoogleLinkSchema,
 } from './auth.schema.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
-import { authRateLimiter, emailResendRateLimiter } from '../../middleware/rate-limiter.js';
+import {
+  authRateLimiter,
+  emailResendRateLimiter,
+  otpIssueRateLimiter,
+  oauthRateLimiter,
+} from '../../middleware/rate-limiter.js';
 import { rejectForgedOwnerFields } from '../../utils/ownership.js';
 
 const router = Router();
@@ -96,6 +102,7 @@ router.post(
 router.post(
   '/verification-codes/issue',
   optionalAuthenticate,
+  otpIssueRateLimiter,
   authRateLimiter,
   validateBody(issueVerificationCodeSchema),
   (req, res, next) => authController.issueVerificationCode(req, res, next)
@@ -162,6 +169,33 @@ router.post(
   authRateLimiter,
   validateBody(logoutAllSchema),
   (req, res, next) => authController.logoutAll(req, res, next)
+);
+
+// Unified Authentication: Google OAuth 2.0 / OpenID Connect & Connected Identities
+router.get('/google/status', (req, res) => authController.getGoogleStatus(req, res));
+
+router.get('/google', oauthRateLimiter, (req, res, next) =>
+  authController.startGoogleAuth(req, res, next)
+);
+
+router.get('/google/callback', oauthRateLimiter, optionalAuthenticate, (req, res) =>
+  authController.handleGoogleCallback(req, res)
+);
+
+router.post(
+  '/google/link',
+  authenticate,
+  oauthRateLimiter,
+  validateBody(startGoogleLinkSchema),
+  (req, res, next) => authController.startGoogleLink(req, res, next)
+);
+
+router.delete('/google/link', authenticate, oauthRateLimiter, (req, res, next) =>
+  authController.unlinkGoogle(req, res, next)
+);
+
+router.get('/identities', authenticate, (req, res, next) =>
+  authController.listIdentities(req, res, next)
 );
 
 export const authRoutes = router;

@@ -212,6 +212,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Google OAuth Status (GET /api/auth/google/status)
+  const [googleOAuthStatus, setGoogleOAuthStatus] = useState<'checking' | 'available' | 'unavailable'>('checking');
+  const [googleRedirecting, setGoogleRedirecting] = useState(false);
+
   // Refs for Accessibility & Focus Management
   const modalRef = useRef<HTMLDivElement>(null);
   const mouseDownOnBackdropRef = useRef(false);
@@ -253,6 +257,79 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     };
   }, []);
+
+  // Probe GET /api/auth/google/status when login/register modal is open
+  useEffect(() => {
+    if (!isOpen || (currentMode !== 'login' && currentMode !== 'register')) {
+      return;
+    }
+    if (isDemoMode || isProductionApiMissing) {
+      setGoogleOAuthStatus('unavailable');
+      return;
+    }
+    let active = true;
+    setGoogleOAuthStatus('checking');
+    authApi
+      .getGoogleStatus()
+      .then((res) => {
+        if (!active) return;
+        setGoogleOAuthStatus(res.success && res.data?.configured ? 'available' : 'unavailable');
+      })
+      .catch(() => {
+        if (!active) return;
+        setGoogleOAuthStatus('unavailable');
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, currentMode, isDemoMode]);
+
+  const handleGoogleLogin = async () => {
+    if (loading || googleRedirecting) return;
+    setErrorMessage(null);
+    setErrorCode(null);
+    setSuccessMessage(null);
+
+    if (isDemoMode) {
+      setErrorCode('DEMO_MODE_UNSUPPORTED');
+      setErrorMessage('靜態展示模式未連接真實後端，無法使用 Google 帳號登入，請改用示範帳號登入。');
+      return;
+    }
+
+    if (isProductionApiMissing) {
+      setErrorCode('API_URL_MISSING');
+      setErrorMessage('尚未設定後端 API 連線位址，無法發起 Google 帳號登入。');
+      return;
+    }
+
+    let effectiveStatus = googleOAuthStatus;
+    if (effectiveStatus === 'checking') {
+      try {
+        const res = await authApi.getGoogleStatus();
+        effectiveStatus = res.success && res.data?.configured ? 'available' : 'unavailable';
+        setGoogleOAuthStatus(effectiveStatus);
+      } catch {
+        effectiveStatus = 'unavailable';
+        setGoogleOAuthStatus('unavailable');
+      }
+    }
+
+    if (effectiveStatus !== 'available') {
+      setErrorCode('GOOGLE_OAUTH_NOT_CONFIGURED');
+      setErrorMessage('此環境尚未完成 Google OAuth 設定，請改用 Email 與密碼登入或聯繫管理員。');
+      return;
+    }
+
+    setGoogleRedirecting(true);
+    const currentHash =
+      typeof window !== 'undefined' && window.location.hash && !window.location.hash.startsWith('#auth-callback')
+        ? window.location.hash
+        : '#hero';
+    const loginUrl = authApi.getGoogleLoginUrl(currentHash);
+    if (typeof window !== 'undefined') {
+      window.location.assign(loginUrl);
+    }
+  };
 
   // Modal Focus Trap & Keyboard Handling
   useEffect(() => {
@@ -2110,6 +2187,67 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </button>
                 )}
               </form>
+            )}
+
+            {/* Authorized Minimal Google OAuth Login Entry (Login & Register Step 1) */}
+            {(currentMode === 'login' || (currentMode === 'register' && registerStep === 1)) && !registerCompleted && (
+              <div style={{ marginTop: '14px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    marginBottom: '12px',
+                    fontSize: '12px',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-subtle)' }} aria-hidden="true" />
+                  <span>或</span>
+                  <span style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-subtle)' }} aria-hidden="true" />
+                </div>
+                <button
+                  type="button"
+                  data-testid="google-oauth-login-btn"
+                  data-google-oauth-status={googleOAuthStatus}
+                  className="btn btn-outline"
+                  disabled={loading || googleRedirecting}
+                  aria-busy={googleRedirecting}
+                  onClick={() => void handleGoogleLogin()}
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  {googleRedirecting ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                      />
+                    </svg>
+                  )}
+                  <span>{googleRedirecting ? '正在前往 Google 驗證...' : '使用 Google 登入'}</span>
+                </button>
+              </div>
             )}
 
             {/* Footer Mode Navigation */}

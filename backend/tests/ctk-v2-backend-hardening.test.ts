@@ -244,11 +244,11 @@ describe('CODE TO KNOW 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', 
     it('marks UnitProgress, StudyTimeLog, and StudentWeaknessAnalysis as IMPLEMENTED in ownership.ts', () => {
       const ownershipPath = path.join(REPO_ROOT, 'backend/src/utils/ownership.ts');
       const ownershipSource = fs.readFileSync(ownershipPath, 'utf8');
-      expect(ownershipSource).toContain('all 82 Prisma models');
+      expect(ownershipSource).toContain('all 83 Prisma models');
       expect(ownershipSource).not.toContain('all 36 Prisma models');
 
       const byModel = new Map(PRISMA_MODEL_OWNERSHIP_INVENTORY.map((e) => [e.model, e]));
-      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(82);
+      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(83);
 
       for (const modelName of ['UnitProgress', 'StudyTimeLog', 'StudentWeaknessAnalysis'] as const) {
         const entry = byModel.get(modelName);

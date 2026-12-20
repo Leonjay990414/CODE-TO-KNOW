@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { NextFunction, Request, Response } from 'express';
 import { pdfIntelligenceService } from './pdf-intelligence.service.js';
+import { parseByteRangeHeader } from './resource.controller.js';
 import { OwnershipActor } from '../../utils/ownership.js';
 
 function getActor(req: Request): OwnershipActor | null {
@@ -243,11 +244,15 @@ export class PdfIntelligenceController {
       const resolved = await pdfIntelligenceService.resolveUserPdfDownload(id, getActor(req));
 
       const total = resolved.sizeBytes;
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Accept-Ranges', 'bytes');
-      res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Content-Range, Content-Length, Accept-Ranges, Content-Type, Content-Disposition'
+      );
       const encodedName = encodeURIComponent(resolved.fileName);
       res.setHeader(
         'Content-Disposition',
@@ -256,20 +261,25 @@ export class PdfIntelligenceController {
 
       const rangeHeader = req.headers.range;
       if (rangeHeader) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
-        if (match) {
-          const start = match[1] ? Number(match[1]) : 0;
-          const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
-          if (!Number.isNaN(start) && !Number.isNaN(end) && start <= end && start < total) {
-            res.status(206);
-            res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
-            res.setHeader('Content-Length', String(end - start + 1));
-            return fs.createReadStream(resolved.absPath, { start, end }).pipe(res);
-          }
+        const parsedRange = parseByteRangeHeader(rangeHeader, total);
+        if (!parsedRange) {
+          res.setHeader('Content-Range', `bytes */${total}`);
+          return res.status(416).end();
         }
+        const { start, end } = parsedRange;
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        if (req.method === 'HEAD') return res.end();
+        const stream = fs.createReadStream(resolved.absPath, { start, end });
+        res.on('close', () => stream.destroy());
+        return stream.pipe(res);
       }
       res.setHeader('Content-Length', String(total));
-      return fs.createReadStream(resolved.absPath).pipe(res);
+      if (req.method === 'HEAD') return res.end();
+      const stream = fs.createReadStream(resolved.absPath);
+      res.on('close', () => stream.destroy());
+      return stream.pipe(res);
     } catch (err) {
       return next(err);
     }

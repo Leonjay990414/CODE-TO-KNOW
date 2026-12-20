@@ -635,7 +635,9 @@ export class ResourceService {
       '.bmp': 'image/bmp',
       '.ico': 'image/x-icon',
       '.mp3': 'audio/mpeg',
+      '.m4a': 'audio/mp4',
       '.wav': 'audio/wav',
+      '.pdf': 'application/pdf',
     };
     return map[ext] || 'application/octet-stream';
   }

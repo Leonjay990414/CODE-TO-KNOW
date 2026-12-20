@@ -31,42 +31,77 @@ export const PracticalTimerWidget: React.FC<PracticalTimerWidgetProps> = ({
 }) => {
   const [mode, setMode] = useState<TimerMode>('practice');
 
-  // Practice Timer (count-up seconds)
+  // Practice Timer (timestamp-delta count-up to prevent background tab drift)
   const [practiceSeconds, setPracticeSeconds] = useState<number>(0);
   const [practiceRunning, setPracticeRunning] = useState<boolean>(false);
+  const practiceStartedAtRef = React.useRef<number | null>(null);
+  const practiceAccumulatedMsRef = React.useRef<number>(0);
 
-  // Exam Simulation Timer (countdown seconds)
+  // Exam Simulation Timer (timestamp-delta countdown)
   const [examMinutes, setExamMinutes] = useState<number>(240);
   const [examRemainingSeconds, setExamRemainingSeconds] = useState<number>(240 * 60);
   const [examRunning, setExamRunning] = useState<boolean>(false);
   const [examTimeUp, setExamTimeUp] = useState<boolean>(false);
   const [confirmExamReset, setConfirmExamReset] = useState<boolean>(false);
+  const examStartedAtRef = React.useRef<number | null>(null);
+  const examAccumulatedMsRef = React.useRef<number>(0);
 
   useEffect(() => {
-    if (!practiceRunning) return;
-    const id = window.setInterval(() => {
-      setPracticeSeconds((prev) => prev + 1);
-    }, 1000);
+    if (!practiceRunning) {
+      if (practiceStartedAtRef.current !== null) {
+        practiceAccumulatedMsRef.current += Math.max(0, Date.now() - practiceStartedAtRef.current);
+        practiceStartedAtRef.current = null;
+      }
+      return;
+    }
+    if (practiceStartedAtRef.current === null) {
+      practiceStartedAtRef.current = Date.now();
+    }
+    const syncPractice = () => {
+      const elapsedMs =
+        practiceAccumulatedMsRef.current +
+        (practiceStartedAtRef.current !== null ? Math.max(0, Date.now() - practiceStartedAtRef.current) : 0);
+      setPracticeSeconds(Math.floor(elapsedMs / 1000));
+    };
+    syncPractice();
+    const id = window.setInterval(syncPractice, 500);
     return () => window.clearInterval(id);
   }, [practiceRunning]);
 
   useEffect(() => {
-    if (!examRunning) return;
-    const id = window.setInterval(() => {
-      setExamRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          setExamRunning(false);
-          setExamTimeUp(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!examRunning) {
+      if (examStartedAtRef.current !== null) {
+        examAccumulatedMsRef.current += Math.max(0, Date.now() - examStartedAtRef.current);
+        examStartedAtRef.current = null;
+      }
+      return;
+    }
+    if (examStartedAtRef.current === null) {
+      examStartedAtRef.current = Date.now();
+    }
+    const limitMs = examMinutes * 60 * 1000;
+    const syncExam = () => {
+      const elapsedMs =
+        examAccumulatedMsRef.current +
+        (examStartedAtRef.current !== null ? Math.max(0, Date.now() - examStartedAtRef.current) : 0);
+      const remainingMs = Math.max(0, limitMs - elapsedMs);
+      setExamRemainingSeconds(Math.ceil(remainingMs / 1000));
+      if (remainingMs <= 0) {
+        examStartedAtRef.current = null;
+        examAccumulatedMsRef.current = limitMs;
+        setExamRunning(false);
+        setExamTimeUp(true);
+      }
+    };
+    syncExam();
+    const id = window.setInterval(syncExam, 500);
     return () => window.clearInterval(id);
-  }, [examRunning]);
+  }, [examRunning, examMinutes]);
 
   const handleSelectExamMinutes = (mins: number) => {
     if (examRunning) return;
+    examStartedAtRef.current = null;
+    examAccumulatedMsRef.current = 0;
     setExamMinutes(mins);
     setExamRemainingSeconds(mins * 60);
     setExamTimeUp(false);
@@ -78,6 +113,8 @@ export const PracticalTimerWidget: React.FC<PracticalTimerWidgetProps> = ({
       setConfirmExamReset(true);
       return;
     }
+    examStartedAtRef.current = null;
+    examAccumulatedMsRef.current = 0;
     setExamRunning(false);
     setExamRemainingSeconds(examMinutes * 60);
     setExamTimeUp(false);

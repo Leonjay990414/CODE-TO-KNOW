@@ -5,6 +5,7 @@ import { persistentEmailService } from '../../services/persistent-email.service.
 import { standaloneEmailServiceClient } from '../../services/email-service-client.js';
 import { AppError, BadRequestError, TooManyRequestsError } from '../../utils/errors.js';
 import { recordSecurityEventSafely } from '../../utils/security-events.js';
+import { logAuditEvent } from '../../utils/audit.js';
 import { VerificationPurpose } from './auth.schema.js';
 
 const PURPOSE_LABELS: Record<VerificationPurpose, string> = {
@@ -14,12 +15,22 @@ const PURPOSE_LABELS: Record<VerificationPurpose, string> = {
   PROFILE_UPDATE: '修改個人重要資料驗證',
   EMAIL_CHANGE_OLD: '更換信箱（原信箱所有權確認）',
   EMAIL_CHANGE_NEW: '更換信箱（新信箱有效性驗證）',
+  GOOGLE_LINK: '連結 Google 帳號安全驗證',
+  SECURITY_VERIFY: '帳號安全敏感操作驗證',
 };
 
 const RESEND_COOLDOWN_MS = 60_000;
 const DAILY_PURPOSE_CAP = 10;
-const CHALLENGE_TTL_MS = 15 * 60_000;
+const IP_HOURLY_WINDOW_MS = 60 * 60_000;
 const MAX_VERIFY_ATTEMPTS = 5;
+
+function getChallengeTtlMinutes(): number {
+  const configured = Number(env.OTP_EXPIRES_MINUTES);
+  if (Number.isFinite(configured) && configured >= 1 && configured <= 30) {
+    return Math.floor(configured);
+  }
+  return 15;
+}
 
 function getVerificationPepper(): string {
   if (env.VERIFICATION_CODE_PEPPER && env.VERIFICATION_CODE_PEPPER.length >= 16) {
@@ -101,6 +112,27 @@ export class VerificationCodeService {
         );
       }
 
+      if (params.ipAddress && params.ipAddress.trim()) {
+        const hourAgo = new Date(now.getTime() - IP_HOURLY_WINDOW_MS);
+        const ipRecentCount = await (prisma as any).verificationChallenge.count({
+          where: { ipAddress: params.ipAddress.trim(), createdAt: { gte: hourAgo } },
+        });
+        if (ipRecentCount >= env.OTP_IP_HOURLY_CAP) {
+          void recordSecurityEventSafely({
+            eventType: 'VERIFICATION_CODE_FAILED',
+            severity: 'HIGH',
+            userId: params.userId ?? undefined,
+            email: maskEmailForTelemetry(email),
+            ipAddress: params.ipAddress,
+            details: { purpose: params.purpose, reason: 'IP_HOURLY_LIMIT', ipRecentCount },
+          });
+          throw new TooManyRequestsError(
+            '此網路來源申請驗證碼過於頻繁，請稍後再試',
+            'OTP_IP_RATE_LIMIT_EXCEEDED'
+          );
+        }
+      }
+
       // Invalidate any prior unused challenges for the same email & purpose (replay/stale prevention)
       await (prisma as any).verificationChallenge.updateMany({
         where: { targetEmail: email, purpose: params.purpose, usedAt: null },
@@ -108,9 +140,10 @@ export class VerificationCodeService {
       });
     }
 
+    const ttlMinutes = getChallengeTtlMinutes();
     const rawCode = generateNumericOtp(env.VERIFICATION_CODE_LENGTH);
     const codeHash = hashOtpChallenge(email, params.purpose, rawCode);
-    const expiresAt = new Date(now.getTime() + CHALLENGE_TTL_MS);
+    const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
 
     let challengeId = crypto.randomUUID();
     if (typeof (prisma as any)?.verificationChallenge?.create === 'function') {
@@ -140,7 +173,7 @@ export class VerificationCodeService {
     const variables = {
       displayName: (params.displayName || '學習者').trim() || '學習者',
       verificationCode: rawCode,
-      expiresMinutes: 15,
+      expiresMinutes: ttlMinutes,
       purposeLabel: PURPOSE_LABELS[params.purpose],
     };
 
@@ -205,7 +238,7 @@ export class VerificationCodeService {
           templateCode: 'VERIFICATION_CODE',
           persistedPayload: {
             displayName: variables.displayName,
-            expiresMinutes: 15,
+            expiresMinutes: ttlMinutes,
             purposeLabel: variables.purposeLabel,
             verificationChallengeId: challengeId,
           },
@@ -267,6 +300,24 @@ export class VerificationCodeService {
       ipAddress: params.ipAddress,
       details: { purpose: params.purpose, challengeId, dispatchStatus, deliveryStage },
     });
+    if (typeof (prisma as any)?.auditLog?.create === 'function') {
+      void Promise.resolve()
+        .then(() =>
+          logAuditEvent({
+            userId: params.userId ?? undefined,
+            action: 'OTP_ISSUED',
+            ipAddress: params.ipAddress,
+            details: {
+              challengeId,
+              purpose: params.purpose,
+              maskedEmail: maskEmailForTelemetry(email),
+              deliveryStage,
+              expiresMinutes: ttlMinutes,
+            },
+          })
+        )
+        .catch(() => {});
+    }
 
     return {
       challengeId,
@@ -385,6 +436,22 @@ export class VerificationCodeService {
       ipAddress: params.ipAddress,
       details: { purpose: params.purpose, challengeId: challenge.id },
     });
+    if (typeof (prisma as any)?.auditLog?.create === 'function') {
+      void Promise.resolve()
+        .then(() =>
+          logAuditEvent({
+            userId: params.userId ?? undefined,
+            action: 'OTP_VERIFIED',
+            ipAddress: params.ipAddress,
+            details: {
+              challengeId: challenge.id,
+              purpose: params.purpose,
+              maskedEmail: maskEmailForTelemetry(email),
+            },
+          })
+        )
+        .catch(() => {});
+    }
 
     return { challengeId: challenge.id, verified: true };
   }

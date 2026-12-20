@@ -82,6 +82,8 @@ export const verificationPurposeSchema = z.enum([
   'PROFILE_UPDATE',
   'EMAIL_CHANGE_OLD',
   'EMAIL_CHANGE_NEW',
+  'GOOGLE_LINK',
+  'SECURITY_VERIFY',
 ]);
 
 export const issueVerificationCodeSchema = z.object({
@@ -119,7 +121,7 @@ export const confirmEmailChangeSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, '請輸入目前密碼'),
+  currentPassword: z.string().optional(),
   newPassword: z
     .string()
     .min(9, '新密碼長度至少需 9 個字元')
@@ -129,6 +131,12 @@ export const changePasswordSchema = z.object({
     .regex(/[a-z]/, '新密碼必須包含至少一個英文小寫字母')
     .regex(/[0-9]/, '新密碼必須包含至少一個數字'),
   verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確').optional(),
+});
+
+export const startGoogleLinkSchema = z.object({
+  currentPassword: z.string().min(1).optional(),
+  verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確').optional(),
+  returnTo: z.string().trim().max(120).optional(),
 });
 
 export const updateLegalIdentitySchema = z.object({
@@ -157,4 +165,5 @@ export type UpdateLegalIdentityInput = z.infer<typeof updateLegalIdentitySchema>
 export type LogoutAllInput = z.infer<typeof logoutAllSchema>;
 export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type StartGoogleLinkInput = z.infer<typeof startGoogleLinkSchema>;
 export type VerificationPurpose = z.infer<typeof verificationPurposeSchema>;

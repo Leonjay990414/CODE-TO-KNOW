@@ -43,6 +43,7 @@ import {
   PracticalSandboxPage,
 } from '../student/practical';
 import { PracticalResourcesWorkspace } from '../../components/resources/PracticalResourcesWorkspace';
+import { PracticalInteractiveTrainer } from '../../components/practical/PracticalInteractiveTrainer';
 
 interface PracticalLearningPageProps {
   onOpenTeacherApply?: () => void;
@@ -843,6 +844,10 @@ export const PracticalLearningPage: React.FC<PracticalLearningPageProps> = ({ on
         </div>
       </>
     )}
+
+    <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '20px' }}>
+      <PracticalInteractiveTrainer taskId={activeTaskId} onTaskChange={setActiveTaskId} />
+    </section>
 
     <section className="container-workspace" style={{ marginTop: '24px', marginBottom: '28px' }}>
       <GlassSurface variant="surface" padding="16px">

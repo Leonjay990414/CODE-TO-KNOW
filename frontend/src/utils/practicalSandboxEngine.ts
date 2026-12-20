@@ -461,7 +461,7 @@ body {
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8">
-  <title>運動廣場連結網</title>
+  <title>勞動部勞動力發展署─運動廣場連結網</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -1072,6 +1072,11 @@ export function getStudentProject(taskId: number): VirtualProject {
     console.warn(`[SandboxEngine] 讀取學生工作區 (${key}) 失敗，退回標準骨架:`, err);
     return template;
   }
+}
+
+export function hasSavedStudentWorkspace(taskId: number): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  return Boolean(window.localStorage.getItem(`${STORAGE_PREFIX}_${taskId}`));
 }
 
 export function saveStudentProject(project: VirtualProject): boolean {

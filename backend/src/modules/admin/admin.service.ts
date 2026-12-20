@@ -959,57 +959,124 @@ export class AdminService {
       where.status = query.status;
     }
 
-    const [users, total] = await Promise.all([
-      prisma.user.findMany({
-        where,
-        skip,
-        take: pagination.limit,
-        orderBy: { createdAt: 'desc' },
+    const baseSelect = {
+      id: true,
+      email: true,
+      displayName: true,
+      avatarUrl: true,
+      status: true,
+      emailVerifiedAt: true,
+      passwordHash: true,
+      createdAt: true,
+      roles: {
         select: {
-          id: true,
-          email: true,
-          displayName: true,
-          avatarUrl: true,
-          status: true,
-          createdAt: true,
-          roles: {
-            select: {
-              role: { select: { name: true } },
-            },
-          },
-          sessions: {
-            orderBy: { createdAt: 'desc' },
-            take: 1,
-            select: { createdAt: true },
-          },
-          _count: {
-            select: {
-              examAttempts: true,
-              practicalProgresses: true,
-              classEnrollments: true,
-            },
-          },
+          role: { select: { name: true } },
         },
-      }),
-      prisma.user.count({ where }),
-    ]);
+      },
+      sessions: {
+        orderBy: { createdAt: 'desc' as const },
+        take: 1,
+        select: { createdAt: true },
+      },
+      _count: {
+        select: {
+          examAttempts: true,
+          practicalProgresses: true,
+          classEnrollments: true,
+        },
+      },
+    };
+
+    let users: any[];
+    let total: number;
+    try {
+      [users, total] = await Promise.all([
+        prisma.user.findMany({
+          where,
+          skip,
+          take: pagination.limit,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            ...baseSelect,
+            identities: {
+              select: {
+                id: true,
+                provider: true,
+                providerEmail: true,
+                providerEmailVerified: true,
+                linkedAt: true,
+                lastLoginAt: true,
+              },
+            },
+          },
+        }),
+        prisma.user.count({ where }),
+      ]);
+    } catch (err: any) {
+      const code = err?.code || err?.meta?.code;
+      if (code !== 'P2021' && code !== 'P2022' && !String(err?.message || '').includes('user_identities')) {
+        throw err;
+      }
+      [users, total] = await Promise.all([
+        prisma.user.findMany({
+          where,
+          skip,
+          take: pagination.limit,
+          orderBy: { createdAt: 'desc' },
+          select: baseSelect,
+        }),
+        prisma.user.count({ where }),
+      ]);
+    }
 
     return {
-      users: users.map((u: any) => ({
-        id: u.id,
-        email: u.email,
-        displayName: u.displayName,
-        avatarUrl: u.avatarUrl,
-        status: u.status,
-        createdAt: u.createdAt.toISOString(),
-        lastLoginAt: u.sessions?.[0]?.createdAt ? u.sessions[0].createdAt.toISOString() : null,
-        roles: u.roles.map((r: any) => r.role.name),
-        activityCounts: {
-          exams: u._count?.examAttempts ?? 0,
-          practicals: u._count?.practicalProgresses ?? 0,
-          enrolledClasses: u._count?.classEnrollments ?? 0,
-        },
-      })),
+      users: users.map((u: any) => {
+        const identities = Array.isArray(u.identities) ? u.identities : [];
+        const googleIdentity = identities.find((item: any) => item.provider === 'GOOGLE');
+        const hasLocalPassword = u.passwordHash === undefined ? true : Boolean(u.passwordHash);
+        const authProviders: Array<'EMAIL' | 'GOOGLE'> = [];
+        if (hasLocalPassword) authProviders.push('EMAIL');
+        if (googleIdentity) authProviders.push('GOOGLE');
+        if (authProviders.length === 0) authProviders.push('EMAIL');
+
+        const latestSessionLogin = u.sessions?.[0]?.createdAt
+          ? new Date(u.sessions[0].createdAt).toISOString()
+          : null;
+        const latestGoogleLogin = googleIdentity?.lastLoginAt
+          ? new Date(googleIdentity.lastLoginAt).toISOString()
+          : null;
+        const lastLoginAt =
+          latestSessionLogin && latestGoogleLogin
+            ? latestSessionLogin >= latestGoogleLogin
+              ? latestSessionLogin
+              : latestGoogleLogin
+            : latestSessionLogin || latestGoogleLogin;
+
+        return {
+          id: u.id,
+          email: u.email,
+          displayName: u.displayName,
+          avatarUrl: u.avatarUrl,
+          status: u.status,
+          emailVerified: Boolean(u.emailVerifiedAt),
+          emailVerifiedAt: u.emailVerifiedAt ? new Date(u.emailVerifiedAt).toISOString() : null,
+          hasLocalPassword,
+          authProviders,
+          googleLinked: Boolean(googleIdentity),
+          googleEmailVerified: Boolean(googleIdentity?.providerEmailVerified),
+          googleLinkedAt: googleIdentity?.linkedAt
+            ? new Date(googleIdentity.linkedAt).toISOString()
+            : null,
+          createdAt: u.createdAt.toISOString(),
+          lastLoginAt,
+          roles: u.roles.map((r: any) => r.role.name),
+          activityCounts: {
+            exams: u._count?.examAttempts ?? 0,
+            practicals: u._count?.practicalProgresses ?? 0,
+            enrolledClasses: u._count?.classEnrollments ?? 0,
+          },
+        };
+      }),
       pagination: {
         page: pagination.page,
         limit: pagination.limit,

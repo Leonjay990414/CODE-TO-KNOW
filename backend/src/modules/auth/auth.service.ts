@@ -320,6 +320,29 @@ export class AuthService {
       throw new ForbiddenError('此帳號尚未完成電子郵件驗證，請先完成驗證後再登入', 'EMAIL_NOT_VERIFIED');
     }
 
+    if (!user.passwordHash) {
+      await logAuditEvent({
+        userId: user.id,
+        action: 'LOGIN_FAILED',
+        details: { reason: 'Google-only account attempted password login' },
+        ipAddress,
+        userAgent,
+      });
+      void recordSecurityEventSafely({
+        eventType: 'LOGIN_FAILED',
+        severity: 'INFO',
+        userId: user.id,
+        email: user.email,
+        ipAddress,
+        userAgent,
+        details: { reason: 'Password not configured for Google account' },
+      });
+      throw new UnauthorizedError(
+        '此帳號目前僅使用 Google 登入，請點擊「使用 Google 帳號登入」，或透過忘記密碼設定本機密碼',
+        'GOOGLE_LOGIN_ONLY'
+      );
+    }
+
     const isValidPassword = await verifyPassword(input.password, user.passwordHash);
     if (!isValidPassword) {
       await logAuditEvent({
@@ -432,23 +455,62 @@ export class AuthService {
    * Get current authenticated user profile.
    */
   async getCurrentUser(userId: string) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: {
-        roles: {
-          include: { role: true },
+    let user: any;
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          roles: {
+            include: { role: true },
+          },
+          profile: true,
+          teacherApplications: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+          },
+          identities: {
+            select: {
+              id: true,
+              provider: true,
+              providerEmail: true,
+              providerEmailVerified: true,
+              linkedAt: true,
+              lastLoginAt: true,
+            },
+          },
         },
-        profile: true,
-        teacherApplications: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
-    });
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2021' || error?.code === 'P2022') {
+        user = await prisma.user.findUnique({
+          where: { id: userId },
+          include: {
+            roles: {
+              include: { role: true },
+            },
+            profile: true,
+            teacherApplications: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+          },
+        });
+      } else {
+        throw error;
+      }
+    }
 
     if (!user || user.deletedAt !== null) {
       throw new NotFoundError('找不到使用者資料');
     }
+
+    const identities = Array.isArray((user as any).identities) ? (user as any).identities : [];
+    const hasLocalPassword = Boolean(user.passwordHash);
+    const googleIdentity = identities.find((i: any) => i.provider === 'GOOGLE');
+    const authProviders: Array<'EMAIL' | 'GOOGLE'> = [];
+    if (hasLocalPassword) authProviders.push('EMAIL');
+    if (googleIdentity) authProviders.push('GOOGLE');
+    if (authProviders.length === 0) authProviders.push('EMAIL');
 
     return {
       id: user.id,
@@ -462,7 +524,11 @@ export class AuthService {
       status: user.status,
       emailVerifiedAt: user.emailVerifiedAt,
       mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
-      roles: user.roles.map((r) => r.role.name),
+      hasLocalPassword,
+      authProviders,
+      googleLinked: Boolean(googleIdentity),
+      googleEmailVerified: Boolean(googleIdentity?.providerEmailVerified),
+      roles: user.roles.map((r: { role: { name: string } }) => r.role.name),
       profile: user.profile,
       latestTeacherApplication: user.teacherApplications[0] || null,
       createdAt: user.createdAt,
@@ -958,16 +1024,36 @@ export class AuthService {
       throw new ForbiddenError('此帳號已停用或凍結，無法執行此操作', 'ACCOUNT_DISABLED');
     }
 
-    const isCurrentPasswordValid = await verifyPassword(input.currentPassword, user.passwordHash);
-    if (!isCurrentPasswordValid) {
-      throw new BadRequestError('目前密碼不正確', 'INVALID_CREDENTIALS');
-    }
+    if (user.passwordHash) {
+      if (!input.currentPassword) {
+        throw new BadRequestError('請輸入目前密碼', 'CURRENT_PASSWORD_REQUIRED');
+      }
+      const isCurrentPasswordValid = await verifyPassword(input.currentPassword, user.passwordHash);
+      if (!isCurrentPasswordValid) {
+        throw new BadRequestError('目前密碼不正確', 'INVALID_CREDENTIALS');
+      }
 
-    if (input.currentPassword === input.newPassword) {
-      throw new BadRequestError('新密碼不可與目前密碼相同', 'SAME_AS_CURRENT_PASSWORD');
-    }
+      if (input.currentPassword === input.newPassword) {
+        throw new BadRequestError('新密碼不可與目前密碼相同', 'SAME_AS_CURRENT_PASSWORD');
+      }
 
-    if (input.verificationCode) {
+      if (input.verificationCode) {
+        await verificationCodeService.verifyAndConsumeChallenge({
+          targetEmail: user.email,
+          purpose: 'PASSWORD_CHANGE',
+          code: input.verificationCode,
+          userId,
+          ipAddress,
+        });
+      }
+    } else {
+      // Google-only user setting their initial local password: strictly require Email OTP verification
+      if (!input.verificationCode) {
+        throw new BadRequestError(
+          '首次設定本機密碼前，請先取得並輸入 Email 驗證碼以確認身分',
+          'VERIFICATION_CODE_REQUIRED'
+        );
+      }
       await verificationCodeService.verifyAndConsumeChallenge({
         targetEmail: user.email,
         purpose: 'PASSWORD_CHANGE',
@@ -1117,7 +1203,18 @@ export class AuthService {
     authenticatedUser?: { id: string; email: string };
     ipAddress?: string;
   }) {
-    const targetEmail = (params.email || params.authenticatedUser?.email || '').trim().toLowerCase();
+    const publicPurposes: VerificationPurpose[] = ['REGISTER', 'PASSWORD_RESET'];
+    if (!publicPurposes.includes(params.purpose) && !params.authenticatedUser) {
+      throw new UnauthorizedError('請先登入後再驗證此項安全驗證碼', 'UNAUTHENTICATED');
+    }
+
+    const targetEmail =
+      params.purpose === 'REGISTER' ||
+      params.purpose === 'PASSWORD_RESET' ||
+      params.purpose === 'EMAIL_CHANGE_NEW'
+        ? (params.email || params.authenticatedUser?.email || '').trim().toLowerCase()
+        : params.authenticatedUser!.email.trim().toLowerCase();
+
     if (!targetEmail) throw new BadRequestError('請提供電子郵件地址');
     return verificationCodeService.verifyAndConsumeChallenge({
       targetEmail,

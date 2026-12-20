@@ -112,6 +112,10 @@ export interface User {
   status?: string;
   emailVerifiedAt?: string | null;
   mustChangePassword?: boolean;
+  hasLocalPassword?: boolean;
+  authProviders?: Array<'EMAIL' | 'GOOGLE'>;
+  googleLinked?: boolean;
+  googleEmailVerified?: boolean;
   latestTeacherApplication?: {
     id: string;
     status: string;
@@ -591,6 +595,36 @@ export interface UserSessionDto {
   isCurrent: boolean;
 }
 
+export interface UserIdentityDto {
+  id: string;
+  provider: string;
+  providerEmail: string | null;
+  providerEmailVerified: boolean;
+  displayName: string | null;
+  avatarUrl?: string | null;
+  linkedAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AuthIdentitiesSummaryDto {
+  email: string;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
+  hasLocalPassword: boolean;
+  authProviders: Array<'EMAIL' | 'GOOGLE'>;
+  googleLinked: boolean;
+  googleEmailVerified: boolean;
+  canUnlinkGoogle: boolean;
+  googleOAuthConfigured: boolean;
+  identities: UserIdentityDto[];
+}
+
+export interface GoogleOAuthStatusDto {
+  configured: boolean;
+  provider: string;
+  scopes: string[];
+}
+
 export const authApi = {
   login: async (data: { email: string; password: string }) => {
     clearApiCache();
@@ -784,7 +818,7 @@ export const authApi = {
   },
 
   changePassword: async (data: {
-    currentPassword: string;
+    currentPassword?: string;
     newPassword: string;
     verificationCode?: string;
   }) => {
@@ -801,7 +835,9 @@ export const authApi = {
       | 'PASSWORD_CHANGE'
       | 'PROFILE_UPDATE'
       | 'EMAIL_CHANGE_OLD'
-      | 'EMAIL_CHANGE_NEW';
+      | 'EMAIL_CHANGE_NEW'
+      | 'GOOGLE_LINK'
+      | 'SECURITY_VERIFY';
     email?: string;
     displayName?: string;
   }) => {
@@ -825,7 +861,9 @@ export const authApi = {
       | 'PASSWORD_CHANGE'
       | 'PROFILE_UPDATE'
       | 'EMAIL_CHANGE_OLD'
-      | 'EMAIL_CHANGE_NEW';
+      | 'EMAIL_CHANGE_NEW'
+      | 'GOOGLE_LINK'
+      | 'SECURITY_VERIFY';
     email?: string;
     code: string;
   }) => {
@@ -964,6 +1002,91 @@ export const authApi = {
     return request<{ revokedCount: number; includeCurrent: boolean }>('/auth/logout-all', {
       method: 'POST',
       body: JSON.stringify({ includeCurrent }),
+    });
+  },
+
+  getGoogleStatus: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          configured: false,
+          provider: 'GOOGLE',
+          scopes: ['openid', 'email', 'profile'],
+        } as GoogleOAuthStatusDto,
+      };
+    }
+    return request<GoogleOAuthStatusDto>('/auth/google/status', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  },
+
+  getGoogleLoginUrl: (returnTo?: string): string => {
+    const base = API_BASE_URL.replace(/\/+$/, '');
+    const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
+    return `${base}/auth/google${query}`;
+  },
+
+  listIdentities: async () => {
+    if (isDemoMode) {
+      return {
+        success: true,
+        data: {
+          email: DEMO_STUDENT_USER.email,
+          emailVerified: true,
+          emailVerifiedAt: DEMO_STUDENT_USER.emailVerifiedAt || null,
+          hasLocalPassword: true,
+          authProviders: ['EMAIL'],
+          googleLinked: false,
+          googleEmailVerified: false,
+          canUnlinkGoogle: false,
+          googleOAuthConfigured: false,
+          identities: [],
+        } as AuthIdentitiesSummaryDto,
+      };
+    }
+    return request<AuthIdentitiesSummaryDto>('/auth/identities', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  },
+
+  startGoogleLink: async (data: {
+    currentPassword?: string;
+    verificationCode?: string;
+    returnTo?: string;
+  }) => {
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: {
+          code: 'DEMO_MODE_UNSUPPORTED',
+          message: '靜態展示模式無法執行真實 Google OAuth 帳號連結。',
+        },
+      };
+    }
+    return request<{ authorizationUrl: string }>('/auth/google/link', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  unlinkGoogle: async () => {
+    if (isDemoMode) {
+      return {
+        success: false,
+        error: {
+          code: 'DEMO_MODE_UNSUPPORTED',
+          message: '靜態展示模式不支援變更帳號連結。',
+        },
+      };
+    }
+    return request<{ unlinked: boolean; provider: string; message: string }>('/auth/google/link', {
+      method: 'DELETE',
+    }).then((res) => {
+      if (res.success) invalidateUserSnapshotInFlight();
+      return res;
     });
   },
 };
@@ -2543,7 +2666,21 @@ export interface AdminUserDetailResponse {
   email: string;
   displayName: string;
   status: string;
+  emailVerified?: boolean;
   emailVerifiedAt?: string | null;
+  hasLocalPassword?: boolean;
+  authProviders?: Array<'EMAIL' | 'GOOGLE'>;
+  googleLinked?: boolean;
+  googleEmailVerified?: boolean;
+  identities?: Array<{
+    id: string;
+    provider: string;
+    providerEmail: string | null;
+    providerEmailVerified: boolean;
+    displayName: string | null;
+    linkedAt: string | null;
+    lastLoginAt: string | null;
+  }>;
   createdAt: string;
   updatedAt: string;
   lastLoginAt?: string | null;
@@ -2892,6 +3029,14 @@ export interface AdminUserItem {
   displayName: string;
   avatarUrl?: string | null;
   status: string;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
+  hasLocalPassword?: boolean;
+  authProviders?: Array<'EMAIL' | 'GOOGLE'>;
+  googleLinked?: boolean;
+  googleEmailVerified?: boolean;
+  googleLinkedAt?: string | null;
+  lastLoginAt?: string | null;
   createdAt: string;
   roles: string[];
   activityCounts?: {

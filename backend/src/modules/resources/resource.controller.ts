@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { Request, Response, NextFunction } from 'express';
 import { AppError, NotFoundError } from '../../utils/errors.js';
-import { resourceService } from './resource.service.js';
+import { detectActualMimeType, resourceService } from './resource.service.js';
 
 /**
  * Parse an RFC 9110 single-range byte header (supports `bytes=start-end`, `bytes=start-`,
@@ -138,11 +138,15 @@ export class ResourceController {
       if (resolved.mimeType.startsWith('text/html') && !rangeHeader) {
         const buf = injectHtmlScrollSafetyBuffer(fs.readFileSync(resolved.absPath, 'utf-8'));
         res.setHeader('Content-Length', String(buf.byteLength));
+        if (req.method === 'HEAD') return res.end();
         return res.send(buf);
       }
 
       res.setHeader('Content-Length', String(resolved.fileSizeBytes));
-      return fs.createReadStream(resolved.absPath).pipe(res);
+      if (req.method === 'HEAD') return res.end();
+      const stream = fs.createReadStream(resolved.absPath);
+      res.on('close', () => stream.destroy());
+      return stream.pipe(res);
     } catch (err) {
       return next(err);
     }
@@ -266,10 +270,15 @@ export class ResourceController {
 
       const absPath = result.localAbsPath!;
       const total = fs.statSync(absPath).size;
+      const detectedMime = detectActualMimeType(absPath);
+      const effectiveLocalContentType =
+        detectedMime === 'application/pdf' || detectedMime.startsWith('audio/')
+          ? detectedMime
+          : contentType;
 
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'private, max-age=300');
-      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Type', effectiveLocalContentType);
       res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('Content-Disposition', disposition);
 

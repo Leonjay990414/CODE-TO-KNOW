@@ -13,7 +13,7 @@ generator client {
 model User {
   id                 String    @id @default(uuid())
   email              String    @unique
-  passwordHash       String
+  passwordHash       String?
   displayName        String
   gender             String?   @default("UNDISCLOSED") // MALE, FEMALE, UNDISCLOSED
   birthday           DateTime? @db.Date
@@ -105,6 +105,7 @@ model User {
   verificationChallenges        VerificationChallenge[]
   profileChangeLogs             ProfileChangeLog[]
   privateIdentity               UserPrivateIdentity?
+  identities                    UserIdentity[]
 
   @@index([email])
   @@index([status])
@@ -1902,3 +1903,25 @@ model UserPrivateIdentity {
   @@map("user_private_identities")
 }
 
+model UserIdentity {
+  id                    String    @id @default(uuid())
+  userId                String
+  provider              String    @db.VarChar(32) // GOOGLE (extensible for future OIDC providers)
+  providerSubject       String    @db.VarChar(255) // Immutable external OIDC sub claim
+  providerEmail         String?   @db.VarChar(320)
+  providerEmailVerified Boolean   @default(false)
+  displayName           String?   @db.VarChar(120)
+  avatarUrl             String?   @db.Text
+  linkedAt              DateTime  @default(now())
+  lastLoginAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@unique([userId, provider])
+  @@index([userId])
+  @@index([providerEmail])
+  @@map("user_identities")
+}

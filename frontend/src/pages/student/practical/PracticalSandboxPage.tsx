@@ -29,6 +29,7 @@ import {
   VirtualProject,
   VirtualFile,
   getStudentProject,
+  hasSavedStudentWorkspace,
   saveStudentProject,
   resetStudentProjectToStandard,
   compileMultiPagePreview,
@@ -301,7 +302,17 @@ export const PracticalSandboxPage: React.FC<PracticalSandboxPageProps> = ({
     }
 
     // Practice-copy mode (student editable copy isolated from original official files)
-    const loaded = getStudentProject(selectedTaskId);
+    // Prefer authentic official bundle as initial baseline ONLY when student has no saved workspace yet.
+    const hasSaved = hasSavedStudentWorkspace(selectedTaskId);
+    const loaded =
+      !hasSaved && originalBundle && originalBundle.project.taskId === selectedTaskId
+        ? {
+            ...originalBundle.project,
+            files: Object.fromEntries(
+              Object.entries(originalBundle.project.files).map(([k, v]) => [k, { ...v, readOnly: false }])
+            ),
+          }
+        : getStudentProject(selectedTaskId);
     const entry = findEntryHtmlPath(Object.keys(loaded.files), loaded.defaultEntryPath);
     setProject(loaded);
     setActiveFilePath(entry);
