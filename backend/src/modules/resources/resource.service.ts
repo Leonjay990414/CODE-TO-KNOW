@@ -852,7 +852,10 @@ export class ResourceService {
       return { ok: false, reason: 'NOT_CONFIGURED' };
     }
 
-    const storageUrl = env.SUPABASE_STORAGE_URL.trim().replace(/\/+$/, '');
+    const storageUrl = env.SUPABASE_STORAGE_URL
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\/storage\/v1$/i, '');
     if (storageUrl.includes(PROD_SUPABASE_REF)) {
       throw new ForbiddenError('禁止存取 Production 儲存桶資源', 'PRODUCTION_STORAGE_BLOCKED');
     }
@@ -886,8 +889,21 @@ export class ResourceService {
         }
       }
 
+      let remoteErrTag = '';
+      try {
+        const errJson = (await signResp.json()) as { error?: unknown; statusCode?: unknown; message?: unknown };
+        const parts = [errJson?.statusCode, errJson?.error, errJson?.message]
+          .filter((v) => typeof v === 'string' || typeof v === 'number')
+          .map((v) => String(v).slice(0, 80));
+        if (parts.length > 0) {
+          remoteErrTag = ` detail=${parts.join(':')}`;
+        }
+      } catch {
+        // Ignore non-JSON error body
+      }
+
       console.warn(
-        `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${storageKey}, status=${signResp.status})`
+        `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${storageKey}, status=${signResp.status}${remoteErrTag})`
       );
       const reason =
         signResp.status === 401 || signResp.status === 403
