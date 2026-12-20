@@ -127,9 +127,13 @@ export function createApp(): Express {
 
     const isHealthy = dbStatus === 'connected';
 
+    const rawCommit = (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT_SHA || '').trim();
+    const shortCommit = rawCommit ? rawCommit.slice(0, 7) : null;
+
     return res.status(isHealthy ? 200 : 503).json({
       status: isHealthy ? 'healthy' : 'degraded',
       service: 'CODE TO KNOW API',
+      commit: shortCommit,
       timestamp: new Date().toISOString(),
       database: {
         status: dbStatus,

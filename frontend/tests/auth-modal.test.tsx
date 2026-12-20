@@ -57,7 +57,8 @@ describe('AuthModal Diagnostic & Validation Suite (P08-SEC / P10-EML)', () => {
     expect(step1Html).toContain('aria-current="step"');
     expect(step1Html).toContain('我是學習者');
     expect(step1Html).toContain('我是教育者');
-    expect(step1Html).toContain('您的姓名或暱稱');
+    expect(step1Html).toContain('真實姓名');
+    expect(step1Html).toContain('暱稱');
     expect(step1Html).toContain('電子郵件');
     expect(step1Html).toContain('下一步：設定密碼');
 

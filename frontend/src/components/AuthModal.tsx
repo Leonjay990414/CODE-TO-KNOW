@@ -181,6 +181,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Form Fields (preserved across Back/Next transitions)
   const [displayName, setDisplayName] = useState('');
+  const [nickname, setNickname] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'UNDISCLOSED'>('UNDISCLOSED');
   const [birthday, setBirthday] = useState('');
   const [registerOtp, setRegisterOtp] = useState('');
@@ -721,6 +722,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           email: email.trim(),
           password,
           displayName: displayName.trim(),
+          nickname: nickname.trim() || null,
           gender,
           birthday: birthday.trim() ? birthday.trim() : null,
           verificationCode: registerOtp.trim(),
@@ -1225,12 +1227,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         htmlFor="auth-display-name"
                         style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
                       >
-                        您的姓名或暱稱 <span style={{ color: '#DC2626' }}>*</span>
+                        1. 真實姓名（2–4 字） <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <input
                         id="auth-display-name"
                         type="text"
-                        placeholder="支持中英文與原住民族姓名（2-50 字）"
+                        placeholder="請輸入真實姓名（國際姓名可填寫簡稱或向教師協助）"
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         required
@@ -1249,10 +1251,91 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                     <div>
                       <label
+                        htmlFor="auth-nickname"
+                        style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                      >
+                        2. 暱稱（不限 2–4 字，與真實姓名分開保存）
+                      </label>
+                      <input
+                        id="auth-nickname"
+                        data-testid="auth-nickname-input"
+                        type="text"
+                        maxLength={50}
+                        placeholder="例如：程式小達人"
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 14px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-default)',
+                          backgroundColor: '#FFFFFF',
+                          color: 'var(--text-primary)',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <div>
+                        <label
+                          htmlFor="auth-birthday"
+                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                        >
+                          3. 出生年月日
+                        </label>
+                        <input
+                          id="auth-birthday"
+                          type="date"
+                          max={new Date().toISOString().slice(0, 10)}
+                          value={birthday}
+                          onChange={(e) => setBirthday(e.target.value)}
+                          style={{
+                            width: '100%',
+                            height: '40px',
+                            padding: '0 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            fontSize: '13px',
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="auth-gender"
+                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
+                        >
+                          4. 性別
+                        </label>
+                        <select
+                          id="auth-gender"
+                          value={gender}
+                          onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
+                          style={{
+                            width: '100%',
+                            height: '40px',
+                            padding: '0 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-default)',
+                            backgroundColor: '#FFFFFF',
+                            fontSize: '13px',
+                          }}
+                        >
+                          <option value="UNDISCLOSED">不公開</option>
+                          <option value="MALE">男生</option>
+                          <option value="FEMALE">女生</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
                         htmlFor="auth-email"
                         style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
                       >
-                        電子郵件 <span style={{ color: '#DC2626' }}>*</span>
+                        5. 電子郵件帳號（接收 OTP 驗證碼） <span style={{ color: '#DC2626' }}>*</span>
                       </label>
                       <div style={{ position: 'relative' }}>
                         <input
@@ -1277,58 +1360,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           size={16}
                           color="var(--text-muted)"
                           style={{ position: 'absolute', left: '12px', top: '13px', pointerEvents: 'none' }}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                      <div>
-                        <label
-                          htmlFor="auth-gender"
-                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-                        >
-                          性別
-                        </label>
-                        <select
-                          id="auth-gender"
-                          value={gender}
-                          onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'UNDISCLOSED')}
-                          style={{
-                            width: '100%',
-                            height: '40px',
-                            padding: '0 10px',
-                            borderRadius: 'var(--radius-sm)',
-                            border: '1px solid var(--border-default)',
-                            backgroundColor: '#FFFFFF',
-                            fontSize: '13px',
-                          }}
-                        >
-                          <option value="UNDISCLOSED">不公開</option>
-                          <option value="MALE">男生</option>
-                          <option value="FEMALE">女生</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="auth-birthday"
-                          style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}
-                        >
-                          生日（選填）
-                        </label>
-                        <input
-                          id="auth-birthday"
-                          type="date"
-                          value={birthday}
-                          onChange={(e) => setBirthday(e.target.value)}
-                          style={{
-                            width: '100%',
-                            height: '40px',
-                            padding: '0 10px',
-                            borderRadius: 'var(--radius-sm)',
-                            border: '1px solid var(--border-default)',
-                            backgroundColor: '#FFFFFF',
-                            fontSize: '13px',
-                          }}
                         />
                       </div>
                     </div>

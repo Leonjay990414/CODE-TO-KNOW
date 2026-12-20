@@ -199,6 +199,27 @@ export class AuthController {
     }
   }
 
+  async completeOnboardingProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('尚未登入，請先進行登入', 'UNAUTHENTICATED');
+      }
+      const data = await authService.completeOnboardingProfile(
+        req.user.id,
+        req.body,
+        req.ip,
+        req.headers['user-agent']
+      );
+      return res.status(200).json({
+        success: true,
+        data,
+        message: '會員基本資料已完成設定。',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async updateProfile(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) {

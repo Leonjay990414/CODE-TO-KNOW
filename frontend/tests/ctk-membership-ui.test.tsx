@@ -25,7 +25,7 @@ describe('CTK Membership Upgrade & Lazy Question Chunk Tests', () => {
       </AuthProvider>
     );
     expect(step1Html).toContain('性別');
-    expect(step1Html).toContain('生日（選填）');
+    expect(step1Html).toContain('出生年月日');
 
     const step2Html = renderToStaticMarkup(
       <AuthProvider>

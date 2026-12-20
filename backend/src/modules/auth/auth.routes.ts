@@ -11,6 +11,7 @@ import {
   issueVerificationCodeSchema,
   verifyVerificationCodeSchema,
   updateProfileSchema,
+  completeOnboardingProfileSchema,
   updateSensitiveProfileSchema,
   updateLegalIdentitySchema,
   logoutAllSchema,
@@ -76,6 +77,14 @@ router.post('/logout', authenticate, (req, res, next) =>
 
 router.get('/me', authenticate, (req, res, next) =>
   authController.getMe(req, res, next)
+);
+
+router.patch(
+  '/profile/onboarding',
+  authenticate,
+  authRateLimiter,
+  validateBody(completeOnboardingProfileSchema),
+  (req, res, next) => authController.completeOnboardingProfile(req, res, next)
 );
 
 router.patch(

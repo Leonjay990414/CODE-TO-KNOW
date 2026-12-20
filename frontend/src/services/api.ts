@@ -658,6 +658,7 @@ export const authApi = {
     email: string;
     password: string;
     displayName: string;
+    nickname?: string | null;
     gender?: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
     birthday?: string | null;
     verificationCode?: string;
@@ -798,6 +799,18 @@ export const authApi = {
     return request<{ message: string }>('/auth/verify-email', {
       method: 'POST',
       body: JSON.stringify({ token }),
+    });
+  },
+
+  completeOnboardingProfile: async (data: {
+    displayName: string;
+    nickname: string;
+    birthday: string;
+    gender: 'MALE' | 'FEMALE' | 'UNDISCLOSED';
+  }) => {
+    return request<{ user: User }>('/auth/profile/onboarding', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
     });
   },
 

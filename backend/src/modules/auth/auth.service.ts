@@ -21,6 +21,7 @@ import {
   ResetPasswordInput,
   ResetPasswordWithCodeInput,
   UpdateProfileInput,
+  CompleteOnboardingProfileInput,
   UpdateSensitiveProfileInput,
   UpdateLegalIdentityInput,
   ConfirmEmailChangeInput,
@@ -193,7 +194,7 @@ export class AuthService {
             },
             profile: {
               create: {
-                nickname: input.displayName.trim(),
+                nickname: input.nickname?.trim() || null,
               },
             },
             sessions: {
@@ -940,6 +941,97 @@ export class AuthService {
    * Only allows the 5 existing fields in Prisma UserProfile model:
    * nickname, timezone, language, educationLevel, bio.
    */
+  async completeOnboardingProfile(
+    userId: string,
+    input: CompleteOnboardingProfileInput,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    const existingUser = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { roles: { include: { role: true } }, profile: true },
+    });
+
+    if (!existingUser || existingUser.deletedAt !== null) {
+      throw new NotFoundError('找不到會員帳號資料');
+    }
+
+    if (existingUser.status === 'SUSPENDED' || existingUser.status === 'DISABLED') {
+      throw new ForbiddenError('此帳號已停用或凍結，無法更新個人資料', 'ACCOUNT_DISABLED');
+    }
+
+    const parsedBirthday = new Date(`${input.birthday}T00:00:00.000Z`);
+    const safeDisplayName = input.displayName.trim();
+    const safeNickname = input.nickname.trim();
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          displayName: safeDisplayName,
+          gender: input.gender,
+          birthday: parsedBirthday,
+        },
+      });
+
+      await tx.userProfile.upsert({
+        where: { userId },
+        update: {
+          nickname: safeNickname,
+        },
+        create: {
+          userId,
+          nickname: safeNickname,
+          timezone: 'Asia/Taipei',
+          language: 'zh-TW',
+        },
+      });
+
+      await logAuditEvent(
+        {
+          userId,
+          action: 'USER_ONBOARDING_COMPLETED',
+          details: {
+            hasNickname: true,
+            hasBirthday: true,
+            gender: input.gender,
+          },
+          ipAddress,
+          userAgent,
+        },
+        tx
+      );
+
+      return tx.user.findUnique({
+        where: { id: userId },
+        include: { roles: { include: { role: true } }, profile: true },
+      });
+    });
+
+    if (!updated) {
+      throw new NotFoundError('無法讀取更新後的會員資料');
+    }
+
+    return {
+      user: {
+        id: updated.id,
+        email: updated.email,
+        displayName: updated.displayName,
+        gender: updated.gender,
+        birthday: updated.birthday ? updated.birthday.toISOString().slice(0, 10) : null,
+        avatarUrl: updated.avatarUrl,
+        avatarType: updated.avatarType,
+        avatarPresetId: updated.avatarPresetId,
+        status: updated.status,
+        emailVerified: Boolean(updated.emailVerifiedAt),
+        emailVerifiedAt: updated.emailVerifiedAt,
+        mustChangePassword: Boolean(updated.mustChangePassword),
+        roles: updated.roles.map((r) => r.role.name),
+        profile: updated.profile,
+      },
+    };
+  }
+
   async updateProfile(userId: string, input: UpdateProfileInput) {
     const user = await prisma.user.findUnique({
       where: { id: userId },

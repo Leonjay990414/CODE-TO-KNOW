@@ -45,10 +45,44 @@ export const registerSchema = z.object({
   email: strongEmailSchema,
   password: strongPasswordSchema,
   displayName: displayNameSchema,
+  nickname: z
+    .string()
+    .trim()
+    .max(50, '暱稱長度不得超過 50 個字元')
+    .regex(/^[^\x00-\x1f\x7f<>]*$/, '暱稱不可包含控制符號或尖括號')
+    .optional()
+    .nullable(),
   gender: genderEnumSchema.optional(),
   birthday: optionalBirthdaySchema,
   avatarPresetId: z.string().trim().max(64).optional().nullable(),
   verificationCode: z.string().trim().regex(/^\d{6,8}$/, '請輸入 6 位數 Email 驗證碼'),
+});
+
+export const completeOnboardingProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(2, '真實姓名長度需為 2 至 4 個字元（若為國際姓名請填寫簡稱或向教師申請協助）')
+    .max(4, '真實姓名長度需為 2 至 4 個字元（若為國際姓名請填寫簡稱或向教師申請協助）')
+    .regex(/^[^\x00-\x1f\x7f<>]+$/, '真實姓名不可包含控制符號或尖括號'),
+  nickname: z
+    .string()
+    .trim()
+    .min(1, '請設定您的顯示暱稱')
+    .max(50, '暱稱長度不得超過 50 個字元')
+    .regex(/^[^\x00-\x1f\x7f<>]+$/, '暱稱不可包含控制符號或尖括號'),
+  birthday: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, '出生年月日格式必須為 YYYY-MM-DD')
+    .refine((val) => {
+      const dt = new Date(`${val}T00:00:00.000Z`);
+      if (Number.isNaN(dt.getTime())) return false;
+      const now = new Date();
+      const min = new Date('1900-01-01T00:00:00.000Z');
+      return dt >= min && dt <= now;
+    }, '出生年月日不可為未來日期且須為有效日期'),
+  gender: genderEnumSchema,
 });
 
 export const loginSchema = z.object({
@@ -166,6 +200,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ResetPasswordWithCodeInput = z.infer<typeof resetPasswordWithCodeSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type CompleteOnboardingProfileInput = z.infer<typeof completeOnboardingProfileSchema>;
 export type UpdateSensitiveProfileInput = z.infer<typeof updateSensitiveProfileSchema>;
 export type UpdateLegalIdentityInput = z.infer<typeof updateLegalIdentitySchema>;
 export type LogoutAllInput = z.infer<typeof logoutAllSchema>;

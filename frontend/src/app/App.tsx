@@ -9,6 +9,7 @@ import { AuthModal } from '../components/AuthModal';
 import { ProfileSettingsModal } from '../components/ProfileSettingsModal';
 import { TeacherApplyModal } from '../components/TeacherApplyModal';
 import { MustChangePasswordModal } from '../components/MustChangePasswordModal';
+import { GoogleProfileCompletionModal } from '../components/GoogleProfileCompletionModal';
 import { dispatchProfileUpdatedEvent } from '../utils/userDisplay';
 import { ProtectedRoute, INTENDED_ROUTE_STORAGE_KEY } from '../components/ProtectedRoute';
 import { useRouteSeo } from '../utils/useRouteSeo';
@@ -1207,6 +1208,7 @@ export const AppContent: React.FC = () => {
 
       {/* Enforced Initial Password Rotation Modal */}
       <MustChangePasswordModal />
+      <GoogleProfileCompletionModal />
 
       {/* Non-destructive Stale-Version Update Prompt (checks ./version.json cleanly on focus) */}
       <VersionUpdateToast />
