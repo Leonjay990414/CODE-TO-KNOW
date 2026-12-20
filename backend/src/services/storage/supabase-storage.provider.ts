@@ -16,6 +16,8 @@ const PROD_SUPABASE_REF = 'ypibmyfxfhsyfdwxprpi';
 export interface SupabaseStorageProviderOptions {
   storageUrl?: string;
   serviceKey?: string;
+  authorizationJwt?: string;
+  expectedProjectRef?: string;
   bucket?: string;
   fetchImpl?: typeof fetch;
   defaultTimeoutMs?: number;
@@ -40,6 +42,8 @@ export class SupabaseStorageProvider implements StorageProvider {
   readonly name = 'supabase' as const;
   private readonly baseUrl: string;
   private readonly serviceKey: string;
+  private readonly authorizationJwt?: string;
+  private readonly expectedProjectRef?: string;
   private readonly bucket: string;
   private readonly fetchImpl: typeof fetch;
   private readonly defaultTimeoutMs: number;
@@ -47,9 +51,18 @@ export class SupabaseStorageProvider implements StorageProvider {
   constructor(options: SupabaseStorageProviderOptions = {}) {
     this.baseUrl = normalizeSupabaseBaseUrl(options.storageUrl);
     this.serviceKey = (options.serviceKey || '').trim();
+    this.authorizationJwt = options.authorizationJwt?.trim();
+    this.expectedProjectRef = options.expectedProjectRef?.trim();
     this.bucket = (options.bucket || 'learning-resources').trim();
     this.fetchImpl = options.fetchImpl || fetch;
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 12_000;
+  }
+
+  private getAuthHeaders(): Record<string, string> {
+    return buildSupabaseStorageAuthHeaders(this.serviceKey, {
+      authorizationJwt: this.authorizationJwt,
+      expectedProjectRef: this.expectedProjectRef,
+    });
   }
 
   isConfigured(): boolean {
@@ -108,7 +121,7 @@ export class SupabaseStorageProvider implements StorageProvider {
     try {
       const resp = await this.fetchImpl(this.objectUrl(objectKey), {
         method: 'HEAD',
-        headers: buildSupabaseStorageAuthHeaders(this.serviceKey),
+        headers: this.getAuthHeaders(),
         signal: AbortSignal.timeout(this.defaultTimeoutMs),
       });
 
@@ -146,7 +159,7 @@ export class SupabaseStorageProvider implements StorageProvider {
 
     const method = options.method === 'HEAD' ? 'HEAD' : 'GET';
     const headers: Record<string, string> = {
-      ...buildSupabaseStorageAuthHeaders(this.serviceKey),
+      ...this.getAuthHeaders(),
     };
     if (options.rangeHeader) {
       headers.Range = options.rangeHeader;
@@ -232,7 +245,7 @@ export class SupabaseStorageProvider implements StorageProvider {
       const resp = await this.fetchImpl(this.objectUrl(params.objectKey), {
         method: 'POST',
         headers: {
-          ...buildSupabaseStorageAuthHeaders(this.serviceKey),
+          ...this.getAuthHeaders(),
           'Content-Type': params.contentType,
           'x-upsert': 'false',
         },

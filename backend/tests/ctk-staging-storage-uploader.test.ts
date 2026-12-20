@@ -731,6 +731,71 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
       Authorization: `Bearer ${legacyJwt}`,
       apikey: legacyJwt,
     });
+
+    // Dual-header mode: sb_secret_ in apikey + validated Staging legacy service_role JWT in Authorization
+    const stagingPayload = Buffer.from(
+      JSON.stringify({ ref: 'jgtmtlrckujfkcyoheqy', role: 'service_role' })
+    ).toString('base64url');
+    const stagingJwt = `eyJhbGciOiJIUzI1NiJ9.${stagingPayload}.sig_part`;
+    expect(
+      buildSupabaseStorageAuthHeaders('sb_secret_staging_value', {
+        authorizationJwt: stagingJwt,
+        expectedProjectRef: 'jgtmtlrckujfkcyoheqy',
+        strict: true,
+      })
+    ).toEqual({
+      apikey: 'sb_secret_staging_value',
+      Authorization: `Bearer ${stagingJwt}`,
+    });
+
+    // Reject unknown opaque key in strict mode (without authorizationJwt)
+    expect(() =>
+      buildSupabaseStorageAuthHeaders('opaque_unknown_value', { strict: true })
+    ).toThrow(/opaque/i);
+
+    // Reject sb_publishable_ key in strict mode
+    expect(() =>
+      buildSupabaseStorageAuthHeaders('sb_publishable_bad', { strict: true })
+    ).toThrow(/sb_publishable_/);
+
+    // Reject Production JWT even if passed alongside sb_secret_
+    const prodPayload = Buffer.from(
+      JSON.stringify({ ref: 'ypibmyfxfhsyfdwxprpi', role: 'service_role' })
+    ).toString('base64url');
+    const prodJwt = `eyJhbGciOiJIUzI1NiJ9.${prodPayload}.sig_part`;
+    expect(() =>
+      buildSupabaseStorageAuthHeaders('sb_secret_staging_value', {
+        authorizationJwt: prodJwt,
+        expectedProjectRef: 'jgtmtlrckujfkcyoheqy',
+        strict: true,
+      })
+    ).toThrow(/Production/);
+
+    // Reject anon JWT
+    const anonPayload = Buffer.from(
+      JSON.stringify({ ref: 'jgtmtlrckujfkcyoheqy', role: 'anon' })
+    ).toString('base64url');
+    const anonJwt = `eyJhbGciOiJIUzI1NiJ9.${anonPayload}.sig_part`;
+    expect(() =>
+      buildSupabaseStorageAuthHeaders('sb_secret_staging_value', {
+        authorizationJwt: anonJwt,
+        expectedProjectRef: 'jgtmtlrckujfkcyoheqy',
+        strict: true,
+      })
+    ).toThrow(/anon/);
+
+    // Reject mismatched project ref JWT
+    const otherPayload = Buffer.from(
+      JSON.stringify({ ref: 'otherproject12345', role: 'service_role' })
+    ).toString('base64url');
+    const otherJwt = `eyJhbGciOiJIUzI1NiJ9.${otherPayload}.sig_part`;
+    expect(() =>
+      buildSupabaseStorageAuthHeaders('sb_secret_staging_value', {
+        authorizationJwt: otherJwt,
+        expectedProjectRef: 'jgtmtlrckujfkcyoheqy',
+        strict: true,
+      })
+    ).toThrow(/project ref/i);
   });
 
   it('31. classifies Supabase HTTP 400 with body 403 Invalid Compact JWS as RESOURCE_STORAGE_AUTH_ERROR (never 404)', async () => {

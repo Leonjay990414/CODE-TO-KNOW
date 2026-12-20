@@ -160,6 +160,8 @@ const envSchema = z.object({
 
   SUPABASE_STORAGE_SERVICE_KEY: optionalTrimmedString,
 
+  SUPABASE_STORAGE_AUTHORIZATION_JWT: optionalTrimmedString,
+
   TEACHER_DOCS_BUCKET: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : v.trim()) : v),
     z.string().min(1).max(100).default('teacher-verification-docs')

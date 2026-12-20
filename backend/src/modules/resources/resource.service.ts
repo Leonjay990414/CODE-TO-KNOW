@@ -7,6 +7,7 @@ import { env } from '../../config/env.js';
 import {
   buildSupabaseStorageAuthHeaders,
   classifySupabaseStorageKey,
+  SupabaseStorageAuthConfigError,
 } from '../../utils/supabase-storage-auth.js';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
@@ -871,10 +872,18 @@ export class ResourceService {
     const signEndpoint = `${storageUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedKey}`;
 
     try {
+      const authHeaders = buildSupabaseStorageAuthHeaders(env.SUPABASE_STORAGE_SERVICE_KEY, {
+        authorizationJwt: env.SUPABASE_STORAGE_AUTHORIZATION_JWT,
+        expectedProjectRef: storageUrl.includes('jgtmtlrckujfkcyoheqy')
+          ? 'jgtmtlrckujfkcyoheqy'
+          : undefined,
+        strict: true,
+      });
+
       const signResp = await fetch(signEndpoint, {
         method: 'POST',
         headers: {
-          ...buildSupabaseStorageAuthHeaders(env.SUPABASE_STORAGE_SERVICE_KEY),
+          ...authHeaders,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ expiresIn: 180 }),
@@ -924,7 +933,7 @@ export class ResourceService {
         signResp.status === 403 ||
         remoteStatusCode === '401' ||
         remoteStatusCode === '403' ||
-        /Invalid Compact JWS|Unauthorized|Invalid API key|InvalidJWT/i.test(
+        /Invalid Compact JWS|Unauthorized|Invalid API key|InvalidJWT|required property 'authorization'/i.test(
           `${remoteErrTag} ${remoteMessage}`
         );
 
@@ -935,6 +944,13 @@ export class ResourceService {
           : 'RESOURCE_STORAGE_UNREACHABLE';
       return { ok: false, reason, status: signResp.status };
     } catch (err) {
+      if (err instanceof SupabaseStorageAuthConfigError) {
+        const keyKind = classifySupabaseStorageKey(env.SUPABASE_STORAGE_SERVICE_KEY);
+        console.warn(
+          `[RESOURCE STORAGE] Invalid Storage auth config (bucket=${bucket}, keyKind=${keyKind}, code=${err.code})`
+        );
+        return { ok: false, reason: 'RESOURCE_STORAGE_AUTH_ERROR', status: 403 };
+      }
       console.warn(
         `[RESOURCE STORAGE] Remote object sign request failed for key=${storageKey}: ${
           err instanceof Error ? err.message : 'unknown error'
