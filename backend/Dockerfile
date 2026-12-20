@@ -8,15 +8,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Copy Prisma schema & config, generate Prisma Client
+# Copy Prisma config, schema, TypeScript config & source (prisma.config.ts imports src/config/db-validation.js)
 COPY prisma.config.ts ./
 COPY prisma ./prisma
-RUN npx prisma generate
-
-# Copy TypeScript source and build dist/
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build
+
+# Generate Prisma Client and build dist/
+RUN npx prisma generate && npm run build
 
 # Prune devDependencies for minimal runtime image
 RUN npm prune --omit=dev
