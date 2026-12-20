@@ -393,7 +393,25 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
       ).rejects.toMatchObject({ statusCode: 403, code: 'RESOURCE_STORAGE_AUTH_ERROR' });
       expect(gcsReadSpy).not.toHaveBeenCalled();
 
-      // 4. Supabase 503 (5xx) -> executes GCS backup!
+      // 4. Supabase 500 (5xx) -> executes GCS backup!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ message: 'Internal Server Error' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      const res500 = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      ) as { backupProvider?: string; backupContentType?: string };
+      expect(gcsReadSpy).toHaveBeenCalledTimes(1);
+      expect(res500.backupProvider).toBe('gcs');
+      expect(res500.backupContentType).toBe('audio/mpeg');
+
+      // 5. Supabase 503 (5xx) -> executes GCS backup!
       gcsReadSpy.mockClear();
       globalThis.fetch = vi.fn(async () =>
         new Response(JSON.stringify({ message: 'Service Unavailable' }), {
@@ -411,7 +429,7 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
       expect(res503.backupProvider).toBe('gcs');
       expect(res503.backupContentType).toBe('audio/mpeg');
 
-      // 5. Supabase network timeout / abort -> executes GCS backup!
+      // 6. Supabase network timeout / abort -> executes GCS backup!
       gcsReadSpy.mockClear();
       globalThis.fetch = vi.fn(async () => {
         throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
@@ -426,7 +444,22 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
       expect(resTimeout.backupProvider).toBe('gcs');
       expect(resTimeout.backupContentType).toBe('audio/mpeg');
 
-      // 6. Supabase 503 + GCS backup unavailable -> returns explicit 503 RESOURCE_STORAGE_UNREACHABLE
+      // 7. Supabase network error -> executes GCS backup!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }) as unknown as typeof fetch;
+
+      const resNetErr = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      ) as { backupProvider?: string; backupContentType?: string };
+      expect(gcsReadSpy).toHaveBeenCalledTimes(1);
+      expect(resNetErr.backupProvider).toBe('gcs');
+      expect(resNetErr.backupContentType).toBe('audio/mpeg');
+
+      // 8. Supabase 502 + GCS backup unavailable -> returns explicit 503 RESOURCE_STORAGE_UNREACHABLE (no secrets leaked)
       resourceService.setGcsBackupProviderForTesting({
         ...mockBackup,
         read: vi.fn(async () => ({
@@ -446,6 +479,23 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
       await expect(
         resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
       ).rejects.toMatchObject({ statusCode: 503, code: 'RESOURCE_STORAGE_UNREACHABLE' });
+
+      // 9. GCS backup disabled -> does not affect Supabase 200 primary storage path
+      env.GCS_READ_FALLBACK_ENABLED = false;
+      resourceService.setGcsBackupProviderForTesting(null);
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ signedURL: '/object/sign/learning-resources/audio/theory/900060A19-web.mp3?token=ok' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      const resPrimary = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      );
+      expect(resPrimary.signedUrl).toContain('/object/sign/learning-resources/audio/theory/900060A19-web.mp3');
     } finally {
       resourceService.setGcsBackupProviderForTesting(null);
       env.SUPABASE_STORAGE_URL = prevUrl;

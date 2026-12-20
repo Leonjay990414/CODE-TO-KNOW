@@ -539,8 +539,6 @@ export const AppContent: React.FC = () => {
           return '此環境尚未完成 Google OAuth 設定，請改用 Email 與密碼登入或聯繫管理員。';
         case 'ACCOUNT_DISABLED':
           return '此帳號目前已停用或凍結，請聯繫管理員處理。';
-        case 'OAUTH_STATE_EXPIRED':
-        case 'OAUTH_STATE_MISMATCH':
         case 'OAUTH_STATE_REPLAYED':
           return 'Google 登入安全驗證狀態已逾期或失效，請重新點擊「使用 Google 帳號登入」。';
         case 'INVALID_OAUTH_STATE':
@@ -553,8 +551,6 @@ export const AppContent: React.FC = () => {
           return '無法向 Google 換取驗證憑證，請稍後再試或改用 Email 與密碼登入。';
         case 'INVALID_OAUTH_CALLBACK':
           return 'Google 授權回呼缺少必要參數，請重新點擊 Google 登入。';
-        case 'GOOGLE_OAUTH_NOT_CONFIGURED':
-          return '平台目前尚未完成 Google OAuth 設定，請改用 Email 與密碼登入。';
         case 'DB_SCHEMA_MIGRATION_PENDING':
           return '系統資料庫尚未完成 Google 登入結構升級（Migration #23），請通知系統管理員完成升級後再試，目前可先使用 Email 與密碼登入。';
         case 'OAUTH_PROVIDER_ERROR':
