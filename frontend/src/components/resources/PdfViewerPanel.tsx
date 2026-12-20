@@ -1429,7 +1429,34 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
             credentials: 'include',
           });
 
-          if (resp.status === 401 || resp.status === 403) {
+          if (resp.status === 401) {
+            if (!cancelled) {
+              setAuthRequired(true);
+              setLoading(false);
+            }
+            return;
+          }
+          if (resp.status === 403) {
+            let errCode = '';
+            let errMessage = '';
+            try {
+              const payload = (await resp.json()) as {
+                error?: { code?: string; message?: string };
+              };
+              errCode = payload?.error?.code || '';
+              errMessage = payload?.error?.message || '';
+            } catch {
+              // Ignore non-JSON body
+            }
+            if (errCode === 'RESOURCE_STORAGE_AUTH_ERROR') {
+              throw new Error(
+                errMessage ||
+                  '雲端儲存桶授權設定異常（RESOURCE_STORAGE_AUTH_ERROR），此問題並非您的登入狀態失效，請聯繫管理員檢查 Staging Storage 金鑰設定。'
+              );
+            }
+            if (errCode === 'FORBIDDEN' || errCode === 'ACCESS_DENIED') {
+              throw new Error(errMessage || '您目前的帳號沒有權限檢視這份私人或專屬教材。');
+            }
             if (!cancelled) {
               setAuthRequired(true);
               setLoading(false);
@@ -1437,7 +1464,16 @@ export const PdfViewerPanel: React.FC<PdfViewerPanelProps> = ({
             return;
           }
           if (!resp.ok) {
-            throw new Error(`無法載入 PDF（HTTP ${resp.status}）`);
+            let serverMsg = '';
+            try {
+              const payload = (await resp.json()) as {
+                error?: { code?: string; message?: string };
+              };
+              serverMsg = payload?.error?.message || '';
+            } catch {
+              // Ignore non-JSON body
+            }
+            throw new Error(serverMsg || `無法載入 PDF（HTTP ${resp.status}）`);
           }
           buffer = await resp.arrayBuffer();
         }
