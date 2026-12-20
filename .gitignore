@@ -31,7 +31,9 @@ scratch/
 tmp/
 work/
 backend/storage/
+!backend/src/services/storage/
 storage/
+!backend/src/services/storage/
 graphify-out/
 docs/development/
 

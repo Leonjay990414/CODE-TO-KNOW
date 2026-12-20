@@ -219,6 +219,32 @@ const envSchema = z.object({
   ADMIN_BOOTSTRAP_DISPLAY_NAME: optionalTrimmedString,
 
   ADMIN_BOOTSTRAP_TOKEN: optionalTrimmedString,
+
+  // Google Cloud Storage Backup & Secret Manager (disabled by default until GCP project is provisioned)
+  GCS_BACKUP_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : Boolean(v)),
+    z.boolean().default(false)
+  ),
+
+  GCS_READ_FALLBACK_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : Boolean(v)),
+    z.boolean().default(false)
+  ),
+
+  GCS_PROJECT_ID: optionalTrimmedString,
+
+  GCS_BUCKET: optionalTrimmedString,
+
+  GCP_WORKLOAD_IDENTITY_PROVIDER: optionalTrimmedString,
+
+  GCP_SERVICE_ACCOUNT_EMAIL: optionalTrimmedString,
+
+  GCP_SECRET_MANAGER_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : Boolean(v)),
+    z.boolean().default(false)
+  ),
+
+  GCP_SECRET_MANAGER_PROJECT_ID: optionalTrimmedString,
 });
 
 const parsed = envSchema.safeParse(process.env);
