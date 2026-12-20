@@ -14,7 +14,7 @@ import {
   StorageProvider,
 } from '../../services/storage/storage-provider.types.js';
 import { GoogleCloudStorageProvider } from '../../services/storage/gcs-storage.provider.js';
-import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
+import { AppError, BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -1158,7 +1158,10 @@ export class ResourceService {
       }
     }
 
-    if (remoteStorageFailure?.reason === 'RESOURCE_STORAGE_OBJECT_MISSING') {
+    if (
+      remoteStorageFailure?.reason === 'RESOURCE_STORAGE_OBJECT_MISSING' ||
+      remoteStorageFailure?.reason === 'RESOURCE_STORAGE_UNREACHABLE'
+    ) {
       const backupBuffer = await this.tryReadGcsBackup(
         asset.storageKey,
         asset.category,
@@ -1175,9 +1178,16 @@ export class ResourceService {
           backupContentType: backupBuffer.contentType,
         } as any;
       }
-      throw new NotFoundError(
-        '雲端儲存桶（learning-resources）尚未同步此資源檔案，請確認教材音訊資產已上傳',
-        'RESOURCE_STORAGE_OBJECT_MISSING'
+      if (remoteStorageFailure.reason === 'RESOURCE_STORAGE_OBJECT_MISSING') {
+        throw new NotFoundError(
+          '雲端儲存桶（learning-resources）尚未同步此資源檔案，請確認教材音訊資產已上傳',
+          'RESOURCE_STORAGE_OBJECT_MISSING'
+        );
+      }
+      throw new AppError(
+        503,
+        '雲端儲存服務暫時無法連線，請稍後再試',
+        'RESOURCE_STORAGE_UNREACHABLE'
       );
     }
     if (remoteStorageFailure?.reason === 'RESOURCE_STORAGE_AUTH_ERROR') {

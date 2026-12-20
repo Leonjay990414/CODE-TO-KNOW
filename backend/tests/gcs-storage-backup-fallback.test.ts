@@ -378,6 +378,74 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
         resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
       ).rejects.toMatchObject({ statusCode: 403, code: 'RESOURCE_STORAGE_AUTH_ERROR' });
       expect(gcsReadSpy).not.toHaveBeenCalled();
+
+      // 3. Supabase 401 -> NEVER falls back silently to GCS!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ statusCode: '401', message: 'Unauthorized' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      await expect(
+        resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
+      ).rejects.toMatchObject({ statusCode: 403, code: 'RESOURCE_STORAGE_AUTH_ERROR' });
+      expect(gcsReadSpy).not.toHaveBeenCalled();
+
+      // 4. Supabase 503 (5xx) -> executes GCS backup!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ message: 'Service Unavailable' }), {
+          status: 503,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      const res503 = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      ) as { backupProvider?: string; backupContentType?: string };
+      expect(gcsReadSpy).toHaveBeenCalledTimes(1);
+      expect(res503.backupProvider).toBe('gcs');
+      expect(res503.backupContentType).toBe('audio/mpeg');
+
+      // 5. Supabase network timeout / abort -> executes GCS backup!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () => {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }) as unknown as typeof fetch;
+
+      const resTimeout = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      ) as { backupProvider?: string; backupContentType?: string };
+      expect(gcsReadSpy).toHaveBeenCalledTimes(1);
+      expect(resTimeout.backupProvider).toBe('gcs');
+      expect(resTimeout.backupContentType).toBe('audio/mpeg');
+
+      // 6. Supabase 503 + GCS backup unavailable -> returns explicit 503 RESOURCE_STORAGE_UNREACHABLE
+      resourceService.setGcsBackupProviderForTesting({
+        ...mockBackup,
+        read: vi.fn(async () => ({
+          ok: false as const,
+          provider: 'gcs' as const,
+          code: 'UNAVAILABLE' as const,
+          message: 'gcs unavailable',
+        })),
+      });
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ message: 'Bad Gateway' }), {
+          status: 502,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      await expect(
+        resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
+      ).rejects.toMatchObject({ statusCode: 503, code: 'RESOURCE_STORAGE_UNREACHABLE' });
     } finally {
       resourceService.setGcsBackupProviderForTesting(null);
       env.SUPABASE_STORAGE_URL = prevUrl;
