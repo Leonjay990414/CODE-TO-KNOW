@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets & local environment files (NEVER bake into image)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.dump
+
+# Tests, scripts & local artifacts
+tests/
+vitest.config.*
+*.log
+tmp/
+uploads/
+.git/
