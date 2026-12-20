@@ -633,20 +633,26 @@ export class GoogleOAuthService {
     }
 
     if (!params.code || !params.state) {
+      console.warn('[GOOGLE OAUTH] stage=callback_received status=missing_params');
       throw new BadRequestError('缺少 OAuth 授權碼或狀態參數', 'INVALID_OAUTH_CALLBACK');
     }
 
     const tx = decryptOAuthTransaction(params.encryptedTxCookie);
     if (!tx) {
+      console.warn(
+        `[GOOGLE OAUTH] stage=tx_cookie status=missing_or_invalid hasCookie=${Boolean(params.encryptedTxCookie)}`
+      );
       throw new BadRequestError('OAuth 驗證狀態遺失或已失效，請重新點擊 Google 登入', 'INVALID_OAUTH_STATE');
     }
 
     const nowMs = Date.now();
     if (tx.expiresAt < nowMs) {
+      console.warn(`[GOOGLE OAUTH] stage=tx_expiry status=expired intent=${tx.intent}`);
       throw new BadRequestError('Google 授權逾時，請重新發起登入', 'OAUTH_STATE_EXPIRED');
     }
 
     if (!timingSafeStringEqual(params.state, tx.state)) {
+      console.warn(`[GOOGLE OAUTH] stage=state_verify status=mismatch intent=${tx.intent}`);
       void recordSecurityEventSafely({
         eventType: 'OAUTH_STATE_MISMATCH',
         severity: 'HIGH',
@@ -671,6 +677,9 @@ export class GoogleOAuthService {
     });
 
     if (tokenRes.error || !tokenRes.id_token) {
+      console.warn(
+        `[GOOGLE OAUTH] stage=token_exchange status=failed intent=${tx.intent} providerError=${String(tokenRes.error || 'NO_ID_TOKEN').slice(0, 64)}`
+      );
       void recordSecurityEventSafely({
         eventType: 'GOOGLE_TOKEN_EXCHANGE_FAILED',
         severity: 'WARNING',
@@ -687,6 +696,7 @@ export class GoogleOAuthService {
 
     // Verify Google ID token signature, iss, aud, exp, nonce, sub, email_verified
     const claims = await this.verifyIdToken(tokenRes.id_token, tx.nonce);
+    console.info(`[GOOGLE OAUTH] stage=id_token_verified status=ok intent=${tx.intent}`);
 
     if (tx.intent === 'link') {
       return this.completeAccountLinking({
@@ -718,22 +728,36 @@ export class GoogleOAuthService {
     const safeAvatarUrl = sanitizeGoogleAvatarUrl(claims.picture);
 
     // 1. Check existing Google identity by immutable (provider, sub)
-    const existingIdentity = await (prisma as any).userIdentity.findUnique({
-      where: {
-        provider_providerSubject: {
-          provider: 'GOOGLE',
-          providerSubject: claims.sub,
-        },
-      },
-      include: {
-        user: {
-          include: {
-            roles: { include: { role: true } },
-            profile: true,
+    let existingIdentity;
+    try {
+      existingIdentity = await (prisma as any).userIdentity.findUnique({
+        where: {
+          provider_providerSubject: {
+            provider: 'GOOGLE',
+            providerSubject: claims.sub,
           },
         },
-      },
-    });
+        include: {
+          user: {
+            include: {
+              roles: { include: { role: true } },
+              profile: true,
+            },
+          },
+        },
+      });
+    } catch (dbErr) {
+      const code = (dbErr as { code?: string })?.code;
+      if (code === 'P2021' || code === 'P2022') {
+        console.warn(`[GOOGLE OAUTH] stage=identity_lookup status=schema_pending prismaCode=${code}`);
+        throw new AppError(
+          503,
+          '資料庫結構尚未完成 Google 登入升級（Migration #23），請通知系統管理員完成升級後再試',
+          'DB_SCHEMA_MIGRATION_PENDING'
+        );
+      }
+      throw dbErr;
+    }
 
     if (existingIdentity && existingIdentity.user) {
       const user = existingIdentity.user;

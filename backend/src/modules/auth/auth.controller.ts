@@ -571,11 +571,27 @@ export class AuthController {
         })
       );
     } catch (error) {
-      const statusCode = error instanceof AppError ? error.statusCode : 500;
-      const errorCode =
-        error instanceof AppError && error.code ? error.code : 'GOOGLE_OAUTH_FAILED';
-      const errorMessage =
-        error instanceof AppError ? error.message : 'Google 帳號登入失敗，請稍後再試';
+      const prismaCode = (error as { code?: string })?.code;
+      const isSchemaPending = prismaCode === 'P2021' || prismaCode === 'P2022';
+      const statusCode = isSchemaPending
+        ? 503
+        : error instanceof AppError
+          ? error.statusCode
+          : 500;
+      const errorCode = isSchemaPending
+        ? 'DB_SCHEMA_MIGRATION_PENDING'
+        : error instanceof AppError && error.code
+          ? error.code
+          : 'GOOGLE_OAUTH_FAILED';
+      const errorMessage = isSchemaPending
+        ? '資料庫結構尚未完成 Google 登入升級（Migration #23），請管理員先完成升級後再試'
+        : error instanceof AppError
+          ? error.message
+          : 'Google 帳號登入失敗，請稍後再試';
+
+      console.warn(
+        `[GOOGLE OAUTH] stage=callback_error status=${statusCode} code=${errorCode}${prismaCode ? ` prismaCode=${prismaCode}` : ''}`
+      );
 
       if (wantsJson) {
         return res.status(statusCode).json({

@@ -542,8 +542,28 @@ export const AppContent: React.FC = () => {
         case 'OAUTH_STATE_MISMATCH':
         case 'OAUTH_STATE_REPLAYED':
           return 'Google 登入安全驗證狀態已逾期或失效，請重新點擊「使用 Google 帳號登入」。';
+        case 'INVALID_OAUTH_STATE':
+          return 'OAuth 驗證狀態 Cookie 遺失或已失效，請確認瀏覽器允許網站 Cookie 後重新點擊 Google 登入。';
+        case 'OAUTH_STATE_EXPIRED':
+          return 'Google 授權已逾時（超過 10 分鐘），請重新點擊 Google 登入。';
+        case 'OAUTH_STATE_MISMATCH':
+          return 'Google 登入安全狀態比對失敗，請關閉重複分頁後重新發起登入。';
+        case 'OAUTH_TOKEN_EXCHANGE_FAILED':
+          return '無法向 Google 換取驗證憑證，請稍後再試或改用 Email 與密碼登入。';
+        case 'INVALID_OAUTH_CALLBACK':
+          return 'Google 授權回呼缺少必要參數，請重新點擊 Google 登入。';
+        case 'GOOGLE_OAUTH_NOT_CONFIGURED':
+          return '平台目前尚未完成 Google OAuth 設定，請改用 Email 與密碼登入。';
+        case 'DB_SCHEMA_MIGRATION_PENDING':
+          return '系統資料庫尚未完成 Google 登入結構升級（Migration #23），請通知系統管理員完成升級後再試，目前可先使用 Email 與密碼登入。';
+        case 'OAUTH_PROVIDER_ERROR':
+          return 'Google 授權伺服器回傳錯誤，請稍後再試或改用 Email 與密碼登入。';
+        case 'GOOGLE_OAUTH_FAILED':
+          return 'Google 登入處理過程發生錯誤，請稍後再試或改用 Email 與密碼登入。';
         default:
-          return 'Google 帳號驗證未完成，請重新嘗試或改用 Email 與密碼登入。';
+          return code
+            ? `Google 帳號驗證未完成（代碼：${code}），請重新嘗試或改用 Email 與密碼登入。`
+            : 'Google 帳號驗證未完成，請重新嘗試或改用 Email 與密碼登入。';
       }
     };
 
