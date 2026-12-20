@@ -4,10 +4,10 @@
 -- 2. Existing User.passwordHash values remain completely untouched.
 -- 3. Guarded Supabase app_runtime role grants & RLS policies support both Local PostgreSQL and Supabase Staging.
 
-ALTER TABLE "User"
+ALTER TABLE public."User"
   ALTER COLUMN "passwordHash" DROP NOT NULL;
 
-CREATE TABLE IF NOT EXISTS "user_identities" (
+CREATE TABLE IF NOT EXISTS public."user_identities" (
   "id" TEXT NOT NULL,
   "userId" TEXT NOT NULL,
   "provider" VARCHAR(32) NOT NULL,
@@ -25,27 +25,31 @@ CREATE TABLE IF NOT EXISTS "user_identities" (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "user_identities_provider_providerSubject_key"
-  ON "user_identities"("provider", "providerSubject");
+  ON public."user_identities"("provider", "providerSubject");
 
 CREATE UNIQUE INDEX IF NOT EXISTS "user_identities_userId_provider_key"
-  ON "user_identities"("userId", "provider");
+  ON public."user_identities"("userId", "provider");
 
 CREATE INDEX IF NOT EXISTS "user_identities_userId_idx"
-  ON "user_identities"("userId");
+  ON public."user_identities"("userId");
 
 CREATE INDEX IF NOT EXISTS "user_identities_providerEmail_idx"
-  ON "user_identities"("providerEmail");
+  ON public."user_identities"("providerEmail");
 
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'user_identities_userId_fkey'
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'user_identities'
+      AND c.conname = 'user_identities_userId_fkey'
   ) THEN
-    ALTER TABLE "user_identities"
+    ALTER TABLE public."user_identities"
       ADD CONSTRAINT "user_identities_userId_fkey"
-      FOREIGN KEY ("userId") REFERENCES "User"("id")
+      FOREIGN KEY ("userId") REFERENCES public."User"("id")
       ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 END
