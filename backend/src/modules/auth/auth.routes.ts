@@ -17,6 +17,7 @@ import {
   confirmEmailChangeSchema,
   changePasswordSchema,
   startGoogleLinkSchema,
+  initializeFirstAdminSchema,
 } from './auth.schema.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
 import {
@@ -196,6 +197,18 @@ router.delete('/google/link', authenticate, oauthRateLimiter, (req, res, next) =
 
 router.get('/identities', authenticate, (req, res, next) =>
   authController.listIdentities(req, res, next)
+);
+
+// One-time, token-gated first admin initialization (never exposes secrets, blocked in Production)
+router.get('/admin-bootstrap/status', (req, res, next) =>
+  authController.getAdminBootstrapStatus(req, res, next)
+);
+
+router.post(
+  '/admin-bootstrap/initialize',
+  authRateLimiter,
+  validateBody(initializeFirstAdminSchema),
+  (req, res, next) => authController.initializeFirstAdmin(req, res, next)
 );
 
 export const authRoutes = router;

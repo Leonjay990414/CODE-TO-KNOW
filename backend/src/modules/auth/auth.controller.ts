@@ -665,6 +665,40 @@ export class AuthController {
       return next(error);
     }
   }
+
+  async getAdminBootstrapStatus(_req: Request, res: Response, next: NextFunction) {
+    try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      const { getAdminBootstrapStatus } = await import('./admin-bootstrap.service.js');
+      const data = await getAdminBootstrapStatus();
+      return res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async initializeFirstAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      const { initializeFirstAdminWithToken } = await import('./admin-bootstrap.service.js');
+      const tokenHeader = req.headers['x-admin-bootstrap-token'];
+      const token = Array.isArray(tokenHeader) ? tokenHeader[0] : tokenHeader;
+      const result = await initializeFirstAdminWithToken({
+        token: typeof token === 'string' ? token : undefined,
+        email: req.body?.email,
+        displayName: req.body?.displayName,
+      });
+      return res.status(201).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const authController = new AuthController();

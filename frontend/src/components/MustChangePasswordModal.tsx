@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 
 export const MustChangePasswordModal: React.FC = () => {
   const { user, refreshUser, logout } = useAuth();
+  const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -41,14 +42,23 @@ export const MustChangePasswordModal: React.FC = () => {
       return;
     }
 
+    const trimmedNewEmail = newEmail.trim().toLowerCase();
+    if (trimmedNewEmail && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(trimmedNewEmail)) {
+      setErrorMsg('請輸入有效的電子郵件帳號格式（若不更換帳號請留空）');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await authApi.changePassword({
         currentPassword,
         newPassword,
+        ...(trimmedNewEmail && trimmedNewEmail !== user.email.toLowerCase()
+          ? { newEmail: trimmedNewEmail }
+          : {}),
       });
       if (res.success) {
-        setDoneMsg('密碼已安全更新並完成初始密碼輪替，正在進入管理系統...');
+        setDoneMsg('管理員帳號與密碼已安全更新並完成首次輪替，正在進入管理系統...');
         await refreshUser();
       } else {
         setErrorMsg(res.error?.message || '密碼更換失敗，請確認密碼格式與目前密碼');
@@ -149,6 +159,22 @@ export const MustChangePasswordModal: React.FC = () => {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
+            <label htmlFor="mc-new-email" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+              新管理員登入帳號（Email，選填；留空則沿用目前帳號）
+            </label>
+            <input
+              id="mc-new-email"
+              data-testid="must-change-new-email"
+              type="email"
+              autoComplete="email"
+              placeholder={user.email}
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
             <label htmlFor="mc-cur-pw" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
               目前一次性初始密碼
             </label>
@@ -165,7 +191,7 @@ export const MustChangePasswordModal: React.FC = () => {
 
           <div>
             <label htmlFor="mc-new-pw" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
-              新密碼（至少 8 碼，含大小寫英數字與符號）
+              新密碼（至少 9 碼，必須包含英文大寫、小寫與數字）
             </label>
             <input
               id="mc-new-pw"

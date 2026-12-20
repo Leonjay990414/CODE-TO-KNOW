@@ -819,6 +819,7 @@ export const authApi = {
 
   changePassword: async (data: {
     currentPassword?: string;
+    newEmail?: string;
     newPassword: string;
     verificationCode?: string;
   }) => {

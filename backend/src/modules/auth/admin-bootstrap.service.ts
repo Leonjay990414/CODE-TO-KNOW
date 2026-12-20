@@ -1,9 +1,11 @@
+import crypto from 'node:crypto';
 import { prisma } from '../../config/database.js';
 import { APPROVED_PROD_PROJECT_REF } from '../../config/db-validation.js';
 import { env, resolveEnvironmentIdentitySummary, type EnvironmentIdentitySummary } from '../../config/env.js';
 import { hashPassword } from '../../utils/password.js';
 import { logSafeError } from '../../utils/redaction.js';
 import { logAuditEvent } from '../../utils/audit.js';
+import { BadRequestError, ConflictError, ForbiddenError, UnauthorizedError } from '../../utils/errors.js';
 
 export const DEFAULT_TEST_ADMIN_EMAIL = 'test.admin@codetoknow.edu';
 export const DEFAULT_TEST_ADMIN_DISPLAY_NAME = '平台測試管理員';
@@ -351,6 +353,222 @@ export async function provisionDedicatedTestAdmin(
             'One-time test admin bootstrap completed. Please disable ADMIN_BOOTSTRAP_ENABLED and remove ADMIN_BOOTSTRAP_PASSWORD from environment variables.',
         }
       : {}),
+  };
+}
+
+/**
+ * Returns whether at least one active, non-deleted ADMIN or PLATFORM_ADMIN account exists.
+ * Exposes a boolean only — never emails, counts, hashes, or secrets.
+ */
+export async function getAdminBootstrapStatus(): Promise<{ initialized: boolean }> {
+  const existingAdmin = await prisma.user.findFirst({
+    where: {
+      deletedAt: null,
+      status: 'ACTIVE',
+      roles: {
+        some: {
+          role: {
+            name: { in: ['PLATFORM_ADMIN', 'ADMIN'] },
+          },
+        },
+      },
+    },
+    select: { id: true },
+  });
+  return { initialized: Boolean(existingAdmin) };
+}
+
+/**
+ * Generates a cryptographically random one-time password satisfying the platform policy.
+ */
+export function generateOneTimeInitialPassword(): string {
+  const base = crypto.randomBytes(18).toString('base64url');
+  return `Ctk${base}9aA`;
+}
+
+function timingSafeTokenMatch(expected: string, provided: string): boolean {
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
+export interface InitializeFirstAdminResult {
+  action: 'created';
+  email: string;
+  displayName: string;
+  roles: string[];
+  mustChangePassword: true;
+  temporaryPassword: string;
+  environmentProfile: EnvironmentIdentitySummary['environmentProfile'];
+  dbTarget: EnvironmentIdentitySummary['dbTarget'];
+  warning: string;
+}
+
+/**
+ * One-time, token-gated, transactionally atomic initialization for the very first admin account.
+ * Strictly blocked in Production and fails closed if any active admin already exists.
+ */
+export async function initializeFirstAdminWithToken(
+  input: {
+    token?: string;
+    email?: string;
+    displayName?: string;
+  },
+  runtimeEnv: typeof env = env
+): Promise<InitializeFirstAdminResult> {
+  const configuredToken = runtimeEnv.ADMIN_BOOTSTRAP_TOKEN?.trim() || '';
+  if (configuredToken.length < 32) {
+    throw new ForbiddenError(
+      '管理員首次初始化端點尚未啟用（未設定安全的 ADMIN_BOOTSTRAP_TOKEN）',
+      'ADMIN_BOOTSTRAP_DISABLED'
+    );
+  }
+
+  const providedToken = input.token?.trim() || '';
+  if (!providedToken || !timingSafeTokenMatch(configuredToken, providedToken)) {
+    throw new UnauthorizedError('無效的管理員初始化憑證', 'INVALID_BOOTSTRAP_TOKEN');
+  }
+
+  let identity: EnvironmentIdentitySummary;
+  try {
+    identity = assertNonProductionBootstrapAllowed(runtimeEnv);
+  } catch (err) {
+    throw new ForbiddenError(
+      err instanceof Error ? err.message : '此環境禁止執行管理員首次初始化',
+      'ADMIN_BOOTSTRAP_BLOCKED'
+    );
+  }
+
+  const rawEmail = (input.email?.trim() || runtimeEnv.ADMIN_BOOTSTRAP_EMAIL || DEFAULT_TEST_ADMIN_EMAIL).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(rawEmail) || rawEmail.length > 255) {
+    throw new BadRequestError('請提供有效的管理員電子郵件格式', 'INVALID_EMAIL');
+  }
+
+  const displayName = (input.displayName?.trim() || runtimeEnv.ADMIN_BOOTSTRAP_DISPLAY_NAME || '系統管理員').trim();
+  if (displayName.length < 2 || displayName.length > 50 || /[\x00-\x1f\x7f<>]/.test(displayName)) {
+    throw new BadRequestError('顯示名稱長度須為 2 至 50 字元，且不得包含控制字元或 <>', 'INVALID_DISPLAY_NAME');
+  }
+
+  const temporaryPassword = generateOneTimeInitialPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    const existingAdmin = await tx.user.findFirst({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        roles: {
+          some: {
+            role: {
+              name: { in: ['PLATFORM_ADMIN', 'ADMIN'] },
+            },
+          },
+        },
+      },
+      select: { id: true },
+    });
+
+    if (existingAdmin) {
+      throw new ConflictError(
+        '系統管理員已完成初始化，禁止重複執行首次初始化流程',
+        'ADMIN_ALREADY_INITIALIZED'
+      );
+    }
+
+    const emailTaken = await tx.user.findUnique({
+      where: { email: rawEmail },
+      select: { id: true },
+    });
+    if (emailTaken) {
+      throw new ConflictError(
+        '指定的初始管理員電子郵件已被其他帳號使用，請更換電子郵件',
+        'EMAIL_ALREADY_EXISTS'
+      );
+    }
+
+    const syncedRoles = await Promise.all(
+      TEST_ADMIN_ROLE_NAMES.map((roleName) =>
+        tx.role.upsert({
+          where: { name: roleName },
+          update: {},
+          create: {
+            name: roleName,
+            description: ROLE_DESCRIPTIONS[roleName],
+          },
+        })
+      )
+    );
+
+    const now = new Date();
+    const userRecord = await tx.user.create({
+      data: {
+        email: rawEmail,
+        passwordHash,
+        displayName,
+        status: 'ACTIVE',
+        emailVerifiedAt: now,
+        mustChangePassword: true,
+        profile: {
+          create: {
+            timezone: 'Asia/Taipei',
+            language: 'zh-TW',
+          },
+        },
+      },
+    });
+
+    for (const role of syncedRoles) {
+      await tx.userRole.upsert({
+        where: {
+          userId_roleId: {
+            userId: userRecord.id,
+            roleId: role.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: userRecord.id,
+          roleId: role.id,
+        },
+      });
+    }
+
+    await logAuditEvent(
+      {
+        userId: userRecord.id,
+        action: 'FIRST_ADMIN_INITIALIZED',
+        details: {
+          email: rawEmail,
+          roles: [...TEST_ADMIN_ROLE_NAMES],
+          environmentProfile: identity.environmentProfile,
+          dbTarget: identity.dbTarget,
+          mustChangePassword: true,
+        },
+      },
+      tx
+    );
+
+    return {
+      email: userRecord.email,
+      displayName: userRecord.displayName,
+      roles: [...TEST_ADMIN_ROLE_NAMES],
+    };
+  });
+
+  return {
+    action: 'created',
+    email: txResult.email,
+    displayName: txResult.displayName,
+    roles: txResult.roles,
+    mustChangePassword: true,
+    temporaryPassword,
+    environmentProfile: identity.environmentProfile,
+    dbTarget: identity.dbTarget,
+    warning:
+      '此一次性初始密碼僅於本次回應顯示，請立即登入並強制更換管理員帳號與密碼，並於環境變數移除 ADMIN_BOOTSTRAP_TOKEN。',
   };
 }
 

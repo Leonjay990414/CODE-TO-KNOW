@@ -1065,11 +1065,32 @@ export class AuthService {
 
     const newPasswordHash = await hashPassword(input.newPassword);
     const now = new Date();
+    const isInitialRotation = Boolean(user.mustChangePassword);
+    const requestedNewEmail = input.newEmail?.trim().toLowerCase();
+    const shouldRotateEmail = Boolean(
+      isInitialRotation && requestedNewEmail && requestedNewEmail !== user.email.toLowerCase()
+    );
+
+    if (shouldRotateEmail) {
+      const existingWithEmail = await prisma.user.findUnique({
+        where: { email: requestedNewEmail! },
+        select: { id: true },
+      });
+      if (existingWithEmail && existingWithEmail.id !== userId) {
+        throw new ConflictError('此新管理員帳號已被其他會員使用，請更換其他電子郵件', 'EMAIL_ALREADY_EXISTS');
+      }
+    }
+
+    const effectiveEmail = shouldRotateEmail ? requestedNewEmail! : user.email;
 
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash, mustChangePassword: false },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+          ...(shouldRotateEmail ? { email: effectiveEmail, emailVerifiedAt: now } : {}),
+        },
       });
 
       // Revoke all OTHER sessions of this user, preserving currentSessionId
@@ -1092,9 +1113,10 @@ export class AuthService {
       await logAuditEvent(
         {
           userId,
-          action: 'USER_PASSWORD_CHANGED',
+          action: isInitialRotation ? 'ADMIN_INITIAL_CREDENTIALS_UPDATED' : 'USER_PASSWORD_CHANGED',
           details: {
             userId,
+            emailChanged: shouldRotateEmail,
             revokedOtherSessions: true,
             currentSessionPreserved: Boolean(currentSessionId),
           },
@@ -1107,14 +1129,14 @@ export class AuthService {
 
     await persistentEmailService.notifySafely({
       userId,
-      recipientEmail: user.email,
+      recipientEmail: effectiveEmail,
       templateCode: 'SECURITY_ALERT',
       persistedPayload: {
         displayName: user.displayName,
-        eventType: '帳號密碼已更新',
+        eventType: shouldRotateEmail ? '管理員首次帳號與密碼已更新' : '帳號密碼已更新',
         occurredAt: now.toISOString(),
       },
-      referenceType: 'USER_PASSWORD_CHANGED',
+      referenceType: isInitialRotation ? 'ADMIN_INITIAL_CREDENTIALS_UPDATED' : 'USER_PASSWORD_CHANGED',
       referenceId: userId,
       dedupeKey: `sec:pwchange:${userId}:${Math.floor(now.getTime() / 60000)}`,
     });

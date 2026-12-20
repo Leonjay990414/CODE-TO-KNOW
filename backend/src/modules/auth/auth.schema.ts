@@ -122,6 +122,7 @@ export const confirmEmailChangeSchema = z.object({
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().optional(),
+  newEmail: strongEmailSchema.optional(),
   newPassword: z
     .string()
     .min(9, '新密碼長度至少需 9 個字元')
@@ -131,6 +132,11 @@ export const changePasswordSchema = z.object({
     .regex(/[a-z]/, '新密碼必須包含至少一個英文小寫字母')
     .regex(/[0-9]/, '新密碼必須包含至少一個數字'),
   verificationCode: z.string().trim().regex(/^\d{6,8}$/, '驗證碼格式不正確').optional(),
+});
+
+export const initializeFirstAdminSchema = z.object({
+  email: strongEmailSchema.optional(),
+  displayName: displayNameSchema.optional(),
 });
 
 export const startGoogleLinkSchema = z.object({

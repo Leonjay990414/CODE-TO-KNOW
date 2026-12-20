@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockFindUnique,
+  mockFindFirst,
   mockRoleUpsert,
   mockUserCreate,
   mockUserUpdate,
@@ -12,6 +13,7 @@ const {
   mockTransaction,
 } = vi.hoisted(() => {
   const mockFindUnique = vi.fn();
+  const mockFindFirst = vi.fn();
   const mockRoleUpsert = vi.fn();
   const mockUserCreate = vi.fn();
   const mockUserUpdate = vi.fn();
@@ -22,7 +24,7 @@ const {
 
   const txClient = {
     role: { upsert: mockRoleUpsert },
-    user: { create: mockUserCreate, update: mockUserUpdate },
+    user: { findUnique: mockFindUnique, findFirst: mockFindFirst, create: mockUserCreate, update: mockUserUpdate },
     session: { updateMany: mockSessionUpdateMany },
     userRole: { upsert: mockUserRoleUpsert, findMany: mockUserRoleFindMany },
     auditLog: { create: mockAuditLogCreate },
@@ -32,6 +34,7 @@ const {
 
   return {
     mockFindUnique,
+    mockFindFirst,
     mockRoleUpsert,
     mockUserCreate,
     mockUserUpdate,
@@ -47,6 +50,7 @@ vi.mock('../src/config/database.js', () => ({
   prisma: {
     user: {
       findUnique: mockFindUnique,
+      findFirst: mockFindFirst,
     },
     $transaction: mockTransaction,
   },
@@ -57,6 +61,8 @@ import {
   assertNonProductionBootstrapAllowed,
   assessTargetTestAdminEmail,
   DEFAULT_TEST_ADMIN_EMAIL,
+  getAdminBootstrapStatus,
+  initializeFirstAdminWithToken,
   provisionDedicatedTestAdmin,
   runStartupAdminBootstrapIfEnabled,
   validateBootstrapAdminInput,
@@ -256,5 +262,80 @@ describe('CTK Dedicated Test Admin Bootstrap Security & Idempotency', () => {
         })
       )
     ).rejects.toThrow(/拒絕直接提權或覆寫/);
+  });
+
+  it('supports one-time token-gated first admin initialization with mustChangePassword=true and blocks repeats/unauthorized/Production', async () => {
+    const validToken = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+    const devEnv = makeRuntimeEnv({
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://codetoknow:pw@127.0.0.1:5432/code_to_know?schema=public',
+      ADMIN_BOOTSTRAP_TOKEN: validToken,
+    });
+
+    // Disabled when token unset
+    await expect(
+      initializeFirstAdminWithToken(
+        { token: validToken, email: 'init.admin@codetoknow.edu' },
+        makeRuntimeEnv({ NODE_ENV: 'development', ADMIN_BOOTSTRAP_TOKEN: undefined })
+      )
+    ).rejects.toThrow(/尚未啟用/);
+
+    // Invalid token rejected
+    await expect(
+      initializeFirstAdminWithToken(
+        { token: 'wrong-token-value-12345678901234567890', email: 'init.admin@codetoknow.edu' },
+        devEnv
+      )
+    ).rejects.toThrow(/無效的管理員初始化憑證/);
+
+    // Production blocked even with valid token
+    await expect(
+      initializeFirstAdminWithToken(
+        { token: validToken, email: 'init.admin@codetoknow.edu' },
+        makeRuntimeEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: `postgresql://u:${'placeholder'}@db.ypibmyfxfhsyfdwxprpi.supabase.co:5432/postgres`,
+          ADMIN_BOOTSTRAP_TOKEN: validToken,
+        })
+      )
+    ).rejects.toThrow(/ADMIN BOOTSTRAP BLOCKED/);
+
+    // Status when uninitialized
+    mockFindFirst.mockResolvedValueOnce(null);
+    expect(await getAdminBootstrapStatus()).toEqual({ initialized: false });
+
+    // First initialization succeeds
+    mockFindFirst.mockResolvedValueOnce(null);
+    mockFindUnique.mockResolvedValueOnce(null);
+    mockRoleUpsert.mockImplementation(async ({ create }) => ({ id: `role-${create.name}`, name: create.name }));
+    mockUserCreate.mockImplementation(async ({ data }) => ({
+      id: 'first-admin-1',
+      email: data.email,
+      displayName: data.displayName,
+      status: data.status,
+      mustChangePassword: data.mustChangePassword,
+    }));
+
+    const initResult = await initializeFirstAdminWithToken(
+      { token: validToken, email: 'init.admin@codetoknow.edu', displayName: '初始系統管理員' },
+      devEnv
+    );
+    expect(initResult.action).toBe('created');
+    expect(initResult.mustChangePassword).toBe(true);
+    expect(initResult.temporaryPassword.length).toBeGreaterThanOrEqual(20);
+    expect(JSON.stringify(mockAuditLogCreate.mock.calls)).not.toContain(initResult.temporaryPassword);
+
+    // Status when initialized
+    mockFindFirst.mockResolvedValueOnce({ id: 'first-admin-1' });
+    expect(await getAdminBootstrapStatus()).toEqual({ initialized: true });
+
+    // Second initialization rejected
+    mockFindFirst.mockResolvedValueOnce({ id: 'first-admin-1' });
+    await expect(
+      initializeFirstAdminWithToken(
+        { token: validToken, email: 'second.admin@codetoknow.edu' },
+        devEnv
+      )
+    ).rejects.toThrow(/已完成初始化/);
   });
 });

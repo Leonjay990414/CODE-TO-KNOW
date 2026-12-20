@@ -217,6 +217,8 @@ const envSchema = z.object({
   ADMIN_BOOTSTRAP_PASSWORD: optionalTrimmedString,
 
   ADMIN_BOOTSTRAP_DISPLAY_NAME: optionalTrimmedString,
+
+  ADMIN_BOOTSTRAP_TOKEN: optionalTrimmedString,
 });
 
 const parsed = envSchema.safeParse(process.env);

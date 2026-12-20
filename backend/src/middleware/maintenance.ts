@@ -54,6 +54,7 @@ function isMaintenanceExemptPath(req: Request): boolean {
     path === '/system/status' ||
     path === '/auth/csrf-token' ||
     path === '/auth/google/status' ||
+    path === '/auth/admin-bootstrap/status' ||
     path === '/auth/login' ||
     path === '/auth/logout' ||
     path === '/auth/me' ||
