@@ -694,4 +694,76 @@ describe('Staging Storage Hardened Uploader (28 Scenarios)', () => {
     expect(jwtCalls.length).toBeGreaterThan(0);
     expect(jwtCalls.every((c) => c.auth === `Bearer ${jwtKey}` && c.apikey === jwtKey)).toBe(true);
   });
+
+  it('30. normalizes quoted/Bearer-prefixed keys and never sends non-JWT opaque keys in Authorization Bearer', async () => {
+    const {
+      buildSupabaseStorageAuthHeaders,
+      classifySupabaseStorageKey,
+    } = await import('../src/utils/supabase-storage-auth.js');
+
+    // Quoted sb_secret_ key
+    expect(buildSupabaseStorageAuthHeaders('"sb_secret_test_value_123"')).toEqual({
+      apikey: 'sb_secret_test_value_123',
+    });
+    expect(classifySupabaseStorageKey('"sb_secret_test_value_123"')).toBe('sb_secret');
+
+    // Bearer-prefixed opaque key
+    expect(buildSupabaseStorageAuthHeaders('Bearer sb_secret_test_value_456')).toEqual({
+      apikey: 'sb_secret_test_value_456',
+    });
+
+    // Non-JWT opaque key must NEVER be placed in Authorization Bearer (prevents Invalid Compact JWS)
+    expect(buildSupabaseStorageAuthHeaders('opaque_non_jwt_value')).toEqual({
+      apikey: 'opaque_non_jwt_value',
+    });
+    expect(classifySupabaseStorageKey('opaque_non_jwt_value')).toBe('opaque');
+
+    // Publishable key is classified distinctly and never placed in Bearer
+    expect(classifySupabaseStorageKey('sb_publishable_abc')).toBe('sb_publishable');
+    expect(buildSupabaseStorageAuthHeaders('sb_publishable_abc')).toEqual({
+      apikey: 'sb_publishable_abc',
+    });
+
+    // Legacy 3-segment Compact JWS JWT gets both headers
+    const legacyJwt = 'eyJhbGciOiJIUzI1NiJ9.payload_part.sig_part';
+    expect(classifySupabaseStorageKey(legacyJwt)).toBe('legacy_jwt');
+    expect(buildSupabaseStorageAuthHeaders(`"${legacyJwt}"`)).toEqual({
+      Authorization: `Bearer ${legacyJwt}`,
+      apikey: legacyJwt,
+    });
+  });
+
+  it('31. classifies Supabase HTTP 400 with body 403 Invalid Compact JWS as RESOURCE_STORAGE_AUTH_ERROR (never 404)', async () => {
+    const { env } = await import('../src/config/env.js');
+    const { resourceService } = await import('../src/modules/resources/resource.service.js');
+
+    const prevUrl = env.SUPABASE_STORAGE_URL;
+    const prevKey = env.SUPABASE_STORAGE_SERVICE_KEY;
+    const prevFallback = env.RESOURCE_LOCAL_FALLBACK;
+    const prevFetch = globalThis.fetch;
+
+    env.SUPABASE_STORAGE_URL = 'https://jgtmtlrckujfkcyoheqy.supabase.co';
+    env.SUPABASE_STORAGE_SERVICE_KEY = 'sb_secret_mock_invalid';
+    env.RESOURCE_LOCAL_FALLBACK = false;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ statusCode: '403', error: 'Unauthorized', message: 'Invalid Compact JWS' }),
+        { status: 400, headers: { 'content-type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    try {
+      await expect(
+        resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'RESOURCE_STORAGE_AUTH_ERROR',
+      });
+    } finally {
+      env.SUPABASE_STORAGE_URL = prevUrl;
+      env.SUPABASE_STORAGE_SERVICE_KEY = prevKey;
+      env.RESOURCE_LOCAL_FALLBACK = prevFallback;
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

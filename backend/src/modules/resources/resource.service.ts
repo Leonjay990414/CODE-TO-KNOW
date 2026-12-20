@@ -4,7 +4,10 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
-import { buildSupabaseStorageAuthHeaders } from '../../utils/supabase-storage-auth.js';
+import {
+  buildSupabaseStorageAuthHeaders,
+  classifySupabaseStorageKey,
+} from '../../utils/supabase-storage-auth.js';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 
@@ -890,8 +893,15 @@ export class ResourceService {
       }
 
       let remoteErrTag = '';
+      let remoteStatusCode = '';
+      let remoteMessage = '';
       try {
         const errJson = (await signResp.json()) as { error?: unknown; statusCode?: unknown; message?: unknown };
+        remoteStatusCode =
+          typeof errJson?.statusCode === 'string' || typeof errJson?.statusCode === 'number'
+            ? String(errJson.statusCode)
+            : '';
+        remoteMessage = typeof errJson?.message === 'string' ? errJson.message : '';
         const parts = [errJson?.statusCode, errJson?.error, errJson?.message]
           .filter((v) => typeof v === 'string' || typeof v === 'number')
           .map((v) => String(v).slice(0, 80));
@@ -902,15 +912,27 @@ export class ResourceService {
         // Ignore non-JSON error body
       }
 
+      const keyKind = classifySupabaseStorageKey(env.SUPABASE_STORAGE_SERVICE_KEY);
       console.warn(
-        `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${storageKey}, status=${signResp.status}${remoteErrTag})`
+        `[RESOURCE STORAGE] Remote object sign unavailable (bucket=${bucket}, key=${storageKey}, status=${signResp.status}, keyKind=${keyKind}${remoteErrTag})`
       );
-      const reason =
-        signResp.status === 401 || signResp.status === 403
-          ? 'RESOURCE_STORAGE_AUTH_ERROR'
-          : signResp.status === 400 || signResp.status === 404
-            ? 'RESOURCE_STORAGE_OBJECT_MISSING'
-            : 'RESOURCE_STORAGE_UNREACHABLE';
+
+      // Supabase Storage returns HTTP 400 with body statusCode="403" / "Invalid Compact JWS"
+      // when auth fails — NEVER misclassify that as RESOURCE_STORAGE_OBJECT_MISSING.
+      const isAuthFailure =
+        signResp.status === 401 ||
+        signResp.status === 403 ||
+        remoteStatusCode === '401' ||
+        remoteStatusCode === '403' ||
+        /Invalid Compact JWS|Unauthorized|Invalid API key|InvalidJWT/i.test(
+          `${remoteErrTag} ${remoteMessage}`
+        );
+
+      const reason = isAuthFailure
+        ? 'RESOURCE_STORAGE_AUTH_ERROR'
+        : signResp.status === 400 || signResp.status === 404
+          ? 'RESOURCE_STORAGE_OBJECT_MISSING'
+          : 'RESOURCE_STORAGE_UNREACHABLE';
       return { ok: false, reason, status: signResp.status };
     } catch (err) {
       console.warn(
