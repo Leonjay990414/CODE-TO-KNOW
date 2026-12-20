@@ -9,6 +9,11 @@ import {
   classifySupabaseStorageKey,
   SupabaseStorageAuthConfigError,
 } from '../../utils/supabase-storage-auth.js';
+import {
+  isBackupEligibleAssetKey,
+  StorageProvider,
+} from '../../services/storage/storage-provider.types.js';
+import { GoogleCloudStorageProvider } from '../../services/storage/gcs-storage.provider.js';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors.js';
 import { logAuditEvent } from '../../utils/audit.js';
 
@@ -840,6 +845,72 @@ export class ResourceService {
     };
   }
 
+  private gcsBackupOverride: StorageProvider | null = null;
+
+  setGcsBackupProviderForTesting(provider: StorageProvider | null): void {
+    this.gcsBackupOverride = provider;
+  }
+
+  private getConfiguredGcsBackupProvider(): StorageProvider | null {
+    if (this.gcsBackupOverride) {
+      return this.gcsBackupOverride;
+    }
+    if (
+      !env.GCS_BACKUP_ENABLED ||
+      !env.GCS_READ_FALLBACK_ENABLED ||
+      !env.GCS_PROJECT_ID ||
+      !env.GCS_BUCKET
+    ) {
+      return null;
+    }
+    return new GoogleCloudStorageProvider({
+      enabled: true,
+      projectId: env.GCS_PROJECT_ID,
+      bucket: env.GCS_BUCKET,
+    });
+  }
+
+  async tryReadGcsBackup(
+    storageKey: string | null | undefined,
+    category: string | undefined,
+    expectedSha256: string | null | undefined,
+    fallbackReason: string
+  ): Promise<{ body: Uint8Array; contentType: string; sha256: string | null } | null> {
+    if (!storageKey || !env.GCS_READ_FALLBACK_ENABLED) {
+      return null;
+    }
+    if (!isBackupEligibleAssetKey(storageKey, category)) {
+      return null;
+    }
+    const backup = this.getConfiguredGcsBackupProvider();
+    if (!backup || !backup.isConfigured()) {
+      return null;
+    }
+
+    const startedAt = Date.now();
+    const res = await backup.read(storageKey, {
+      method: 'GET',
+      expectedSha256: expectedSha256 || undefined,
+    });
+    const latencyMs = Date.now() - startedAt;
+
+    if (!res.ok || !res.body) {
+      console.warn(
+        `[RESOURCE STORAGE] provider=gcs fallback_result=failed reason=${fallbackReason} key=${storageKey} errorCode=${res.ok ? 'EMPTY_BODY' : res.code} latencyMs=${latencyMs}`
+      );
+      return null;
+    }
+
+    console.info(
+      `[RESOURCE STORAGE] provider=gcs fallback_result=ok reason=${fallbackReason} key=${storageKey} bytes=${res.contentLength} latencyMs=${latencyMs}`
+    );
+    return {
+      body: res.body,
+      contentType: res.contentType,
+      sha256: res.sha256 ?? null,
+    };
+  }
+
   private async signRemoteStorageObject(storageKey: string): Promise<
     | { ok: true; signedUrl: string }
     | {
@@ -1088,6 +1159,22 @@ export class ResourceService {
     }
 
     if (remoteStorageFailure?.reason === 'RESOURCE_STORAGE_OBJECT_MISSING') {
+      const backupBuffer = await this.tryReadGcsBackup(
+        asset.storageKey,
+        asset.category,
+        asset.sha256,
+        remoteStorageFailure.reason
+      );
+      if (backupBuffer) {
+        return {
+          asset,
+          localAbsPath: null,
+          signedUrl: null,
+          backupBuffer: backupBuffer.body,
+          backupProvider: 'gcs',
+          backupContentType: backupBuffer.contentType,
+        } as any;
+      }
       throw new NotFoundError(
         '雲端儲存桶（learning-resources）尚未同步此資源檔案，請確認教材音訊資產已上傳',
         'RESOURCE_STORAGE_OBJECT_MISSING'

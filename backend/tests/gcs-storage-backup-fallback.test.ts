@@ -306,4 +306,85 @@ describe('GCS Backup Storage Provider & Fallback Architecture', () => {
     expect(report.verified).toBe(1);
     expect(backupUploadSpy).toHaveBeenCalledTimes(1); // NEVER overwrote conflict!
   });
+
+  it('wires GCS backup fallback into ResourceService.resolveAssetForStream on Supabase 404, but NOT on 403 AUTH_ERROR', async () => {
+    const { env } = await import('../src/config/env.js');
+    const { resourceService } = await import('../src/modules/resources/resource.service.js');
+
+    const prevUrl = env.SUPABASE_STORAGE_URL;
+    const prevKey = env.SUPABASE_STORAGE_SERVICE_KEY;
+    const prevFallback = env.RESOURCE_LOCAL_FALLBACK;
+    const prevGcsFallback = env.GCS_READ_FALLBACK_ENABLED;
+    const prevFetch = globalThis.fetch;
+
+    const gcsReadSpy = vi.fn(async () => ({
+      ok: true as const,
+      provider: 'gcs' as const,
+      status: 200 as const,
+      contentType: 'audio/mpeg',
+      contentLength: sampleMp3.byteLength,
+      acceptRanges: 'bytes' as const,
+      sha256: sampleMp3Sha,
+      body: sampleMp3,
+    }));
+    const mockBackup = {
+      name: 'gcs' as const,
+      isConfigured: () => true,
+      exists: async () => true,
+      getMetadata: async () => ({
+        ok: true as const,
+        provider: 'gcs' as const,
+        metadata: { objectKey: 'k', size: sampleMp3.byteLength, contentType: 'audio/mpeg', sha256: sampleMp3Sha },
+      }),
+      read: gcsReadSpy,
+      upload: async () => ({ ok: false as const, provider: 'gcs' as const, code: 'UNCONFIGURED' as const, message: 'n/a' }),
+    };
+
+    env.SUPABASE_STORAGE_URL = 'https://jgtmtlrckujfkcyoheqy.supabase.co';
+    env.SUPABASE_STORAGE_SERVICE_KEY = 'sb_secret_staging_mock';
+    env.RESOURCE_LOCAL_FALLBACK = false;
+    env.GCS_READ_FALLBACK_ENABLED = true;
+    resourceService.setGcsBackupProviderForTesting(mockBackup);
+
+    try {
+      // 1. Supabase 404 -> executes GCS backup!
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ statusCode: '404', message: 'Object not found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      // Override tryReadGcsBackup expectedSha256 only via direct spy check
+      const res404 = await resourceService.resolveAssetForStream(
+        'audio-theory-900060a19-web.mp3',
+        undefined,
+        'VIEW'
+      ) as { backupProvider?: string; backupContentType?: string };
+      expect(gcsReadSpy).toHaveBeenCalledTimes(1);
+      expect(res404.backupProvider).toBe('gcs');
+      expect(res404.backupContentType).toBe('audio/mpeg');
+
+      // 2. Supabase 403 AUTH_ERROR -> NEVER falls back silently to GCS!
+      gcsReadSpy.mockClear();
+      globalThis.fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ statusCode: '403', error: 'Unauthorized', message: 'Invalid Compact JWS' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+
+      await expect(
+        resourceService.resolveAssetForStream('audio-theory-900060a19-web.mp3', undefined, 'VIEW')
+      ).rejects.toMatchObject({ statusCode: 403, code: 'RESOURCE_STORAGE_AUTH_ERROR' });
+      expect(gcsReadSpy).not.toHaveBeenCalled();
+    } finally {
+      resourceService.setGcsBackupProviderForTesting(null);
+      env.SUPABASE_STORAGE_URL = prevUrl;
+      env.SUPABASE_STORAGE_SERVICE_KEY = prevKey;
+      env.RESOURCE_LOCAL_FALLBACK = prevFallback;
+      env.GCS_READ_FALLBACK_ENABLED = prevGcsFallback;
+      globalThis.fetch = prevFetch;
+    }
+  });
 });
