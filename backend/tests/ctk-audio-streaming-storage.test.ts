@@ -78,7 +78,7 @@ describe('CTK Audio Streaming, Range, HEAD, Download, Storage-First & Error Hand
     const origFetch = globalThis.fetch;
 
     env.SUPABASE_STORAGE_URL = 'https://jgtmtlrckujfkcyoheqy.supabase.co';
-    env.SUPABASE_STORAGE_SERVICE_KEY = 'test-staging-service-key-not-real';
+    env.SUPABASE_STORAGE_SERVICE_KEY = 'sb_secret_test_staging_key_not_real';
     env.RESOURCE_LOCAL_FALLBACK = true;
 
     const signFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -127,7 +127,7 @@ describe('CTK Audio Streaming, Range, HEAD, Download, Storage-First & Error Hand
     const origFetch = globalThis.fetch;
 
     env.SUPABASE_STORAGE_URL = 'https://jgtmtlrckujfkcyoheqy.supabase.co';
-    env.SUPABASE_STORAGE_SERVICE_KEY = 'test-staging-service-key-not-real';
+    env.SUPABASE_STORAGE_SERVICE_KEY = 'sb_secret_test_staging_key_not_real';
     env.RESOURCE_LOCAL_FALLBACK = false;
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
@@ -223,7 +223,7 @@ describe('CTK Audio Streaming, Range, HEAD, Download, Storage-First & Error Hand
     const origFetch = globalThis.fetch;
 
     env.SUPABASE_STORAGE_URL = 'https://jgtmtlrckujfkcyoheqy.supabase.co';
-    env.SUPABASE_STORAGE_SERVICE_KEY = 'test-staging-service-key-not-real';
+    env.SUPABASE_STORAGE_SERVICE_KEY = 'sb_secret_test_staging_key_not_real';
     env.RESOURCE_LOCAL_FALLBACK = true;
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
