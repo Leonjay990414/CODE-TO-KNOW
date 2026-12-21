@@ -39,11 +39,11 @@ export const Footer: React.FC = () => {
           {/* Col 1: Brand Introduction */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <div style={{ width: '40px', height: '40px', flexShrink: 0, borderRadius: '10px', overflow: 'hidden', backgroundColor: 'transparent', padding: '2px' }}>
+              <div style={{ flexShrink: 0, backgroundColor: 'transparent', padding: 0 }}>
                 <img
                   src={BRAND_CONFIG.brandFavicon}
                   alt="知趣 ZHIQ Logo"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  style={{ height: '48px', width: 'auto', objectFit: 'contain', backgroundColor: 'transparent', display: 'block' }}
                 />
               </div>
               <div>

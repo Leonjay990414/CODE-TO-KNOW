@@ -141,7 +141,7 @@ describe('知趣 ZHIQ Website Animation & Interaction Specification Suite (CTK-S
 
       expect(html).toContain('brand-logo-interactive');
       expect(html).toContain('brand-logo-symbol');
-      expect(html).toContain('/brand/zhiq-mascot.png');
+      expect(html).toContain('/brand/zhiq-mascot-transparent.png');
     });
   });
 

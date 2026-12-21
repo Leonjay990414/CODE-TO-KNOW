@@ -829,11 +829,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Modal Header */}
         <div style={{ textAlign: 'center', marginBottom: '16px', padding: '0 32px' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
             <img
               src={BRAND_CONFIG.brandLogo}
               alt={`${BRAND_CONFIG.brandName} Logo`}
-              style={{ height: '52px', width: 'auto', objectFit: 'contain' }}
+              style={{ height: '68px', width: 'auto', objectFit: 'contain', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0 }}
             />
           </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>

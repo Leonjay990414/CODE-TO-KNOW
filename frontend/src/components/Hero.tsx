@@ -96,11 +96,14 @@ export const Hero: React.FC = () => {
                 src={BRAND_CONFIG.brandLogo}
                 alt={`${BRAND_CONFIG.brandName} 官方標誌`}
                 style={{
-                  height: '92px',
+                  height: '120px',
                   width: 'auto',
                   maxWidth: '100%',
                   objectFit: 'contain',
                   backgroundColor: 'transparent',
+                  border: 'none',
+                  boxShadow: 'none',
+                  padding: 0,
                   flexShrink: 0,
                 }}
               />

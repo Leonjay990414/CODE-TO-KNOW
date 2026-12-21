@@ -386,11 +386,11 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             className="brand-logo-lockup brand-logo-interactive"
             aria-label={`${BRAND_CONFIG.brandName} 首頁`}
           >
-            <div className="brand-logo-symbol" style={{ width: '40px', height: '40px', borderRadius: '8px', overflow: 'hidden', backgroundColor: 'transparent', flexShrink: 0 }}>
+            <div className="brand-logo-symbol" style={{ height: '52px', width: 'auto', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0, flexShrink: 0 }}>
               <img
                 src={BRAND_CONFIG.brandFavicon}
                 alt={`${BRAND_CONFIG.brandName} Logo`}
-                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                style={{ height: '52px', width: 'auto', objectFit: 'contain', backgroundColor: 'transparent', display: 'block' }}
               />
             </div>
             <div className="brand-logo-text">
