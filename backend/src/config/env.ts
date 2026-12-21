@@ -4,7 +4,7 @@ import { z } from 'zod';
 dotenv.config();
 
 export const DESIGNATED_OFFICIAL_EMAIL_FROM = 'codetoknow.notification@gmail.com';
-export const DESIGNATED_OFFICIAL_SENDER_NAME = 'CODE TO KNOW';
+export const DESIGNATED_OFFICIAL_SENDER_NAME = '知趣 ZHIQ';
 
 const lowerTrimmedString = z.preprocess(
   (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
