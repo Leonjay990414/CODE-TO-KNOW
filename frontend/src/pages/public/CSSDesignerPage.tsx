@@ -266,10 +266,10 @@ export const CSSDesignerPage: React.FC<CSSDesignerPageProps> = ({ onOpenTeacherA
             <span style={{ fontSize: '12px', color: '#64748B' }}>熱門</span>
           </div>
           <div style={{ fontSize: '16px', fontWeight: 700, color: '#0F172A' }}>
-            網頁設計丙級實戰課程
+            跨學科 AI 題庫實戰課程
           </div>
           <div style={{ fontSize: '13px', color: '#64748B', lineHeight: 1.4 }}>
-            涵蓋學科 605 題與五大術科題組全真通關解析，助您輕鬆考取國家證照。
+            整合 AI 教材解析、個人／公開題庫與互動式模擬練習，循序掌握核心概念。
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
             <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-brand-gold-text)' }}>

@@ -37,7 +37,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'EMAIL_VERIFICATION',
     isMandatory: true,
     priority: 10,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 您的安全驗證碼通知',
+    subjectTemplate: '[知趣 ZHIQ] 您的安全驗證碼通知',
     previewText: '請於 15 分鐘內輸入 6 位數安全驗證碼完成帳號驗證。',
   },
   VERIFY_EMAIL: {
@@ -46,7 +46,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'EMAIL_VERIFICATION',
     isMandatory: true,
     priority: 10,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 請驗證您的電子郵件地址',
+    subjectTemplate: '[知趣 ZHIQ] 請驗證您的電子郵件地址',
     previewText: '點擊驗證連結完成帳號電子郵件驗證（24 小時內有效）。',
   },
   PASSWORD_RESET: {
@@ -55,7 +55,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'PASSWORD_RESET',
     isMandatory: true,
     priority: 10,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 密碼重設要求通知',
+    subjectTemplate: '[知趣 ZHIQ] 密碼重設要求通知',
     previewText: '我們收到您的密碼重設申請，連結將於 60 分鐘後失效。',
   },
   PASSWORD_RESET_SUCCESS: {
@@ -64,7 +64,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'SECURITY_ALERT',
     isMandatory: true,
     priority: 10,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 密碼已成功更新通知',
+    subjectTemplate: '[知趣 ZHIQ] 密碼已成功更新通知',
     previewText: '您的帳號密碼已成功更新，請使用新密碼登入系統。',
   },
   SECURITY_ALERT: {
@@ -73,7 +73,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'SECURITY_ALERT',
     isMandatory: true,
     priority: 10,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 帳號安全異動通知',
+    subjectTemplate: '[知趣 ZHIQ] 帳號安全異動通知',
     previewText: '您的帳號近期完成了重要安全變更，請確認是否為本人操作。',
   },
   TEACHER_APPLICATION_SUBMITTED: {
@@ -82,7 +82,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'TEACHER_REVIEW',
     isMandatory: true,
     priority: 30,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 已收到您的教師資格申請',
+    subjectTemplate: '[知趣 ZHIQ] 已收到您的教師資格申請',
     previewText: '我們已收到您的教師資格申請，審核完成後將寄信通知。',
   },
   TEACHER_REVIEW_RESULT: {
@@ -91,7 +91,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'TEACHER_REVIEW',
     isMandatory: true,
     priority: 30,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 教師資格審核結果通知',
+    subjectTemplate: '[知趣 ZHIQ] 教師資格審核結果通知',
     previewText: '您的教師資格審核結果已出爐，請查看詳細說明。',
   },
   ADMIN_NOTIFICATION: {
@@ -100,7 +100,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'SYSTEM_ANNOUNCEMENT',
     isMandatory: true,
     priority: 20,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 管理員系統通知',
+    subjectTemplate: '[知趣 ZHIQ] 管理員系統通知',
     previewText: '系統有一項待處理的管理員通知，請前往管理後台檢視。',
   },
   SYSTEM_ANNOUNCEMENT: {
@@ -109,7 +109,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'SYSTEM_ANNOUNCEMENT',
     isMandatory: false,
     priority: 50,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 平台最新公告通知',
+    subjectTemplate: '[知趣 ZHIQ] 平台最新公告通知',
     previewText: '平台發布了一則最新公告，歡迎前往查看完整內容。',
   },
   EXAM_PRACTICAL_REMINDER: {
@@ -118,7 +118,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'EXAM_REMINDER',
     isMandatory: false,
     priority: 50,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 模擬測驗／術科練習提醒',
+    subjectTemplate: '[知趣 ZHIQ] 模擬測驗／術科練習提醒',
     previewText: '您有新的模擬測驗或術科作業待完成。',
   },
   LEARNING_TASK: {
@@ -127,7 +127,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS: Record<EmailTemplateCode, EmailTemplate
     category: 'LEARNING_TASK',
     isMandatory: false,
     priority: 80,
-    subjectTemplate: '[碼上學 CODE TO KNOW] 本週學習任務與進度摘要',
+    subjectTemplate: '[知趣 ZHIQ] 本週學習任務與進度摘要',
     previewText: '查看您本週的學科與術科自主學習建議。',
   },
 };

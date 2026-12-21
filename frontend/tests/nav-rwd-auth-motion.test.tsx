@@ -20,7 +20,7 @@ if (typeof window === 'undefined') {
   };
 }
 
-describe('CODE TO KNOW｜RWD 導覽列、版面對齊、登入註冊與動態互動全面驗收 (CTK-VERIFY-20261117)', () => {
+describe('知趣 ZHIQ｜RWD 導覽列、版面對齊、登入註冊與動態互動全面驗收 (CTK-VERIFY-20261117)', () => {
   // 1. Navbar & Morphing Hamburger
   it('renders desktop navbar with single-line lockup and morphing hamburger button', () => {
     const html = renderToStaticMarkup(
@@ -34,19 +34,17 @@ describe('CODE TO KNOW｜RWD 導覽列、版面對齊、登入註冊與動態互
     // Desktop nav container & links
     expect(html).toContain('desktop-only-nav');
     expect(html).toContain('brand-logo-lockup');
-    expect(html).toContain('碼上學');
-    expect(html).toContain('CODE TO KNOW');
+    expect(html).toContain('知趣');
+    expect(html).toContain('知趣 ZHIQ');
 
-    // All 9 nav items present
+    // ZHIQ primary nav items present
     expect(html).toContain('首頁');
-    expect(html).toContain('證照中心');
-    expect(html).toContain('學科題庫');
-    expect(html).toContain('術科實作');
-    expect(html).toContain('全真模考');
-    expect(html).toContain('程式沙盒');
-    expect(html).toContain('AI 教練');
-    expect(html).toContain('遊戲中心');
-    expect(html).toContain('學習進度');
+    expect(html).toContain('匯入題庫');
+    expect(html).toContain('題庫中心');
+    expect(html).toContain('練習中心');
+    expect(html).toContain('AI 助教');
+    expect(html).toContain('學習中心');
+    expect(html).toContain('實戰與進度');
 
     // Animated 3-line hamburger toggle button & bars
     expect(html).toContain('hamburger-toggle-btn');
@@ -94,7 +92,7 @@ describe('CODE TO KNOW｜RWD 導覽列、版面對齊、登入註冊與動態互
     // Brand elements
     expect(html).toContain('auth-loading-logo-box');
     expect(html).toContain('viewBox="0 0 256 256"');
-    expect(html).toContain('碼上學 Logo');
+    expect(html).toContain('知趣 Logo');
 
     // Brand colors in spinner and flowing shimmer bar
     expect(html).toContain('#5A7D6C'); // Sage Green

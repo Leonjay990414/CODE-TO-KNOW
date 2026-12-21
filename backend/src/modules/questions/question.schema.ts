@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
 export const GetQuestionsQuerySchema = z.object({
-  certificationCode: z.string().optional().default('17300'),
+  certificationCode: z.string().optional(),
   subjectCode: z.string().optional(),
   workItem: z.enum(['01', '02', '03', '04']).optional(),
   section: z.enum(['01', '02', '03', '04']).optional(),
-  questionType: z.enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE']).optional(),
+  questionType: z
+    .enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'FILL_IN_BLANK', 'SHORT_ANSWER', 'ESSAY'])
+    .optional(),
   search: z.string().optional(),
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().positive().max(700).optional().default(50),
@@ -21,7 +23,7 @@ export const QuestionIdParamSchema = z.object({
 export type QuestionIdParam = z.infer<typeof QuestionIdParamSchema>;
 
 export const QuestionKeyParamSchema = z.object({
-  questionKey: z.string().regex(/^q17300-\d{2}-\d{3}$/, '無效的官方題目識別碼格式'),
+  questionKey: z.string().regex(/^[a-zA-Z0-9_-]{3,80}$/, '無效的題目識別碼格式'),
 });
 
 export const AnalyzeExplanationBodySchema = z.object({

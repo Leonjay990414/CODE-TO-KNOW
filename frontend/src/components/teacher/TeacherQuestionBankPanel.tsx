@@ -318,7 +318,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
                   setPage(1);
                 }}
               >
-                <option value="17300">17300 網頁設計丙級（605 題）</option>
+                <option value="GENERAL">通用題庫（所有科目）</option>
                 <option value="COMMON_ALL">共同／共用科目全部（519 題）</option>
                 <option value="90006">90006 職業安全衛生共同科目（99 題）</option>
                 <option value="90007">90007 工作倫理與職業道德（100 題）</option>

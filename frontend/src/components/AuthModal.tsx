@@ -832,7 +832,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <Sparkles size={14} color="var(--color-brand-gold)" />
             <span className="badge badge-gold">
               {currentMode === 'login' && '會員登入'}
-              {currentMode === 'register' && '註冊加入碼上學'}
+              {currentMode === 'register' && '註冊加入知趣'}
               {currentMode === 'forgot-password' && '密碼求助'}
               {currentMode === 'reset-password' && '安全重設'}
             </span>
@@ -843,9 +843,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className="text-h3"
             style={{ fontSize: '21px', marginBottom: '4px', color: 'var(--color-brand-charcoal)' }}
           >
-            {currentMode === 'login' && '歡迎回到碼上學'}
+            {currentMode === 'login' && '歡迎回到知趣'}
             {currentMode === 'register' &&
-              (registerCompleted ? '歡迎加入 CODE TO KNOW' : '開啟您的自主學習新篇章')}
+              (registerCompleted ? '歡迎加入 知趣 ZHIQ' : '開啟您的自主學習新篇章')}
             {currentMode === 'forgot-password' && '找回您的帳號密碼'}
             {currentMode === 'reset-password' && '設定新的安全密碼'}
           </h2>
@@ -1128,7 +1128,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   帳號建立與信箱驗證已完成
                 </h3>
                 <p style={{ margin: '0 0 18px', fontSize: '13px', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
-                  {successMessage || '歡迎加入 CODE TO KNOW｜碼上學！您現在已登入並可開始自主學習。'}
+                  {successMessage || '歡迎加入 知趣 ZHIQ！您現在已登入並可開始自主學習。'}
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <button
@@ -2293,7 +2293,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               >
                 {currentMode === 'login' && (
                   <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-                    還沒有碼上學帳號？{' '}
+                    還沒有知趣帳號？{' '}
                     <button
                       type="button"
                       onClick={() => switchMode('register', { step: 1 })}
@@ -2314,7 +2314,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                 {currentMode === 'register' && (
                   <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-                    已經是碼上學學員？{' '}
+                    已經是知趣學員？{' '}
                     <button
                       type="button"
                       onClick={() => switchMode('login')}

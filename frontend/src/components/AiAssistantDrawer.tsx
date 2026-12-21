@@ -63,11 +63,11 @@ const ROLE_CONFIGS: RoleConfig[] = [
   {
     id: 'GENERAL_ASSISTANT',
     label: '全站問答',
-    shortDesc: '平台功能、17300 考試結構與學習路線指引',
-    placeholder: '輸入任何關於 17300 檢定、學習進度或平台操作的問題...',
+    shortDesc: '平台功能、題庫分類與學習路線指引',
+    placeholder: '輸入任何關於題庫、教材匯入、模擬考或平台操作的問題...',
     starterPrompts: [
-      '17300 網頁設計丙級學科與術科要怎麼搭配準備？',
-      '五大術科題組 104301～104305 的共同評分重點有哪些？',
+      '如何上傳 PDF 教材並讓 AI 自動產生題目？',
+      '模擬考試與錯題本要怎麼搭配複習最有效？',
     ],
     icon: <Compass size={14} aria-hidden="true" />,
   },
@@ -77,7 +77,7 @@ const ROLE_CONFIGS: RoleConfig[] = [
     shortDesc: '針對官方 PDF、有聲教材與題組檢核清單補充說明',
     placeholder: '詢問教材章節內容、PDF 考點或術科步驟疑問...',
     starterPrompts: [
-      '173003 專業學科中常見的色彩模式與圖檔格式差異是什麼？',
+      '如何從一份教材重點整理出容易混淆的觀念比較表？',
       '如何有效搭配有聲教材與 PDF 畫筆標註複習 90011 科目？',
     ],
     icon: <BookOpen size={14} aria-hidden="true" />,
@@ -121,7 +121,7 @@ const ROLE_CONFIGS: RoleConfig[] = [
     shortDesc: '整理練習節奏、模擬考弱點優先順序與考前衝刺建議',
     placeholder: '輸入你目前的模擬考分數或弱點科目，規劃複習優先順序...',
     starterPrompts: [
-      '距離檢定剩 2 週，我應該先衝 173003 學科還是五大術科版面？',
+      '距離考試剩 2 週，我應該如何安排弱點單元與模擬考節奏？',
       '模擬考都在 55～65 分之間卡關，要怎麼針對弱項補強？',
     ],
     icon: <LineChart size={14} aria-hidden="true" />,
@@ -166,7 +166,7 @@ function formatAiErrorState(code?: string, message?: string): AskErrorState {
     return {
       code: 'AI_SERVICE_DISABLED',
       message: 'AI 輔助服務目前已由系統管理員暫停停用。',
-      actionHint: '您仍可使用下方的「17300 知識庫檢索」或前往學科題庫／PDF 教材中心繼續練習。',
+      actionHint: '您仍可使用下方的「知識庫檢索」或前往題庫中心／教材中心繼續練習。',
     };
   }
   if (normalized === 'TOO_MANY_REQUESTS' || normalized === 'RATE_LIMITED' || normalized === 'HTTP_429') {
@@ -199,7 +199,7 @@ function formatAiErrorState(code?: string, message?: string): AskErrorState {
   return {
     code: normalized || 'AI_REQUEST_FAILED',
     message: message || 'AI 助教目前無法回應，請稍後再試。',
-    actionHint: '您可以點擊「重新提問」，或改用 17300 知識庫檢索查詢規範。',
+    actionHint: '您可以點擊「重新提問」，或改用知識庫檢索查詢教材重點。',
   };
 }
 
@@ -400,7 +400,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
     const isDeepMemberMode = targetRole === 'WRONG_COACH' || targetRole === 'LEARNING_ANALYST';
     if (isDeepMemberMode && !isAuthenticated) {
       setMemberPromptNotice(
-        `「${ROLE_CONFIGS.find((r) => r.id === targetRole)?.label || '專屬教練'}」登入會員後可結合個人錯題與學習歷程分析；目前先為您提供 17300 RAG 知識庫引導。`
+        `「${ROLE_CONFIGS.find((r) => r.id === targetRole)?.label || '專屬教練'}」登入會員後可結合個人錯題與學習歷程分析；目前先為您提供 RAG 知識庫引導。`
       );
     }
 
@@ -645,7 +645,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                   margin: 0,
                 }}
               >
-                CODE TO KNOW 2.0 AI 學習助教
+                知趣 ZHIQ AI 學習助教
               </h2>
               <span
                 style={{
@@ -1172,7 +1172,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--color-brand-deep-slate, #526B7B)' }}>
                 <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-                <span>AI 學習助教正在檢索 17300 教材並組織蘇格拉底引導...</span>
+                <span>AI 學習助教正在檢索教材並組織蘇格拉底引導...</span>
               </div>
               <button
                 type="button"
@@ -1266,7 +1266,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
                   }}
                   style={{ fontSize: '11.5px', minHeight: '30px', padding: '0 10px' }}
                 >
-                  <span>前往 17300 學科題庫</span>
+                  <span>前往題庫練習</span>
                 </button>
               </div>
             </div>
@@ -1286,14 +1286,14 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({ initialOpe
               style={{ display: 'flex', gap: '6px', marginBottom: ragResults.length > 0 ? '10px' : 0 }}
             >
               <label htmlFor="ctk-ai-rag-search" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>
-                檢索 17300 教材與題庫知識片段
+                檢索教材與題庫知識片段
               </label>
               <input
                 id="ctk-ai-rag-search"
                 type="text"
                 value={ragQuery}
                 onChange={(e) => setRagQuery(e.target.value)}
-                placeholder="快速檢索 17300 題庫／術科規範條目..."
+                placeholder="快速檢索教材重點／題庫觀念..."
                 style={{
                   flex: 1,
                   minWidth: 0,

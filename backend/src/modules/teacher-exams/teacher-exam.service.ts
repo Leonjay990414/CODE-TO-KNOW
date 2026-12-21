@@ -29,7 +29,7 @@ function sanitizePaperTitle(title: string | null | undefined, paperMode?: string
   const raw = (title || '').trim();
   if (!raw || /\uFFFD|\?\?|蝬|摮貊|閰血|\?/.test(raw)) {
     return paperMode === 'OFFICIAL_MOCK'
-      ? '勞動部 17300 網頁設計丙級 全真學科模擬試卷'
+      ? '公開題庫綜合模擬試卷'
       : '教師自訂測驗試卷';
   }
   return raw;
@@ -52,17 +52,25 @@ export class TeacherExamService {
    * 1. Complete Teacher Question Bank Browser (12 Filters + Separate Question & Option Sorting)
    */
   async getQuestionBank(actor: OwnershipActor, query: TeacherQuestionBankQuery) {
-    const certCode = query.certificationCode || '17300';
+    const certCode = query.certificationCode || 'GENERAL';
     const seed = query.randomSeed || `teacher-${actor.id}`;
     const certCodesFilter =
-      certCode === 'COMMON_ALL' ? ['90006', '90007', '90008', '90009', '90011'] : [certCode];
+      certCode === 'GENERAL' || certCode === 'ALL'
+        ? undefined
+        : certCode === 'COMMON_ALL'
+          ? ['90006', '90007', '90008', '90009', '90011']
+          : [certCode];
 
     const questions = await prisma.question.findMany({
       where: {
         status: 'ACTIVE',
-        subject: {
-          certification: { code: { in: certCodesFilter } },
-        },
+        ...(certCodesFilter
+          ? {
+              subject: {
+                certification: { code: { in: certCodesFilter } },
+              },
+            }
+          : {}),
       },
       include: {
         subject: { select: { id: true, code: true, title: true, displayOrder: true } },
@@ -1305,12 +1313,12 @@ export class TeacherExamService {
       .catch(() => null);
     const payload = {
       title: paperTitle,
-      subjectLabel: detail.paper.certification?.name || '17300 網頁設計丙級',
+      subjectLabel: detail.paper.certification?.name || '通用題庫評量',
       description: detail.paper.description,
       timeLimitMinutes: detail.paper.timeLimitMinutes,
       maxTotalScore: detail.summary.maxTotalScore,
       passingScore: detail.paper.passingScore,
-      teacherName: teacherUser?.displayName || '碼上學認證教師',
+      teacherName: teacherUser?.displayName || '智慧題庫平台教師',
       createdDateText: today,
       edition,
       includeOfficialNumber: options.includeOfficialNumber === true,

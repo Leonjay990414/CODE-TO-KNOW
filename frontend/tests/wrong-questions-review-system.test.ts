@@ -105,8 +105,8 @@ describe('Phase 13 Batch 4: Wrong Questions Notebook & Review System (P13-STU-01
     syncMockExamWrongQuestions(userId, evaluated);
 
     const stats = getWrongQuestionsStats(userId);
-    expect(stats.totalRecorded).toBe(80);
-    expect(stats.unresolvedCount).toBe(80);
+    expect(stats.totalRecorded).toBe(session.questions.length);
+    expect(stats.unresolvedCount).toBe(session.questions.length);
 
     const firstItem = getWrongQuestionsList(userId, { status: 'all' })[0];
     expect(firstItem.userSelectedAnswer).toBe('未作答');

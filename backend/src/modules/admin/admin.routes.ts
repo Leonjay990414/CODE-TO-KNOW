@@ -538,4 +538,58 @@ router.post(
   (req, res, next) => adminController.createDeploymentLog(req, res, next)
 );
 
+// Generic QuestionBanks governance (real PostgreSQL QuestionBank table)
+router.get(
+  '/question-banks',
+  requireRoles(['ADMIN']),
+  async (_req, res, next) => {
+    try {
+      const { prisma } = await import('../../config/database.js');
+      const banks = await prisma.questionBank.findMany({
+        include: {
+          owner: { select: { id: true, email: true, displayName: true } },
+          _count: { select: { items: true, candidates: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+      });
+      res.json({ success: true, data: { banks } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/question-banks/:bankId',
+  requireRoles(['ADMIN']),
+  async (req, res, next) => {
+    try {
+      const { prisma } = await import('../../config/database.js');
+      const { logAuditEvent } = await import('../../utils/audit.js');
+      const bankId = String(req.params.bankId);
+      const existing = await prisma.questionBank.findUnique({ where: { id: bankId } });
+      if (!existing) {
+        return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: '找不到指定的題庫' } });
+      }
+      const patch: Record<string, unknown> = {};
+      if (typeof req.body?.title === 'string' && req.body.title.trim()) patch.title = req.body.title.trim();
+      if (typeof req.body?.description === 'string') patch.description = req.body.description.trim();
+      if (typeof req.body?.isPublished === 'boolean') patch.isPublished = req.body.isPublished;
+      const updated = await prisma.questionBank.update({
+        where: { id: bankId },
+        data: patch,
+      });
+      await logAuditEvent({
+        userId: req.user?.id ?? null,
+        action: 'ADMIN_QUESTION_BANK_UPDATED',
+        details: { targetType: 'QuestionBank', targetId: bankId, ...patch },
+      });
+      res.json({ success: true, data: { bank: updated } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 export const adminRoutes = router;

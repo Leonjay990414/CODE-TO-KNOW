@@ -20,7 +20,7 @@ const baseUser: User = {
   createdAt: '2026-12-19T00:00:00.000Z',
 };
 
-describe('CODE TO KNOW Unified Auth Minimal Google Entry & UI Protection', () => {
+describe('知趣 ZHIQ Unified Auth Minimal Google Entry & UI Protection', () => {
   it('exposes Google OAuth status, redirect URL, and identities API helpers cleanly on authApi', () => {
     expect(typeof authApi.getGoogleStatus).toBe('function');
     expect(typeof authApi.getGoogleLoginUrl).toBe('function');
@@ -53,7 +53,7 @@ describe('CODE TO KNOW Unified Auth Minimal Google Entry & UI Protection', () =>
     expect(loginHtml).toContain('class="btn btn-outline"');
 
     // Baseline login UI copy & controls strictly preserved
-    expect(loginHtml).toContain('歡迎回到碼上學');
+    expect(loginHtml).toContain('歡迎回到知趣');
     expect(loginHtml).toContain('會員登入');
     expect(loginHtml).toContain('免費註冊（4 步驟）');
     expect(loginHtml).toContain('我是學習者');

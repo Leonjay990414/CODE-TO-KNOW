@@ -15,12 +15,80 @@ html, body {
 }
 
 body {
-  font-family: var(--font-sans-tc), var(--font-sans-en);
-  background-color: var(--surface-base);
+  font-family: var(--font-family-base, var(--font-sans-tc), var(--font-sans-en));
+  font-size: var(--type-body, 1rem);
+  background-color: var(--bg, var(--surface-base));
   color: var(--text-primary);
-  line-height: var(--line-height-normal);
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   ZHIQ Unified Typography Hierarchy
+   ========================================================================== */
+.type-display {
+  font-size: var(--type-display);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+.type-h1 {
+  font-size: var(--type-h1);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.type-h2 {
+  font-size: var(--type-h2);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.type-h3 {
+  font-size: var(--type-h3);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.type-h4 {
+  font-size: var(--type-h4);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.type-body-lg {
+  font-size: var(--type-body-lg);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+.type-body {
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+.type-body-sm {
+  font-size: var(--type-body-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.type-caption {
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.type-label {
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+  color: var(--text-primary);
 }
 
 ::selection {

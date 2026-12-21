@@ -78,6 +78,15 @@ function loadKnowledgeBase(): CachedKnowledgeData {
   const bankPath = path.join(ROOT, 'frontend', 'src', 'data', 'officialTheoryQuestionBank.json');
   const expPath = path.join(ROOT, 'backend', 'data', 'official-theory-explanations.json');
 
+  if (!fs.existsSync(bankPath) || !fs.existsSync(expPath)) {
+    cachedKb = {
+      questionsByKey: new Map<string, RawOfficialQuestion>(),
+      explanationsByKey: new Map<string, QuestionDeepExplanationDto>(),
+      allExplanations: [],
+    };
+    return cachedKb;
+  }
+
   const bankJson = JSON.parse(fs.readFileSync(bankPath, 'utf8')) as {
     questions: RawOfficialQuestion[];
   };
@@ -502,7 +511,9 @@ export class QuestionExplanationService {
     limit: number;
   }) {
     const kb = loadKnowledgeBase();
-    const dbOverrides = await prisma.questionExplanationRecord.findMany();
+    const dbOverrides = await prisma.questionExplanationRecord.findMany({
+      orderBy: { updatedAt: 'desc' },
+    });
     const dbMap = new Map(dbOverrides.map((r) => [r.questionKey, r]));
 
     const mergedAll = kb.allExplanations.map((base) => {
@@ -519,6 +530,48 @@ export class QuestionExplanationService {
         explanation: merged,
       };
     });
+
+    // Include PostgreSQL QuestionExplanationRecord entries not backed by legacy JSON
+    const extraDbRecords = dbOverrides.filter((r) => !kb.explanationsByKey.has(r.questionKey));
+    for (const rec of extraDbRecords) {
+      const safeSection = (
+        rec.officialSection && ['01', '02', '03', '04'].includes(rec.officialSection)
+          ? rec.officialSection
+          : '01'
+      ) as '01' | '02' | '03' | '04';
+      const safeNumber = rec.officialNumber ?? 0;
+      const baseFallback: QuestionDeepExplanationDto = {
+        questionId: rec.questionKey,
+        officialNumber: safeNumber,
+        officialSection: safeSection,
+        officialPage: 1,
+        source: 'POSTGRESQL_RECORD',
+        conceptTag: rec.conceptTag,
+        examPoint: rec.examPoint,
+        correctAnalysis: rec.correctAnalysis,
+        distractorAnalysis: (Array.isArray(rec.distractorAnalysisJson)
+          ? rec.distractorAnalysisJson
+          : []) as unknown as DistractorAnalysisItem[],
+        practicalApplication: rec.practicalApplication,
+        memoryTip: rec.memoryTip,
+        relatedConcepts: Array.isArray(rec.relatedConceptsJson)
+          ? (rec.relatedConceptsJson as string[])
+          : [],
+        status: rec.status as QuestionDeepExplanationDto['status'],
+        version: rec.version,
+        updatedAt: rec.updatedAt.toISOString(),
+      };
+      mergedAll.push({
+        questionId: rec.questionKey,
+        officialNumber: safeNumber,
+        officialSection: safeSection,
+        sectionName: rec.conceptTag || '通用題庫',
+        question: rec.examPoint || rec.questionKey,
+        options: { A: '', B: '', C: '', D: '' },
+        correctAnswer: 'A',
+        explanation: mergeExplanationWithDbRecord(baseFallback, rec),
+      });
+    }
 
     const summary = {
       total: mergedAll.length,

@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '../context/NavigationContext';
 import { FeedbackModal } from './FeedbackModal';
 import { CTK_BUILD_INFO } from '../utils/buildVersion';
+import { BRAND_CONFIG } from '../config/brand';
 import { openCookieSettingsBanner } from './motion/EdTechMotionKit';
 
 export const Footer: React.FC = () => {
@@ -38,42 +39,28 @@ export const Footer: React.FC = () => {
           {/* Col 1: Brand Introduction */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <div style={{ width: '32px', height: '32px', flexShrink: 0 }}>
-                <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="碼上學 Logo">
-                  <path fill="#D9E2EA" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z" />
-                  <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z" />
-                  <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z" />
-                  <path fill="#BDA77E" d="M 200 38 C 200 48 194 54 184 56 C 194 58 200 64 200 74 C 200 64 206 58 216 56 C 206 54 200 48 200 38 Z" />
-                </svg>
+              <div style={{ width: '40px', height: '40px', flexShrink: 0, borderRadius: '10px', overflow: 'hidden', backgroundColor: 'transparent', padding: '2px' }}>
+                <img
+                  src={BRAND_CONFIG.brandFavicon}
+                  alt="知趣 ZHIQ Logo"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.1 }}>碼上學</span>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      borderRadius: '999px',
-                      backgroundColor: 'rgba(189, 167, 126, 0.2)',
-                      color: 'var(--color-brand-gold)',
-                      letterSpacing: '0.06em',
-                    }}
-                  >
-                    2.0
-                  </span>
+                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.1 }}>{BRAND_CONFIG.brandChineseName}</span>
                 </div>
-                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '2px', color: 'var(--color-brand-gold)', marginTop: '2px' }}>
-                  CODE TO KNOW 2.0
+                <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.6px', color: 'var(--color-brand-gold)', marginTop: '2px' }}>
+                  {BRAND_CONFIG.brandEnglishName} · {BRAND_CONFIG.brandConcept}
                 </div>
               </div>
             </div>
 
             <p style={{ fontSize: '13px', color: 'var(--color-brand-slate)', lineHeight: 1.8, marginBottom: '14px', maxWidth: '320px' }}>
-              碼上學｜CODE TO KNOW 2.0 專注於網頁設計丙級（17300）學科題庫、五大術科實作沙盒、全站 RAG AI 學習助教與自主學習追蹤，實踐「自主學習 × 知識創造的未來」。
+              {BRAND_CONFIG.brandDescription}
             </p>
             <div style={{ fontSize: '12px', color: 'var(--color-brand-gold)', fontStyle: 'italic' }}>
-              碼上學，學無止境。｜Learn Beyond Limits.
+              {BRAND_CONFIG.brandTagline}
             </div>
           </div>
 
@@ -98,12 +85,10 @@ export const Footer: React.FC = () => {
               學習與教學服務
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-              <li><a href="#resources" className="footer-link">數位教材中心（總覽與官方 PDF／影音）</a></li>
-              <li><a href="#resources/theory" className="footer-link">學科資源中心（173003／90011／90006–90009）</a></li>
-              <li><a href="#resources/practical" className="footer-link">術科資源與標準答案預覽（唯讀沙盒）</a></li>
-              <li><a href="#theory" className="footer-link">學科題庫與即時解析練習</a></li>
-              <li><a href="#mock-exam" className="footer-link">官方全真模擬考</a></li>
-              <li><a href="#practical" className="footer-link">術科分步驟教學與實作沙盒</a></li>
+              <li><a href="#resources" className="footer-link">數位教材中心（總覽與教材／影音）</a></li>
+              <li><a href="#resources" className="footer-link">匯入題庫與 AI 解析中心</a></li>
+              <li><a href="#theory" className="footer-link">題庫中心與即時解析練習</a></li>
+              <li><a href="#mock-exam" className="footer-link">隨機模擬考試</a></li>
               <li><a href="#games" className="footer-link">互動教育遊戲與 AI 鷹架練習</a></li>
               <li><a href="#progress" className="footer-link">個人學習歷程與弱點分析</a></li>
               {canAccessTeacherConsole ? (
@@ -133,7 +118,7 @@ export const Footer: React.FC = () => {
               </a>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--color-brand-slate)', marginTop: '12px' }}>
-              CODE TO KNOW 2.0 Edition · 符合 WCAG 2.1 AA 無障礙標準
+              {BRAND_CONFIG.brandName} · 符合 WCAG 2.1 AA 無障礙標準
             </div>
           </div>
 
@@ -142,7 +127,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Copyright & Legal Notice */}
         <div style={{ paddingTop: 'var(--space-8)', borderTop: '1px solid rgba(82, 107, 123, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', fontSize: '12px', color: 'var(--color-brand-slate)' }}>
           <div>
-            © {new Date().getFullYear()} 碼上學 AI 智慧學習與教育科技平台 (CODE TO KNOW 2.0). All rights reserved.
+            © {new Date().getFullYear()} {BRAND_CONFIG.brandChineseName} ({BRAND_CONFIG.brandName}). All rights reserved.
             <span
               data-testid="ctk-build-version"
               title={CTK_BUILD_INFO.builtAt ? `建置時間：${CTK_BUILD_INFO.builtAt}` : undefined}

@@ -1,11 +1,15 @@
 /**
- * CODE TO KNOW (碼上學) - 官方全量學科題庫資料配接器 (Question Bank Adapter)
- * 採按需分塊載入深度解析 (Code-Split Explanations + LRU Cache)，避免一次解析 4.5MB+ 解析包阻塞主執行緒。
+ * 智慧題庫平台 — 通用題庫資料配接器 (Generic Question Bank Adapter)
+ * 已解除對舊版 17300 網頁設計丙級 JSON 題庫與官方解析分塊的靜態依賴。
+ * 目前改以「明確標示為示範資料」之通用跨科目題庫提供離線展示與介面契約相容。
  */
 
-import officialBankJson from './officialTheoryQuestionBank.json';
-import commonBankJson from './commonTheoryQuestionBank.json';
-import { SAMPLE_THEORY_QUESTIONS, TheoryQuestion, QuestionOption } from './theoryQuestionsData';
+import {
+  DEMO_GENERIC_QUESTIONS,
+  GenericQuestionItem,
+  getDemoSubjectSummaries,
+} from './genericQuestionBank';
+import type { QuestionOption } from './theoryQuestionsData';
 
 export interface DistractorAnalysisEntry {
   key: 'A' | 'B' | 'C' | 'D';
@@ -59,6 +63,7 @@ export interface TheoryQuestionModel {
   codeSnippet?: string;
   keyRule?: string;
   difficulty?: 'easy' | 'medium' | 'hard';
+  isDemo?: boolean;
   aiHints?: {
     level1Focus: string;
     level2Strategy: string;
@@ -67,113 +72,116 @@ export interface TheoryQuestionModel {
   };
 }
 
-// 建立 5 題精選題快速索引
-const sampleMap = new Map<number, TheoryQuestion>();
-SAMPLE_THEORY_QUESTIONS.forEach((q) => {
-  sampleMap.set(q.officialNumber, q);
-});
+function toSectionCode(index: number): '01' | '02' | '03' | '04' {
+  const bucket = (index % 2) + 1;
+  return `0${bucket}` as '01' | '02' | '03' | '04';
+}
 
-// LRU Cache（保留最近載入的最多 600 筆深度解析，避免無限制擴張記憶體）
-const MAX_DEEP_EXPLANATION_CACHE = 600;
-const deepExplanationCache = new Map<string, QuestionDeepExplanation>();
-const chunkPromises = new Map<string, Promise<void>>();
-const loadedChunks = new Set<string>();
+function mapDemoToModel(raw: GenericQuestionItem, idx: number): TheoryQuestionModel {
+  const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as
+    | 'A'
+    | 'B'
+    | 'C'
+    | 'D';
+  const sectionCode = toSectionCode(idx);
 
-function setCachedExplanation(id: string, item: QuestionDeepExplanation): void {
-  if (deepExplanationCache.has(id)) {
-    deepExplanationCache.delete(id);
-  } else if (deepExplanationCache.size >= MAX_DEEP_EXPLANATION_CACHE) {
-    const oldestKey = deepExplanationCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      deepExplanationCache.delete(oldestKey);
-    }
+  return {
+    id: raw.id,
+    officialNumber: idx + 1,
+    officialSection: sectionCode,
+    subjectCode: raw.subjectCode,
+    sectionName: raw.subject,
+    category: raw.category,
+    question: raw.content,
+    options: raw.options,
+    correctAnswer: ans,
+    explanation: raw.explanation,
+    officialPage: 1,
+    sourceDoc: raw.sourceMaterial,
+    isVerified: false,
+    hasDetailedExplanation: Boolean(raw.explanation),
+    difficulty: raw.difficulty,
+    isDemo: true,
+    keyRule: raw.tags.join(' · '),
+    aiHints: {
+      level1Focus: `先鎖定「${raw.category}」核心觀念與題幹關鍵字。`,
+      level2Strategy: '比較各選項是否符合題意條件，排除明顯不合理或風險較高的做法。',
+      level3Boundary: '注意題目是否詢問最佳實務、前置步驟或最主要目的。',
+      level4Breakdown: raw.explanation,
+    },
+  };
+}
+
+function buildDeepExplanation(model: TheoryQuestionModel): QuestionDeepExplanation {
+  const correctOpt = model.options.find((o) => o.key === model.correctAnswer);
+  return {
+    questionId: model.id,
+    officialNumber: model.officialNumber,
+    officialSection: model.officialSection,
+    officialPage: model.officialPage,
+    officialSource: model.sourceDoc || '示範題庫（非官方考題）',
+    chapter: model.category,
+    correctAnswer: model.correctAnswer,
+    correctAnswerText: correctOpt?.text || '',
+    conceptTag: model.keyRule || model.category,
+    examPoint: `${model.sectionName}｜${model.category}`,
+    correctAnalysis: model.explanation,
+    distractorAnalysis: model.options
+      .filter((o) => o.key !== model.correctAnswer)
+      .map((o) => ({
+        key: o.key,
+        text: o.text,
+        concept: model.category,
+        reason: '此選項不符合本題核心條件或最佳實務。',
+        confusionNote: '作答時可回到題幹限定詞重新比對。',
+        whenApplicable: '若情境條件改變時才可能適用，本題不選。',
+      })),
+    practicalApplication: `可套用於「${model.sectionName}」相關實務與自主複習情境。`,
+    memoryTip: `重點標籤：${model.keyRule || model.category}`,
+    relatedConcepts: [model.sectionName, model.category],
+    status: 'DRAFT',
+    reviewReason: '此為通用平台示範資料解析（非官方檢定題目）。',
+    source: 'generic-demo-bank',
+    version: 'demo-v1',
+  };
+}
+
+const demoExplanationMap = new Map<string, QuestionDeepExplanation>();
+
+export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = DEMO_GENERIC_QUESTIONS.map(
+  (item, idx) => {
+    const model = mapDemoToModel(item, idx);
+    demoExplanationMap.set(model.id, buildDeepExplanation(model));
+    return model;
   }
-  deepExplanationCache.set(id, item);
+);
+
+/**
+ * 跨科目通用題庫（預設空陣列，避免與示範主清單重複計算）
+ * 使用者可透過上傳教材／AI 建題或後端 API 載入自己的個人／班級題庫。
+ */
+export const COMMON_THEORY_QUESTIONS: TheoryQuestionModel[] = [];
+
+export async function loadOfficialSectionExplanationsAsync(_section: string): Promise<void> {
+  // 已改為通用示範解析，無需載入舊版官方 JSON 分塊
 }
 
-const OFFICIAL_CHUNK_LOADERS: Record<string, () => Promise<{ items: QuestionDeepExplanation[] }>> = {
-  '01': () => import('./explanations/official-01.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '02': () => import('./explanations/official-02.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '03': () => import('./explanations/official-03.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '04': () => import('./explanations/official-04.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-};
-
-const COMMON_CHUNK_LOADERS: Record<string, () => Promise<{ items: QuestionDeepExplanation[] }>> = {
-  '90006': () => import('./explanations/common-90006.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '90007': () => import('./explanations/common-90007.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '90008': () => import('./explanations/common-90008.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '90009': () => import('./explanations/common-90009.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-  '90011': () => import('./explanations/common-90011.json') as Promise<{ items: QuestionDeepExplanation[] }>,
-};
-
-async function loadChunkOnce(
-  chunkKey: string,
-  loader: (() => Promise<{ items: QuestionDeepExplanation[] }>) | undefined
-): Promise<void> {
-  if (!loader || loadedChunks.has(chunkKey)) return;
-  const inflight = chunkPromises.get(chunkKey);
-  if (inflight) return inflight;
-
-  const task = loader()
-    .then((mod) => {
-      const items = Array.isArray(mod?.items) ? mod.items : [];
-      for (const exp of items) {
-        if (exp?.questionId) {
-          setCachedExplanation(exp.questionId, exp);
-        }
-      }
-      loadedChunks.add(chunkKey);
-    })
-    .finally(() => {
-      chunkPromises.delete(chunkKey);
-    });
-
-  chunkPromises.set(chunkKey, task);
-  return task;
-}
-
-export async function loadOfficialSectionExplanationsAsync(section: string): Promise<void> {
-  const sec = section.padStart(2, '0');
-  await loadChunkOnce(`official-${sec}`, OFFICIAL_CHUNK_LOADERS[sec]);
-}
-
-export async function loadCommonSubjectExplanationsAsync(subjectCode: string): Promise<void> {
-  const code = String(subjectCode || '').trim();
-  await loadChunkOnce(`common-${code}`, COMMON_CHUNK_LOADERS[code]);
+export async function loadCommonSubjectExplanationsAsync(_subjectCode: string): Promise<void> {
+  // 已改為通用示範解析，無需載入舊版共同科目 JSON 分塊
 }
 
 export async function loadDeepExplanationByIdAsync(
   questionId: string
 ): Promise<QuestionDeepExplanation | undefined> {
   if (!questionId) return undefined;
-  const cached = deepExplanationCache.get(questionId);
-  if (cached) {
-    setCachedExplanation(questionId, cached);
-    return cached;
-  }
-
-  const mOfficial = questionId.match(/^q17300-(\d{2})-\d+/);
-  if (mOfficial) {
-    await loadOfficialSectionExplanationsAsync(mOfficial[1]);
-    return deepExplanationCache.get(questionId);
-  }
-
-  const mCommon = questionId.match(/^q(\d{5})-/);
-  if (mCommon) {
-    await loadCommonSubjectExplanationsAsync(mCommon[1]);
-    return deepExplanationCache.get(questionId);
-  }
-
-  return undefined;
+  return demoExplanationMap.get(questionId);
 }
 
-export function getCachedDeepExplanationById(questionId: string): QuestionDeepExplanation | undefined {
+export function getCachedDeepExplanationById(
+  questionId: string
+): QuestionDeepExplanation | undefined {
   if (!questionId) return undefined;
-  const cached = deepExplanationCache.get(questionId);
-  if (cached) {
-    setCachedExplanation(questionId, cached);
-  }
-  return cached;
+  return demoExplanationMap.get(questionId);
 }
 
 export function getDeepExplanationByQuestion(
@@ -181,147 +189,35 @@ export function getDeepExplanationByQuestion(
   officialNumber?: number
 ): QuestionDeepExplanation | undefined {
   if (!officialSection || !officialNumber) return undefined;
-  const key = `q17300-${officialSection.padStart(2, '0')}-${String(officialNumber).padStart(3, '0')}`;
-  return getCachedDeepExplanationById(key);
+  const match = ALL_OFFICIAL_THEORY_QUESTIONS.find(
+    (q) => q.officialSection === officialSection && q.officialNumber === officialNumber
+  );
+  return match ? demoExplanationMap.get(match.id) : undefined;
 }
 
-/**
- * 完整轉換後的 605 題官方學科試題集（基礎題目資料與即時動態解析連結）
- */
-export const ALL_OFFICIAL_THEORY_QUESTIONS: TheoryQuestionModel[] = (
-  officialBankJson.questions as Array<{
-    id: string;
-    officialSection: string;
-    sectionName: string;
-    category: string;
-    questionNumber: number;
-    question: string;
-    options: { A: string; B: string; C: string; D: string };
-    correctAnswer: string;
-    officialPage: number;
-    isVerified: boolean;
-  }>
-).map((raw) => {
-  const sample = sampleMap.get(raw.questionNumber);
-  const opts: QuestionOption[] = [
-    { key: 'A', text: raw.options.A },
-    { key: 'B', text: raw.options.B },
-    { key: 'C', text: raw.options.C },
-    { key: 'D', text: raw.options.D },
-  ];
-
-  const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as
-    | 'A'
-    | 'B'
-    | 'C'
-    | 'D';
-
-  const assembledExplanation =
-    sample?.explanation ||
-    `考查「${raw.sectionName}」核心觀念：請核對正解 (${ans})「${raw.options[ans]}」之技術定位與應用條件。`;
-
-  return {
-    id: raw.id,
-    officialNumber: raw.questionNumber,
-    officialSection: raw.officialSection as '01' | '02' | '03' | '04',
-    subjectCode: '17300',
-    sectionName: raw.sectionName,
-    category: raw.category,
-    question: raw.question,
-    options: opts,
-    correctAnswer: ans,
-    explanation: assembledExplanation,
-    officialPage: raw.officialPage,
-    sourceDoc: '173003A17.pdf',
-    isVerified: raw.isVerified,
-    hasDetailedExplanation: true,
-    codeSnippet: sample?.codeSnippet,
-    keyRule: sample?.keyRule,
-    difficulty: sample?.difficulty || 'medium',
-    aiHints: sample?.aiHints,
-  };
-});
-
-/**
- * 共同科目與資訊相關職類共用題庫（90006~90009 + 90011，共 519 題）
- */
-export const COMMON_THEORY_QUESTIONS: TheoryQuestionModel[] = (
-  commonBankJson.questions as Array<{
-    id: string;
-    subjectCode: string;
-    subjectName: string;
-    officialSection: string;
-    sectionName: string;
-    questionNumber: number;
-    question: string;
-    options: { A: string; B: string; C: string; D: string };
-    correctAnswer: string;
-    pdfPage: number;
-    sourceDoc: string;
-    hasImageOptions?: boolean;
-    hasImageRef?: boolean;
-    isVerified: boolean;
-  }>
-).map((raw) => {
-  const ans = (['A', 'B', 'C', 'D'].includes(raw.correctAnswer) ? raw.correctAnswer : 'A') as
-    | 'A'
-    | 'B'
-    | 'C'
-    | 'D';
-  const assembledExplanation = `考查 ${raw.subjectCode}「${raw.sectionName}」重點條文（${raw.sourceDoc} 第 ${raw.pdfPage} 頁 #${raw.questionNumber}）：正確答案為 (${ans})「${raw.options[ans]}」。`;
-
-  return {
-    id: raw.id,
-    officialNumber: raw.questionNumber,
-    officialSection: (['01', '02', '03', '04'].includes(raw.officialSection)
-      ? raw.officialSection
-      : '01') as '01' | '02' | '03' | '04',
-    subjectCode: raw.subjectCode,
-    sectionName: raw.subjectName,
-    category: `${raw.subjectCode} · ${raw.subjectName}`,
-    question: raw.question,
-    options: [
-      { key: 'A', text: raw.options.A },
-      { key: 'B', text: raw.options.B },
-      { key: 'C', text: raw.options.C },
-      { key: 'D', text: raw.options.D },
-    ],
-    correctAnswer: ans,
-    explanation: assembledExplanation,
-    officialPage: raw.pdfPage,
-    sourceDoc: raw.sourceDoc,
-    hasImageOptions: Boolean(raw.hasImageOptions),
-    hasImageRef: Boolean(raw.hasImageRef),
-    isVerified: raw.isVerified,
-    hasDetailedExplanation: true,
-    difficulty: 'medium',
-  };
-});
+const demoSummaries = getDemoSubjectSummaries();
 
 export const COMMON_SUBJECTS_LIST = [
   {
     id: 'all_common',
     code: 'ALL_COMMON',
-    label: '全部共同科目與共用題庫',
+    label: '全部個人與跨科目題庫',
     count: COMMON_THEORY_QUESTIONS.length,
-    sourceDoc: '90006~90011 PDF',
+    sourceDoc: '尚未匯入（可由教材上傳與 AI 建題新增）',
   },
-  ...commonBankJson.subjects.map((s) => ({
-    id: s.code,
-    code: s.code,
-    label: s.title,
-    count: s.count,
-    sourceDoc: s.sourceDoc,
-  })),
 ];
 
-/**
- * 官方四大工作項目清單與各科題數統計
- */
 export const OFFICIAL_SECTIONS_LIST = [
-  { id: 'all', code: '00', label: '全部官方學科試題', count: ALL_OFFICIAL_THEORY_QUESTIONS.length },
-  { id: '01', code: '01', label: '工作項目 01：作業準備', count: 236 },
-  { id: '02', code: '02', label: '工作項目 02：應用軟體安裝及使用', count: 233 },
-  { id: '03', code: '03', label: '工作項目 03：系統軟體安裝及使用', count: 71 },
-  { id: '04', code: '04', label: '工作項目 04：資訊及安全', count: 65 },
+  {
+    id: 'all',
+    code: '00',
+    label: '全部示範題庫（非官方）',
+    count: ALL_OFFICIAL_THEORY_QUESTIONS.length,
+  },
+  ...demoSummaries.map((s, idx) => ({
+    id: String(idx + 1).padStart(2, '0'),
+    code: s.code,
+    label: `${s.title}（示範）`,
+    count: s.count,
+  })),
 ];

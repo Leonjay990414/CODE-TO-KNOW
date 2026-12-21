@@ -401,8 +401,8 @@ export const WebBuilderPage: React.FC = () => {
           >
             <div style={{ fontWeight: 600, marginBottom: '4px' }}>&lt;ul&gt; 無序清單重點</div>
             <ul style={{ margin: 0, paddingLeft: '18px' }}>
-              <li>完整 605 題題庫解析</li>
-              <li>五大術科題組逐步解說</li>
+              <li>跨學科 AI 題庫解析</li>
+              <li>個人與公開題庫互動訓練</li>
               <li>全真計時模擬考評分</li>
             </ul>
           </div>

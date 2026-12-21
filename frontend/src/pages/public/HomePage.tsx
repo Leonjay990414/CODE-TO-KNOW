@@ -93,7 +93,7 @@ interface HomePageProps {
 
 export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
   const { authModalOpen, authModalMode, openAuth, closeAuth } = useAuth();
-  const { goToStudentPractical, navigate } = useNavigation();
+  const { navigate } = useNavigation();
   const [localTeacherModalOpen, setLocalTeacherModalOpen] = useState(false);
 
   const handleTeacherApplyClick = () => {
@@ -156,9 +156,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
 
         <StaggeredCoreModulesSection />
 
-        {/* CODE TO KNOW 2.0 Streamlined Workspace Highlights */}
+        {/* Generic AI Question Bank Platform Highlights */}
         <section
-          aria-label="CODE TO KNOW 2.0 核心升級亮點"
+          aria-label="智慧題庫平台核心功能亮點"
           data-testid="home-v2-highlights"
           style={{
             position: 'relative',
@@ -172,10 +172,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px', marginBottom: 'var(--space-6)' }}>
               <div>
                 <span className="badge badge-gold" style={{ marginBottom: '6px' }}>
-                  CODE TO KNOW 2.0 // 全新升級體驗
+                  AI QUESTION BANK // 通用智慧學習平台
                 </span>
                 <h2 className="text-h3 text-balance" style={{ margin: 0 }}>
-                  三大核心學習引擎，串聯理解、實作與檢定實戰
+                  三大核心引擎，串聯教材解析、智慧建題與評量追蹤
                 </h2>
               </div>
               <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -191,33 +191,33 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
                 iconColor="var(--color-brand-gold-text)"
                 badgeClass="badge-gold"
                 badgeText="⌘J 即時喚醒"
-                title="6 角色 RAG AI 學習助教"
-                description="支援教材助教、題目解析、程式助教與錯題教練，結合 17300 知識庫引文與四階蘇格拉底引導。"
+                title="AI 教材分析與自動建題"
+                description="匯入 PDF、講義或筆記後，自動萃取重點概念並生成選擇、是非與問答題，搭配詳解與出處引用。"
                 ctaLabel="開啟 AI 助教抽屜"
               />
 
               <GlassHighlightButtonCard
-                onClick={() => navigate('#resources/pdf')}
+                onClick={() => navigate('#resources')}
                 icon={<FileText size={20} aria-hidden="true" />}
                 iconBg="var(--color-brand-ice-slate)"
                 iconColor="var(--color-brand-deep-slate)"
                 badgeClass="badge-neutral"
-                badgeText="雙向題庫連動"
-                title="智慧 PDF 閱讀與標註工作台"
-                description="支援螢光筆、畫筆、箭頭與文字筆記，框選題目直接對照官方解析與有聲教材。"
-                ctaLabel="前往智慧 PDF 工作台"
+                badgeText="通用檔案解析"
+                title="個人題庫與教材匯入中心"
+                description="統一管理多科目教材與自建題庫，支援 PDF、Word 與圖片匯入、標註筆記及難度分類標籤。"
+                ctaLabel="前往教材與匯入中心"
               />
 
               <GlassHighlightButtonCard
-                onClick={() => navigate('#practical')}
+                onClick={() => navigate('#mock-exam')}
                 icon={<Terminal size={20} aria-hidden="true" />}
                 iconBg="var(--color-brand-sage-light)"
                 iconColor="var(--color-brand-sage)"
                 badgeClass="badge-sage"
-                badgeText="104301～104305"
-                title="五大術科隔離沙盒與檢核清單"
-                description="零安裝即時預覽 HTML5／CSS3 切版成果，搭配 35 項考場規則初檢與逐題自評清單。"
-                ctaLabel="探索五大術科實作"
+                badgeText="智慧評量分析"
+                title="模擬考試與教師班級管理"
+                description="支援隨機抽題、限時模擬測驗、錯題本自動彙整與班級成績分析，同時滿足個人自學與課堂教學。"
+                ctaLabel="前往模擬考試"
               />
             </div>
           </div>
@@ -225,9 +225,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
 
         <WaveDivider topColor="#FAF8F2" bottomColor="#F5F2EA" height={72} />
 
-        {/* CODE TO KNOW 2.0 Spatial Showcase: 4 Core Systems + 17300 Tasks 1–5 */}
+        {/* Platform Core Architecture Showcase */}
         <section
-          aria-label="四大核心學習系統與 17300 五大題組總覽"
+          aria-label="四大核心學習系統與多領域題庫分類總覽"
           data-testid="home-v2-spatial-showcase"
           style={{
             padding: 'clamp(44px, 5vw, 76px) 0',
@@ -238,77 +238,77 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
             <div style={{ maxWidth: '820px', marginBottom: 'var(--space-10)' }}>
               <BlurInHeadline>
                 <span className="badge badge-gold" style={{ marginBottom: '12px' }}>
-                  CODE TO KNOW 2.0 // 學習系統架構
+                  PLATFORM ARCHITECTURE // 通用學習架構
                 </span>
               </BlurInHeadline>
               <SplitRiseHeading
                 as="h2"
                 className="text-h2"
                 style={{ fontSize: 'clamp(1.85rem, 3.2vw, 2.65rem)', lineHeight: 1.24, marginBottom: '14px' }}
-                lines={['從觀念拆解到考場實戰，', '四大核心系統一次串聯']}
+                lines={['從教材匯入到成績分析，', '四大通用模組一次串聯']}
               />
               <p className="text-body container-prose text-pretty" style={{ marginLeft: 0, color: 'var(--text-secondary)', fontSize: '16px', lineHeight: 1.75 }}>
-                針對 17300 網頁設計丙級檢定規劃完整學習閉環：以官方題源與教材打底、即時隔離沙盒演練、全真模擬考驗收，並由四階引導助教陪伴除錯。
+                適用於各類學科、證照檢定、校內考試與競賽培訓：建立專屬題庫、AI 自動解析教材與建題、隨機模擬測驗驗收，並由教師儀表板追蹤整體成效。
               </p>
             </div>
 
             <StickyStackingShowcase
               items={[
                 {
-                  id: 'theory-1124',
-                  badge: 'SYSTEM 01 // 學科與共同科目題庫',
-                  title: '17300 學科 1,124 題',
-                  subtitle: '整合 605 題專業學科與 519 題共同科目，對照原版 PDF 頁碼、有聲題庫 MP3 與 6 段式結構化詳解，讓條文觀念有跡可循。',
-                  metric: '605 專業 ＋ 519 共同',
+                  id: 'public-question-bank',
+                  badge: 'SYSTEM 01 // 公開與個人題庫',
+                  title: '跨科目題庫探索與管理',
+                  subtitle: '支援科目、年級、考試類型與難度分層管理，涵蓋選項、標準答案、結構化詳解與個人書籤筆記。',
+                  metric: '多學科 · 多題型 · 難度分級',
                   bullets: [
-                    '支援工作項目分類、收藏題目與個人學習筆記同步',
-                    '錯題本自動記錄失分次數，連續答對 2 次即標記攻克',
-                    '可即時開啟原試題 PDF 頁碼與有聲朗讀教材雙向對照',
+                    '支援公開題庫探索與個人專屬題庫自由建立與分類',
+                    '錯題本自動記錄失分次數，連續答對自動標記精熟',
+                    '支援批次匯入與匯出，方便教師與學生整理考前重點',
                   ],
                   accentColor: '#526B7B',
-                  actionLabel: '前往學科練習',
+                  actionLabel: '探索題庫',
                   onAction: () => navigate('#theory'),
                 },
                 {
-                  id: 'practical-sandbox',
-                  badge: 'SYSTEM 02 // 術科隔離實作工作台',
-                  title: '五大術科沙盒與 35 項查核',
-                  subtitle: '零安裝在瀏覽器執行 HTML5／CSS3 切版預覽，搭配 35 項考場靜態規範初檢與逐題自檢清單，把檢定要求轉化為穩定手感。',
-                  metric: '104301～104305 · 35 項規則',
+                  id: 'ai-material-parsing',
+                  badge: 'SYSTEM 02 // AI 教材解析與建題',
+                  title: '通用檔案上傳與 AI 自動建題',
+                  subtitle: '上傳 PDF、Word 或圖片教材後，自動萃取知識重點並產生結構化考題與詳解，大幅降低整理成本。',
+                  metric: 'PDF / 文件 / 圖片解析',
                   bullets: [
-                    '步驟式教學拆解與雙視窗即時預覽，快速核對版面寬高與連結 target',
-                    '靜態 HTML／CSS 結構規則初檢，協助提早抓出路徑大小寫與漏設屬性',
-                    '支援作品匯出與考前檢核清單打勾同步，保留跨裝置實作進度',
+                    '通用 PDF 解析與閱讀標註工作台，保留個人教材權限隔離',
+                    '依難度比例與目標題數自動生成候選題目供人工審校',
+                    '內建智慧問答助教，可針對教材內容進行分層提問引導',
                   ],
                   accentColor: '#5A7D6C',
-                  actionLabel: '開啟術科沙盒',
-                  onAction: () => navigate('#practical'),
+                  actionLabel: '匯入教材',
+                  onAction: () => navigate('#resources'),
                 },
                 {
-                  id: 'mock-exam-80',
-                  badge: 'SYSTEM 03 // 全真考場模擬測驗',
-                  title: '80 題全真模擬考',
-                  subtitle: '依 17300 官方工作項目比例分層權重抽樣或全庫隨機抽題，提供 100 分鐘與 60 分鐘倒數模式，考後立即產出九段式複盤成績單。',
-                  metric: '80 題 · 每題 1.25 分 · 及格 60 分',
+                  id: 'mock-exam-engine',
+                  badge: 'SYSTEM 03 // 智慧評量與模擬考',
+                  title: '隨機出題與模擬考試',
+                  subtitle: '可依科目、章節或難度權重隨機抽題，支援倒數計時、答題卡跳題、交卷自動批改與成績分析報告。',
+                  metric: '隨機抽題 · 即時批改 · 弱點診斷',
                   bullets: [
-                    '測驗中隱藏 AI 提示與解析，完整還原檢定考場節奏與答題卡跳題',
-                    '時間到期自動交卷並同步錯題本，不遺漏任何需補強考點',
-                    '支援草稿保留與續考機制，登入後成績寫入成長趨勢曲線',
+                    '模擬真實考場倒數與跳題機制，減少實戰緊張感',
+                    '考後立即彙整錯題與各章節正確率，產出個人化複習建議',
+                    '支援草稿保留與跨裝置成績紀錄同步追蹤成長曲線',
                   ],
                   accentColor: '#7C663D',
-                  actionLabel: '進入全真模擬考',
+                  actionLabel: '進入模擬考試',
                   onAction: () => navigate('#mock-exam'),
                 },
                 {
-                  id: 'ai-socratic-rag',
-                  badge: 'SYSTEM 04 // 啟發式學習陪伴',
-                  title: 'RAG ＋ Qwen3 AI 四階助教',
-                  subtitle: '結合 17300 本地知識庫引文與蘇格拉底四階思考鷹架，從觀念聚焦、策略引導到邊界提點循序發問，協助你自行想通解法。',
-                  metric: '6 角色 · 4 階思考鷹架 · ⌘J',
+                  id: 'teacher-classroom-analytics',
+                  badge: 'SYSTEM 04 // 教學協作與數據分析',
+                  title: '教師班級管理與學習成績分析',
+                  subtitle: '教師可建立班級、指派練習與測驗任務，透過視覺化統計快速掌握班級平均、高頻錯題與個別進度。',
+                  metric: '班級管理 · 派題任務 · 成效分析',
                   bullets: [
-                    '支援教材助教、題目解析、程式助教、錯題教練與學習分析師等 6 種角色',
-                    '附帶來源知識片段參考，回答聚焦課綱與題幹邏輯而非直接貼答案',
-                    '全站按 Ctrl／⌘ + J 隨時喚醒側邊抽屜，不中斷當前學習頁面',
+                    '支援教師角色審核與多班級學生名單獨立管理',
+                    '即時追蹤作業完成率、答題正確率與常見錯誤概念',
+                    '結合 RBAC 權限與隱私保護，確保師生資料安全隔離',
                   ],
                   accentColor: '#526B7B',
                   actionLabel: '喚醒 AI 學習助教',
@@ -321,10 +321,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
                 <div>
                   <span className="text-caption" style={{ color: 'var(--color-brand-deep-slate)', display: 'block', marginBottom: '4px' }}>
-                    17300 PRACTICAL TASKS // 五大術科題組導覽
+                    CATEGORIES // 科目與考試分類
                   </span>
                   <h3 className="text-h3 text-balance" style={{ margin: 0 }}>
-                    點擊展開題組 104301～104305 實作重點與沙盒入口
+                    點擊展開多元學習情境與題庫分類入口
                   </h3>
                 </div>
                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -335,44 +335,44 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenTeacherApply }) => {
               <ExpandingFeaturePanels
                 items={[
                   {
-                    id: 'task-104301',
-                    code: '104301 // 題組一',
-                    title: '校園社團介紹網',
-                    summary: '訓練 1024px × 768px 固定頁框配置、iframe 內嵌主頁與社團介紹子頁切換，以及跑馬燈與圖示按鈕規範。',
-                    tags: ['1024×768 框架', 'iframe target', '跑馬燈與選單'],
-                    onOpen: () => goToStudentPractical(1, 'detail'),
+                    id: 'cat-academic',
+                    code: 'CAT 01 // 學科學習',
+                    title: '各年級學科題庫',
+                    summary: '支援國高中、大專院校各學科章節題庫整理、重點筆記與隨堂測驗複習。',
+                    tags: ['章節分類', '難度分級', '錯題追蹤'],
+                    onOpen: () => navigate('#theory'),
                   },
                   {
-                    id: 'task-104302',
-                    code: '104302 // 題組二',
-                    title: '運動廣場連結網',
-                    summary: '聚焦導覽列互動按鈕切換、多頁子頁面版面比例與運動項目圖文對齊，強化超連結路徑與替代文字規範。',
-                    tags: ['圖文切換', '相對路徑核對', 'CSS 置中佈局'],
-                    onOpen: () => goToStudentPractical(2, 'detail'),
+                    id: 'cat-certifications',
+                    code: 'CAT 02 // 證照檢定',
+                    title: '各類證照與檢定',
+                    summary: '自由匯入各類專業證照考古題與講義，搭配 AI 自動解析與模擬考試強化應試力。',
+                    tags: ['考古題匯入', '限時模擬考', '弱點強化'],
+                    onOpen: () => navigate('#mock-exam'),
                   },
                   {
-                    id: 'task-104303',
-                    code: '104303 // 題組三',
-                    title: '國家公園介紹網',
-                    summary: '練習首頁形象進場排版、國家公園分區圖片與影音資料整合，並確認背景音樂／圖片尺寸符合考場查核條件。',
-                    tags: ['形象進場頁', '多媒體嵌入', '影像尺寸規格'],
-                    onOpen: () => goToStudentPractical(3, 'detail'),
+                    id: 'cat-school-exam',
+                    code: 'CAT 03 // 校內教學',
+                    title: '教師班級與隨堂測驗',
+                    summary: '教師快速建立專屬班級題庫、指派模擬測驗並檢視班級整體成績分布。',
+                    tags: ['班級管理', '派卷評量', '成效報表'],
+                    onOpen: () => navigate('#teacher'),
                   },
                   {
-                    id: 'task-104304',
-                    code: '104304 // 題組四',
-                    title: '網路行銷購物網',
-                    summary: '掌握商品目錄表格排版、彈出式視窗或明細連結互動與表單欄位屬性，避免跨瀏覽器跑版與無障礙缺漏。',
-                    tags: ['商品表格佈局', '互動明細頁', '表單檢核'],
-                    onOpen: () => goToStudentPractical(4, 'detail'),
+                    id: 'cat-competition',
+                    code: 'CAT 04 // 競賽培訓',
+                    title: '各類競賽與檢定衝刺',
+                    summary: '針對程式、數理或語文競賽題型建立個人題庫，支援計時挑戰與詳解對照。',
+                    tags: ['計時衝刺', '個人題庫', '詳解整理'],
+                    onOpen: () => navigate('#theory'),
                   },
                   {
-                    id: 'task-104305',
-                    code: '104305 // 題組五',
-                    title: '書法教學推廣網',
-                    summary: '結合電子相簿縮圖切換、書法作品展示與多層子選單導覽，訓練乾淨的 CSS 階層樣式與資源檔案組織。',
-                    tags: ['作品相簿切換', '階層樣式設計', '結構清單查核'],
-                    onOpen: () => goToStudentPractical(5, 'detail'),
+                    id: 'cat-personal-ai',
+                    code: 'CAT 05 // 個人知識庫',
+                    title: '教材匯入與 AI 建題',
+                    summary: '上傳 PDF 或文字教材，一鍵交由 AI 萃取考點並建立屬於自己的練習題組。',
+                    tags: ['PDF 解析', 'AI 自動建題', '私人權限'],
+                    onOpen: () => navigate('#resources'),
                   },
                 ]}
               />

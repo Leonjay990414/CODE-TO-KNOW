@@ -31,18 +31,6 @@ import { VersionUpdateToast } from '../components/common/VersionUpdateToast';
 // Dynamic Route Code-Splitting with Resilient Single-Retry Chunk Loading
 // (CTK-QUAL-002: Only HomePage remains statically bundled into entry bundle)
 // ============================================================================
-const CertificationsPage = lazyWithRetry(
-  () => import('../pages/public/CertificationsPage').then((m) => ({ default: m.CertificationsPage })),
-  'CertificationsPage'
-);
-const CertificationDetailPage = lazyWithRetry(
-  () => import('../pages/public/CertificationDetailPage').then((m) => ({ default: m.CertificationDetailPage })),
-  'CertificationDetailPage'
-);
-const WebDesignCDemoPage = lazyWithRetry(
-  () => import('../pages/public/WebDesignCDemoPage').then((m) => ({ default: m.WebDesignCDemoPage })),
-  'WebDesignCDemoPage'
-);
 const TheoryPracticePage = lazyWithRetry(
   () => import('../pages/public/TheoryPracticePage').then((m) => ({ default: m.TheoryPracticePage })),
   'TheoryPracticePage'
@@ -51,10 +39,6 @@ const MockExamPage = lazyWithRetry(
   () => import('../pages/public/MockExamPage').then((m) => ({ default: m.MockExamPage })),
   'MockExamPage'
 );
-const PracticalLearningPage = lazyWithRetry(
-  () => import('../pages/public/PracticalLearningPage').then((m) => ({ default: m.PracticalLearningPage })),
-  'PracticalLearningPage'
-);
 const CodeEditorPage = lazyWithRetry(
   () => import('../pages/public/CodeEditorPage').then((m) => ({ default: m.CodeEditorPage })),
   'CodeEditorPage'
@@ -62,6 +46,14 @@ const CodeEditorPage = lazyWithRetry(
 const AICoachPage = lazyWithRetry(
   () => import('../pages/public/AICoachPage').then((m) => ({ default: m.AICoachPage })),
   'AICoachPage'
+);
+const AiChatCenterPage = lazyWithRetry(
+  () => import('../pages/public/AiChatCenterPage').then((m) => ({ default: m.AiChatCenterPage })),
+  'AiChatCenterPage'
+);
+const AiImageStudioPage = lazyWithRetry(
+  () => import('../pages/public/AiImageStudioPage').then((m) => ({ default: m.AiImageStudioPage })),
+  'AiImageStudioPage'
 );
 const LearningProgressPage = lazyWithRetry(
   () => import('../pages/public/LearningProgressPage').then((m) => ({ default: m.LearningProgressPage })),
@@ -83,25 +75,9 @@ const QuestionBankImportSystemPage = lazyWithRetry(
   () => import('../pages/public/QuestionBankImportSystemPage').then((m) => ({ default: m.QuestionBankImportSystemPage })),
   'QuestionBankImportSystemPage'
 );
-const StudentPracticalHubPage = lazyWithRetry(
-  () => import('../pages/student/practical/StudentPracticalHubPage').then((m) => ({ default: m.StudentPracticalHubPage })),
-  'StudentPracticalHubPage'
-);
 const ResourceCenterHubPage = lazyWithRetry(
   () => import('../pages/public/ResourceCenterHubPage').then((m) => ({ default: m.ResourceCenterHubPage })),
   'ResourceCenterHubPage'
-);
-const TheoryResourcesCenterPage = lazyWithRetry(
-  () => import('../pages/public/TheoryResourcesCenterPage').then((m) => ({ default: m.TheoryResourcesCenterPage })),
-  'TheoryResourcesCenterPage'
-);
-const PracticalResourcesCenterPage = lazyWithRetry(
-  () => import('../pages/public/PracticalResourcesCenterPage').then((m) => ({ default: m.PracticalResourcesCenterPage })),
-  'PracticalResourcesCenterPage'
-);
-const PracticalChecklistPage = lazyWithRetry(
-  () => import('../pages/public/PracticalChecklistPage').then((m) => ({ default: m.PracticalChecklistPage })),
-  'PracticalChecklistPage'
 );
 const PdfReaderHubPage = lazyWithRetry(
   () => import('../pages/public/PdfReaderHubPage').then((m) => ({ default: m.PdfReaderHubPage })),
@@ -120,26 +96,10 @@ const GameCenterPage = lazyWithRetry(
   'GameCenterPage'
 );
 
-// 5 Interactive Education Games
-const CodePuzzlePage = lazyWithRetry(
-  () => import('../pages/public/CodePuzzlePage').then((m) => ({ default: m.CodePuzzlePage })),
-  'CodePuzzlePage'
-);
-const CSSDesignerPage = lazyWithRetry(
-  () => import('../pages/public/CSSDesignerPage').then((m) => ({ default: m.CSSDesignerPage })),
-  'CSSDesignerPage'
-);
-const BugHunterPage = lazyWithRetry(
-  () => import('../pages/public/BugHunterPage').then((m) => ({ default: m.BugHunterPage })),
-  'BugHunterPage'
-);
+// Interactive Education Games
 const QuizRushPage = lazyWithRetry(
   () => import('../pages/public/QuizRushPage').then((m) => ({ default: m.QuizRushPage })),
   'QuizRushPage'
-);
-const WebBuilderPage = lazyWithRetry(
-  () => import('../pages/public/WebBuilderPage').then((m) => ({ default: m.WebBuilderPage })),
-  'WebBuilderPage'
 );
 const HtmlMaterialViewerPage = lazyWithRetry(
   () => import('../pages/public/HtmlMaterialViewerPage').then((m) => ({ default: m.HtmlMaterialViewerPage })),
@@ -225,7 +185,7 @@ export const GameLoadingFallback: React.FC = () => (
         }}
       >
         <div style={{ width: '36px', height: '36px' }}>
-          <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="碼上學 Logo">
+          <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="知趣 Logo">
             <path fill="#526B7B" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z"/>
             <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z"/>
             <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z"/>
@@ -237,10 +197,10 @@ export const GameLoadingFallback: React.FC = () => (
       {/* Brand Title Lockup */}
       <div style={{ marginBottom: '22px' }}>
         <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--color-brand-charcoal, #26343D)', letterSpacing: '0.02em', lineHeight: 1.2 }}>
-          碼上學
+          知趣
         </div>
         <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '2.5px', color: 'var(--color-brand-deep-slate, #526B7B)', marginTop: '3px' }}>
-          CODE TO KNOW
+          知趣 ZHIQ
         </div>
       </div>
 
@@ -313,7 +273,7 @@ export const GameLoadingFallback: React.FC = () => (
         模組載入中，正在準備智慧學習環境...
       </div>
       <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--color-brand-deep-slate, #526B7B)', letterSpacing: '0.04em' }}>
-        碼上學，學無止境。｜Learn Beyond Limits.
+        問題有去處，學習更知趣。
       </div>
     </div>
 
@@ -624,7 +584,7 @@ export const AppContent: React.FC = () => {
                   title: action.newUser ? 'Google 帳號註冊並登入成功' : 'Google 帳號登入成功',
                   status: 'success',
                   message: action.newUser
-                    ? '歡迎加入 CODE TO KNOW｜碼上學！已為您自動建立學員帳號並完成信箱驗證。'
+                    ? '歡迎加入 知趣 ZHIQ！已為您自動建立學員帳號並完成信箱驗證。'
                     : '已透過 Google 安全驗證完成登入！',
                 });
                 try {
@@ -733,27 +693,19 @@ export const AppContent: React.FC = () => {
   const renderCurrentPage = () => {
     switch (route.page) {
       case 'certifications':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <CertificationsPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
       case 'certification-detail':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <CertificationDetailPage
-              certId={route.certId}
-              onOpenTeacherApply={handleOpenTeacherApply}
-            />
-          </Suspense>
-        );
       case 'web-design-demo':
+      case 'theory-resources':
+      case 'practical-resources':
+      case 'practical-checklist':
         return (
           <Suspense fallback={<PageLoadingFallback />}>
-            <WebDesignCDemoPage onOpenTeacherApply={handleOpenTeacherApply} />
+            <ResourceCenterHubPage onOpenTeacherApply={handleOpenTeacherApply} />
           </Suspense>
         );
       case 'theory-practice':
+      case 'practical-learning':
+      case 'student-practical':
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <TheoryPracticePage onOpenTeacherApply={handleOpenTeacherApply} />
@@ -765,28 +717,6 @@ export const AppContent: React.FC = () => {
             <MockExamPage onOpenTeacherApply={handleOpenTeacherApply} />
           </Suspense>
         );
-      case 'practical-learning':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <PracticalLearningPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
-      case 'student-practical':
-        return (
-          <ProtectedRoute
-            pageTitle="學生五大術科實作工作區 (Student Practical Hub)"
-            onOpenTeacherApply={handleOpenTeacherApply}
-          >
-            <Suspense fallback={<PageLoadingFallback />}>
-              <StudentPracticalHubPage
-                initialTaskId={route.taskId}
-                initialView={route.practicalView}
-                initialStep={route.taskStep}
-                onOpenTeacherApply={handleOpenTeacherApply}
-              />
-            </Suspense>
-          </ProtectedRoute>
-        );
       case 'code-editor':
         return (
           <Suspense fallback={<PageLoadingFallback />}>
@@ -797,6 +727,18 @@ export const AppContent: React.FC = () => {
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <AICoachPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
+        );
+      case 'ai-chat':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <AiChatCenterPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
+        );
+      case 'ai-studio':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <AiImageStudioPage onOpenTeacherApply={handleOpenTeacherApply} />
           </Suspense>
         );
       case 'learning-progress':
@@ -837,7 +779,7 @@ export const AppContent: React.FC = () => {
         return (
           <ProtectedRoute
             requiredRoles={['ADMIN', 'PLATFORM_ADMIN', 'SYSTEM_OPERATOR']}
-            pageTitle="CODE TO KNOW 獨立中央管理後台 (Admin Console)"
+            pageTitle="知趣 ZHIQ 獨立中央管理後台 (Admin Console)"
             onOpenTeacherApply={handleOpenTeacherApply}
           >
             <Suspense fallback={<PageLoadingFallback />}>
@@ -876,33 +818,18 @@ export const AppContent: React.FC = () => {
           </Suspense>
         );
       case 'code-puzzle':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <CodePuzzlePage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
       case 'css-designer':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <CSSDesignerPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
       case 'bug-hunter':
+      case 'web-builder':
         return (
           <Suspense fallback={<PageLoadingFallback />}>
-            <BugHunterPage onOpenTeacherApply={handleOpenTeacherApply} />
+            <GameCenterPage onOpenTeacherApply={handleOpenTeacherApply} />
           </Suspense>
         );
       case 'quiz-rush':
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <QuizRushPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
-      case 'web-builder':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <WebBuilderPage />
           </Suspense>
         );
       case 'html-viewer':
@@ -918,30 +845,6 @@ export const AppContent: React.FC = () => {
         return (
           <Suspense fallback={<PageLoadingFallback />}>
             <ResourceCenterHubPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
-      case 'theory-resources':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <TheoryResourcesCenterPage onOpenTeacherApply={handleOpenTeacherApply} />
-          </Suspense>
-        );
-      case 'practical-resources':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <PracticalResourcesCenterPage
-              taskNumber={route.taskId}
-              onOpenTeacherApply={handleOpenTeacherApply}
-            />
-          </Suspense>
-        );
-      case 'practical-checklist':
-        return (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <PracticalChecklistPage
-              taskNumber={route.taskId || 1}
-              onOpenTeacherApply={handleOpenTeacherApply}
-            />
           </Suspense>
         );
       case 'pdf-reader':

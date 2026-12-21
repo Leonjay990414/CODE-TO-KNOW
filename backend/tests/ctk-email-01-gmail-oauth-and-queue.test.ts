@@ -74,7 +74,7 @@ describe('CTK-EMAIL-01: Gmail API OAuth Provider, 8 Official Templates, Stale Lo
 
       expect(rendered.subject.length).toBeGreaterThan(0);
       expect(rendered.text.length).toBeGreaterThan(0);
-      expect(rendered.html).toContain('碼上學｜CODE TO KNOW');
+      expect(rendered.html).toContain('知趣｜ZHIQ');
       expect(rendered.html.toUpperCase()).not.toContain('CHUANG');
       expect(rendered.text.toUpperCase()).not.toContain('CHUANG');
       expect(rendered.subject.toUpperCase()).not.toContain('CHUANG');

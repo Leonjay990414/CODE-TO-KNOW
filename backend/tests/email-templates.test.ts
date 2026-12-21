@@ -59,14 +59,14 @@ describe('Phase 10: Official Email Templates & Notification System (P10-EML-005,
         expiresInMinutes: 30,
       });
 
-      expect(result.subject).toContain('【碼上學】請完成電子信箱驗證');
+      expect(result.subject).toContain('【知趣 ZHIQ】請完成電子信箱驗證');
       expect(result.text).toContain('測試學員');
       expect(result.text).toContain('https://codetoknow.edu.tw/verify?token=SECURE123');
       expect(result.text).toContain('30 分鐘內');
 
       // Verify HTML security and brand design elements
       expect(result.html).toContain('<!DOCTYPE html>');
-      expect(result.html).toContain('碼上學｜CODE TO KNOW');
+      expect(result.html).toContain('知趣｜ZHIQ');
       expect(result.html).not.toContain('<img src=x');
       expect(result.html).toContain('&lt;img src=x');
       expect(result.html).toContain('https://codetoknow.edu.tw/verify?token=SECURE123');
@@ -79,7 +79,7 @@ describe('Phase 10: Official Email Templates & Notification System (P10-EML-005,
         expiresInMinutes: 15,
       });
 
-      expect(result.subject).toContain('【碼上學】重設您的帳號密碼請求');
+      expect(result.subject).toContain('【知趣 ZHIQ】重設您的帳號密碼請求');
       expect(result.text).toContain('王大明');
       expect(result.text).toContain('15 分鐘內');
       expect(result.text).toContain('https://codetoknow.edu.tw/reset-password?token=RESET456');
@@ -96,7 +96,7 @@ describe('Phase 10: Official Email Templates & Notification System (P10-EML-005,
         deviceType: 'Windows PC (Chrome)',
       });
 
-      expect(result.subject).toContain('【安全警報】碼上學帳號在新裝置登入通知');
+      expect(result.subject).toContain('【安全警報】知趣 ZHIQ 帳號在新裝置登入通知');
       expect(result.text).toContain('140.112.1.1');
       expect(result.text).toContain('若非您本人操作');
       expect(result.html).toContain('140.112.1.1');

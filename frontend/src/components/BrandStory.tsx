@@ -20,7 +20,7 @@ export const BrandStory: React.FC = () => {
             </h2>
           </ScrollTextReveal>
           <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)', color: 'var(--text-secondary)' }}>
-            在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但<mark className="ctk-highlighter-mark">獨立思考與融會貫通</mark>的能力卻更顯珍貴。「碼上學」以此為原點誕生。
+            在生成式人工智慧普及的時代，直接獲取「答案」變得無比廉價，但<mark className="ctk-highlighter-mark">獨立思考與融會貫通</mark>的能力卻更顯珍貴。「知趣」以此為原點誕生。
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export const BrandStory: React.FC = () => {
               AI 應協助獨立思考，而非取代它
             </h4>
             <p className="container-prose text-pretty" style={{ fontSize: '15px', color: 'var(--color-brand-sand)', lineHeight: 1.7, margin: 0 }}>
-              碼上學反對直接貼上答案、跳過思考的刷題方式。平台引導功能著重提出關鍵反問、提供概念階梯與指出規格邊界，協助你建立自行除錯與結構拆解的能力。
+              知趣反對直接貼上答案、跳過思考的刷題方式。平台引導功能著重提出關鍵反問、提供概念階梯與指出規格邊界，協助你建立自行除錯與結構拆解的能力。
             </p>
           </div>
         </div>

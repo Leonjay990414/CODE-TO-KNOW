@@ -22,6 +22,12 @@ import {
   TheoryQuestionModel,
 } from '../../data/questionBankAdapter';
 import {
+  fetchAccessibleQuestionBanks,
+  fetchBankQuestionsAsModels,
+  filterAndDrawQuestions,
+  type QuestionBankSummaryDto,
+} from '../../utils/questionSourceAdapter';
+import {
   QuizRushMode,
   SectionFilter,
   QuestionAnswerRecord,
@@ -54,7 +60,7 @@ interface QuizRushPageProps {
 }
 
 export const QuizRushPage: React.FC<QuizRushPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, isDemoMode, openAuth } = useAuth();
   const { goToHome, goToStudentDashboard, goToLearningProgress } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
@@ -131,9 +137,39 @@ export const QuizRushPage: React.FC<QuizRushPageProps> = ({ onOpenTeacherApply }
     }, 250);
   };
 
-  const handleStartRound = () => {
-    const questions = drawQuizQuestions(selectedSection, selectedCount);
-    if (questions.length === 0) return;
+  const isAuthenticated = Boolean(user && !isDemoMode);
+  const [accessibleBanks, setAccessibleBanks] = useState<QuestionBankSummaryDto[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState<string>('demo');
+  const [emptyPoolWarning, setEmptyPoolWarning] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    fetchAccessibleQuestionBanks(isAuthenticated).then(({ banks }) => {
+      if (active) setAccessibleBanks(banks);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  const handleStartRound = async () => {
+    setEmptyPoolWarning('');
+    let questions: TheoryQuestionModel[] = [];
+    if (selectedBankId !== 'demo') {
+      const target = accessibleBanks.find((b) => b.id === selectedBankId);
+      const bankPool = await fetchBankQuestionsAsModels(selectedBankId, target?.title);
+      questions = filterAndDrawQuestions(bankPool, { count: selectedCount, random: true });
+      if (questions.length === 0) {
+        setEmptyPoolWarning('所選題庫目前尚無可用題目，請先於教材中心新增或核准題目，或切換為通用示範題庫。');
+        return;
+      }
+    } else {
+      questions = drawQuizQuestions(selectedSection, selectedCount);
+      if (questions.length === 0) {
+        setEmptyPoolWarning('目前無符合條件之題目，請調整篩選條件後再試。');
+        return;
+      }
+    }
 
     setRoundQuestions(questions);
     setCurrentQuestionIndex(0);
@@ -368,8 +404,29 @@ export const QuizRushPage: React.FC<QuizRushPageProps> = ({ onOpenTeacherApply }
                   </button>
                 </div>
                 <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>
-                  全量 605 題官方有效題庫高壓實力試煉！連鎖 Combo 加分，錯題無縫同步錯題本。
+                  支援個人題庫、公開題庫與通用示範題庫高壓實力試煉！連鎖 Combo 加分，錯題無縫同步錯題本。
                 </p>
+                <div style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                  <select
+                    aria-label="Quiz Rush 題庫來源"
+                    value={selectedBankId}
+                    onChange={(e) => {
+                      setSelectedBankId(e.target.value);
+                      setEmptyPoolWarning('');
+                    }}
+                    style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-default)', fontSize: '12px', backgroundColor: '#fff' }}
+                  >
+                    <option value="demo">通用跨學科示範題庫</option>
+                    {accessibleBanks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}（{b.visibility === 'private' ? '私人' : b.visibility === 'classroom' ? '班級' : '公開'} · {b.questionCount} 題）
+                      </option>
+                    ))}
+                  </select>
+                  {emptyPoolWarning && (
+                    <span style={{ fontSize: '12px', color: '#B45309', fontWeight: 600 }}>{emptyPoolWarning}</span>
+                  )}
+                </div>
               </div>
 
               {/* Progress Summary Pill */}

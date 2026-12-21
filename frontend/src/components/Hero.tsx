@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Sparkles, BookOpen, CheckCircle2, ChevronRight, Terminal, Award, Bot } from 'lucide-react';
 import { useNavigation } from '../context/NavigationContext';
+import { BRAND_CONFIG } from '../config/brand';
 import { GlassSurface, GlassCard, GlassButton } from './common';
 import {
   DrawHighlight,
@@ -9,50 +10,45 @@ import {
   LetterHoverBounce,
 } from './motion/EdTechMotionKit';
 import {
-  ParticleNetworkCanvas,
   ScrambleDecodeText,
   ShineSweepButton,
 } from './motion/ExtendedMotionKit';
 import {
-  FloatingShapesBg,
   MagneticButton,
   SplitRiseHeading,
 } from './motion/SpatialMotionKit';
 
 export const Hero: React.FC = () => {
   const [activeHintStep, setActiveHintStep] = useState<number>(1);
-  const { goToCertifications, goToUserGuide, navigate } = useNavigation();
+  const { goToUserGuide, navigate } = useNavigation();
 
   const scaffoldingSteps = [
     {
       step: 1,
-      title: '觀念聚焦',
-      tag: '結構拆解',
-      content: '網頁設計丙級五大題組要求版面置中對齊且不得產生水平捲軸，應先確定外層容器（例如 width: 1024px）與 margin: 0 auto 的搭配原則。',
-      spark: '💡 提示：先核對題本規定的頁面總寬高與邊界設定。',
+      title: '教材解析',
+      tag: '重點萃取',
+      content: '上傳 PDF、Word 或圖片教材後，AI 會自動識別章節架構、核心定義與常考概念，建立可搜尋的個人知識庫。',
+      spark: '💡 提示：支援多種學科、證照講義與課堂筆記匯入。',
     },
     {
       step: 2,
-      title: '路徑檢查',
-      tag: '常見卡點',
-      content: '子頁選單點擊後無法在右側 iframe 顯示時，請比對超連結的 target 名稱是否與 iframe name="..." 完全一致，以及相對路徑是否指向正確資料夾。',
-      spark: '🔍 思考：大小寫差異或反斜線（\\）在瀏覽器會發生什麼事？',
+      title: '自動建題',
+      tag: '題型生成',
+      content: '依指定難度與題數，自動生成選擇題、是非題與概念問答題，並附上詳解與教材出處，教師或學生皆可二次編修。',
+      spark: '🔍 思考：試著調整難度比例，針對弱項章節加強出題。',
     },
     {
       step: 3,
-      title: '考場自評',
-      tag: '規範驗證',
-      content: '完成版面後，透過平台「程式查核」檢查 35 項結構規則並對照題組檢核清單逐項打勾，確認字型、色彩與影像尺寸完全符合評分規範。',
-      spark: '⚡ 重點：學科理論、五大題組實作與自檢流程互相搭配。',
+      title: '模擬評量',
+      tag: '弱點分析',
+      content: '透過隨機模擬考試與錯題本自動追蹤作答正確率與答題時間，即時產生學習成績分析與下一步複習建議。',
+      spark: '⚡ 重點：學科知識、個人題庫、班級評量一站整合。',
     },
   ];
 
   return (
     <section id="hero" style={{ position: 'relative', overflow: 'hidden', paddingTop: 'var(--space-16)', paddingBottom: 'var(--space-20)' }}>
-      <div className="ctk-hero-liquid-caustics" aria-hidden="true" />
-      <ParticleNetworkCanvas nodeCount={24} />
-      <FloatingShapesBg density="normal" />
-      {/* Background Decorative Soft Gradients */}
+      {/* Restrained Editorial Warmth Backdrop (no distracting particle or liquid animations) */}
       <div
         style={{
           position: 'absolute',
@@ -81,21 +77,38 @@ export const Hero: React.FC = () => {
       />
 
       <div className="container-workspace" style={{ position: 'relative', zIndex: 1 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 'var(--space-12)', alignItems: 'center' }} className="hero-grid">
+        <div className="hero-grid">
 
           {/* Left Column: Brand Copy & CTAs */}
           <div className="fade-in-section is-visible">
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
               <span className="badge badge-gold">
                 <Sparkles size={12} color="#7C663D" />
-                <span>碼上學｜CODE TO KNOW 2.0 · 學習開新頁，程式玩出新境界</span>
+                <span>{BRAND_CONFIG.brandName} · {BRAND_CONFIG.brandTagline}</span>
               </span>
               <span className="badge badge-neutral">
-                <LetterHoverBounce text="碼上學，學無止境。｜Learn Beyond Limits." />
+                <LetterHoverBounce text={`${BRAND_CONFIG.brandConcept} · 通用 AI 學習`} />
               </span>
             </div>
 
-            {/* CODE TO KNOW 2.0 Quick Banner & Sitewide AI Assistant Entry */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: 'var(--space-4)' }}>
+              <img
+                src={BRAND_CONFIG.brandLogo}
+                alt={`${BRAND_CONFIG.brandName} 官方標誌`}
+                style={{
+                  height: '64px',
+                  width: 'auto',
+                  objectFit: 'contain',
+                  backgroundColor: 'transparent',
+                }}
+              />
+              <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong style={{ color: 'var(--color-brand-charcoal)', display: 'block' }}>{BRAND_CONFIG.brandName}（{BRAND_CONFIG.brandConcept}）</strong>
+                <span>教材匯入 → AI 分析 → 建立題庫 → 練習測驗 → 錯題分析 → 學習改善</span>
+              </div>
+            </div>
+
+            {/* Platform Quick Banner & Sitewide AI Assistant Entry */}
             <GlassSurface
               variant="surface"
               data-testid="hero-v2-banner"
@@ -113,10 +126,10 @@ export const Hero: React.FC = () => {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <span className="badge badge-slate" style={{ fontSize: '10.5px', fontWeight: 700 }}>
-                  2.0 全站升級
+                  AI 引擎
                 </span>
                 <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-brand-charcoal)' }}>
-                  全站 RAG 蘇格拉底 AI 助教與智慧 PDF 工作台已就緒
+                  支援教材匯入分析、AI 自動建題與跨科智慧助教
                 </span>
               </div>
               <GlassButton
@@ -132,12 +145,12 @@ export const Hero: React.FC = () => {
 
             <div style={{ marginBottom: 'var(--space-4)' }}>
               <HeadlineSwap
-                label="17300 核心能力"
+                label="核心能力"
                 headlines={[
-                  '1,124 道官方學科題庫解析與音訊教材',
-                  '5 大術科題組即時隔離沙盒預覽',
-                  '4 階段 AI 蘇格拉底啟發式引導',
-                  '35 項考場靜態 HTML／CSS 規範初檢',
+                  '跨學科公開題庫探索與科目分類',
+                  '匯入 PDF／教材，AI 自動解析與建題',
+                  '個人題庫管理與隨機模擬考試',
+                  '教師班級管理與學習成績弱點分析',
                 ]}
               />
             </div>
@@ -146,15 +159,15 @@ export const Hero: React.FC = () => {
               as="h1"
               className="text-h1"
               style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.35rem)', marginBottom: 'var(--space-3)', letterSpacing: '-0.03em', lineHeight: 1.18 }}
-              lines={['學習開新頁，', '程式玩出新境界']}
+              lines={['問題有去處，', '學習更知趣。']}
             />
 
             <div style={{ fontSize: 'clamp(1.12rem, 1.8vw, 1.38rem)', fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: 'var(--space-4)', lineHeight: 1.5 }}>
               <span className="text-reveal-mask">
                 <span className="text-reveal-up" style={{ animationDelay: '100ms' }}>
-                  讓每一次學習，都更接近真正的
+                  從教材匯入到弱點分析，打造真正屬於你的
                   <span className="accent-underline-grow is-active">
-                    <GradientFlowText>理解</GradientFlowText>
+                    <GradientFlowText>智慧學習流程</GradientFlowText>
                   </span>
                   。
                 </span>
@@ -162,8 +175,8 @@ export const Hero: React.FC = () => {
             </div>
 
             <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)', lineHeight: 1.8, marginBottom: 'var(--space-8)', marginLeft: 0 }}>
-              碼上學（CODE TO KNOW）聚焦網頁設計丙級（17300）學習實戰，整合{' '}
-              <DrawHighlight variant="underline">1,124 道</DrawHighlight>學科題庫解析、五大術科沙盒步驟演練、四階思考引導與個人學習歷程，實現「自主學習 × 知識創造的未來」。
+              適用於各類學科與年級、證照檢定、校內考試、競賽培訓與教師教學。整合{' '}
+              <DrawHighlight variant="underline">AI 教材分析</DrawHighlight>、自動建題、個人題庫、模擬考試與學習成績追蹤，協助學習者自主掌握每一項知識點。
             </p>
 
             {/* Action Buttons */}
@@ -173,40 +186,40 @@ export const Hero: React.FC = () => {
                 className="btn btn-primary btn-lg btn-mobile-full btn-nowrap ctk-btn-shine"
                 onClick={goToUserGuide}
               >
-                <span>開始使用</span>
+                <span>探索公開題庫</span>
                 <ArrowRight size={16} className="icon-interactive" />
               </MagneticButton>
 
               <a
-                href="#certifications"
+                href="#resources"
                 className="btn btn-outline btn-lg btn-mobile-full btn-nowrap"
                 onClick={(e) => {
                   e.preventDefault();
-                  goToCertifications();
+                  navigate('#resources');
                 }}
                 style={{ borderColor: 'var(--color-brand-gold)', color: 'var(--color-brand-deep-slate)' }}
               >
                 <Award size={16} color="var(--color-brand-gold)" />
-                <span>證照智慧學習中心</span>
+                <span>匯入教材與 AI 建題</span>
               </a>
 
               <a
-                href="#experience"
+                href="#mock-exam"
                 className="btn btn-ghost btn-lg btn-mobile-full btn-nowrap"
                 onClick={(e) => {
                   e.preventDefault();
-                  document.querySelector('#experience')?.scrollIntoView({ behavior: 'smooth' });
+                  navigate('#mock-exam');
                 }}
               >
                 <BookOpen size={16} />
-                <span>了解平台功能</span>
+                <span>模擬考試</span>
               </a>
 
               <ShineSweepButton
                 type="button"
-                onClick={() => navigate('#certifications/web-design-c/theory')}
+                onClick={() => navigate('#theory')}
               >
-                <ScrambleDecodeText text="17300" /> 題庫立即練
+                <ScrambleDecodeText text="AI 題庫" /> 立即練
               </ShineSweepButton>
             </div>
 
@@ -251,7 +264,7 @@ export const Hero: React.FC = () => {
                   <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#D9E2EA', display: 'inline-block' }} />
                   <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#8FA9B8', display: 'inline-block' }} />
                   <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-brand-deep-slate)', marginLeft: '6px', fontFamily: 'var(--font-mono)' }}>
-                    DEMO // 17300 網頁設計丙級版面引導
+                    DEMO // AI 智慧教材分析與建題流程
                   </span>
                 </div>
                 <span className="badge badge-gold" style={{ fontSize: '11px' }}>
@@ -263,7 +276,7 @@ export const Hero: React.FC = () => {
               <div style={{ backgroundColor: 'rgba(239, 236, 227, 0.85)', padding: '14px', borderRadius: 'var(--radius-glass-sm, 14px)', border: '1px solid rgba(82, 107, 123, 0.1)', marginBottom: '16px' }}>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Terminal size={14} color="var(--color-brand-deep-slate)" />
-                  題組範例：104301 校園社團介紹網首頁版面置中與子頁連結
+                  教材範例：匯入一份課程講義 PDF，自動建立重點與練習題組
                 </div>
                 <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--color-brand-deep-slate)' }}>
                   目標規範：1024px × 768px 置中 ＋ target=&quot;iframe&quot;
@@ -360,8 +373,8 @@ export const Hero: React.FC = () => {
           <div className="hero-guide-steps">
             {[
               { step: '01', title: '數位教材中心', desc: '看原試題 PDF、聽 MP3 並做畫筆筆記', hash: '#resources' },
-              { step: '02', title: '學科題庫練習', desc: '逐章練 17300 題庫與 6 段式深度解析', hash: '#theory' },
-              { step: '03', title: '術科 5 大題組', desc: '在安全沙盒實作 104301～104305 與查核', hash: '#practical' },
+              { step: '02', title: '公開與個人題庫', desc: '依科目、難度與章節練習並附完整解析', hash: '#theory' },
+              { step: '03', title: 'AI 教材解析與建題', desc: '匯入教材自動萃取重點並產生候選試題', hash: '#resources' },
               { step: '04', title: 'AI 教練＋模考', desc: '4 階引導解惑、遊戲熟練與全真模考檢驗', hash: '#mock-exam' },
             ].map((item) => (
               <button

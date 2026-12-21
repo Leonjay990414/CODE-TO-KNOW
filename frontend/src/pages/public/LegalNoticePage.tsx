@@ -17,6 +17,7 @@ import {
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useNavigation } from '../../context/NavigationContext';
+import { BRAND_CONFIG } from '../../config/brand';
 import { isDemoMode } from '../../services/api';
 import { AccordionFaq } from '../../components/motion';
 import {
@@ -118,15 +119,15 @@ export const LegalNoticePage: React.FC<LegalNoticePageProps> = ({
               隱私與資訊安全中心・個資保護・教學倫理
             </div>
             <h1 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--color-brand-charcoal, #1E293B)', margin: 0, lineHeight: 1.3 }}>
-              碼上學｜隱私與資訊安全中心
+              {BRAND_CONFIG.brandChineseName}｜隱私與資訊安全中心
             </h1>
             <p style={{ fontSize: '15px', color: 'var(--color-text-secondary, #526B7B)', lineHeight: 1.7, margin: 0, maxWidth: '850px' }}>
-              歡迎參閱碼上學（CODE TO KNOW）的隱私權政策、資訊安全防護架構、Cookie 偏好管理與 AI 使用倫理聲明。我們堅持依據實際系統架構誠實揭露資料流向，並秉持「AI 輔助思考，不取代思考」之核心理念。
+              歡迎參閱 {BRAND_CONFIG.brandChineseName}（{BRAND_CONFIG.brandName}）的隱私權政策、教材上傳安全政策、公開題庫使用規範與 AI 倫理聲明。個人題庫預設為 PRIVATE（私人隔離），所有上傳教材均視為不可信輸入並經格式與安全檢查；AI 產生之候選題一律先進入 PENDING_REVIEW，經人工確認後方可入庫，且未連接外部付費模型時明確標示 LOCAL_RAG_FALLBACK。
             </p>
             <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--color-text-muted, #64748B)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <HelpCircle size={14} style={{ flexShrink: 0 }} />
               <span>
-                版本：v2.0（依系統實際架構盤點修訂）｜最後更新日期：2026 年 12 月 15 日｜修訂紀錄：v1.0 (2026-11-13) 初版 → v2.0 (2026-12-15) 新增資訊安全中心、Cookie 偏好管理與實證 AI／資料流揭露
+                版本：v2.1（依通用智慧題庫平台架構修訂）｜最後更新日期：2026 年 12 月 21 日｜修訂紀錄：新增個人／班級／公開題庫權限隔離、不可信教材解析防護與 PENDING_REVIEW 人工審核揭露
               </span>
             </div>
           </div>
@@ -405,7 +406,7 @@ const PrivacyPolicyContent: React.FC = () => {
           一、資料蒐集範圍與儲存清冊（依實際系統架構）
         </h2>
         <p style={{ marginBottom: '12px' }}>
-          碼上學（CODE TO KNOW）僅於提供教學、評量與帳號安全管理之必要範圍內蒐集資料。以下為實際資料庫與瀏覽器儲存清冊：
+          知趣（知趣 ZHIQ）僅於提供教學、評量與帳號安全管理之必要範圍內蒐集資料。以下為實際資料庫與瀏覽器儲存清冊：
         </p>
         <div className="ctk-legal-table-wrap">
           <table className="ctk-legal-table" style={{ minWidth: '520px' }}>
@@ -458,7 +459,7 @@ const PrivacyPolicyContent: React.FC = () => {
           <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FFFFFF' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#1E293B', margin: '0 0 6px' }}>系統郵件通知服務</h3>
             <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>
-              帳號註冊驗證碼、忘記密碼重設與教師申請通知透過 CODE TO KNOW 郵件服務與 Google Apps Script（寄件帳號 <code>codetoknow.notification@gmail.com</code>）寄送，僅傳遞必要收件信箱與通知內容。
+              帳號註冊驗證碼、忘記密碼重設與教師申請通知透過 知趣 ZHIQ 郵件服務與 Google Apps Script（寄件帳號 <code>codetoknow.notification@gmail.com</code>）寄送，僅傳遞必要收件信箱與通知內容。
             </p>
           </div>
           <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid rgba(189, 167, 126, 0.45)', backgroundColor: '#FAF7F0' }}>
@@ -621,7 +622,7 @@ const SecurityCenterContent: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
         <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#1E293B', marginBottom: '10px' }}>
-          碼上學（CODE TO KNOW）資訊安全防護架構
+          知趣（知趣 ZHIQ）資訊安全防護架構
         </h2>
         <p style={{ margin: 0, color: '#475569' }}>
           本頁依據目前程式碼與實際部署設定整理而成，不誇大未建置項目，協助師生與學校資訊人員透明檢視平台安全設計。
@@ -706,10 +707,10 @@ const CookiePolicyContent: React.FC = () => {
       <div>
         <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#1E293B', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Cookie size={22} color="#7C663D" />
-          碼上學（CODE TO KNOW）Cookie 政策與第一方同意管理
+          知趣（知趣 ZHIQ）Cookie 政策與第一方同意管理
         </h2>
         <p style={{ margin: 0, color: '#475569' }}>
-          本政策依據 CODE TO KNOW 實際系統架構撰寫，清楚說明本平台如何以第一方技術運作必要性 Cookie、可選分析統計與本機儲存機制，並保障您的選擇權與撤回同意權利。
+          本政策依據 知趣 ZHIQ 實際系統架構撰寫，清楚說明本平台如何以第一方技術運作必要性 Cookie、可選分析統計與本機儲存機制，並保障您的選擇權與撤回同意權利。
         </p>
       </div>
 
@@ -726,7 +727,7 @@ const CookiePolicyContent: React.FC = () => {
       {/* 2-4. 分類與第三方實況 */}
       <div>
         <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1E293B', marginBottom: '10px' }}>
-          二、CODE TO KNOW 四類第一方技術分類與未使用聲明
+          二、知趣 ZHIQ 四類第一方技術分類與未使用聲明
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
           <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #CBD5E1', backgroundColor: '#F8FAFC' }}>
@@ -942,7 +943,7 @@ const TermsOfServiceContent: React.FC = () => {
           一、服務接受與五層架構說明
         </h2>
         <p>
-          歡迎使用碼上學（CODE TO KNOW）。本服務條款為您與本平台間之正式規範。
+          歡迎使用知趣（知趣 ZHIQ）。本服務條款為您與本平台間之正式規範。
           本平台劃分為五層服務架構：公開宣傳網站（第 1 層）、學生學習平台（第 2 層）、教師管理後台（第 3 層）、平台管理後台（第 4 層）及系統營運中心（第 5 層）。不同層級均有獨立角色驗證與權限邊界。
         </p>
       </div>
@@ -964,7 +965,7 @@ const TermsOfServiceContent: React.FC = () => {
           三、智慧財產權歸屬與官方試題合理使用
         </h2>
         <p>
-          本平台引用之各類國家檢定試題（如網頁設計丙級技術士學術科題目），其版權與出處屬相關政府主管機關所有。本平台本於教學推廣與輔導之合理使用原則進行學習化編排，非屬商業轉售商品。使用者自撰之實作程式碼，著作權仍歸使用者本人所有。
+          本平台引用之各類國家檢定試題（如通用學科技術士學術科題目），其版權與出處屬相關政府主管機關所有。本平台本於教學推廣與輔導之合理使用原則進行學習化編排，非屬商業轉售商品。使用者自撰之實作程式碼，著作權仍歸使用者本人所有。
         </p>
       </div>
 
@@ -999,7 +1000,7 @@ const AIEthicsContent: React.FC = () => {
           </h2>
         </div>
         <p style={{ fontSize: '16px', color: '#334155', fontWeight: 500 }}>
-          「碼上學，學無止境。｜Learn Beyond Limits.」—— 真正的軟體工程能力來自深入的理解與反覆除錯實踐，而非複製貼上 AI 生成的現成代碼。
+          「問題有去處，學習更知趣。」—— 真正的軟體工程能力來自深入的理解與反覆除錯實踐，而非複製貼上 AI 生成的現成代碼。
         </p>
       </div>
 
@@ -1048,8 +1049,8 @@ const AIEthicsContent: React.FC = () => {
 /* --- TAB 4: PLATFORM FAQ --- */
 const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   {
-    q: 'Q1. CODE TO KNOW 目前支援哪些檢定題庫與術科教材？',
-    a: '目前完整收錄勞動部勞動力發展署 17300 網頁設計丙級學科官方題庫（代號 173003A17，工作項目 01~04 全量 605 題單選題）、共同科目 90006~90011（共 519 題），以及術科 173003B12 題組一至題組五（104301~104305）原題說明、標準教學範例、題庫圖檔／語音解析等官方學習資產。',
+    q: 'Q1. 知趣 ZHIQ 目前支援哪些檢定題庫與術科教材？',
+    a: '目前完整收錄勞動部勞動力發展署 通用學科題庫學科官方題庫（代號 173003A17，工作項目 01~04 全量 605 題單選題）、共同科目 90006~90011（共 519 題），以及術科 173003B12 題組一至題組五（104301~104305）原題說明、標準教學範例、題庫圖檔／語音解析等官方學習資產。',
   },
   {
     q: 'Q2. 未登入訪客與註冊學員的功能差別為何？',

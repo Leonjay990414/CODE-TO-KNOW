@@ -10,10 +10,7 @@ import { generateSecureJoinCode, normalizeJoinCode } from '../../utils/joinCode.
 import { hasAdminOverrideRole } from '../../utils/ownership.js';
 import { CreateClassroomInput, JoinClassroomInput } from './classroom.schema.js';
 
-const CERTIFICATION_CODE_ALIAS: Record<string, string> = {
-  'web-design-c': '17300',
-  'software-design-c': '11900',
-};
+const CERTIFICATION_CODE_ALIAS: Record<string, string> = {};
 
 export class ClassroomService {
   /**
@@ -60,7 +57,7 @@ export class ClassroomService {
       });
       if (!cert) {
         throw new BadRequestError(
-          `找不到檢定科目「${normalizedCertKey}」，目前系統僅開放已匯入之檢定科目（如 17300 網頁設計丙級）。`
+          `找不到指定的科目分類「${normalizedCertKey}」，請先建立或選擇已匯入的科目。`
         );
       }
       resolvedCertId = cert.id;
@@ -744,7 +741,10 @@ export class ClassroomService {
           where: { certificationId: targetClass.certificationId },
           select: { id: true },
         });
-        examPaperId = defaultPaper?.id || 'paper-17300-official-80';
+        examPaperId = defaultPaper?.id || null;
+        if (!examPaperId) {
+          throw new BadRequestError('此班級所屬科目尚未建立模擬試卷，請先建立或選擇一份試卷後再派發。');
+        }
       }
     } else if (input.type === 'PRACTICAL_TASK') {
       examPaperId = null;

@@ -35,7 +35,7 @@ const STARTER_FILES: AdminHtmlMaterialFileInput[] = [
 </head>
 <body>
   <main class="card">
-    <h1>CODE TO KNOW｜網頁設計教學範例</h1>
+    <h1>知趣 ZHIQ｜網頁設計教學範例</h1>
     <p>本頁面運行於隔離沙盒環境（null-origin sandbox），支援獨立 CSS 與互動腳本。</p>
     <button id="demoBtn" type="button">測試互動按鈕</button>
     <p id="output"></p>
@@ -506,7 +506,7 @@ export const AdminHtmlMaterialsPanel: React.FC = () => {
                     required
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="例：17300 HTML5 表單與版面實作範例"
+                    placeholder="例：通用學科互動教材與範例"
                     style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
                   />
                 </div>

@@ -18,9 +18,32 @@ import { GlassSurface, GlassPanel, GlassButton } from '../../components/common';
 import { injectScrollablePreviewSafetyStyle } from '../../utils/htmlPreviewUtils';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { OFFICIAL_PRACTICAL_TASKS, PracticalTaskDetail } from '../../data/practicalTasksData';
 import { practicalApi, resourceApi, resolveResourceUrl, isDemoMode } from '../../services/api';
-import { PracticalSandboxPage } from '../student/practical';
+interface PracticalTaskDetail {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  defaultHtml: string;
+  defaultCss: string;
+  theme?: string;
+  [key: string]: any;
+}
+const OFFICIAL_PRACTICAL_TASKS: PracticalTaskDetail[] = [
+  {
+    id: 1,
+    code: 'SANDBOX-01',
+    title: '通用 HTML / CSS 演練範例',
+    description: '可自由編輯 HTML 與 CSS 並於右側預覽區即時檢視結果。',
+    defaultHtml: '<main style="padding:24px;font-family:sans-serif;"><h1>歡迎使用智慧題庫平台程式碼沙盒</h1><p>在此撰寫與測試你的 HTML / CSS 程式碼。</p></main>',
+    defaultCss: 'body { margin: 0; background: #f5f2ea; color: #26343d; }',
+  },
+];
+const PracticalSandboxPage: React.FC<{ initialTaskId?: number; onTaskChange?: (id: number) => void }> = () => (
+  <div style={{ padding: '24px', textAlign: 'center', color: '#526B7B' }}>
+    已切換為通用單頁程式碼沙盒模式；請使用「單頁程式碼快速演練」自由測試 HTML / CSS。
+  </div>
+);
 import { useStudyTimer } from '../../hooks/useStudyTimer';
 
 interface CodeEditorPageProps {
@@ -226,7 +249,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
                   </span>
                 </div>
                 <h1 className="text-h2" style={{ fontSize: '24px' }}>
-                  網頁設計丙級 · 線上雙欄即時程式碼編輯器
+                  線上雙欄即時程式碼沙盒
                 </h1>
               </div>
 
@@ -691,7 +714,7 @@ export const CodeEditorPage: React.FC<CodeEditorPageProps> = ({ onOpenTeacherApp
             {/* Right Column: Unified Isolated Preview Pane */}
             <div className="editor-pane-preview" style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#FFFFFF', padding: '12px', gap: '10px', minWidth: 0, minHeight: 0 }}>
               <IsolatedHtmlPreviewPane
-                title="網頁設計丙級術科單頁安全預覽"
+                title="程式碼沙盒安全預覽"
                 srcDoc={combinedSrcDoc}
                 frameKey={previewKey}
                 viewportMode={viewMode}

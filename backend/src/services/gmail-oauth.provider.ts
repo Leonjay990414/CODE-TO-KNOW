@@ -108,7 +108,7 @@ export function buildGmailRawMimeMessage(params: {
  * Direct Gmail REST API + OAuth 2.0 Refresh Token Email Provider.
  * - Uses native fetch (zero extra third-party SDK dependencies).
  * - Never embeds or logs OAuth client secrets, refresh tokens, or access tokens.
- * - Renders strictly from allowlisted 8 official CODE TO KNOW templates with origin-locked links.
+ * - Renders strictly from allowlisted 8 official 知趣 ZHIQ templates with origin-locked links.
  */
 export class GmailOAuthEmailProvider implements EmailProvider {
   public readonly name = 'GMAIL_OAUTH';
@@ -146,7 +146,7 @@ export class GmailOAuthEmailProvider implements EmailProvider {
     this.clientSecret = config.clientSecret.trim();
     this.refreshToken = config.refreshToken.trim();
     this.senderEmail = config.senderEmail.trim().toLowerCase();
-    this.senderName = (config.senderName || 'CODE TO KNOW').trim();
+    this.senderName = (config.senderName || '知趣 ZHIQ').trim();
     this.appBaseUrl = config.appBaseUrl.trim().replace(/\/+$/, '');
     this.environment = config.environment || 'staging';
     this.timeoutMs = config.timeoutMs ?? 12_000;

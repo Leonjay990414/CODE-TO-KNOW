@@ -51,7 +51,7 @@ describe('AuthModal Diagnostic & Validation Suite (P08-SEC / P10-EML)', () => {
         <AuthModal isOpen={true} mode="register" initialRegisterStep={1} onClose={vi.fn()} />
       </AuthProvider>
     );
-    expect(step1Html).toContain('註冊加入碼上學');
+    expect(step1Html).toContain('註冊加入知趣');
     expect(step1Html).toContain('ctk-auth-step-progress');
     expect(step1Html).toContain('--ctk-step-scale:0');
     expect(step1Html).toContain('aria-current="step"');

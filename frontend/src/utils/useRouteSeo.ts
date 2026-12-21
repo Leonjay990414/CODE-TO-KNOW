@@ -7,149 +7,124 @@ export interface RouteSeoConfig {
 
 export const ROUTE_SEO_MAP: Record<string, RouteSeoConfig> = {
   home: {
-    title: '首頁｜碼上學｜CODE TO KNOW 2.0 — 學習開新頁，程式玩出新境界',
+    title: '智慧題庫平台｜AI QUESTION BANK — 通用 AI 教材管理與智慧題庫學習平台',
     description:
-      '碼上學｜CODE TO KNOW 2.0 專注於網頁設計丙級（17300）學科題庫、五大術科沙盒實作、四階 AI 蘇格拉底引導與個人化學習歷程。',
+      '智慧題庫平台支援各學科、證照與校內考試：上傳教材、AI 解析與自動建題、個人／班級／公開共享題庫、模擬測驗與個人化學習分析。',
   },
   certifications: {
-    title: '證照智慧學習中心｜碼上學 CODE TO KNOW',
-    description:
-      '收錄國家技術士技能檢定、APCS 與國際認證規劃，提供 17300 題庫練習、術科五大題組版型實作指引。',
+    title: '題庫與考試分類｜智慧題庫平台',
+    description: '探索公開共享題庫、各學科分類與證照檢定練習資源。',
   },
   'certification-detail': {
-    title: '證照詳細介紹與學習路徑｜碼上學 CODE TO KNOW',
-    description:
-      '檢視網頁設計丙級（17300）及各證照考試科目結構、學科與術科配分及官方檢定規範導覽。',
+    title: '題庫分類詳情｜智慧題庫平台',
+    description: '檢視科目分類結構、練習範圍與題庫說明。',
   },
   'web-design-demo': {
-    title: '17300 網頁設計丙級展示專區｜碼上學 CODE TO KNOW',
-    description:
-      '快速體驗 17300 網頁設計丙級五大術科版型示範、靜態規則查核與學科解析運作流程。',
+    title: '平台功能示範｜智慧題庫平台',
+    description: '體驗教材匯入、AI 候選題目審核與模擬測驗流程。',
   },
   'theory-practice': {
-    title: '學科章節題庫練習｜碼上學 CODE TO KNOW',
-    description:
-      '涵蓋勞動部勞動力發展署 17300 網頁設計丙級及共同科目共 1,124 題官方題庫，精準解析與錯題本複習。',
+    title: '通用題庫練習｜智慧題庫平台',
+    description: '依科目、難度、題型與分類進行自主練習、詳解檢視與錯題本複習。',
   },
   'mock-exam': {
-    title: '國家檢定全真模擬考｜碼上學 CODE TO KNOW',
-    description:
-      '嚴格比照勞動部官方檢定規範，80 題單選題、100 分鐘正式倒數計時與即時成績診斷評析。',
+    title: '線上模擬測驗｜智慧題庫平台',
+    description: '支援限時隨機抽題、自動批改、詳細解析與成績紀錄診斷。',
   },
   'practical-learning': {
-    title: '術科五大題組版型導引｜碼上學 CODE TO KNOW',
-    description:
-      '收錄 17300 網頁設計丙級 104301～104305 五大題組，提供官方素材解析與分步驟實作教學。',
+    title: '教材學習中心｜智慧題庫平台',
+    description: '集中管理個人與班級學習教材與 AI 輔助練習。',
   },
   'student-practical': {
-    title: '學生五大術科實作工作區｜碼上學 CODE TO KNOW',
-    description:
-      '分步驟教學、安全隔離預覽沙盒、35 項規則查核與五大題組檢核清單整合工作區。',
+    title: '個人學習工作區｜智慧題庫平台',
+    description: '整合個人題庫、練習進度與複習清單。',
   },
   'resource-hub': {
-    title: '數位教材中心（學科 × 術科）｜碼上學 CODE TO KNOW',
+    title: '教材匯入與 AI 智慧題庫中心｜智慧題庫平台',
     description:
-      '整合專業學科 173003、共用科目 90011、共同科目 90006–90009、PDF 線上標註與術科題組一～五教學與檢核清單。',
+      '上傳 PDF、文件、簡報、試算表與文字教材，透過 AI 解析產生待審核候選題目，區分個人、班級與公開共享題庫。',
   },
   'theory-resources': {
-    title: '學科數位教材中心｜碼上學 CODE TO KNOW',
-    description:
-      '提供 173003、90011、90006–90009 題庫練習、PDF 畫筆／螢光筆／筆記標註與有聲教材整合學習。',
+    title: '教材與題庫中心｜智慧題庫平台',
+    description: '瀏覽個人與公開教材、PDF 標註閱讀與 AI 題目產生。',
   },
   'practical-resources': {
-    title: '術科數位教材中心（題組一～題組五）｜碼上學 CODE TO KNOW',
-    description:
-      '聚焦單一步驟教學、版型示意圖縮放、完整 ZIP 素材包下載與實作導引。',
+    title: '教材資源總覽｜智慧題庫平台',
+    description: '檢視與管理上傳的教材檔案與匯出資源。',
   },
   'practical-checklist': {
-    title: '術科題組獨立檢核清單｜碼上學 CODE TO KNOW',
-    description:
-      '依題組一～題組五分別追蹤考場必評點勾選完成度、個人備註與跨裝置同步狀態。',
+    title: '學習檢核清單｜智慧題庫平台',
+    description: '追蹤單元複習與個人學習進度。',
   },
   'pdf-reader': {
-    title: '智慧 PDF 閱讀與雙向題庫工作台｜碼上學 CODE TO KNOW',
+    title: '智慧 PDF 閱讀與標註工作台｜智慧題庫平台',
     description:
-      '支援 PDF 畫筆／螢光筆／箭頭／文字批註、題目框選解析雙向跳轉、批註版 PDF 下載與個人檔案上傳。',
+      '支援 PDF 預覽、縮放、頁碼跳轉、搜尋、螢光筆、底線、畫線、文字註記、書籤與個人註記保存。',
   },
   'code-editor': {
-    title: '網頁實務程式碼沙盒編輯器｜碼上學 CODE TO KNOW',
-    description:
-      '免安裝環境即可直接於瀏覽器進行 HTML5 與 CSS3 安全沙盒即時預覽與 RWD 響應測試。',
+    title: '通用程式碼沙盒編輯器｜智慧題庫平台',
+    description: '免安裝環境即可於瀏覽器進行 HTML / CSS 安全沙盒即時預覽與測試。',
   },
   'ai-coach': {
-    title: 'AI 四階蘇格拉底學習教練｜碼上學 CODE TO KNOW',
-    description:
-      '結合教材 RAG 檢索與四階段提示引導，協助學員釐清網頁設計觀念、除錯卡點與自我檢查方向。',
+    title: 'AI 個人學習助教｜智慧題庫平台',
+    description: '結合教材內容與題庫解析，提供蘇格拉底式觀念引導、錯題分析與學習建議。',
   },
   'learning-progress': {
-    title: '個人化學習歷程與研讀分析｜碼上學 CODE TO KNOW',
-    description:
-      '全面追蹤各考科章節掌握度、刷題時數成長與弱點題型複習建議。',
+    title: '學習歷程與成績分析｜智慧題庫平台',
+    description: '追蹤各科目正確率、練習時數與弱點複習建議。',
   },
   'student-dashboard': {
-    title: '學生個人學習中心｜碼上學 CODE TO KNOW',
-    description:
-      '檢視個人帳號設定、班級作業進度、模擬考紀錄與錯題複習任務。',
+    title: '個人會員學習中心｜智慧題庫平台',
+    description: '管理個人資料、個人教材、個人題庫、模擬考紀錄與錯題本。',
   },
   'teacher-dashboard': {
-    title: '教師教學主控台與班級管理｜碼上學 CODE TO KNOW',
-    description:
-      '掌握全班模擬考成績落點分析、預估檢定及格率與重點關懷學員追蹤。',
+    title: '教師班級與教學中心｜智慧題庫平台',
+    description: '建立及管理班級、匯入班級教材、審核題目、派發測驗與檢視學習分析。',
   },
   'admin-dashboard': {
-    title: '中央管理與系統維運後台｜碼上學 CODE TO KNOW',
-    description:
-      '管理平台使用者、教師認證審核、題庫匯入、全站公告、AI 服務狀態與第一方分析數據。',
+    title: '系統管理中心｜智慧題庫平台',
+    description: '管理使用者、教師資格、權限、教材與題庫、AI 用量、儲存空間、Google 整合狀態與稽核紀錄。',
   },
   'import-system': {
-    title: '官方證照題庫匯入與解析管理｜碼上學 CODE TO KNOW',
-    description:
-      '提供管理員批次匯入官方題庫試題與核對結構化解析內容。',
+    title: '題庫匯入與管理系統｜智慧題庫平台',
+    description: '支援批次匯入、欄位驗證、去重檢查與解析管理。',
   },
   legal: {
-    title: '隱私權、資安、Cookie 政策與法律聲明｜碼上學 CODE TO KNOW',
-    description:
-      '檢視碼上學平台之隱私權保護、資訊安全架構、Cookie 同意偏好、服務條款與 AI 教育倫理聲明。',
+    title: '隱私權、資安、Cookie 政策與法律聲明｜智慧題庫平台',
+    description: '檢視平台隱私權保護、資訊安全架構、Cookie 偏好與服務條款。',
   },
   'game-center': {
-    title: '程式互動遊戲學習中心｜碼上學 CODE TO KNOW',
-    description:
-      '透過程式拼圖、CSS 設計師、除錯獵人、快問快答與切版大師，寓教於樂熟練前端技術。',
+    title: '互動學習遊戲中心｜智慧題庫平台',
+    description: '透過互動挑戰強化知識記憶與應用能力。',
   },
   'code-puzzle': {
-    title: 'HTML5 語意積木拼圖遊戲｜碼上學 CODE TO KNOW',
-    description:
-      '以拖曳積木排序方式練習 HTML5 標籤結構、文件骨架與表單元素語法。',
+    title: '程式語意積木拼圖｜智慧題庫平台',
+    description: '以拖曳積木排序方式練習結構與語法邏輯。',
   },
   'css-designer': {
-    title: 'CSS 版面設計師遊戲｜碼上學 CODE TO KNOW',
-    description:
-      '互動式調整 Flexbox、盒模型與置中對齊屬性，即時檢視目標版面差異。',
+    title: '版面排版互動練習｜智慧題庫平台',
+    description: '互動式調整排版與盒模型屬性並即時檢視結果。',
   },
   'bug-hunter': {
-    title: '程式除錯獵人遊戲｜碼上學 CODE TO KNOW',
-    description:
-      '比對 17300 常見路徑、target 框架名稱與標籤閉合錯誤，訓練快速定位 Bug 能力。',
+    title: '程式除錯挑戰｜智慧題庫平台',
+    description: '找出常見程式碼錯誤並訓練快速定位問題能力。',
   },
   'quiz-rush': {
-    title: '17300 學科快問快答｜碼上學 CODE TO KNOW',
-    description:
-      '限時挑戰網頁設計丙級高頻學科題型，強化記憶反應與題意判讀速度。',
+    title: '限時快問快答｜智慧題庫平台',
+    description: '限時挑戰題庫觀念題，提升判讀與作答反應速度。',
   },
   'web-builder': {
-    title: '切版架構大師遊戲｜碼上學 CODE TO KNOW',
-    description:
-      '從零組合 header、nav、main、footer 等標準區塊，熟練 17300 五大題組版面架構。',
+    title: '版面架構組裝練習｜智慧題庫平台',
+    description: '從零組合標準頁面區塊，建立結構化排版觀念。',
   },
   'html-viewer': {
-    title: '互動式網頁教材檢視器｜碼上學 CODE TO KNOW',
-    description:
-      '安全沙盒內檢視數位教學範例與標註版教材內容。',
+    title: '互動式網頁教材檢視器｜智慧題庫平台',
+    description: '安全沙盒內檢視數位教學範例與標註教材。',
   },
   'user-guide': {
-    title: '使用指南：如何在 CODE TO KNOW 2.0 有效學習｜碼上學',
+    title: '使用指南｜智慧題庫平台 AI QUESTION BANK',
     description:
-      '完整說明碼上學｜CODE TO KNOW 2.0 平台入口：教材中心、17300 學科題庫與解析、五大術科實作、程式查核、AI 助教、遊戲中心與學習進度追蹤。',
+      '完整說明智慧題庫平台操作方式：教材上傳、AI 建題與審核、個人／班級／公開題庫、PDF 標註、模擬考、錯題本與教師管理。',
   },
 };
 
@@ -158,18 +133,9 @@ export const useRouteSeo = (currentRoute: string) => {
     const config = ROUTE_SEO_MAP[currentRoute] || ROUTE_SEO_MAP['home'];
     if (typeof document === 'undefined') return;
     document.title = config.title;
-
-    const setMetaTag = (attrName: string, attrVal: string, content: string) => {
-      const el = document.querySelector(`meta[${attrName}="${attrVal}"]`);
-      if (el) {
-        el.setAttribute('content', content);
-      }
-    };
-
-    setMetaTag('name', 'description', config.description);
-    setMetaTag('property', 'og:title', config.title);
-    setMetaTag('property', 'og:description', config.description);
-    setMetaTag('name', 'twitter:title', config.title);
-    setMetaTag('name', 'twitter:description', config.description);
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', config.description);
+    }
   }, [currentRoute]);
 };

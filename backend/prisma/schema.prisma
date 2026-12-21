@@ -106,6 +106,8 @@ model User {
   profileChangeLogs             ProfileChangeLog[]
   privateIdentity               UserPrivateIdentity?
   identities                    UserIdentity[]
+  ownedQuestionBanks            QuestionBank[]                @relation("QuestionBankOwner")
+  createdBankCandidates         QuestionBankCandidate[]       @relation("QuestionBankCandidateCreator")
 
   @@index([email])
   @@index([status])
@@ -416,6 +418,7 @@ model Question {
   revisions        QuestionRevision[]
   paperItems       ExamPaperItem[]
   teacherCurations TeacherQuestionCuration[]
+  questionBankItems QuestionBankItem[]
 
   @@index([subjectId, status])
   @@index([difficulty])
@@ -604,6 +607,7 @@ model Class {
   assignments       ClassAssignment[]
   announcements     Announcement[]
   examPaperVersions ExamPaperVersion[]
+  questionBanks     QuestionBank[]
 
   @@index([creatorId])
   @@index([certificationId])
@@ -1924,4 +1928,66 @@ model UserIdentity {
   @@index([userId])
   @@index([providerEmail])
   @@map("user_identities")
+}
+
+model QuestionBank {
+  id          String   @id @default(uuid())
+  title       String
+  description String   @default("") @db.Text
+  subject     String
+  visibility  String   @default("private") // private | classroom | public
+  classroomId String?
+  ownerId     String
+  tagsJson    Json     @default("[]")
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner      User                    @relation("QuestionBankOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom  Class?                  @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  items      QuestionBankItem[]
+  candidates QuestionBankCandidate[]
+
+  @@index([ownerId, visibility])
+  @@index([classroomId])
+}
+
+model QuestionBankItem {
+  id           String   @id @default(uuid())
+  bankId       String
+  questionId   String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  bank     QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  question Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([bankId, questionId])
+}
+
+model QuestionBankCandidate {
+  id               String    @id @default(uuid())
+  bankId           String
+  content          String    @db.Text
+  questionType     String    @default("SHORT_ANSWER")
+  optionsJson      Json      @default("[]")
+  correctAnswer    String    @db.Text
+  explanation      String    @default("") @db.Text
+  category         String    @default("未分類")
+  difficulty       String    @default("medium")
+  sourceMaterial   String
+  sourcePage       Int?
+  sourceSegment    String?   @db.Text
+  confidence       Float     @default(0.5)
+  status           String    @default("PENDING_REVIEW") // PENDING_REVIEW | APPROVED | REJECTED
+  providerCategory String    @default("LOCAL_RAG_FALLBACK")
+  createdBy        String
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  bank    QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  creator User         @relation("QuestionBankCandidateCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([bankId, status])
 }

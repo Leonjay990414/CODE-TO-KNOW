@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  CheckSquare,
   Cloud,
   FileText,
   FolderArchive,
@@ -14,13 +13,12 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { PRACTICAL_GROUP_METAS, formatBytes } from '../../data/ctkResourceCatalog';
-import { getChecklistItemsForTask } from '../../data/practicalChecklistCatalog';
+import { BRAND_CONFIG } from '../../config/brand';
+import { formatBytes } from '../../data/ctkResourceCatalog';
 import { resourceApi, ResourceCatalogResponse } from '../../services/api';
-import { listGuestChecklistItems } from '../../utils/resourceLearningIdb';
 import { GuestResourceMergeBanner } from '../../components/resources/GuestResourceMergeBanner';
-import { ListRowFillGroup } from '../../components/motion';
 import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
+import { GenericQuestionBankWorkspace } from '../../components/generic/GenericQuestionBankWorkspace';
 
 interface ResourceCenterHubPageProps {
   onOpenTeacherApply?: () => void;
@@ -34,7 +32,6 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
   const { navigate } = useNavigation();
 
   const [catalog, setCatalog] = useState<ResourceCatalogResponse | null>(null);
-  const [checkedCountByTask, setCheckedCountByTask] = useState<Record<number, number>>({});
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -47,55 +44,12 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
         }
       })
       .catch(() => {
-        // Fallback gracefully using static catalog summaries
+        // Fallback gracefully
       });
     return () => {
       active = false;
     };
   }, [reloadTick]);
-
-  useEffect(() => {
-    let active = true;
-    async function loadChecklistSummary() {
-      try {
-        const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-        if (isAuthenticated) {
-          const stRes = await resourceApi.getState();
-          for (const c of stRes.data?.checklists || []) {
-            if (c.isChecked && c.taskNumber >= 1 && c.taskNumber <= 5) {
-              counts[c.taskNumber] = (counts[c.taskNumber] || 0) + 1;
-            }
-          }
-        } else {
-          const rows = await listGuestChecklistItems();
-          for (const c of rows) {
-            if (c.isChecked && c.taskNumber >= 1 && c.taskNumber <= 5) {
-              counts[c.taskNumber] = (counts[c.taskNumber] || 0) + 1;
-            }
-          }
-        }
-        if (active) setCheckedCountByTask(counts);
-      } catch {
-        // ignore fallback
-      }
-    }
-    void loadChecklistSummary();
-    return () => {
-      active = false;
-    };
-  }, [isAuthenticated, reloadTick]);
-
-  const totalChecklistStats = useMemo(() => {
-    let total = 0;
-    let checked = 0;
-    for (const m of PRACTICAL_GROUP_METAS) {
-      const items = getChecklistItemsForTask(m.taskNumber);
-      total += items.length;
-      checked += Math.min(items.length, checkedCountByTask[m.taskNumber] || 0);
-    }
-    const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
-    return { total, checked, pct };
-  }, [checkedCountByTask]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-primary)' }}>
@@ -130,13 +84,13 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   }}
                 >
                   <Layers size={14} color="var(--color-brand-gold-text)" />
-                  <span>學科 × 術科 整合式數位教材中心</span>
+                  <span>{BRAND_CONFIG.brandName}｜教材匯入與 AI 智慧題庫中心</span>
                 </div>
                 <h1 style={{ fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 800, color: '#26343D', marginBottom: '10px', lineHeight: 1.25 }}>
-                  網頁設計丙級（17300）完整數位教材與檢核中心
+                  {BRAND_CONFIG.brandChineseName}｜教材匯入與 AI 智慧題庫中心
                 </h1>
                 <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.75, maxWidth: '780px' }}>
-                  將勞動部官方題庫、共用科目（90011）、共同科目（90006–90009）、線上 PDF 畫筆／螢光筆／文字標註、音檔配對與術科「題組一～題組五」分步驟互動教學、真實 .zip 素材包下載及獨立檢核清單整合於同一學習體系。
+                  依序提供「教材匯入 → AI 教材分析 → 我的教材庫與個人題庫 → 公開題庫 → Google Workspace 雲端來源 → 匯入任務管理」。個人題庫預設為 PRIVATE（私人隔離），AI 生成之候選題一律先進入 PENDING_REVIEW 人工審核。
                 </p>
               </div>
 
@@ -152,10 +106,10 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 800, color: '#26343D', marginBottom: '6px' }}>
                   <Cloud size={16} color={isAuthenticated ? '#3D6B58' : '#7C663D'} />
-                  <span>{isAuthenticated ? 'PostgreSQL 雲端帳號同步中' : '訪客本機 IndexedDB 模式'}</span>
+                  <span>{isAuthenticated ? '已登入帳號（PostgreSQL／API 同步）' : '訪客暫存模式（TTL 隔離）'}</span>
                 </div>
                 <div style={{ fontSize: '12px', color: '#475569' }}>
-                  術科檢核總進度：{totalChecklistStats.checked} / {totalChecklistStats.total} 項（{totalChecklistStats.pct}%）
+                  已將教材匯入與題庫工作區置頂呈現
                 </div>
               </GlassPanel>
             </div>
@@ -169,9 +123,13 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
             </div>
           </GlassSurface>
 
-          {/* Primary Dual Sub-Centers (Equal Height) */}
+          {/* 1-3: 教材匯入中心 + AI 教材分析 + 我的教材庫（置頂） */}
+          <div style={{ marginBottom: '28px' }}>
+            <GenericQuestionBankWorkspace onRequireLogin={() => openAuth('login')} />
+          </div>
+
+          {/* 4-5: 公開題庫 & Google Workspace 雲端來源 */}
           <div className="ctk-dual-grid ctk-filterable-grid" style={{ marginBottom: '28px' }}>
-            {/* Card 1: 學科資源中心 */}
             <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -185,43 +143,34 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    THEORY RESOURCE CENTER
+                    4. PUBLIC & CLASSROOM BANKS
                   </span>
                   <BookOpen size={22} color="#526B7B" />
                 </div>
 
                 <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#26343D', marginBottom: '8px' }}>
-                  學科資源中心
+                  公開題庫與班級共享中心
                 </h2>
                 <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '16px' }}>
-                  嚴格區分官方三大學科體系，整合題庫詳解、PDF 畫筆／螢光筆標註閱讀與有聲複習播放器：
+                  依權限嚴格區分個人私人題庫、教師班級題庫與經授權發布的公開共享題庫：
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                   <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#26343D', marginBottom: '2px' }}>
-                      1. 專業學科 173003（網頁設計丙級 · 605 題）
+                      公開題庫瀏覽與練習
                     </div>
                     <div style={{ fontSize: '12px', color: '#475569' }}>
-                      工作項目 01 作業準備～04 資訊及安全（173003A17，A17 為版本流水號；音檔註記官方尚未匯入）
+                      支援跨學科搜尋、類別與難度篩選、題目預覽與詳解檢視，僅顯示擁有者明確授權發布之題庫
                     </div>
                   </div>
 
                   <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#26343D', marginBottom: '2px' }}>
-                      2. 共用科目 90011（資訊相關職類共用工作項目 · 120 題）
+                      班級題庫權限隔離
                     </div>
                     <div style={{ fontSize: '12px', color: '#475569' }}>
-                      電腦硬體架構／網路概論應用／作業系統處理／資訊運算／人工智慧應用／資訊安全防護（900110A11）
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#26343D', marginBottom: '2px' }}>
-                      3. 共同科目 90006–90009（399 題 ＋ 語音複習）
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#475569' }}>
-                      職業安全衛生／工作倫理／環境保護／節能減碳，附實證比對工作項目 MP3 與 PDF 同步複習
+                      僅教師與已加入該班級之學生（ClassEnrollment）可存取，未加入者無法讀取
                     </div>
                   </div>
                 </div>
@@ -232,29 +181,21 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                   tone="slate"
                   className="btn btn-primary"
                   style={{ flex: '1 1 200px' }}
-                  onClick={() => navigate('#resources/theory')}
-                >
-                  <span>進入學科資源中心</span>
-                  <ArrowRight size={16} />
-                </GlassButton>
-                <GlassButton
-                  tone="ivory"
-                  className="btn btn-outline"
                   onClick={() => navigate('#theory')}
                 >
-                  純題庫模式 (#theory)
+                  <span>瀏覽公開題庫練習</span>
+                  <ArrowRight size={16} />
                 </GlassButton>
                 <GlassButton
                   tone="ivory"
                   className="btn btn-outline"
                   onClick={() => navigate('#resources/pdf')}
                 >
-                  智慧 PDF 閱讀與上傳工作台
+                  智慧 PDF 閱讀工作台
                 </GlassButton>
               </div>
             </GlassCard>
 
-            {/* Card 2: 術科資源中心 */}
             <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: 'clamp(22px, 2.5vw, 30px)' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -269,73 +210,65 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    PRACTICAL RESOURCE CENTER
+                    5. GOOGLE WORKSPACE SOURCES
                   </span>
-                  <FolderArchive size={22} color="#BDA77E" />
+                  <Cloud size={22} color="#BDA77E" />
                 </div>
 
                 <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#26343D', marginBottom: '8px' }}>
-                  術科資源中心
+                  Google Workspace 雲端來源
                 </h2>
                 <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '16px' }}>
-                  全站統一命名「<strong>題組一～題組五</strong>」（17300-104301 ～ 17300-104305），整合分步互動教學、圖示縮放、單檔／完整 ZIP 素材下載與獨立檢核頁：
+                  支援對接 Google Drive、Docs、Sheets 與 Classroom 契約；實際同步能力依環境 OAuth 授權狀態誠實顯示：
                 </p>
 
-                <div style={{ marginBottom: '16px' }}>
-                  <ListRowFillGroup
-                    ariaLabel="五大術科題組快速索引"
-                    items={PRACTICAL_GROUP_METAS.map((g, idx) => {
-                      const items = getChecklistItemsForTask(g.taskNumber);
-                      const done = Math.min(items.length, checkedCountByTask[g.taskNumber] || 0);
-                      return {
-                        id: `practical-${g.taskNumber}`,
-                        num: String(idx + 1).padStart(2, '0'),
-                        title: `${g.groupLabel} · ${g.title}`,
-                        subtitle: `${g.taskCode} · 官方解答預覽與步驟教學`,
-                        tag: `檢核 ${done}/${items.length}`,
-                        onClick: () => navigate(`#resources/practical/${g.taskNumber}`),
-                      };
-                    })}
-                  />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                  <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#26343D', marginBottom: '2px' }}>
+                      Google Sheets 題庫匯入驗證器（已實作）
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>
+                      可離線驗證欄位格式、題型與重複列；雲端 OAuth 讀取須於環境完成授權設定後啟用
+                    </div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F9FAFB', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#26343D', marginBottom: '2px' }}>
+                      實作透明原則
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>
+                      未連接外部模型或 OAuth 憑證時，系統明確顯示 LOCAL_RAG_FALLBACK 或 NEEDS_USER_ACTION
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div className="ctk-card-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                 <GlassButton
-                  tone="slate"
-                  className="btn btn-primary"
-                  style={{ flex: '1 1 200px' }}
-                  onClick={() => navigate('#resources/practical')}
-                >
-                  <span>進入術科資源中心</span>
-                  <ArrowRight size={16} />
-                </GlassButton>
-                <GlassButton
                   tone="ivory"
                   className="btn btn-outline"
-                  onClick={() => navigate('#resources/practical/1/checklist')}
+                  onClick={() => navigate('#resources/pdf')}
                 >
-                  <CheckSquare size={15} />
-                  <span>題組一獨立檢核清單</span>
+                  <span>開啟 PDF 閱讀與標註</span>
+                  <ArrowRight size={16} />
                 </GlassButton>
               </div>
             </GlassCard>
           </div>
 
-          {/* 3 Equal-Height Supporting Feature Cards */}
+          {/* 6: 支援格式、匯入任務與儲存安全說明 */}
           <div className="ctk-card-grid ctk-filterable-grid">
             <GlassCard className="ctk-card-stretch ctk-hover-zoom-card" style={{ padding: '22px' }}>
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <PenTool size={18} color="#3D6B58" />
-                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>PDF Canvas 畫筆與螢光筆標註</h3>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>PDF 閱讀與 Canvas 標註</h3>
                 </div>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                  線上檢視官方 PDF（173003A17、900110A11、173003B12）與 11 份教師講義 PDF，支援畫筆、螢光筆、橡皮擦、文字註記與閱讀頁數紀錄。
+                  支援 PDF 檔案線上檢視與畫筆、螢光筆、橡皮擦、文字註記與閱讀頁數紀錄。
                 </p>
               </div>
               <div className="ctk-card-actions" style={{ fontSize: '12px', color: '#526B7B', fontWeight: 600 }}>
-                收錄檔案：{catalog ? `${catalog.summary.officialPdfCount} 份官方 PDF / ${catalog.summary.handoutPdfCount} 份講義` : '18 份以上實證 PDF'}
+                收錄檔案：{catalog ? `${catalog.summary.officialPdfCount + catalog.summary.handoutPdfCount} 份教材 PDF` : '支援個人上傳與教材檢視'}
               </div>
             </GlassCard>
 
@@ -343,15 +276,15 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Headphones size={18} color="#526B7B" />
-                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>實證音檔配對與狀態透明</h3>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>實際解析支援矩陣</h3>
                 </div>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                  共同科目 90006–90009 與術科題組三（park）、題組四（0401）、題組五（0501）皆具備實際可播音檔；173003 與 90011 誠實標註尚未匯入。
+                  本機已完整實作 TXT、Markdown、CSV、JSON、HTML、DOCX、PPTX、XLSX 結構與文字解析；PDF 依檔案文字層狀況擷取；圖片 OCR 與影音轉錄目前標示為待整合／僅記錄中繼資料。
                 </p>
               </div>
               <div className="ctk-card-actions" style={{ fontSize: '12px', color: '#526B7B', fontWeight: 600 }}>
                 <FileText size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }} />
-                配對清單：{catalog ? `${catalog.audioPairings.length} 組實證記錄` : '9 組已建立配對狀態'}
+                誠實標示解析狀態，不虛報未實作格式
               </div>
             </GlassCard>
 
@@ -359,18 +292,18 @@ export const ResourceCenterHubPage: React.FC<ResourceCenterHubPageProps> = ({
               <div className="ctk-card-body">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <FolderArchive size={18} color="var(--color-brand-gold-text)" />
-                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>題組素材 ZIP 與單檔下載</h3>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700 }}>題庫匯出與 SHA-256 驗證</h3>
                 </div>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                  五個題組皆提供官方原始資料夾結構完整打包的 .zip 素材包（含圖檔、文字檔與範例媒體），亦可逐檔下載核對 SHA-256。
+                  支援個人與班級題庫匯入／匯出 JSON 格式，並結合副檔名魔術位元組安全檢查與 SHA-256 完整性驗證。
                 </p>
               </div>
               <div className="ctk-card-actions" style={{ fontSize: '12px', color: '#526B7B', fontWeight: 600 }}>
                 {catalog?.starterDownloads?.length
-                  ? `已就緒壓縮包：${catalog.starterDownloads.length} 件（總計 ${formatBytes(
+                  ? `已就緒下載資源：${catalog.starterDownloads.length} 件（${formatBytes(
                       catalog.starterDownloads.reduce((s, a) => s + a.fileSizeBytes, 0)
                     )}）`
-                  : '支援單檔與完整題組 .zip 下載'}
+                  : '支援單檔與完整題庫 JSON 匯出'}
               </div>
             </GlassCard>
           </div>

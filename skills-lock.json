@@ -18,6 +18,13 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "frontend-code-review": {
+      "commit": "b9ba7fa3c00f41809ed0ba8e012e84b2f302e741",
+      "computedHash": "55e77c7b3cb7e9ce8b25d9326f606fdd330bd48515c70c0e1b593ee050c7870e",
+      "skillPath": ".agents/skills/frontend-code-review/SKILL.md",
+      "source": "langflow-ai/langflow",
+      "sourceType": "github"
+    },
     "frontend-design": {
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
       "skillPath": "skills/frontend-design/SKILL.md",
@@ -35,6 +42,13 @@
       "computedHash": "51d57ae03f93f1b16e06b398c4d00de2f4c746cfd1221d0c2a3f96f4bb143ff1",
       "skillPath": "skills/gpt-image-2/SKILL.md",
       "source": "ConardLi/garden-skills",
+      "sourceType": "github"
+    },
+    "hallmark": {
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "computedHash": "e5d4ee5cf0af2dcc81a23ef49b587fbfd71236ff9f9df9da12d3bf347e26e572",
+      "skillPath": "skills/hallmark/SKILL.md",
+      "source": "Nutlope/hallmark",
       "sourceType": "github"
     },
     "impeccable": {
@@ -92,7 +106,8 @@
       "sourceType": "github"
     },
     "web-design-guidelines": {
-      "computedHash": "4f68ae07187fb0d1fb78c88b503d089da4cf5a9d9625d1f2e425b1590bf96d92",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"

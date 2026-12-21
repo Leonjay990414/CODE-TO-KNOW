@@ -63,7 +63,7 @@ export const FinalCTA: React.FC = () => {
             </h2>
 
             <p style={{ fontSize: 'var(--font-size-md)', color: 'var(--color-brand-sand)', lineHeight: 1.8, margin: '0 0 12px 0' }}>
-              從網頁設計丙級（17300）學科觀念打底，到五大術科題組沙盒與全真模擬考實戰。自主學習 × 知識創造的未來，現在即可開始練習。
+              從教材上傳與 AI 自動建題，到個人／班級／公開共享題庫、模擬測驗與錯題分析。自主學習與智慧評量，現在即可開始。
             </p>
 
             <div

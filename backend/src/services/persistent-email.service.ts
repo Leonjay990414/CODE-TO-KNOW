@@ -1629,7 +1629,7 @@ export class PersistentEmailService {
       userId: params.adminId,
       recipientEmail: normalizedTarget,
       templateCode: 'SYSTEM_ANNOUNCEMENT',
-      subject: '[碼上學 CODE TO KNOW Staging] 系統郵件派送測試',
+      subject: '[知趣 ZHIQ Staging] 系統郵件派送測試',
       persistedPayload: {
         title: 'Staging 郵件通知系統測試信',
         summary: (params.note || '此為管理員於 Staging 環境觸發的受控測試郵件。').slice(0, 300),

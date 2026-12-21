@@ -29,7 +29,7 @@ if (typeof window === 'undefined') {
   };
 }
 
-describe('CODE TO KNOW Website Animation & Interaction Specification Suite (CTK-SPEC-ANIMATION-INTERACTION-20261117)', () => {
+describe('知趣 ZHIQ Website Animation & Interaction Specification Suite (CTK-SPEC-ANIMATION-INTERACTION-20261117)', () => {
   const componentsCss = fs.readFileSync(
     path.resolve(__dirname, '../src/styles/components.css'),
     'utf-8'
@@ -140,8 +140,8 @@ describe('CODE TO KNOW Website Animation & Interaction Specification Suite (CTK-
       );
 
       expect(html).toContain('brand-logo-interactive');
-      expect(html).toContain('svg-logo-spark');
-      expect(html).toContain('viewBox="0 0 256 256"');
+      expect(html).toContain('brand-logo-symbol');
+      expect(html).toContain('/brand/zhiq-icon.png');
     });
   });
 

@@ -61,7 +61,7 @@ export const AdminExplanationGovernanceCard: React.FC = () => {
           setSummary(res.data.summary);
           setPagination(res.data.pagination);
         } else {
-          setErrMsg(res.error?.message || '無法讀取 605 題深度解析治理清單');
+          setErrMsg(res.error?.message || '無法讀取 題庫深度解析治理清單');
         }
       } catch (err) {
         setErrMsg(err instanceof Error ? err.message : '載入解析列表失敗');
@@ -147,7 +147,7 @@ export const AdminExplanationGovernanceCard: React.FC = () => {
         <div>
           <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: '#26343D' }}>
             <Sparkles size={18} color="#BDA77E" />
-            <span>605 題深度教學解析審核與 AI 草稿治理系統</span>
+            <span>題庫深度教學解析審核與 AI 草稿治理系統</span>
           </h3>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
             管理每題考點、正解原理、干擾項分析、解析版本、來源與 VERIFIED / NEEDS_REVIEW / DRAFT 驗證流程（嚴格記錄 AuditLog）。
@@ -220,7 +220,7 @@ export const AdminExplanationGovernanceCard: React.FC = () => {
       )}
 
       {loading ? (
-        <div style={{ padding: '24px', textAlign: 'center', fontSize: '13px', color: '#64748B' }}>載入 605 題深度解析資料中...</div>
+        <div style={{ padding: '24px', textAlign: 'center', fontSize: '13px', color: '#64748B' }}>載入 題庫深度解析資料中...</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {items.map((item) => {

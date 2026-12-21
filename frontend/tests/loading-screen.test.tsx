@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { GameLoadingFallback } from '../src/app/App';
 
-describe('CODE TO KNOW Dynamic Loading Experience Suite', () => {
+describe('知趣 ZHIQ Dynamic Loading Experience Suite', () => {
   it('renders accessible loading container with role="status" and polite aria-live', () => {
     const html = renderToStaticMarkup(<GameLoadingFallback />);
 
@@ -17,15 +17,15 @@ describe('CODE TO KNOW Dynamic Loading Experience Suite', () => {
     const html = renderToStaticMarkup(<GameLoadingFallback />);
 
     // Brand Name
-    expect(html).toContain('碼上學');
-    expect(html).toContain('CODE TO KNOW');
+    expect(html).toContain('知趣');
+    expect(html).toContain('知趣 ZHIQ');
 
     // Brand Logo SVG
     expect(html).toContain('viewBox="0 0 256 256"');
-    expect(html).toContain('aria-label="碼上學 Logo"');
+    expect(html).toContain('aria-label="知趣 Logo"');
 
     // Brand Tagline
-    expect(html).toContain('碼上學，學無止境。｜Learn Beyond Limits.');
+    expect(html).toContain('問題有去處，學習更知趣。');
 
     // Status message
     expect(html).toContain('模組載入中，正在準備智慧學習環境...');
@@ -53,14 +53,14 @@ describe('CODE TO KNOW Dynamic Loading Experience Suite', () => {
     const html = renderToStaticMarkup(<GameLoadingFallback />);
 
     // 1. Text elements MUST NOT use Champagne Gold (#BDA77E) due to insufficient contrast on light background
-    // Subtitle "CODE TO KNOW" uses Deep Slate #526B7B (contrast ratio > 5.2:1 against #FFFFFF)
-    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>CODE TO KNOW/);
+    // Subtitle "知趣 ZHIQ" uses Deep Slate #526B7B (contrast ratio > 5.2:1 against #FFFFFF)
+    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>知趣 ZHIQ/);
 
     // Primary status message uses Charcoal #26343D (contrast ratio > 12:1 against #FFFFFF)
     expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#26343D\)?[^>]*>模組載入中/);
 
     // Slogan tagline uses Deep Slate #526B7B (contrast ratio > 5.2:1 against #FFFFFF)
-    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>碼上學，學無止境。/);
+    expect(html).toMatch(/color:\s*(?:var\([^,]+,\s*)?#526B7B\)?[^>]*>問題有去處，學習更知趣。/);
 
     // 2. Champagne Gold (#BDA77E) is reserved strictly for decorative elements
     expect(html).toMatch(/border-top-color:\s*(?:var\([^,]+,\s*)?#BDA77E\)?/);

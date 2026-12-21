@@ -39,7 +39,7 @@ function loadGasTemplatesSandbox() {
   };
 }
 
-describe('CODE TO KNOW 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', () => {
+describe('知趣 ZHIQ 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -227,7 +227,7 @@ describe('CODE TO KNOW 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', 
         );
         expect(rendered.subject).toBe(gas.CTK_ALLOWED_TEMPLATES[code].defaultSubject);
         expect(rendered.textBody.length).toBeGreaterThan(0);
-        expect(rendered.htmlBody).toContain('碼上學｜CODE TO KNOW');
+        expect(rendered.htmlBody).toContain('知趣｜ZHIQ');
         expect(rendered.htmlBody).not.toContain('<b>測試者</b>');
       }
 
@@ -244,11 +244,11 @@ describe('CODE TO KNOW 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', 
     it('marks UnitProgress, StudyTimeLog, and StudentWeaknessAnalysis as IMPLEMENTED in ownership.ts', () => {
       const ownershipPath = path.join(REPO_ROOT, 'backend/src/utils/ownership.ts');
       const ownershipSource = fs.readFileSync(ownershipPath, 'utf8');
-      expect(ownershipSource).toContain('all 83 Prisma models');
+      expect(ownershipSource).toContain('all 86 Prisma models');
       expect(ownershipSource).not.toContain('all 36 Prisma models');
 
       const byModel = new Map(PRISMA_MODEL_OWNERSHIP_INVENTORY.map((e) => [e.model, e]));
-      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(83);
+      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(86);
 
       for (const modelName of ['UnitProgress', 'StudyTimeLog', 'StudentWeaknessAnalysis'] as const) {
         const entry = byModel.get(modelName);

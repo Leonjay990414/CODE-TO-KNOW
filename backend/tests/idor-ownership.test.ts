@@ -160,17 +160,28 @@ describe('Ownership Inventory & IDOR Protection', () => {
     });
   });
 
-  it('covers every single model in backend/prisma/schema.prisma (83 models) accurately', () => {
+  it('covers every single model in backend/prisma/schema.prisma (86 models) accurately', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const schemaPath = path.resolve(__dirname, '../prisma/schema.prisma');
     const schemaText = fs.readFileSync(schemaPath, 'utf8');
     const schemaModels = Array.from(schemaText.matchAll(/^model\s+(\w+)\s+\{/gm)).map((m) => m[1]);
 
-    expect(schemaModels).toHaveLength(83);
-    expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(83);
+    expect(schemaModels).toHaveLength(86);
+    expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(86);
 
     const inventoryModels = PRISMA_MODEL_OWNERSHIP_INVENTORY.map((entry) => entry.model);
     expect(new Set(inventoryModels)).toEqual(new Set(schemaModels));
+
+    // Explicitly verify ZHIQ QuestionBank models, ownership strategies, and FK relations
+    for (const requiredModel of ['QuestionBank', 'QuestionBankItem', 'QuestionBankCandidate']) {
+      expect(schemaModels).toContain(requiredModel);
+      const entry = PRISMA_MODEL_OWNERSHIP_INVENTORY.find((e) => e.model === requiredModel);
+      expect(entry).toBeDefined();
+      expect(entry?.apiStatus).toBe('IMPLEMENTED');
+    }
+    expect(schemaText).toMatch(/model QuestionBank \{[\s\S]*owner\s+User[\s\S]*classroom\s+Class\?/);
+    expect(schemaText).toMatch(/model QuestionBankItem \{[\s\S]*bank\s+QuestionBank[\s\S]*question\s+Question/);
+    expect(schemaText).toMatch(/model QuestionBankCandidate \{[\s\S]*bank\s+QuestionBank[\s\S]*creator\s+User/);
   });
 
   describe('HTTP Route IDOR Defenses (/api/teachers/*)', () => {

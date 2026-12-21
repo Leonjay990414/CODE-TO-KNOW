@@ -20,6 +20,11 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import {
+  fetchAccessibleQuestionBanks,
+  fetchBankQuestionsAsModels,
+  type QuestionBankSummaryDto,
+} from '../../utils/questionSourceAdapter';
 import { Footer } from '../../components/Footer';
 import { GlassSurface, GlassCard, GlassPanel, GlassButton } from '../../components/common';
 import {
@@ -51,7 +56,7 @@ import {
 } from '../../data/theoryQuestionsData';
 import { SourceBadge } from '../../components/SourceBadge';
 import { DeepExplanationAiPanel } from '../../components/theory/DeepExplanationAiPanel';
-import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse, isDemoMode } from '../../services/api';
+import { questionApi, wrongQuestionApi, resourceApi, studentApi, ResourceCatalogResponse } from '../../services/api';
 import { PdfViewerPanel } from '../../components/resources/PdfViewerPanel';
 import { AudioPairingPlayer } from '../../components/resources/AudioPairingPlayer';
 import { QuestionPdfJumpButton } from '../../components/resources/QuestionPdfJumpButton';
@@ -86,12 +91,13 @@ interface TheoryPracticePageProps {
 }
 
 function getTheoryQuestionAssetKey(q: Pick<TheoryQuestionModel, 'subjectCode' | 'officialSection' | 'officialNumber'>): string {
-  const scope = q.subjectCode ? `common:${q.subjectCode}` : `17300:${q.officialSection}`;
+  const scope = q.subjectCode ? `subject:${q.subjectCode}` : `bank:${q.officialSection}`;
   return `theory-q::${scope}::${q.officialNumber}`;
 }
 
 export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, isDemoMode, openAuth } = useAuth();
+  const isAuthenticated = Boolean(user && !isDemoMode);
   const { goToHome, goToStudentDashboard, goToCertifications, goToMockExam } = useNavigation();
 
   // Track active learning time on theory practice
@@ -102,8 +108,10 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   // Mode: 'chapter' (all questions/chapters) | 'wrong_notebook' (review wrong questions)
   const [viewMode, setViewMode] = useState<'chapter' | 'wrong_notebook'>('chapter');
 
-  // Subject Track: '17300' (605 專業學科) | 'common' (519 共同科目與共用題庫)
+  // Generic QuestionSource state: '17300' key preserved internally as 'primary' track compatibility
   const [subjectTrack, setSubjectTrack] = useState<'17300' | 'common'>('17300');
+  const [accessibleBanks, setAccessibleBanks] = useState<QuestionBankSummaryDto[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState<string>('demo');
   // Filter States: section 'all' | '01'..'04' | 'all_common' | '90006'..'90011' | 'bookmarked'
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [currentIdx, setCurrentIdx] = useState<number>(0);
@@ -194,7 +202,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
   useEffect(() => {
     recordRecentView(userId, {
       id: 'theory-practice-cert-web-design-c',
-      title: '17300 網頁設計丙級 · 學科理論題庫',
+      title: '智慧題庫平台 · 通用題庫練習',
       type: 'theory',
       path: '#theory',
     });
@@ -334,6 +342,30 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchAccessibleQuestionBanks(isAuthenticated).then(({ banks }) => {
+      if (active) setAccessibleBanks(banks);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  const handleSelectQuestionBankSource = async (bankId: string) => {
+    setSelectedBankId(bankId);
+    setCurrentIdx(0);
+    if (bankId === 'demo') {
+      setBankQuestions(ALL_OFFICIAL_THEORY_QUESTIONS);
+      return;
+    }
+    const target = accessibleBanks.find((b) => b.id === bankId);
+    const loaded = await fetchBankQuestionsAsModels(bankId, target?.title);
+    if (loaded.length > 0) {
+      setBankQuestions(loaded);
+    }
+  };
 
   // Filter questions based on active subject track ('17300' vs 'common') or bookmarks
   const activePool: TheoryQuestionModel[] =
@@ -733,7 +765,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
               <span>/</span>
               <a href="#certifications" onClick={(e) => { e.preventDefault(); goToCertifications(); }}>證照中心</a>
               <span>/</span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>學科理論題庫 (17300 網頁設計丙級)</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>通用題庫練習</span>
             </nav>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
@@ -1376,6 +1408,24 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
 
                 {/* Track & Official Section Selector */}
                 <GlassPanel style={{ padding: '20px' }}>
+                  <div style={{ marginBottom: '12px' }}>
+                    <label htmlFor="theory-bank-source-select" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                      題庫來源（支援個人／班級／公開題庫）
+                    </label>
+                    <select
+                      id="theory-bank-source-select"
+                      value={selectedBankId}
+                      onChange={(e) => void handleSelectQuestionBankSource(e.target.value)}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-default)', fontSize: '12px', backgroundColor: '#fff' }}
+                    >
+                      <option value="demo">跨學科通用示範題庫</option>
+                      {accessibleBanks.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title}（{b.visibility === 'private' ? '私人' : b.visibility === 'classroom' ? '班級' : '公開'} · {b.questionCount} 題）
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
                     <button
                       type="button"
@@ -1389,7 +1439,7 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                         setExpandedAiStep(0);
                       }}
                     >
-                      17300 專業 (605)
+                      主要題庫分類
                     </button>
                     <button
                       type="button"
@@ -2147,17 +2197,17 @@ export const TheoryPracticePage: React.FC<TheoryPracticePageProps> = ({ onOpenTe
                 { id: 'network', label: '網路與通訊協定' },
               ]}
             />
-            <TagInput tags={['17300 重點']} onChange={() => {}} placeholder="新增個人題庫筆記標籤" />
+            <TagInput tags={['重點整理']} onChange={() => {}} placeholder="新增個人題庫筆記標籤" />
             </div>
           </GlassCard>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <ScratchRevealCard
               title="答題口訣刮刮樂挑戰"
-              revealText="網頁設計丙級學科共 1,124 題（含共同科目 519 題＋專業學科 605 題），作答前先確認題幹關鍵字與單位換算。"
+              revealText="可依科目分類、個人題庫或 AI 匯入教材進行練習，作答前先確認題幹關鍵字與選項差異。"
             />
             <FoldingCard
               title="作答審題檢查提示"
-              preview="點擊展開 17300 考前提醒"
+              preview="點擊展開作答提醒"
               content="遇到法規與資訊安全題組時，優先排除「未經授權傳送個資」與「明文儲存密碼」選項。"
             />
             <HoldToRecordVoiceNote />

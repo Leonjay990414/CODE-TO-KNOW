@@ -22,7 +22,7 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
 function deriveQuestionKey(sectionCode: string | undefined, officialNumber: number | null | undefined): string | null {
   if (!sectionCode || !officialNumber) return null;
   const parts = sectionCode.split('-');
-  const cert = parts[0] || '17300';
+  const cert = parts[0] || 'GENERAL';
   const sec = (parts[1] || parts[0] || '01').padStart(2, '0');
   return `q${cert}-${sec}-${String(officialNumber).padStart(3, '0')}`;
 }
@@ -253,11 +253,14 @@ export class ExamService {
       }
     } else {
       // Path B: Standard Official Mock Exam (80 questions)
-      const certCode = input.certificationCode || '17300';
-      const certification = await prisma.certification.findUnique({
-        where: { code: certCode },
-        include: { subjects: true },
-      });
+      const certCode = input.certificationCode || 'GENERAL';
+      const certification =
+        certCode === 'GENERAL'
+          ? await prisma.certification.findFirst({ include: { subjects: true } })
+          : await prisma.certification.findUnique({
+              where: { code: certCode },
+              include: { subjects: true },
+            });
 
       if (!certification) {
         throw new NotFoundError(`找不到證照代碼為 ${certCode} 的資料`);

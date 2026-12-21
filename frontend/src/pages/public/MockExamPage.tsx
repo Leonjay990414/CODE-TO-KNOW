@@ -626,17 +626,17 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               <span>/</span>
               <a href="#certifications" onClick={(e) => { e.preventDefault(); goToCertifications(); }}>證照中心</a>
               <span>/</span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>17300 網頁設計丙級 · 全真模擬測驗</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>通用題庫 · 全真模擬測驗</span>
             </nav>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                  <span className="badge badge-gold">官方考綱 605 題全庫模擬</span>
-                  <span className="badge badge-neutral">正式規格 80 題單選 · 每題 1.25 分 · 及格 60 分</span>
+                  <span className="badge badge-gold">知趣 ZHIQ 通用模擬測驗</span>
+                  <span className="badge badge-neutral">支援自訂題數抽題 · 即時計時 · 及格門檻 60 分</span>
                 </div>
                 <h1 className="text-h2" style={{ fontSize: '24px', margin: 0 }}>
-                  17300 網頁設計丙級 · 學科全真模擬考場
+                  知趣 ZHIQ · 模擬考場
                 </h1>
               </div>
 
@@ -692,7 +692,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
           <div className="demo-banner">
             <Sparkles size={16} />
             <span>
-              <strong>勞動部技能檢定中心官方考綱查證說明：</strong>正式檢定測試時間為 100 分鐘、共 80 題單選題、及格標準為 60 分。本考場題目全數源自 <code>173003A17.pdf</code> 605 題有效題庫，抽題比例採依工作項目題目權重分層抽樣（非官方公告之絕對固定配額，屬模擬考配置）。
+              <strong>模擬測驗規則說明：</strong>可依科目分類、題庫來源（公開題庫、個人題庫、班級試卷）與自訂題數進行隨機抽題模擬測驗，交卷後自動批改並彙整錯題與 AI 解析。
             </span>
           </div>
         </div>
@@ -721,7 +721,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
               </div>
 
               <h2 style={{ fontSize: '22px', fontWeight: 700, marginBottom: '8px', textAlign: 'center' }}>
-                考前設定｜17300 網頁設計丙級學科全真模擬測驗
+                考前設定｜智慧題庫平台模擬測驗
               </h2>
 
               <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '20px', textAlign: 'center' }}>
@@ -819,11 +819,11 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                     onChange={(e) => setSelectedTopicScope(e.target.value as MockExamTopicScope)}
                     style={{ width: '100%', padding: '8px 10px', fontSize: '13px', borderRadius: '8px', border: '1px solid var(--border-default)', marginBottom: '10px', backgroundColor: '#FFFFFF' }}
                   >
-                    <option value="all">全範圍官方題庫（工作項目 01～04 · {ALL_OFFICIAL_THEORY_QUESTIONS.length} 題）</option>
-                    <option value="01">工作項目 01：作業準備</option>
-                    <option value="02">工作項目 02：應用軟體安裝及使用</option>
-                    <option value="03">工作項目 03：系統軟體安裝及使用</option>
-                    <option value="04">工作項目 04：資訊及安全</option>
+                    <option value="all">全範圍可用題庫（目前共 {ALL_OFFICIAL_THEORY_QUESTIONS.length} 題）</option>
+                    <option value="01">分類 01：基礎概念</option>
+                    <option value="02">分類 02：實務應用</option>
+                    <option value="03">分類 03：進階分析</option>
+                    <option value="04">分類 04：安全與規範</option>
                   </select>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                     選定範圍可用試題：{scopedAvailableCount} 題
@@ -1422,7 +1422,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   {session.isPassed ? '恭喜通過！達到國家檢定 60 分及格標準' : '本次測驗未達 60 分及格門檻，請再接再厲！'}
                 </h2>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span>勞動部 17300 網頁設計丙級學科全真模擬考成績單 ｜ 測驗時間：{session.submittedAt ? new Date(session.submittedAt).toLocaleString() : ''}</span>
+                  <span>智慧題庫平台模擬測驗成績單 ｜ 測驗時間：{session.submittedAt ? new Date(session.submittedAt).toLocaleString() : ''}</span>
                   {session.isLiveDatabase && (
                     <span className="badge badge-success" style={{ fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                       <Database size={11} />

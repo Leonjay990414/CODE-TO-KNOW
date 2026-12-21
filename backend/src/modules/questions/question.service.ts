@@ -61,12 +61,14 @@ export class QuestionService {
       status: 'ACTIVE',
     };
 
-    const certCode = certificationCode || '17300';
-    where.subject = {
-      certification: {
-        code: certCode,
-      },
-    };
+    const certCode = certificationCode || undefined;
+    if (certCode) {
+      where.subject = {
+        certification: {
+          code: certCode,
+        },
+      };
+    }
 
     const targetSection = workItem || query.section;
     if (subjectCode) {
@@ -74,8 +76,8 @@ export class QuestionService {
         ...where.subject,
         code: subjectCode,
       };
-    } else if (targetSection) {
-      // Map workItem / section '01' to subject code e.g. '17300-01'
+    } else if (targetSection && certCode) {
+      // Map workItem / section '01' to subject code e.g. '<certCode>-01'
       where.subject = {
         ...where.subject,
         code: `${certCode}-${targetSection}`,

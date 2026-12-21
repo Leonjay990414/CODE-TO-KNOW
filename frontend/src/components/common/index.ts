@@ -4,3 +4,6 @@ export * from './PageHeader';
 export * from './IsolatedHtmlPreviewPane';
 export * from './GlassSurface';
 export * from './BackToTopControl';
+export * from './FileDropUpload';
+export * from './ToastProvider';
+export * from './ZhiqPrimitives';

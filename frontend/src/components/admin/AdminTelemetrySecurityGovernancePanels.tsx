@@ -27,6 +27,17 @@ import { CircularProgressRing, DonutChartSegments, HoldToConfirmButton } from '.
 // 08. AI 服務管理（誠實區分 OFFLINE_RULES / OLLAMA_QWEN_RAG / LOCAL_RAG_SOCRATIC 與 Disabled，絕不顯示偽造 Token/費用）
 export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ userRoles }) => {
   const [data, setData] = useState<AdminAiGovernanceResponse | null>(null);
+  const [imageStatus, setImageStatus] = useState<{
+    provider: string;
+    modelId: string;
+    status: string;
+    configured: boolean;
+    activeConcurrency: number;
+    totalArtworks: number;
+    recentGenerations: Array<{ id: string; taskType: string; status: string; latencyMs: number; createdAt: string }>;
+    recentErrors: Array<{ code: string; message: string; createdAt: string }>;
+    notice: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [resolvedRoles, setResolvedRoles] = useState<string[]>(userRoles || []);
@@ -60,10 +71,14 @@ export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ use
   const loadAiTelemetry = async () => {
     setLoading(true);
     setErrMsg(null);
-    const [r, meRes] = await Promise.all([
+    const [r, meRes, imgRes] = await Promise.all([
       adminApi.getAiServiceGovernance(),
       userRoles ? Promise.resolve(null) : authApi.getMe().catch(() => null),
+      fetch('/api/ai-image/admin/status', { credentials: 'include' }).then((res) => res.json()).catch(() => null),
     ]);
+    if (imgRes?.success && imgRes.data) {
+      setImageStatus(imgRes.data);
+    }
     if (!userRoles && meRes?.success && meRes.data?.user?.roles) {
       setResolvedRoles(meRes.data.user.roles);
     }
@@ -193,6 +208,38 @@ export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ use
         </div>
       </div>
 
+      {imageStatus && (
+        <div className="card" style={{ padding: '16px', backgroundColor: '#FFFFFF', border: '1px solid var(--border-default, #D9E2EA)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+            <strong style={{ fontSize: '14px', color: 'var(--text-primary, #26343D)' }}>
+              AI 圖像服務狀態（{imageStatus.provider} / {imageStatus.modelId}）
+            </strong>
+            <span
+              data-testid="admin-ai-image-status"
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                backgroundColor: imageStatus.status === 'READY' ? '#EBF2EE' : '#FAF5EB',
+                color: imageStatus.status === 'READY' ? '#3E7B62' : '#8A6216',
+              }}
+            >
+              {imageStatus.status}
+            </span>
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary, #526B7B)', marginBottom: '6px' }}>
+            {imageStatus.notice}
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted, #566875)', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+            <span>使用中併發：{imageStatus.activeConcurrency}</span>
+            <span>累計作品：{imageStatus.totalArtworks}</span>
+            <span>近期生成：{imageStatus.recentGenerations.length}</span>
+            <span>近期錯誤：{imageStatus.recentErrors.length}</span>
+          </div>
+        </div>
+      )}
+
       {/* Existing Usage & Fallback Transparency Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
         <div className="card" style={{ padding: '14px', backgroundColor: '#FFFFFF' }}>
@@ -262,7 +309,7 @@ export const AdminAiGovernancePanel: React.FC<{ userRoles?: string[] }> = ({ use
             RAG 知識庫索引：{ragIndexCount} 筆
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--color-brand-deep-slate)', marginTop: '2px' }}>
-            涵蓋 17300 學科題庫、共同科目與 35 條術科評分規則
+            涵蓋通用學科題庫、跨科知識點與自訂評分規則
           </div>
         </div>
 

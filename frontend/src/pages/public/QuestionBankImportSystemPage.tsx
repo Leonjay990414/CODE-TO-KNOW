@@ -8,7 +8,19 @@ import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
-import { OFFICIAL_CERTIFICATION_SOURCES } from '../../data/officialSourcesRegistry';
+const OFFICIAL_CERTIFICATION_SOURCES: Array<{
+  id: string;
+  officialCode: string;
+  name: string;
+  level: string;
+  issuingAuthority: string;
+  officialPortalUrl: string;
+  officialQueryUrl: string;
+  acquisitionStatus: 'fully_acquired' | 'partially_acquired' | 'pending_acquisition';
+  officialPdfs: Array<{ filename: string; fileRole: string; version: string; isDownloaded: boolean; pageCountEstimate?: number; notes: string }>;
+  legalLicenseNotes: string;
+  syllabusOverview: string[];
+}> = [];
 import { UNIFIED_QUESTION_BANK, UNIFIED_PRACTICAL_TASKS } from '../../data/unifiedQuestionBankData';
 import { SourceBadge } from '../../components/SourceBadge';
 
@@ -248,7 +260,7 @@ export const QuestionBankImportSystemPage: React.FC<QuestionBankImportSystemPage
                     }}
                   >
                     <option value="all">全部證照與共同科目</option>
-                    <option value="web-design-c">17300 網頁設計丙級</option>
+                    <option value="web-design-c">通用學科題庫</option>
                     <option value="software-design-c">11900 電腦軟體設計丙級</option>
                     <option value="apcs-test">APCS 大學程式設計先修檢測</option>
                     <option value="its-python">ITS Python 科技專家</option>
@@ -342,7 +354,7 @@ export const QuestionBankImportSystemPage: React.FC<QuestionBankImportSystemPage
                   已解析之官方術科題組資料庫
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-                  收錄勞動部技能檢定中心官方測試參考資料中已解析之 17300 網頁設計丙級與 11900 電腦軟體設計丙級完整試題要求：
+                  收錄勞動部技能檢定中心官方測試參考資料中已解析之 通用學科題庫與 11900 電腦軟體設計丙級完整試題要求：
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -406,7 +418,7 @@ export const QuestionBankImportSystemPage: React.FC<QuestionBankImportSystemPage
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
                 <ShieldCheck size={24} color="#2E7D32" />
                 <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
-                  CODE TO KNOW 著作權與檢定試題合規指引
+                  知趣 ZHIQ 著作權與檢定試題合規指引
                 </h3>
               </div>
 
@@ -428,7 +440,7 @@ export const QuestionBankImportSystemPage: React.FC<QuestionBankImportSystemPage
 
                 <div>
                   <strong style={{ color: 'var(--color-brand-charcoal)' }}>四、級別隔離原則：</strong><br />
-                  本平台嚴格落實「各級別試題完全獨立」。網頁設計丙級（17300）與乙級（17300-B）之考綱、題型與後端資料庫要求截然不同，絕不將丙級題庫套用至乙級，維護技術公信力。
+                  本平台嚴格落實「各級別試題完全獨立」。通用學科（17300）與乙級（17300-B）之考綱、題型與後端資料庫要求截然不同，絕不將丙級題庫套用至乙級，維護技術公信力。
                 </div>
               </div>
             </div>

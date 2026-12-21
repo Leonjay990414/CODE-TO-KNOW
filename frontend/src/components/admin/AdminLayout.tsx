@@ -144,10 +144,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               ISOLATED ADMIN CONSOLE
             </div>
             <div style={{ fontSize: '16px', fontWeight: 800, color: '#26343D', marginTop: '2px' }}>
-              碼上學 中央管理後台
+              知趣 中央管理後台
             </div>
             <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-              CODE TO KNOW · 與前台 Index 隔離
+              知趣 ZHIQ · 與前台 Index 隔離
             </div>
           </div>
         )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { BRAND_CONFIG } from '../config/brand';
 import {
   ArrowRight,
   UserCog,
@@ -107,19 +108,19 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
         unreadInflight && unreadInflight.userId === uid
           ? unreadInflight.promise
           : (async () => {
-              try {
-                const res = await notificationsApi.list({ limit: 1 });
-                if (res.success && res.data) {
-                  unreadCache = { userId: uid, count: res.data.unreadCount, fetchedAt: Date.now() };
-                  return res.data.unreadCount;
-                }
-              } catch {
-                // fallback
+            try {
+              const res = await notificationsApi.list({ limit: 1 });
+              if (res.success && res.data) {
+                unreadCache = { userId: uid, count: res.data.unreadCount, fetchedAt: Date.now() };
+                return res.data.unreadCount;
               }
-              return getUnreadCount(uid);
-            })().finally(() => {
-              if (unreadInflight?.userId === uid) unreadInflight = null;
-            });
+            } catch {
+              // fallback
+            }
+            return getUnreadCount(uid);
+          })().finally(() => {
+            if (unreadInflight?.userId === uid) unreadInflight = null;
+          });
 
       unreadInflight = { userId: uid, promise };
       void promise.then((cnt) => {
@@ -229,27 +230,40 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
 
   const primaryNavLinks = [
     { label: '首頁', href: '#hero' },
-    { label: '使用指南', href: '#user-guide' },
-    { label: '教材中心', href: '#resources' },
-    { label: '證照中心', href: '#certifications' },
-    { label: '學科題庫', href: '#theory' },
-    { label: '術科實作', href: '#practical' },
-    { label: '全真模考', href: '#mock-exam' },
+    { label: '匯入題庫', href: '#resources' },
+    { label: '題庫中心', href: '#theory' },
+    { label: '練習中心', href: '#mock-exam' },
+    { label: 'AI 助教', href: '#ai-coach' },
+    { label: '學習中心', href: '#progress' },
   ];
 
   const toolsNavLinks = [
-    { label: '程式沙盒', href: '#code-editor' },
-    { label: 'AI 教練', href: '#ai-coach' },
+    { label: 'AI 聊天中心', href: '#ai-chat' },
+    { label: 'AI 圖像創作中心', href: '#ai-studio' },
     { label: '遊戲中心', href: '#games' },
-    { label: '學習進度', href: '#progress' },
+    { label: '使用指南', href: '#user-guide' },
   ];
 
   const navLinks = [...primaryNavLinks, ...toolsNavLinks];
+
+  const openAdminInNewTab = (targetHash: string) => {
+    const normalizedHash = targetHash.startsWith('#') ? targetHash : `#${targetHash}`;
+    const targetUrl = `${window.location.origin}${window.location.pathname}${normalizedHash}`;
+    const opened = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      navigate(normalizedHash);
+    }
+  };
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     setMobileMenuOpen(false);
     setToolsDropdownOpen(false);
+
+    if (href === '#admin' || href.startsWith('#admin/')) {
+      openAdminInNewTab(href);
+      return;
+    }
 
     if (
       href.startsWith('#certifications') ||
@@ -263,7 +277,6 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
       href === '#progress' ||
       href === '#student' ||
       href === '#teacher' ||
-      href === '#admin' ||
       href === '#sources' ||
       href.startsWith('#games')
     ) {
@@ -370,21 +383,19 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             href="#hero"
             onClick={(e) => handleNavClick(e, '#hero')}
             className="brand-logo-lockup brand-logo-interactive"
-            aria-label="碼上學 CODE TO KNOW 首頁"
+            aria-label={`${BRAND_CONFIG.brandName} 首頁`}
           >
-            {/* The Folio Monogram SVG Symbol */}
-            <div className="brand-logo-symbol">
-              <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="碼上學 Logo">
-                <path fill="#526B7B" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z"/>
-                <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z"/>
-                <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z"/>
-                <path className="svg-logo-spark" fill="#BDA77E" d="M 200 38 C 200 48 194 54 184 56 C 194 58 200 64 200 74 C 200 64 206 58 216 56 C 206 54 200 48 200 38 Z"/>
-              </svg>
+            <div className="brand-logo-symbol" style={{ borderRadius: '8px', overflow: 'hidden', backgroundColor: 'transparent' }}>
+              <img
+                src={BRAND_CONFIG.brandFavicon}
+                alt={`${BRAND_CONFIG.brandName} Logo`}
+                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
             </div>
             <div className="brand-logo-text">
-              <span className="brand-name-zh">碼上學</span>
+              <span className="brand-name-zh">{BRAND_CONFIG.brandChineseName}</span>
               <span className="brand-divider" aria-hidden="true" />
-              <span className="brand-name-en">CODE TO KNOW</span>
+              <span className="brand-name-en">{BRAND_CONFIG.brandEnglishName}</span>
               <span
                 className="badge badge-gold"
                 data-testid="navbar-v2-badge"
@@ -397,9 +408,9 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                   lineHeight: 1,
                   minHeight: '18px',
                 }}
-                title="CODE TO KNOW 2.0 升級版"
+                title={BRAND_CONFIG.brandTagline}
               >
-                2.0
+                Q
               </span>
               {isDemoMode && (
                 <span
@@ -796,7 +807,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
                     type="button"
                     data-testid="navbar-admin-entry"
                     className="btn btn-outline btn-sm"
-                    onClick={() => navigate(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin')}
+                    onClick={() => openAdminInNewTab(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin')}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', padding: '0 8px', height: '32px', borderColor: 'var(--color-brand-gold)', whiteSpace: 'nowrap', flexShrink: 0 }}
                   >
                     <ShieldAlert size={13} />
@@ -1020,176 +1031,176 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             }}
             className="ctk-drawer-stagger-item"
           >
-              {user ? (
-                <>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => { setMobileMenuOpen(false); navigate('#student'); }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setMobileMenuOpen(false);
-                        navigate('#student');
-                      }
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '12px 14px',
-                      backgroundColor: 'var(--surface-sunken)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      minHeight: '44px',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                    title="點擊進入個人中心"
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                      <UserAvatarBadge
-                        avatarUrl={user.avatarUrl}
-                        avatarType={user.avatarType}
-                        avatarPresetId={user.avatarPresetId}
-                        displayName={preferredUserLabel}
-                        size={28}
-                      />
-                      <span
-                        data-testid="mobile-user-display-name"
-                        style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                      >
-                        {preferredUserLabel}
-                      </span>
-                    </div>
-                    {getRoleBadge(user.roles)}
+            {user ? (
+              <>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => { setMobileMenuOpen(false); navigate('#student'); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setMobileMenuOpen(false);
+                      navigate('#student');
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    backgroundColor: 'var(--surface-sunken)',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                    minHeight: '44px',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                  title="點擊進入個人中心"
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <UserAvatarBadge
+                      avatarUrl={user.avatarUrl}
+                      avatarType={user.avatarType}
+                      avatarPresetId={user.avatarPresetId}
+                      displayName={preferredUserLabel}
+                      size={28}
+                    />
+                    <span
+                      data-testid="mobile-user-display-name"
+                      style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    >
+                      {preferredUserLabel}
+                    </span>
                   </div>
+                  {getRoleBadge(user.roles)}
+                </div>
 
+                <button
+                  type="button"
+                  data-testid="mobile-profile-settings-btn"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openProfileSettings();
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px' }}
+                >
+                  <UserCog size={15} />
+                  <span>個人資料與帳號安全</span>
+                </button>
+
+                {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
                   <button
                     type="button"
-                    data-testid="mobile-profile-settings-btn"
+                    className="btn btn-outline"
+                    onClick={() => { setMobileMenuOpen(false); navigate('#teacher'); }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px' }}
+                  >
+                    <School size={15} />
+                    <span>進入教師管理中心</span>
+                  </button>
+                )}
+
+                {(user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('SYSTEM_OPERATOR')) && (
+                  <button
+                    type="button"
                     className="btn btn-outline"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      openProfileSettings();
+                      openAdminInNewTab(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin');
                     }}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px', borderColor: 'var(--color-brand-gold)' }}
                   >
-                    <UserCog size={15} />
-                    <span>個人資料與帳號安全</span>
+                    <ShieldAlert size={15} />
+                    <span>進入獨立管理中心</span>
                   </button>
+                )}
 
-                  {(user.roles.includes('TEACHER') || user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN')) && (
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => { setMobileMenuOpen(false); navigate('#teacher'); }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px' }}
-                    >
-                      <School size={15} />
-                      <span>進入教師管理中心</span>
-                    </button>
-                  )}
-
-                  {(user.roles.includes('ADMIN') || user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('SYSTEM_OPERATOR')) && (
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        navigate(user.roles.includes('SYSTEM_OPERATOR') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') ? '#admin/system' : '#admin');
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%', height: '44px', borderColor: 'var(--color-brand-gold)' }}
-                    >
-                      <ShieldAlert size={15} />
-                      <span>進入獨立管理中心</span>
-                    </button>
-                  )}
-
-                  {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') && !user.roles.includes('SYSTEM_OPERATOR') && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-mobile-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        if (onOpenTeacherApply) onOpenTeacherApply();
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
-                    >
-                      <School size={16} />
-                      <span>申請成為認證教師</span>
-                    </button>
-                  )}
-
-                  {isDemoMode && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-mobile-full"
-                      onClick={() => {
-                        const nextRole = user.roles.includes('TEACHER') ? 'STUDENT' : 'TEACHER';
-                        loginAsDemo(nextRole);
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
-                    >
-                      <span>⇄ 切換為{user.roles.includes('TEACHER') ? '示範學員' : '示範教師'}</span>
-                    </button>
-                  )}
-
+                {!user.roles.includes('TEACHER') && !user.roles.includes('ADMIN') && !user.roles.includes('PLATFORM_ADMIN') && !user.roles.includes('SYSTEM_OPERATOR') && (
                   <button
                     type="button"
-                    className="btn btn-secondary btn-mobile-full"
+                    className="btn btn-outline btn-mobile-full"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      logout();
+                      if (onOpenTeacherApply) onOpenTeacherApply();
                     }}
-                    style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
                   >
-                    <LogOut size={16} />
-                    <span>登出系統</span>
+                    <School size={16} />
+                    <span>申請成為認證教師</span>
                   </button>
-                </>
-              ) : (
-                <>
-                  {isDemoMode && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-mobile-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        loginAsDemo('STUDENT');
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
-                    >
-                      <span>以示範學員身分進入</span>
-                    </button>
-                  )}
+                )}
+
+                {isDemoMode && (
                   <button
                     type="button"
-                    className="btn btn-secondary btn-mobile-full"
+                    className="btn btn-outline btn-mobile-full"
                     onClick={() => {
-                      setMobileMenuOpen(false);
-                      handleOpenAuth('login');
+                      const nextRole = user.roles.includes('TEACHER') ? 'STUDENT' : 'TEACHER';
+                      loginAsDemo(nextRole);
                     }}
-                    style={{ height: '44px' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
                   >
-                    登入
+                    <span>⇄ 切換為{user.roles.includes('TEACHER') ? '示範學員' : '示範教師'}</span>
                   </button>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-mobile-full"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    logout();
+                  }}
+                  style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                >
+                  <LogOut size={16} />
+                  <span>登出系統</span>
+                </button>
+              </>
+            ) : (
+              <>
+                {isDemoMode && (
                   <button
                     type="button"
-                    className="btn btn-primary btn-mobile-full"
+                    className="btn btn-outline btn-mobile-full"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      handleOpenAuth('register');
+                      loginAsDemo('STUDENT');
                     }}
-                    style={{ height: '44px' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', height: '44px' }}
                   >
-                    <span>免費開始學習</span>
-                    <ArrowRight size={16} />
+                    <span>以示範學員身分進入</span>
                   </button>
-                </>
-              )}
-            </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-mobile-full"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleOpenAuth('login');
+                  }}
+                  style={{ height: '44px' }}
+                >
+                  登入
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-mobile-full"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleOpenAuth('register');
+                  }}
+                  style={{ height: '44px' }}
+                >
+                  <span>免費開始學習</span>
+                  <ArrowRight size={16} />
+                </button>
+              </>
+            )}
           </div>
         </div>
+      </div>
 
       <style>{`
         .brand-logo-lockup {
@@ -1355,11 +1366,11 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
         <button
           type="button"
           className={`ctk-mobile-bottom-nav-btn ${route.page === 'practical-learning' || route.page === 'student-practical' ? 'is-active' : ''}`}
-          onClick={() => navigate('#practical')}
-          aria-label="術科"
+          onClick={() => navigate('#mock-exam')}
+          aria-label="模擬考"
         >
           <Code2 size={18} aria-hidden="true" />
-          <span>術科</span>
+          <span>模擬考</span>
         </button>
         <button
           type="button"

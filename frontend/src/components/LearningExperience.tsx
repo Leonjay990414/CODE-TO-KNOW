@@ -57,7 +57,7 @@ export const LearningExperience: React.FC = () => {
             </h2>
           </ScrollTextReveal>
           <p className="text-body container-prose text-pretty" style={{ fontSize: 'var(--font-size-md)' }}>
-            從數位教材閱讀、題庫演練、術科沙盒查核到個人進度追蹤，陪你循序準備網頁設計丙級檢定。
+            從 PDF 教材閱讀、AI 題目生成與審核、線上練習到個人進度追蹤，協助建立高效率自主學習節奏。
           </p>
         </div>
 

@@ -44,7 +44,7 @@ if (typeof window === 'undefined') {
   };
 }
 
-describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO', () => {
+describe('知趣 ZHIQ Shell, Design System, AI Assistant Drawer & Route SEO', () => {
   it('verifies tokens.css, base.css, and components.css 2.0 contracts', () => {
     const tokensCss = fs.readFileSync(
       path.resolve(__dirname, '../src/styles/tokens.css'),
@@ -117,7 +117,7 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
     expect(openHtml).toContain('data-testid="ai-assistant-drawer"');
     expect(openHtml).toContain('role="dialog"');
     expect(openHtml).toContain('aria-modal="true"');
-    expect(openHtml).toContain('CODE TO KNOW 2.0 AI 學習助教');
+    expect(openHtml).toContain('知趣 ZHIQ AI 學習助教');
     expect(openHtml).toContain('data-testid="ai-drawer-status-pill"');
     expect(openHtml).toContain('LOCAL_RAG_SOCRATIC');
 
@@ -308,7 +308,7 @@ describe('CODE TO KNOW 2.0 Shell, Design System, AI Assistant Drawer & Route SEO
       </AuthProvider>
     );
 
-    expect(footerHtml).toContain('CODE TO KNOW 2.0');
+    expect(footerHtml).toContain('知趣 ZHIQ');
     expect(footerHtml).toContain('href="mailto:codetoknow.notification@gmail.com"');
     expect(footerHtml).not.toContain('contact@codetoknow.edu');
 

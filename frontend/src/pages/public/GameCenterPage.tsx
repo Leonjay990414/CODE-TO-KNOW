@@ -1,11 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Gamepad2,
-  Puzzle,
-  Palette,
-  Bug,
   Zap,
-  Layout,
   Star,
   Trophy,
   ArrowRight,
@@ -23,6 +19,12 @@ import {
   Clock,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
+import {
+  fetchAccessibleQuestionBanks,
+  QUESTION_SOURCE_LABELS,
+  type QuestionBankSummaryDto,
+  type QuestionSourceType,
+} from '../../utils/questionSourceAdapter';
 import { Footer } from '../../components/Footer';
 import { PunchZoomCard } from '../../components/motion';
 import { useAuth } from '../../context/AuthContext';
@@ -55,18 +57,28 @@ interface GameCenterPageProps {
 export type GameCategory = 'ALL' | 'HTML' | 'CSS' | 'JS' | 'EXAM';
 
 export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApply }) => {
-  const { user, openAuth } = useAuth();
+  const { user, isDemoMode, openAuth } = useAuth();
   const { goToHome, goToStudentDashboard } = useNavigation();
 
   const userId = user?.id || 'guest-anonymous';
+  const isAuthenticated = Boolean(user && !isDemoMode);
+  const [selectedSourceType, setSelectedSourceType] = useState<QuestionSourceType>('demo');
+  const [accessibleBanks, setAccessibleBanks] = useState<QuestionBankSummaryDto[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchAccessibleQuestionBanks(isAuthenticated).then(({ banks }) => {
+      if (active) setAccessibleBanks(banks);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
   const [stats, setStats] = useState(() => getOverallGameStats(userId));
   const [achievements, setAchievements] = useState(() => getDetailedAchievements(userId));
   const [isAchievementsModalOpen, setIsAchievementsModalOpen] = useState(false);
-  const [puzzleRecord, setPuzzleRecord] = useState(() => getUserGameRecord(userId, 'code-puzzle'));
-  const [cssRecord, setCssRecord] = useState(() => getUserGameRecord(userId, 'css-designer'));
-  const [bugRecord, setBugRecord] = useState(() => getUserGameRecord(userId, 'bug-hunter'));
   const [quizRecord, setQuizRecord] = useState(() => getUserGameRecord(userId, 'quiz-rush'));
-  const [webBuilderRecord, setWebBuilderRecord] = useState(() => getUserGameRecord(userId, 'web-builder'));
 
   // P14-GAM-011: 連續學習 Streak 與每日任務狀態
   const [streak, setStreak] = useState<DailyStreakRecord>(() => getUserStreak(userId));
@@ -102,11 +114,7 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
   useEffect(() => {
     setStats(getOverallGameStats(userId));
     setAchievements(getDetailedAchievements(userId));
-    setPuzzleRecord(getUserGameRecord(userId, 'code-puzzle'));
-    setCssRecord(getUserGameRecord(userId, 'css-designer'));
-    setBugRecord(getUserGameRecord(userId, 'bug-hunter'));
     setQuizRecord(getUserGameRecord(userId, 'quiz-rush'));
-    setWebBuilderRecord(getUserGameRecord(userId, 'web-builder'));
     setStreak(getUserStreak(userId));
     setDailyQuests(getDailyQuests(userId));
     setWeaknessRec(getRecommendedGamesByWeakness(userId));
@@ -141,65 +149,14 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
     description: string;
   }> = [
     {
-      id: 'code-puzzle',
-      uid: 'P14-GAM-004',
-      title: 'Code Puzzle (程式邏輯拼圖)',
-      subtitle: '重組程式碼語意結構，鍛鍊階層思維與標準語法順序',
-      icon: <Puzzle size={28} color="var(--color-brand-gold)" />,
-      status: backendGameConfigs['puzzle']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
-      statusText: backendGameConfigs['puzzle']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
-      tag: 'HTML5 / CSS / JS',
-      categories: ['HTML', 'CSS', 'JS'],
-      levelsCount: 4,
-      completedLevels: puzzleRecord.completedLevelsCount,
-      stars: puzzleRecord.totalStars,
-      score: puzzleRecord.totalScore,
-      actionHash: '#games/code-puzzle',
-      description: '將打亂的語意標籤與樣式屬性重新排列，支援即時驗證、層級提示與完整語法解析。',
-    },
-    {
-      id: 'css-designer',
-      uid: 'P14-GAM-005',
-      title: 'CSS Designer (樣式排版設計師)',
-      subtitle: '視覺化滑桿與屬性調校，直覺理解 Flexbox、盒模型與顏色對比',
-      icon: <Palette size={28} color="#0284C7" />,
-      status: backendGameConfigs['css']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
-      statusText: backendGameConfigs['css']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
-      tag: '色彩 / 盒模型 / Flexbox / 卡片',
-      categories: ['CSS'],
-      levelsCount: 4,
-      completedLevels: cssRecord.completedLevelsCount,
-      stars: cssRecord.totalStars,
-      score: cssRecord.totalScore,
-      actionHash: '#games/css-designer',
-      description: '即時調整顏色、盒模型 (margin/padding/border) 與 Flexbox 佈局，精準達成視覺設計目標。',
-    },
-    {
-      id: 'bug-hunter',
-      uid: 'P14-GAM-006',
-      title: 'Bug Hunter (程式除錯獵人)',
-      subtitle: '排查未閉合標籤、非法 CSS 屬性與 JS 大小寫邏輯漏洞',
-      icon: <Bug size={28} color="#E11D48" />,
-      status: backendGameConfigs['bug-hunter']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
-      statusText: backendGameConfigs['bug-hunter']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
-      tag: 'HTML / CSS / JS 綜合除錯',
-      categories: ['HTML', 'CSS', 'JS'],
-      levelsCount: 4,
-      completedLevels: bugRecord.completedLevelsCount,
-      stars: bugRecord.totalStars,
-      score: bugRecord.totalScore,
-      actionHash: '#games/bug-hunter',
-      description: '模擬考場常犯失分錯誤，訓練一眼看穿未閉合標籤、非法 CSS 屬性值與 JS 駝峰大小寫的除錯直覺。',
-    },
-    {
       id: 'quiz-rush',
       uid: 'P14-GAM-007',
-      title: 'Quiz Rush (證照疾速快答)',
-      subtitle: '全量 605 題官方有效題庫高壓實力試煉，連鎖 Combo 加分',
+      title: 'Quiz Rush (知趣疾速快答)',
+      subtitle: '支援個人題庫、公開題庫、班級題庫與錯題本高壓實力試煉，連鎖 Combo 加分',
       icon: <Zap size={28} color="#D97706" />,
       status: backendGameConfigs['quiz-rush']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
       statusText: backendGameConfigs['quiz-rush']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
-      tag: '605 題官方題庫 / 限時快答 / Combo',
+      tag: '通用題庫 / 限時快答 / Combo',
       categories: ['EXAM'],
       levelsCount: 4,
       completedLevels: quizRecord.completedLevelsCount,
@@ -208,31 +165,11 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
       actionHash: '#games/quiz-rush',
       description: '在倒數計時中迅速判斷答案，支援連續答對 Combo 加分，錯題無縫同步至個人錯題本。',
     },
-    {
-      id: 'web-builder',
-      uid: 'P14-GAM-008',
-      title: 'Web Builder (網頁架構拼裝工坊)',
-      subtitle: '模組化組裝完整網頁區塊，即時預覽版面成果',
-      icon: <Layout size={28} color="#059669" />,
-      status: backendGameConfigs['web-builder']?.isEnabled === false ? 'COMING_SOON' : 'AVAILABLE',
-      statusText: backendGameConfigs['web-builder']?.isEnabled === false ? '管理員暫停維護中' : '已開放遊玩',
-      tag: 'HTML5 語意地標 / 結構拼裝',
-      categories: ['HTML'],
-      levelsCount: 4,
-      completedLevels: webBuilderRecord.completedLevelsCount,
-      stars: webBuilderRecord.totalStars,
-      score: webBuilderRecord.totalScore,
-      actionHash: '#games/web-builder',
-      description: '將文件宣告、地標（header/nav/main/footer）與圖文區塊積木拼裝成現代標準網頁，培養全域架構視野。',
-    },
   ];
 
   const categoryTabs: { key: GameCategory; label: string; count: number }[] = [
     { key: 'ALL', label: '全部遊戲', count: gamesList.length },
-    { key: 'HTML', label: 'HTML 結構', count: gamesList.filter((g) => g.categories.includes('HTML')).length },
-    { key: 'CSS', label: 'CSS 樣式', count: gamesList.filter((g) => g.categories.includes('CSS')).length },
-    { key: 'JS', label: 'JavaScript', count: gamesList.filter((g) => g.categories.includes('JS')).length },
-    { key: 'EXAM', label: '證照快答', count: gamesList.filter((g) => g.categories.includes('EXAM')).length },
+    { key: 'EXAM', label: '題庫快答', count: gamesList.filter((g) => g.categories.includes('EXAM')).length },
   ];
 
   const filteredGames = gamesList.filter((game) => {
@@ -273,7 +210,7 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
                   </h1>
                 </div>
                 <p style={{ fontSize: '15px', color: 'var(--text-muted)', margin: 0 }}>
-                  寓教於樂、啟發程式邏輯思考。透過 5 款微型學習遊戲，循序鞏固學科與術科核心能力。
+                  寓教於樂、啟發自主思考。透過 5 款微型互動學習遊戲，循序鞏固跨學科知識與除錯核心能力。
                 </p>
               </div>
 
@@ -382,8 +319,46 @@ export const GameCenterPage: React.FC<GameCenterPageProps> = ({ onOpenTeacherApp
           >
             <Sparkles size={24} color="var(--color-brand-gold)" style={{ flexShrink: 0 }} />
             <div style={{ fontSize: '13px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
-              <strong>碼上學 遊戲化學習準則：</strong>遊戲是思維訓練的催化劑，絕非盲目盲猜。每款遊戲均針對「網頁設計丙級」核心技能研發，包含階層排序、排版直覺、除錯敏銳度與知識反應。每關皆提供漸進式思考提示與通關深度解析，輔助您獨立掌握技術本質。
+              <strong>知趣 ZHIQ 遊戲化學習準則：</strong>遊戲是思維訓練的催化劑，絕非盲目盲猜。Quiz Rush 已全面對接個人題庫、公開題庫、班級題庫與錯題本，協助您在限時互動中鞏固知識（舊版網頁設計專屬小遊戲已依平台轉型下線，既有遊戲紀錄仍安全保留於資料庫）。
             </div>
+          </div>
+
+          <div
+            data-testid="game-question-source-selector"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '8px',
+              marginBottom: '18px',
+              padding: '12px 16px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--surface-sunken)',
+              border: '1px solid var(--border-default)',
+            }}
+          >
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>題目來源：</span>
+            {(['demo', 'public', 'personal', 'classroom', 'wrong_questions'] as QuestionSourceType[]).map((src) => {
+              const disabled = !isAuthenticated && (src === 'personal' || src === 'classroom');
+              return (
+                <button
+                  key={src}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setSelectedSourceType(src)}
+                  className={`btn btn-sm ${selectedSourceType === src ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ fontSize: '12px', opacity: disabled ? 0.5 : 1 }}
+                  title={disabled ? '登入會員後可使用私人與班級題庫' : undefined}
+                >
+                  {QUESTION_SOURCE_LABELS[src]}
+                </button>
+              );
+            })}
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: 'auto' }}>
+              {isAuthenticated
+                ? `已載入 ${accessibleBanks.length} 個可用題庫`
+                : '匿名模式僅開放公開與示範題庫'}
+            </span>
           </div>
 
           {/* P14-GAM-011: 每日學習任務與連續打卡 Streak 儀表板 */}

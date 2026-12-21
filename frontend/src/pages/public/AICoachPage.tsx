@@ -112,14 +112,14 @@ function formatCoachError(code?: string, message?: string): CoachErrorState {
     return {
       code: 'AI_SERVICE_DISABLED',
       message: 'AI 輔助服務目前已由管理員暫停停用（AI_SERVICE_DISABLED）。',
-      actionHint: '您仍可使用左側 17300 RAG 知識庫檢索、示範題組或前往學科刷題練習。',
+      actionHint: '您仍可使用左側教材知識檢索、示範題組或前往通用題庫刷題練習。',
     };
   }
   if (normalized === 'TOO_MANY_REQUESTS' || normalized === 'RATE_LIMITED' || normalized === 'HTTP_429') {
     return {
       code: normalized,
       message: '提問頻率過高（429 流量限制），請稍候約 30–60 秒後再點擊「重新提問」。',
-      actionHint: '等待期間可先瀏覽左側考場盲點題組與 17300 教材知識片段。',
+      actionHint: '等待期間可先瀏覽左側盲點題組與教材知識片段。',
     };
   }
   if (normalized === 'REQUEST_TIMEOUT' || normalized === 'TIMEOUT') {
@@ -413,7 +413,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
 
     const isDeepMemberMode = effectiveRole === 'WRONG_COACH' || effectiveRole === 'LEARNING_ANALYST';
     if (isDeepMemberMode && !isAuthenticatedUser) {
-      setMemberNotice('「錯題教練 / 學習分析」登入會員後可存取個人錯題與學習歷程；目前先為您提供 17300 RAG 知識庫引導。');
+      setMemberNotice('「錯題教練 / 學習分析」登入會員後可存取個人錯題與學習歷程；目前先為您提供跨教材 RAG 知識庫引導。');
     }
 
     setMessages((prev) => [...prev, { role: 'user', text: userText }]);
@@ -532,7 +532,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               findings.length > 0
                 ? findings.join('；')
                 : safetyCheck.enforceSocraticMode
-                ? '請依上述 17300 教材線索先嘗試修正，再與教練核對思考脈絡。'
+                ? '請依上述教材線索先嘗試修正，再與教練核對思考脈絡。'
                 : undefined,
           },
         ]);
@@ -682,7 +682,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                   <span className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Sparkles size={12} color="#7C663D" />
-                    <span>CODE TO KNOW 2.0 · RAG + 蘇格拉底鷹架</span>
+                    <span>知趣 ZHIQ · RAG + 蘇格拉底鷹架</span>
                   </span>
                   <span className="badge badge-neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Cpu size={12} color={aiStatus?.ollamaReachable ? '#15803D' : '#526B7B'} />
@@ -693,7 +693,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                   </span>
                   <span className="badge badge-neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Database size={12} color="#526B7B" />
-                    <span>17300 RAG 語料：{ragCorpusCount ?? aiStatus?.ragCorpusCount ?? 0} 筆</span>
+                    <span>RAG 教材語料：{ragCorpusCount ?? aiStatus?.ragCorpusCount ?? 0} 筆</span>
                   </span>
                   <span className="badge badge-neutral">
                     <span>Prompt {AIS_009_PROMPT_METADATA.version}</span>
@@ -701,7 +701,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 </div>
                 <BlurInHeadline>
                   <h1 className="text-h2" style={{ fontSize: '28px' }}>
-                    CODE TO KNOW 4 階 AI 學習鷹架
+                    AI QUESTION BANK 4 階 AI 學習教練
                   </h1>
                 </BlurInHeadline>
               </div>
@@ -756,10 +756,10 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
               <strong>引擎狀態：</strong>
               {aiStatus
                 ? `${aiStatus.provider}（${aiStatus.mode}）— ${aiStatus.disclaimerZh}`
-                : '支援 17300 教材 RAG 檢索與 4 階蘇格拉底引導；若本地 LLM 離線將自動切換至離線教學規則引擎。'}
+                : '支援個人與公開教材 RAG 檢索與 4 階蘇格拉底引導；若外部模型離線將自動切換至 LOCAL_RAG_FALLBACK 規則引擎。'}
             </div>
             <div style={{ fontSize: '12px', lineHeight: 1.6, color: 'var(--color-brand-deep-slate, #526B7B)', borderTop: '1px solid rgba(217, 226, 234, 0.6)', paddingTop: '8px' }}>
-              教育核心精神：AI 不應取代學生的獨立思考。CODE TO KNOW 4 階學習鷹架透過「觀念聚焦 → 思考破題 → 邊界提點 → 完整解構」的層遞啟發，陪伴你親自寫出正確解法。
+              教育核心精神：AI 不應取代學生的獨立思考。知趣 ZHIQ 4 階學習鷹架透過「觀念聚焦 → 思考破題 → 邊界提點 → 完整解構」的層遞啟發，陪伴你親自寫出正確解法。
             </div>
             <div style={{ marginTop: '6px' }}>
               <FlowingConnectors
@@ -833,19 +833,19 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                 </div>
               </GlassPanel>
 
-              {/* 17300 RAG Knowledge Search */}
+              {/* Generic RAG Knowledge Search */}
               <GlassPanel style={{ padding: '18px', marginBottom: '20px' }}>
                 <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Search size={15} color="var(--color-brand-deep-slate)" />
-                  <span>17300 RAG 知識即時檢索</span>
+                  <span>教材知識即時檢索</span>
                 </h4>
                 <form onSubmit={handleRagSearch} style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
                   <input
                     type="text"
                     value={ragQuery}
                     onChange={(e) => setRagQuery(e.target.value)}
-                    placeholder="搜尋考規、題庫或扣分規則..."
-                    aria-label="搜尋 17300 教材知識庫"
+                    placeholder="搜尋教材概念、題庫或解析..."
+                    aria-label="搜尋教材知識庫"
                     style={{
                       flex: 1,
                       minWidth: 0,
@@ -1042,7 +1042,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                           <div style={{ marginTop: '10px', padding: '10px 12px', backgroundColor: '#FFFFFF', borderRadius: '6px', border: '1px solid var(--border-default)', fontSize: '12px' }}>
                             <div style={{ fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                               <ShieldCheck size={13} color="#15803D" />
-                              <span>17300 RAG 引用來源 ({m.citations.length})</span>
+                              <span>教材 RAG 引用來源 ({m.citations.length})</span>
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                               {m.citations.map((c) => (
@@ -1150,7 +1150,7 @@ export const AICoachPage: React.FC<AICoachPageProps> = ({ onOpenTeacherApply }) 
                         flexWrap: 'wrap',
                       }}
                     >
-                      <span>AI 教練正在檢索 17300 教材並組織蘇格拉底引導步驟...</span>
+                      <span>AI 教練正在檢索教材並組織蘇格拉底引導步驟...</span>
                       <button
                         type="button"
                         data-testid="ai-coach-stop-btn"

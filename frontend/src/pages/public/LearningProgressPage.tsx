@@ -421,7 +421,7 @@ export const LearningProgressPage: React.FC<LearningProgressPageProps> = ({ onOp
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span className="badge badge-gold">官方 17300 網頁設計丙級</span>
+                  <span className="badge badge-gold">官方 通用學科題庫</span>
                   <span className="badge badge-neutral">艾賓浩斯遺忘曲線 · 伺服器動態核算</span>
                 </div>
                 <h1 className="text-h2" style={{ fontSize: '28px' }}>

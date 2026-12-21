@@ -73,7 +73,7 @@ interface ExportLogEntry {
 type ExamCertSource = '17300' | 'COMMON_ALL' | '90006' | '90007' | '90008' | '90009' | '90011';
 
 const CERT_SOURCE_OPTIONS: Array<{ value: ExamCertSource; label: string }> = [
-  { value: '17300', label: '17300 網頁設計丙級學科（已入庫 605 題）' },
+  { value: '17300', label: '通用題庫（可自訂科目）' },
   { value: 'COMMON_ALL', label: '共同／共用科目 90006–90011 綜合（已入庫 519 題）' },
   { value: '90006', label: '90006 職業安全衛生共同科目（已入庫 99 題）' },
   { value: '90007', label: '90007 工作倫理與職業道德共同科目（已入庫 100 題）' },
@@ -101,7 +101,7 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
   const [wizardStep, setWizardStep] = useState<number>(0);
 
   // Builder Form States (Step 1 - 4)
-  const [title, setTitle] = useState<string>('網頁設計丙級 階段測驗卷');
+  const [title, setTitle] = useState<string>('班級階段模擬測驗卷');
   const [paperCodeTag, setPaperCodeTag] = useState<string>(() => `CTK-17300-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`);
   const [certSource, setCertSource] = useState<ExamCertSource>('17300');
   const [examCategory, setExamCategory] = useState<'QUIZ' | 'MIDTERM' | 'MOCK'>('MOCK');
@@ -632,7 +632,7 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>
                     試卷名稱 <span style={{ color: '#DC2626' }}>*</span>
                   </label>
-                  <input className="input" style={inputStyle} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例：114學年度網頁設計丙級第一次模考" required />
+                  <input className="input" style={inputStyle} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例：期中綜合模擬測驗卷" required />
                 </div>
                 <div>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>試卷識別代碼</label>

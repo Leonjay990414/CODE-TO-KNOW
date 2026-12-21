@@ -207,13 +207,13 @@ export const AdminDigitalResourcesGovernanceCard: React.FC = () => {
           </select>
           <input
             required
-            placeholder="檔案名稱 (例: 173003A17.pdf)"
+            placeholder="檔案名稱 (例: sample-material.pdf)"
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
             style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}
           />
           <input
-            placeholder="科目代碼 (173003 / 90011)"
+            placeholder="科目代碼 (SUBJECT-01 / SUBJECT-02)"
             value={subjectCode}
             onChange={(e) => setSubjectCode(e.target.value)}
             style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}

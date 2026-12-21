@@ -452,9 +452,9 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
               <SpotlightCard className="card ctk-glass-card" style={{ padding: '28px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                   <div>
-                    <span className="badge badge-slate" style={{ fontSize: '11px', marginBottom: '6px' }}>目標檢定項目</span>
+                    <span className="badge badge-slate" style={{ fontSize: '11px', marginBottom: '6px' }}>個人學習中心</span>
                     <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-brand-charcoal)' }}>
-                      17300 網頁設計丙級技術士
+                      知趣 ZHIQ · 自主學習總覽
                     </h2>
                   </div>
                   <div style={{ textAlign: 'right' }}>
@@ -521,9 +521,9 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                   >
                     <BookOpen size={20} color="var(--color-brand-deep-slate)" />
                     <div>
-                      <div style={{ fontSize: '14px', fontWeight: 700 }}>繼續學科練習</div>
+                      <div style={{ fontSize: '14px', fontWeight: 700 }}>繼續題庫練習</div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                        官方 605 題庫 ｜ 待複習 {dashboardData ? dashboardData.wrongStats.unresolved : wrongStats.unresolvedCount} 題
+                        通用題庫中心 ｜ 待複習 {dashboardData ? dashboardData.wrongStats.unresolved : wrongStats.unresolvedCount} 題
                       </div>
                     </div>
                   </button>
@@ -715,7 +715,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                                 <tr key={exam.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                                   <td style={{ padding: '12px 8px' }}>{dateStr}</td>
                                   <td style={{ padding: '12px 8px', fontWeight: 600 }}>
-                                    {exam.paperTitle || '17300 網頁設計丙級 (80題全真)'}
+                                    {exam.paperTitle || '通用模擬測驗'}
                                   </td>
                                   <td style={{ padding: '12px 8px' }}>{durationStr}</td>
                                   <td style={{ padding: '12px 8px', fontWeight: 700, color: isPassed ? '#2E7D32' : '#C62828' }}>
@@ -741,7 +741,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                                 <tr key={exam.sessionId} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                                   <td style={{ padding: '12px 8px' }}>{dateStr}</td>
                                   <td style={{ padding: '12px 8px', fontWeight: 600 }}>
-                                    {exam.mode === 'official_100' ? '17300 網頁設計丙級 (100題)' : '17300 網頁設計丙級 (80題全真)'}
+                                    {exam.mode === 'official_100' ? '綜合模擬測驗（長篇）' : '綜合模擬測驗（標準）'}
                                   </td>
                                   <td style={{ padding: '12px 8px' }}>{durationStr}</td>
                                   <td style={{ padding: '12px 8px', fontWeight: 700, color: isPassed ? '#2E7D32' : '#C62828' }}>
@@ -957,7 +957,7 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
                       【班級模擬考公告】
                     </div>
                     <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
-                      本週六將進行全班「網頁設計丙級第二次聯合模考」，請提前完成工作項目 03 複習。
+                      本週將進行班級「綜合模擬測驗」，請提前完成指定單元複習。
                     </p>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>昨天</div>
                   </div>
@@ -1088,16 +1088,16 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({ onOp
             <div className="ctk-grid-3-responsive" style={{ gap: '18px' }}>
               {[
                 {
-                  title: '學科題庫練習 (1,124 題)',
-                  desc: '含 605 題專業學科與 519 題共同科目，支援 6 段詳解與 PDF 原題頁碼對照。',
-                  actionLabel: '進入學科練習',
+                  title: '通用題庫練習中心',
+                  desc: '支援個人題庫、公開題庫與班級題庫，結合詳解與教材出處對照。',
+                  actionLabel: '進入題庫練習',
                   onClick: () => goToTheoryPractice('web-design-c'),
                   icon: BookOpen,
                 },
                 {
-                  title: '五大術科實作沙盒',
-                  desc: '演練 104301～104305 題組切版、即時預覽與 35 項考場靜態規範查核。',
-                  actionLabel: '開啟術科實作',
+                  title: '教材匯入與 AI 分析',
+                  desc: '上傳 PDF、Word、簡報或試算表，由 AI 解析重點並產生待審核候選題。',
+                  actionLabel: '前往教材中心',
                   onClick: () => goToStudentPractical(1, 'home'),
                   icon: Code2,
                 },

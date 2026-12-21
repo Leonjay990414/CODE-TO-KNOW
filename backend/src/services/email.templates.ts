@@ -1,12 +1,12 @@
 /**
- * CODE TO KNOW (碼上學) - 系統通知與交易型郵件模板引擎
+ * 知趣 ZHIQ (知趣) - 系統通知與交易型郵件模板引擎
  * 支援 Phase 10: P10-EML-005 與 P10-EML-006 規範
  *
  * 嚴格遵循 DevSecOps 安全防護標準：
  * 1. 雙格式輸出：純文字 (text) 與 HTML (html) 格式，避免純 HTML 注入或郵件用戶端阻擋。
  * 2. 嚴格轉義 (escapeHtml)：對所有動態代入參數（使用者姓名、驗證碼、IP、登入時間等）執行安全編碼。
  * 3. 零洩漏原則：郵件模板中絕不包含資料庫連線、內部密鑰或未授權之內部路由。
- * 4. 品牌視覺一致性：採用碼上學官方品牌調性（溫潤象牙白 #F5F2EA、霧面藍灰 #8FA9B8、香檳金 #BDA77E、深石墨 #26343D）。
+ * 4. 品牌視覺一致性：採用知趣官方品牌調性（溫潤象牙白 #F5F2EA、霧面藍灰 #8FA9B8、香檳金 #BDA77E、深石墨 #26343D）。
  */
 
 export interface EmailRenderOutput {
@@ -75,8 +75,8 @@ function wrapBrandEmailLayout(title: string, bodyContent: string, footerNote?: s
 <body>
   <div class="email-container">
     <div class="email-header">
-      <h1>碼上學｜CODE TO KNOW</h1>
-      <div class="tagline">碼上學，學無止境 · Learn Beyond Limits</div>
+      <h1>知趣｜ZHIQ</h1>
+      <div class="tagline">問題有去處，學習更知趣 · Q = Question</div>
     </div>
     <div class="email-body">
       ${bodyContent}
@@ -84,7 +84,7 @@ function wrapBrandEmailLayout(title: string, bodyContent: string, footerNote?: s
     <div class="email-footer">
       <p style="margin: 0 0 8px 0;">此信件為系統自動發送，請勿直接回覆。</p>
       ${footerNote ? `<p style="margin: 0 0 8px 0;">${escapeHtml(footerNote)}</p>` : ''}
-      <p style="margin: 0;">© ${new Date().getFullYear()} CODE TO KNOW 碼上學 AI 智慧學習與教育科技平台. All rights reserved.</p>
+      <p style="margin: 0;">© ${new Date().getFullYear()} 知趣 ZHIQ AI 智慧學習平台. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -106,14 +106,14 @@ export function renderVerificationEmail(params: VerificationEmailParams): EmailR
   const safeUrl = sanitizeUrl(params.verificationUrl);
   const exp = params.expiresInMinutes || 30;
 
-  const subject = sanitizeHeader(`【碼上學】請完成電子信箱驗證，開啟 AI 智慧學習之旅`);
+  const subject = sanitizeHeader(`【知趣 ZHIQ】請完成電子信箱驗證，開啟 AI 智慧學習之旅`);
 
-  const text = `您好，${name}：\n\n感謝您註冊「碼上學 CODE TO KNOW」AI 智慧學習平台！\n請於 ${exp} 分鐘內點擊下方連結以啟用您的帳號：\n${safeUrl}\n\n若您未曾申請註冊，請忽略此信件。\n\n碼上學團隊 敬上`;
+  const text = `您好，${name}：\n\n感謝您註冊「知趣 ZHIQ」AI 智慧學習平台！\n請於 ${exp} 分鐘內點擊下方連結以啟用您的帳號：\n${safeUrl}\n\n若您未曾申請註冊，請忽略此信件。\n\n知趣 ZHIQ 團隊 敬上`;
 
   const bodyContent = `
-    <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">歡迎加入碼上學！</h2>
+    <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">歡迎加入知趣 ZHIQ！</h2>
     <p>親愛的 <strong>${name}</strong> 您好：</p>
-    <p>感謝您註冊「碼上學 CODE TO KNOW」AI 智慧學習平台。為了保護您的帳號安全性，請於 <strong>${exp} 分鐘內</strong> 點擊下方按鈕以啟用帳號：</p>
+    <p>感謝您註冊「知趣 ZHIQ」AI 智慧學習平台。為了保護您的帳號安全性，請於 <strong>${exp} 分鐘內</strong> 點擊下方按鈕以啟用帳號：</p>
     <div style="text-align: center;">
       <a href="${escapeHtml(safeUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">驗證我的電子郵件信箱</a>
     </div>
@@ -121,7 +121,7 @@ export function renderVerificationEmail(params: VerificationEmailParams): EmailR
       <strong>連結無法點擊？</strong> 請複製以下網址至瀏覽器網址列開啟：<br>
       <span style="word-break: break-all; color: #526B7B;">${escapeHtml(safeUrl)}</span>
     </div>
-    <p class="security-notice">⚠️ 若您並未註冊碼上學帳號，可能是他人誤填您的信箱，請忽略本信，您的帳號將不會被啟用。</p>
+    <p class="security-notice">⚠️ 若您並未註冊知趣帳號，可能是他人誤填您的信箱，請忽略本信，您的帳號將不會被啟用。</p>
   `;
 
   return {
@@ -142,14 +142,14 @@ export function renderPasswordResetEmail(params: PasswordResetEmailParams): Emai
   const safeUrl = sanitizeUrl(params.resetUrl);
   const exp = params.expiresInMinutes || 15;
 
-  const subject = sanitizeHeader(`【碼上學】重設您的帳號密碼請求`);
+  const subject = sanitizeHeader(`【知趣 ZHIQ】重設您的帳號密碼請求`);
 
-  const text = `您好，${name}：\n\n我們收到了重設您在碼上學帳號密碼的請求。\n請於 ${exp} 分鐘內點擊下方連結以設定新密碼：\n${safeUrl}\n\n若非您本人申請，請立即登入平台檢查帳號安全或聯繫客服。\n\n碼上學團隊 敬上`;
+  const text = `您好，${name}：\n\n我們收到了重設您在知趣帳號密碼的請求。\n請於 ${exp} 分鐘內點擊下方連結以設定新密碼：\n${safeUrl}\n\n若非您本人申請，請立即登入平台檢查帳號安全或聯繫客服。\n\n知趣團隊 敬上`;
 
   const bodyContent = `
     <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">密碼重設通知</h2>
     <p>親愛的 <strong>${name}</strong> 您好：</p>
-    <p>我們收到了您要求重設「碼上學」帳號密碼的申請。請於 <strong>${exp} 分鐘內</strong> 點擊下方按鈕以重設新密碼：</p>
+    <p>我們收到了您要求重設「知趣」帳號密碼的申請。請於 <strong>${exp} 分鐘內</strong> 點擊下方按鈕以重設新密碼：</p>
     <div style="text-align: center;">
       <a href="${escapeHtml(safeUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往重設帳號密碼</a>
     </div>
@@ -181,14 +181,14 @@ export function renderSecurityLoginAlertEmail(params: SecurityLoginAlertEmailPar
   const ua = escapeHtml(params.userAgent);
   const device = escapeHtml(params.deviceType || '未識別裝置');
 
-  const subject = `【安全警報】碼上學帳號在新裝置登入通知`;
+  const subject = `【安全警報】知趣 ZHIQ 帳號在新裝置登入通知`;
 
-  const text = `您好，${name}：\n\n您的碼上學帳號於 ${time} 在新環境登入成功。\n登入資訊：\n- 登入時間：${time}\n- 登入 IP：${ip}\n- 裝置環境：${ua}\n\n若非您本人操作，請儘速重設密碼以保護帳號安全。\n\n碼上學資安團隊 敬上`;
+  const text = `您好，${name}：\n\n您的知趣帳號於 ${time} 在新環境登入成功。\n登入資訊：\n- 登入時間：${time}\n- 登入 IP：${ip}\n- 裝置環境：${ua}\n\n若非您本人操作，請儘速重設密碼以保護帳號安全。\n\n知趣資安團隊 敬上`;
 
   const bodyContent = `
     <h2 style="font-size: 18px; color: #A24B46; margin-top: 0;">⚠️ 新登入活動安全提醒</h2>
     <p>親愛的 <strong>${name}</strong> 您好：</p>
-    <p>您的碼上學帳號剛剛有一筆新的成功登入紀錄：</p>
+    <p>您的知趣帳號剛剛有一筆新的成功登入紀錄：</p>
     <div class="info-card" style="border-left-color: #A24B46;">
       <ul style="margin: 0; padding-left: 18px; line-height: 1.8;">
         <li><strong>登入時間：</strong>${time}</li>
@@ -231,7 +231,7 @@ export function renderExamScheduledEmail(params: ExamScheduledNotificationParams
 
   const subject = sanitizeHeader(`【測驗通知】${params.examTitle || ''} 即將開始，請準時應考`);
 
-  const text = `同學 ${name} 您好：\n\n您所修習的「${course}」已發布正式測驗：\n- 測驗名稱：${exam}\n- 開始時間：${time}\n- 作答限時：${dur} 分鐘\n\n應考連結：${safeUrl}\n請提早準備並確認網路連線穩定。\n\n碼上學教學團隊 敬上`;
+  const text = `同學 ${name} 您好：\n\n您所修習的「${course}」已發布正式測驗：\n- 測驗名稱：${exam}\n- 開始時間：${time}\n- 作答限時：${dur} 分鐘\n\n應考連結：${safeUrl}\n請提早準備並確認網路連線穩定。\n\n知趣教學團隊 敬上`;
 
   const bodyContent = `
     <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">班級測驗發布通知</h2>
@@ -277,7 +277,7 @@ export function renderTeacherAnnouncementEmail(params: TeacherAnnouncementNotifi
   const cleanTitle = sanitizeHeader(params.announcementTitle || '');
   const subject = sanitizeHeader(`【班級公告】${params.className || ''} - ${cleanTitle}`);
 
-  const text = `${name} 同學您好：\n\n指導教師 ${params.teacherName} 在「${params.className}」發布了重要公告：\n【${cleanTitle}】\n${params.announcementContent}\n\n發布日期：${date}\n\n碼上學班級學習中心`;
+  const text = `${name} 同學您好：\n\n指導教師 ${params.teacherName} 在「${params.className}」發布了重要公告：\n【${cleanTitle}】\n${params.announcementContent}\n\n發布日期：${date}\n\n知趣班級學習中心`;
 
   const bodyContent = `
     <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">班級教師重要公告</h2>
@@ -288,7 +288,7 @@ export function renderTeacherAnnouncementEmail(params: TeacherAnnouncementNotifi
       <div style="color: #26343D; font-size: 14px; line-height: 1.7;">${content}</div>
       <div style="margin-top: 10px; font-size: 11px; color: #8FA9B8; text-align: right;">發布於：${date}</div>
     </div>
-    <p style="font-size: 13px; color: #6C7F8C;">可直接登入碼上學學生學習中心檢視完整的課程與教學資源。</p>
+    <p style="font-size: 13px; color: #6C7F8C;">可直接登入知趣學生學習中心檢視完整的課程與教學資源。</p>
   `;
 
   return {
@@ -316,7 +316,7 @@ export function renderMaintenanceNotificationEmail(params: MaintenanceNotificati
   const cleanTitle = sanitizeHeader(params.maintenanceTitle || '');
   const subject = sanitizeHeader(`【系統維護公告】${cleanTitle}`);
 
-  const text = `親愛的會員 ${params.recipientName} 您好：\n\n為了提供更優質的學習體驗，碼上學平台將進行預定系統維護作業：\n- 維護時間：${start} 至 ${end}\n- 影響範圍：${services}\n\n維護期間相關服務可能暫時中斷，造成不便敬請見諒。\n\n碼上學營運團隊 敬上`;
+  const text = `親愛的會員 ${params.recipientName} 您好：\n\n為了提供更優質的學習體驗，知趣平台將進行預定系統維護作業：\n- 維護時間：${start} 至 ${end}\n- 影響範圍：${services}\n\n維護期間相關服務可能暫時中斷，造成不便敬請見諒。\n\n知趣營運團隊 敬上`;
 
   const bodyContent = `
     <h2 style="font-size: 18px; color: #B38634; margin-top: 0;">🛠️ 系統預定維護與升級公告</h2>
@@ -416,7 +416,7 @@ export function renderOfficialTemplate(params: {
           ${escapeHtml(codeStr || '------')}
         </div>
         <div style="text-align: center;">
-          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往知趣平台</a>
         </div>
         <p class="security-notice">此為單次使用驗證碼且具時效性；若非本人操作，請直接忽略並檢查帳號安全。</p>
       `;
@@ -434,7 +434,7 @@ export function renderOfficialTemplate(params: {
       bodyContent = `
         <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
         <p>親愛的 <strong>${displayName}</strong> 您好：</p>
-        <p>感謝您註冊 <strong>碼上學 CODE TO KNOW</strong>。請點擊下方按鈕完成電子郵件驗證，連結將於 <strong>${expiresHours} 小時</strong> 後失效。</p>
+        <p>感謝您註冊 <strong>知趣 ZHIQ</strong>。請點擊下方按鈕完成電子郵件驗證，連結將於 <strong>${expiresHours} 小時</strong> 後失效。</p>
         <div style="text-align: center;">
           <a href="${escapeHtml(verifyUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">立即驗證電子郵件</a>
         </div>
@@ -444,7 +444,7 @@ export function renderOfficialTemplate(params: {
         </div>
         <p class="security-notice">若非本人註冊，請直接忽略此信件。</p>
       `;
-      text = `親愛的 ${rawDisplayName} 您好：\n\n請點擊以下連結完成 碼上學 CODE TO KNOW 電子郵件驗證（${expiresHours} 小時內有效）：\n${verifyUrl}\n\n若非本人註冊，請忽略此信件。`;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n請點擊以下連結完成 知趣 ZHIQ 電子郵件驗證（${expiresHours} 小時內有效）：\n${verifyUrl}\n\n若非本人註冊，請忽略此信件。`;
       break;
     }
 
@@ -474,13 +474,13 @@ export function renderOfficialTemplate(params: {
       bodyContent = `
         <h2 style="font-size: 18px; color: #26343D; margin-top: 0;">${escapeHtml(heading)}</h2>
         <p>親愛的 <strong>${displayName}</strong> 您好：</p>
-        <p>您的 <strong>碼上學 CODE TO KNOW</strong> 帳號密碼已完成更新，請使用新密碼登入系統。</p>
+        <p>您的 <strong>知趣 ZHIQ</strong> 帳號密碼已完成更新，請使用新密碼登入系統。</p>
         <div style="text-align: center;">
-          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往知趣平台</a>
         </div>
         <p class="security-notice">若此操作非您本人執行，請立即聯繫系統管理員並檢查帳號安全。</p>
       `;
-      text = `親愛的 ${rawDisplayName} 您好：\n\n您的 碼上學 CODE TO KNOW 密碼已成功更新，請使用新密碼登入系統。\n平台連結：${ctaUrl}`;
+      text = `親愛的 ${rawDisplayName} 您好：\n\n您的 知趣 ZHIQ 密碼已成功更新，請使用新密碼登入系統。\n平台連結：${ctaUrl}`;
       break;
     }
 
@@ -540,7 +540,7 @@ export function renderOfficialTemplate(params: {
           <strong>審核備註：</strong><br>${escapeHtml(reviewNote)}
         </div>
         <div style="text-align: center;">
-          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往碼上學平台</a>
+          <a href="${escapeHtml(ctaUrl)}" class="btn-action" target="_blank" rel="noopener noreferrer">前往知趣平台</a>
         </div>
       `;
       text = `親愛的 ${rawDisplayName} 您好：\n\n您的教師資格申請審核結果：${decisionLabel}\n審核備註：${reviewNote}\n平台連結：${ctaUrl}`;
@@ -600,7 +600,7 @@ export function renderOfficialTemplate(params: {
 
     case 'LEARNING_TASK': {
       const taskTitle = String(vars.title || '本週學習任務摘要');
-      const taskSummary = String(vars.summary || '歡迎登入碼上學檢視您的學習進度與建議。');
+      const taskSummary = String(vars.summary || '歡迎登入知趣檢視您的學習進度與建議。');
       const ctaUrl = resolveOptionalActionUrl('/#progress');
       heading = taskTitle;
       bodyContent = `

@@ -189,7 +189,7 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
         </NavigationProvider>
       </AuthProvider>
     );
-    expect(privacyHtml).toContain('碼上學｜隱私與資訊安全中心');
+    expect(privacyHtml).toContain('知趣｜隱私與資訊安全中心');
     expect(privacyHtml).toContain('OFFLINE_RULES');
     expect(privacyHtml).toContain('llmConnected: false');
     expect(privacyHtml).toContain('code_to_know_session');
@@ -328,7 +328,7 @@ describe('CTK-2.0 Notification Bell Positioning & EdTechMotionKit', () => {
         <BarChartGrow items={[{ label: 'HTML', value: 80 }]} />
         <CircularProgressRing percent={75} label="熟練度" />
         <ScrambleDecodeText text="17300" />
-        <SplitTextHover text="CODE TO KNOW" />
+        <SplitTextHover text="知趣 ZHIQ" />
         <ZoomThroughText><span>Zoom</span></ZoomThroughText>
         <NumberSlam value={100} />
         <WordPulseGrid words={[{ id: 'html', label: 'HTML5' }]} />

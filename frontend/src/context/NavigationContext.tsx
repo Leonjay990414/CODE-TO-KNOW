@@ -17,6 +17,8 @@ export type AppPage =
   | 'pdf-reader'
   | 'code-editor'
   | 'ai-coach'
+  | 'ai-chat'
+  | 'ai-studio'
   | 'learning-progress'
   | 'student-dashboard'
   | 'teacher-dashboard'
@@ -254,6 +256,12 @@ export function parseHash(rawHash: string): RouteState {
   // Route: AI coach
   if (hash === 'ai-coach' || hash === 'coach') {
     return { page: 'ai-coach', hash: rawHash };
+  }
+  if (hash === 'ai-chat' || hash === 'chat') {
+    return { page: 'ai-chat', hash: rawHash };
+  }
+  if (hash === 'ai-studio' || hash === 'image-studio') {
+    return { page: 'ai-studio', hash: rawHash };
   }
 
   // Route: learning progress

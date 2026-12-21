@@ -10,7 +10,7 @@ export const AIScaffoldingDemo: React.FC = () => {
       level: 1,
       name: '階段一：觀念聚焦',
       shortDesc: '先對齊題組規格條件',
-      prompt: '做網頁設計丙級題組一「校園社團網」時，整個畫面一直靠左沒有置中該看哪裡？',
+      prompt: '我剛上傳一份課程講義，想先整理重點並練習最容易混淆的觀念，該怎麼開始？',
       aiReply: '先檢查外層主容器寬度！題本規定整體版面寬度固定為 1024px 並於視窗置中，可先確認是否對主容器或表格設定 `width: 1024px` 搭配左右 `margin: 0 auto`。',
       benefit: '先聚焦考場版面與 CSS 寬高條件，不直接貼出完整檔案代碼。',
     },
@@ -28,7 +28,7 @@ export const AIScaffoldingDemo: React.FC = () => {
       shortDesc: '指出邊界條件與常扣分陷阱',
       prompt: '子頁可以切換了，還有哪些細節是評分容易失分的地方？',
       aiReply: '請注意圖片尺寸屬性與背景規範：題組規定首頁圖片須集中於 images/ 資料夾、LOGO 寬高與 marquee 跑馬燈字數／顏色皆須符合規定，不可只憑外觀大致相同就略過。',
-      benefit: '提醒注意網頁設計丙級評分規格邊界，培養自檢習慣。',
+      benefit: '引導先拆解核心概念與易混淆條件，培養自主思考與自檢習慣。',
     },
     {
       level: 4,
@@ -72,7 +72,7 @@ export const AIScaffoldingDemo: React.FC = () => {
             AI 引導練習：分階段提示，不代替作答
           </h2>
           <p className="text-body" style={{ fontSize: 'var(--font-size-md)' }}>
-            與其直接提供完整答案，碼上學的四階引導會依照你的問題拆解觀念與排查方向，由你自己完成修改與驗證。
+            與其直接提供完整答案，知趣的四階引導會依照你的問題拆解觀念與排查方向，由你自己完成修改與驗證。
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export const AIScaffoldingDemo: React.FC = () => {
             <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border-default)', padding: '16px 20px', borderRadius: '4px 16px 16px 16px', maxWidth: '85%', boxShadow: 'var(--shadow-sm)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-brand-gold-text)', letterSpacing: '0.05em' }}>
-                  ✦ 碼上學 AI 思考鷹架助推
+                  ✦ 知趣 AI 思考鷹架助推
                 </span>
               </div>
               <div style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.7 }}>

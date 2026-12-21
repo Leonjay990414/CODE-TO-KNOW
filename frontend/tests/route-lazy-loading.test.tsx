@@ -225,8 +225,8 @@ describe('Route Lazy Loading & Chunk Resilience Suite (CTK-QUAL-002)', () => {
       expect(html).toContain('role="status"');
       expect(html).toContain('aria-live="polite"');
       expect(html).toContain('aria-label="頁面與學習模組載入中"');
-      expect(html).toContain('碼上學');
-      expect(html).toContain('CODE TO KNOW');
+      expect(html).toContain('知趣');
+      expect(html).toContain('知趣 ZHIQ');
       expect(html).toContain('模組載入中，正在準備智慧學習環境...');
     });
   });
@@ -248,7 +248,7 @@ describe('Route Lazy Loading & Chunk Resilience Suite (CTK-QUAL-002)', () => {
       const html = renderToStaticMarkup(boundary.render() as React.ReactElement);
 
       expect(html).toContain('role="alert"');
-      expect(html).toContain('本頁面載入遇到非預期狀況');
+      expect(html).toContain('頁面暫時無法顯示');
       expect(html).toContain('學習狀態安全保存中');
       expect(html).toContain('返回平台首頁');
       expect(html).toContain('重新嘗試');

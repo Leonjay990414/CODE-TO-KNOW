@@ -154,8 +154,8 @@ export function drawMockExamQuestions(
       ? ALL_OFFICIAL_THEORY_QUESTIONS
       : ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === topicScope);
 
-  if (topicScope === 'all' && scopedPool.length < 80 && requestedCount >= 80) {
-    throw new Error(`題庫總題數不足 80 題 (目前僅 ${scopedPool.length} 題)，無法建立正式模擬測驗`);
+  if (scopedPool.length === 0) {
+    throw new Error('所選題庫範圍目前尚無可用題目，請先新增或選擇其他題庫');
   }
 
   const targetCount = Math.min(requestedCount, scopedPool.length);

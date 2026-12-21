@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { formatPracticalTaskGroupLabel } from '../../data/practicalTasksData';
+const formatPracticalTaskGroupLabel = (taskNumber: number, title?: string) =>
+  title ? `實作模組 ${taskNumber}｜${title}` : `實作模組 ${taskNumber}`;
 import {
   ShieldAlert,
   Users,
@@ -1854,12 +1855,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                               <td style={{ padding: '10px 8px', fontWeight: 600 }}>班級名稱 (name)</td>
                               <td style={{ padding: '10px 8px' }}><code>String(1..100)</code></td>
-                              <td style={{ padding: '10px 8px' }}>如「資訊科 113-1 丙級檢定輔導班」</td>
+                              <td style={{ padding: '10px 8px' }}>如「高二數學 期末考複習班」</td>
                             </tr>
                             <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                               <td style={{ padding: '10px 8px', fontWeight: 600 }}>輔導職類 (certificationId)</td>
                               <td style={{ padding: '10px 8px' }}><code>String</code></td>
-                              <td style={{ padding: '10px 8px' }}>對應 17300 網頁設計技術士職類</td>
+                              <td style={{ padding: '10px 8px' }}>對應通用科目或證照分類</td>
                             </tr>
                             <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                               <td style={{ padding: '10px 8px', fontWeight: 600 }}>8 碼加入代碼 (joinCode)</td>
@@ -2218,10 +2219,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                 ))
                               ) : (
                                 <>
-                                  <option value="17300-01">17300-01 作業準備</option>
-                                  <option value="17300-02">17300-02 應用軟體安裝及使用</option>
-                                  <option value="17300-03">17300-03 系統軟體安裝及使用</option>
-                                  <option value="17300-04">17300-04 資訊及網路安全</option>
+                                  <option value="GEN-01">GEN-01 基礎概念</option>
+                                  <option value="GEN-02">GEN-02 實務應用</option>
+                                  <option value="GEN-03">GEN-03 進階分析</option>
+                                  <option value="GEN-04">GEN-04 安全與規範</option>
                                 </>
                               )}
                             </select>
@@ -2480,7 +2481,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <span>官方五大術科題組即時管理（真實 PostgreSQL API）</span>
                           </h3>
                           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-                            管理 104301～104305 術科題組開放狀態（AVAILABLE / MAINTENANCE）、名稱與主題說明，所有修改均記錄至 AuditLog。
+                            管理實作題組開放狀態（AVAILABLE / MAINTENANCE）、名稱與主題說明，所有修改均記錄至 AuditLog。
                           </p>
                         </div>
                         <button type="button" className="btn btn-outline btn-sm" onClick={fetchAdminPracticals} disabled={loadingPracticals}>
@@ -2606,23 +2607,23 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                         <div style={{ padding: '16px', borderRadius: '6px', backgroundColor: 'var(--surface-sunken)', borderLeft: '4px solid #15803D' }}>
                           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '6px' }}>
-                            17300 網頁設計丙級·學科題庫
+                            知趣 ZHIQ · 通用題庫與 AI 審核
                           </div>
                           <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            <div>• 官方試題代號：173003A17（全量 605 題）</div>
-                            <div>• 單選 605 題官方學科題庫（工作項目 01~04 完整收錄）＋ 共同科目 519 題</div>
-                            <div>• 審核狀態：<span style={{ color: '#15803D', fontWeight: 700 }}>✓ 官方核實完成 (100%)</span></div>
+                            <div>• 支援個人私人、班級共享與授權公開題庫（PostgreSQL 持久化）</div>
+                            <div>• 所有 AI 候選題目須經 PENDING_REVIEW 人工審核後方可入庫</div>
+                            <div>• 狀態：<span style={{ color: '#15803D', fontWeight: 700 }}>✓ 已啟用 PostgreSQL Repository</span></div>
                           </div>
                         </div>
 
                         <div style={{ padding: '16px', borderRadius: '6px', backgroundColor: 'var(--surface-sunken)', borderLeft: '4px solid #15803D' }}>
                           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-brand-deep-slate)', marginBottom: '6px' }}>
-                            17300 網頁設計丙級·術科五大題組
+                            多格式教材與 PDF 閱讀中心
                           </div>
                           <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                            <div>• 官方試題代號：173003B12（題組 104301~104305）</div>
-                            <div>• 包含官方 173003B13 素材索引（合計 114 個檔案完整校對）</div>
-                            <div>• 審核狀態：<span style={{ color: '#15803D', fontWeight: 700 }}>✓ 官方素材與考點檢核表就緒（唯讀保護中）</span></div>
+                            <div>• 支援 TXT、Markdown、CSV、JSON、HTML、DOCX、PPTX、XLSX 與 PDF 解析</div>
+                            <div>• 舊版教材與測驗紀錄已唯讀保留，未自動刪除</div>
+                            <div>• 狀態：<span style={{ color: '#15803D', fontWeight: 700 }}>✓ 已與前台教材中心同步</span></div>
                           </div>
                         </div>
 
@@ -2968,7 +2969,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <form onSubmit={handleCreateAnnouncement} style={{ display: 'grid', gap: '12px' }}>
                         <input
                           type="text"
-                          placeholder="公告標題（例：115年度網頁設計丙級題庫更新通知）"
+                          placeholder="公告標題（例：平台新題庫與 AI 建題功能上線通知）"
                           value={announcementTitle}
                           onChange={(e) => setAnnouncementTitle(e.target.value)}
                           maxLength={150}

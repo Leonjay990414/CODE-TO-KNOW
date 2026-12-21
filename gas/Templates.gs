@@ -1,5 +1,5 @@
 /**
- * CTK-EMAIL-01｜CODE TO KNOW Google Apps Script Mail Relay — Template Engine
+ * CTK-EMAIL-01｜知趣 ZHIQ Google Apps Script Mail Relay — Template Engine
  *
  * Security invariants:
  * - Strictly allowlists 11 official template codes; NEVER accepts arbitrary raw HTML from callers.
@@ -11,47 +11,47 @@
 var CTK_ALLOWED_TEMPLATES = {
   VERIFICATION_CODE: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 您的安全驗證碼通知',
+    defaultSubject: '[知趣 ZHIQ] 您的安全驗證碼通知',
   },
   VERIFY_EMAIL: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 請驗證您的電子郵件地址',
+    defaultSubject: '[知趣 ZHIQ] 請驗證您的電子郵件地址',
   },
   PASSWORD_RESET: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 密碼重設要求通知',
+    defaultSubject: '[知趣 ZHIQ] 密碼重設要求通知',
   },
   PASSWORD_RESET_SUCCESS: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 密碼已成功更新通知',
+    defaultSubject: '[知趣 ZHIQ] 密碼已成功更新通知',
   },
   SECURITY_ALERT: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 帳號安全異動通知',
+    defaultSubject: '[知趣 ZHIQ] 帳號安全異動通知',
   },
   TEACHER_APPLICATION_SUBMITTED: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 已收到您的教師資格申請',
+    defaultSubject: '[知趣 ZHIQ] 已收到您的教師資格申請',
   },
   TEACHER_REVIEW_RESULT: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 教師資格審核結果通知',
+    defaultSubject: '[知趣 ZHIQ] 教師資格審核結果通知',
   },
   ADMIN_NOTIFICATION: {
     mandatory: true,
-    defaultSubject: '[碼上學 CODE TO KNOW] 管理員系統通知',
+    defaultSubject: '[知趣 ZHIQ] 管理員系統通知',
   },
   SYSTEM_ANNOUNCEMENT: {
     mandatory: false,
-    defaultSubject: '[碼上學 CODE TO KNOW] 平台最新公告通知',
+    defaultSubject: '[知趣 ZHIQ] 平台最新公告通知',
   },
   EXAM_PRACTICAL_REMINDER: {
     mandatory: false,
-    defaultSubject: '[碼上學 CODE TO KNOW] 模擬測驗／術科練習提醒',
+    defaultSubject: '[知趣 ZHIQ] 模擬測驗／術科練習提醒',
   },
   LEARNING_TASK: {
     mandatory: false,
-    defaultSubject: '[碼上學 CODE TO KNOW] 本週學習任務與進度摘要',
+    defaultSubject: '[知趣 ZHIQ] 本週學習任務與進度摘要',
   },
 };
 
@@ -162,7 +162,7 @@ function validateTemplateActionPath(templateCode, variables, allowedOrigin) {
 function wrapBrandHtmlLayout(title, bodyHtml, ctaLabel, ctaUrl, footerNote) {
   var safeTitle = escapeHtml(title);
   var safeFooter = escapeHtml(
-    footerNote || '此信件由 碼上學｜CODE TO KNOW 系統自動寄出，請勿直接回覆。'
+    footerNote || '此信件由 知趣｜ZHIQ 系統自動寄出，請勿直接回覆。'
   );
   var ctaBlock = ctaUrl
     ? '<div style="margin:24px 0;">' +
@@ -170,7 +170,7 @@ function wrapBrandHtmlLayout(title, bodyHtml, ctaLabel, ctaUrl, footerNote) {
       escapeHtml(ctaUrl) +
       '" style="display:inline-block;background-color:#526B7B;color:#FFFFFF;text-decoration:none;' +
       'padding:12px 24px;border-radius:8px;font-weight:600;font-size:15px;">' +
-      escapeHtml(ctaLabel || '前往碼上學平台') +
+      escapeHtml(ctaLabel || '前往知趣平台') +
       '</a></div>'
     : '';
 
@@ -180,8 +180,8 @@ function wrapBrandHtmlLayout(title, bodyHtml, ctaLabel, ctaUrl, footerNote) {
     '<div style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border-radius:12px;' +
     'border:1px solid #D9D2C4;overflow:hidden;">' +
     '<div style="background-color:#526B7B;padding:20px 28px;border-bottom:3px solid #BDA77E;">' +
-    '<div style="font-size:18px;font-weight:700;color:#F5F2EA;letter-spacing:0.5px;">碼上學｜CODE TO KNOW</div>' +
-    '<div style="font-size:12px;color:#D9E2EA;margin-top:4px;">碼上學，學無止境。Learn Beyond Limits.</div>' +
+    '<div style="font-size:18px;font-weight:700;color:#F5F2EA;letter-spacing:0.5px;">知趣｜ZHIQ</div>' +
+    '<div style="font-size:12px;color:#D9E2EA;margin-top:4px;">問題有去處，學習更知趣。Learn Beyond Limits.</div>' +
     '</div>' +
     '<div style="padding:28px;">' +
     '<h1 style="margin:0 0 16px 0;font-size:20px;color:#1E293B;">' +
@@ -211,7 +211,7 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
   var displayName = escapeHtml(vars.displayName || '學習者');
   var subject = sanitizeHeader(customSubject || meta.defaultSubject);
   var ctaUrl = null;
-  var ctaLabel = '前往碼上學平台';
+  var ctaLabel = '前往知趣平台';
   var title = '';
   var bodyHtml = '';
   var textBody = '';
@@ -222,7 +222,7 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
       var mins = Math.max(1, Math.round(Number(vars.expiresMinutes || 15)));
       var purposeLabel = escapeHtml(vars.purposeLabel || '帳號安全驗證');
       title = '安全驗證碼通知';
-      ctaLabel = '前往碼上學平台';
+      ctaLabel = '前往知趣平台';
       ctaUrl = buildSafeActionUrl(allowedOrigin, '/') || allowedOrigin;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
@@ -250,12 +250,12 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
       ctaUrl = verifyUrl;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
-        '<p>感謝您註冊 <strong>碼上學 CODE TO KNOW</strong>。請點擊下方按鈕完成電子郵件驗證，連結將於 <strong>' +
+        '<p>感謝您註冊 <strong>知趣 ZHIQ</strong>。請點擊下方按鈕完成電子郵件驗證，連結將於 <strong>' +
         expiresHours + ' 小時</strong> 後失效。</p>' +
         '<p style="font-size:13px;color:#64748B;">若非本人註冊，請直接忽略此信件。</p>';
       textBody =
         '親愛的 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
-        '請點擊以下連結完成 碼上學 CODE TO KNOW 電子郵件驗證（' + expiresHours + ' 小時內有效）：\n' +
+        '請點擊以下連結完成 知趣 ZHIQ 電子郵件驗證（' + expiresHours + ' 小時內有效）：\n' +
         verifyUrl + '\n\n若非本人註冊，請忽略此信件。';
       break;
     }
@@ -288,14 +288,14 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
         throw new Error('INVALID_ACTION_PATH');
       }
       title = '密碼已成功更新';
-      ctaLabel = '前往碼上學平台';
+      ctaLabel = '前往知趣平台';
       ctaUrl = resetSuccessUrl;
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
         '<p>您的密碼已完成更新，請使用新密碼登入系統。若此操作非您本人執行，請立即聯繫系統管理員。</p>';
       textBody =
         '親愛的 ' + String(vars.displayName || '學習者') + ' 您好：\n\n' +
-        '您的 碼上學 CODE TO KNOW 密碼已成功更新。';
+        '您的 知趣 ZHIQ 密碼已成功更新。';
       break;
     }
 
@@ -343,7 +343,7 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
       var decisionLabel = escapeHtml(vars.decisionLabel || '審核完成');
       var reviewNote = escapeHtml(vars.reviewNote || '請登入平台檢視詳細說明。');
       title = '教師資格審核結果：' + decisionLabel;
-      ctaLabel = '前往碼上學平台';
+      ctaLabel = '前往知趣平台';
       ctaUrl = buildSafeActionUrl(allowedOrigin, '/');
       bodyHtml =
         '<p>親愛的 ' + displayName + ' 您好：</p>' +
@@ -421,7 +421,7 @@ function buildEmailTemplate(templateCode, variables, allowedOrigin, customSubjec
 
     case 'LEARNING_TASK': {
       var taskTitle = escapeHtml(vars.title || '本週學習任務摘要');
-      var taskSummary = escapeHtml(vars.summary || '歡迎登入碼上學檢視您的學習進度與建議。');
+      var taskSummary = escapeHtml(vars.summary || '歡迎登入知趣檢視您的學習進度與建議。');
       var taskPath = vars.actionPath ? vars.actionPath : '/#progress';
       var taskUrl = buildSafeActionUrl(allowedOrigin, taskPath);
       if (!taskUrl) {

@@ -36,7 +36,7 @@ export interface ModelOwnershipEntry {
 }
 
 /**
- * Exhaustive ownership & access-scope inventory for all 83 Prisma models in backend/prisma/schema.prisma.
+ * Exhaustive ownership & access-scope inventory for all 86 Prisma models in backend/prisma/schema.prisma.
  * Avoids assuming every table has a direct `userId` column and records explicit API implementation state.
  */
 export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = [
@@ -160,6 +160,11 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'AnalyticsEvent', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'anonymousHash (salted hash when consented; no raw PII)', adminOverride: 'ADMIN / PLATFORM_ADMIN read & retention purge via /api/admin/analytics/*', apiStatus: 'IMPLEMENTED', notes: 'Ingests consented page/feature/audio/error events with 90-day retentionUntil' },
   { model: 'AnalyticsDailySummary', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'aggregated daily metrics (no userId)', adminOverride: 'ADMIN / PLATFORM_ADMIN read via /api/admin/analytics/summary', apiStatus: 'IMPLEMENTED', notes: 'Daily rolled-up counts by eventType, featureKey, pagePath & deviceCategory' },
   { model: 'AnalyticsRetentionLog', strategy: 'ADMIN_ONLY', ownerFieldOrPath: 'executedBy (admin userId)', adminOverride: 'ADMIN / PLATFORM_ADMIN read & trigger via /api/admin/analytics/retention/purge', apiStatus: 'IMPLEMENTED', notes: 'Records data retention purge execution count & cutoffDate' },
+
+  // 20. ZHIQ Generic QuestionBank & AI Candidate Governance (3 Models)
+  { model: 'QuestionBank', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'ownerId (+ classroomId ClassEnrollment / public visibility)', adminOverride: 'ADMIN override; owner writes; private isolated; classroom requires ClassEnrollment', apiStatus: 'IMPLEMENTED', notes: 'Generic question bank supporting private, classroom, and published public scopes' },
+  { model: 'QuestionBankItem', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'bankId -> QuestionBank.ownerId', adminOverride: 'ADMIN override; bank owner manages items in Prisma transaction', apiStatus: 'IMPLEMENTED', notes: 'Links QuestionBank to Question records' },
+  { model: 'QuestionBankCandidate', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'bankId -> QuestionBank.ownerId / createdBy', adminOverride: 'ADMIN override; PENDING_REVIEW candidates require explicit approval before entering QuestionBankItem', apiStatus: 'IMPLEMENTED', notes: 'Stores AI-generated candidates pending human review' },
 ] as const;
 
 /**

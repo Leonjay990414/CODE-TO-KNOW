@@ -80,7 +80,7 @@ describe('CTK-UI-AUTH-CLASS-REPAIR-01 & CTK-TEACHER-EXAM-02: Classroom Alias Fix
       .send({ name: '無效科目班', certificationId: 'non-existent-cert' });
 
     expect(badRes.status).toBe(400);
-    expect(badRes.body.error.message).toContain('找不到檢定科目');
+    expect(badRes.body.error.message).toContain('找不到指定的科目分類');
   });
 
   it('enforces classroom ownership on PATCH/DELETE and safely archives classes with enrollments', async () => {

@@ -247,6 +247,29 @@ const envSchema = z.object({
   ),
 
   GCP_SECRET_MANAGER_PROJECT_ID: optionalTrimmedString,
+
+  GEMINI_API_KEY: optionalTrimmedString,
+
+  GEMINI_IMAGE_PROVIDER: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? v.trim().toLowerCase() : 'google-gemini'),
+    z.string().default('google-gemini')
+  ),
+
+  GEMINI_IMAGE_MODEL: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? v.trim() : 'gemini-nano-banana-3'),
+    z.string().default('gemini-nano-banana-3')
+  ),
+
+  GEMINI_IMAGE_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : Boolean(v)),
+    z.boolean().default(false)
+  ),
+
+  GEMINI_IMAGE_MAX_OUTPUT_SIZE: z.enum(['1K', '2K', '4K']).default('2K'),
+
+  GEMINI_IMAGE_TIMEOUT: z.coerce.number().int().min(5000).max(120000).default(45000),
+
+  GEMINI_IMAGE_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
 });
 
 const parsed = envSchema.safeParse(process.env);

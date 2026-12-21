@@ -58,11 +58,11 @@ const GUIDE_TOC: GuideTocItem[] = [
 ];
 
 const PRACTICAL_GROUPS = [
-  { id: 1, code: '17300-104301', name: '校園社團介紹網', focus: '頁首橫幅、左側選單、iframe 子頁切換與社團介紹排版' },
-  { id: 2, code: '17300-104302', name: '運動廣場連結網', focus: '橫向導覽與賽程／運動介紹表格及多欄結構實作' },
-  { id: 3, code: '17300-104303', name: '國家公園介紹網', focus: '地圖熱區／選單導向與園區圖文影音配置規則' },
-  { id: 4, code: '17300-104304', name: '網路行銷購物網', focus: '商品型錄表格、音訊背景規範與訂單表單互動結構' },
-  { id: 5, code: '17300-104305', name: '書曼的旅遊相簿', focus: '相簿縮圖切換、CSS 版面寬度限制與字型色彩規範' },
+  { id: 1, code: 'CAT-01', name: '學科與校內考試', focus: '國英數理化、社會等各學科單元分類、章節練習與重點解析' },
+  { id: 2, code: 'CAT-02', name: '證照與專業檢定', focus: '各類專業證照、技術檢定與考前衝刺題庫練習' },
+  { id: 3, code: 'CAT-03', name: '教材匯入與 AI 建題', focus: '上傳 PDF 講義或筆記，AI 自動擷取重點並生成題目與解析' },
+  { id: 4, code: 'CAT-04', name: '個人與班級題庫', focus: '自由建立、分類與分享個人題庫，教師可派發班級測驗' },
+  { id: 5, code: 'CAT-05', name: '模擬考試與錯題分析', focus: '限時隨機模擬測驗、自動批改、錯題追蹤與弱點補強' },
 ];
 
 const GAME_CARDS = [
@@ -93,7 +93,7 @@ const GAME_CARDS = [
   {
     name: 'Quiz Rush｜知識極速挑戰',
     hash: '#games/quiz-rush',
-    objective: '於倒數計時內連續作答 17300 網頁設計學科觀念題，鍛鍊反應速度與直覺。',
+    objective: '於倒數計時內連續作答各科目觀念題，鍛鍊反應速度與解題直覺。',
     controls: '鍵盤 1–4 快捷鍵或點擊選項卡作答，答錯題可延伸回題庫查看解析。',
     scoring: '基礎答對分 × 連擊倍數（Combo），連勝越高單題倍率越高。',
     stars: '依目標題數與連擊紀錄結算 1～3 星熟練評價。',
@@ -225,7 +225,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                   <HelpCircle size={13} color="#7C663D" />
                   <span>USER GUIDE // 使用指南</span>
                 </span>
-                <span className="badge badge-neutral">碼上學｜CODE TO KNOW 官方學習導覽</span>
+                <span className="badge badge-neutral">知趣｜ZHIQ 官方學習導覽</span>
               </div>
 
               <h1 className="guide-hero-h1">
@@ -236,7 +236,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                 </span>
                 <span className="ctk-guide-mask-clip">
                   <span data-guide-mask-line="" className="guide-hero-sub ctk-guide-mask-line">
-                    如何開始在 <span className="guide-nowrap">CODE TO KNOW</span>{' '}
+                    如何開始在 <span className="guide-nowrap">知趣 ZHIQ</span>{' '}
                     <span className="guide-nowrap">有效學習</span>
                   </span>
                 </span>
@@ -252,7 +252,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                   maxWidth: '760px',
                 }}
               >
-                無論你是第一次準備勞動部「網頁設計丙級（17300）」檢定的學習者，或是帶領班級備考的授課教師，這份指南完整說明平台各模組的實際位置、操作順序、功能邊界與帳號權益差異，讓你零摸索直接進入正確學習軌道。
+                無論你是自主備考的學生、準備各類證照與競賽的學習者，或是帶領班級教學的授課教師，這份指南完整說明「智慧題庫平台」各模組的實際位置、操作順序與功能差異。
               </p>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
@@ -397,11 +397,11 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                     <span className="guide-section-num">01</span>
                     <div>
                       <div className="guide-section-kicker">PLATFORM OVERVIEW</div>
-                      <h2 className="guide-section-title">平台介紹：碼上學 CODE TO KNOW</h2>
+                      <h2 className="guide-section-title">平台介紹：知趣 知趣 ZHIQ</h2>
                     </div>
                   </div>
                   <p className="guide-body-p">
-                    <strong>碼上學（CODE TO KNOW）</strong>結合「知識教材、官方題庫訓練、術科多檔案沙盒實作、AI 鷹架引導與教師班級管理」，以勞動部「網頁設計丙級（17300）」為核心示範領域，強調 <em>AI 應協助獨立思考，而非取代思考</em>。
+                    <strong>知趣（知趣 ZHIQ）</strong>結合「知識教材、官方題庫訓練、術科多檔案沙盒實作、AI 鷹架引導與教師班級管理」，以勞動部「通用學科（17300）」為核心示範領域，強調 <em>AI 應協助獨立思考，而非取代思考</em>。
                   </p>
 
                   <div className="guide-two-col">
@@ -494,7 +494,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                         {
                           step: 'STEP 02',
                           title: '開啟數位教材中心',
-                          summary: '選 17300 網頁設計丙級檢視官方學科 PDF、有聲題庫與五大題組資源。',
+                          summary: '選 通用學科題庫檢視官方學科 PDF、有聲題庫與五大題組資源。',
                         },
                         {
                           step: 'STEP 03',
@@ -640,14 +640,14 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                     </div>
                   </div>
                   <p className="guide-body-p">
-                    網頁設計丙級術科考題涵蓋五大網站實作題組。平台提供公開規格預覽頁（<code>#practical</code>）以及登入後可存取、支援個人雲端存檔與 35 項靜態自動檢驗的「術科互動學習中心（<code>#student/practical</code>）」。
+                    通用學科術科考題涵蓋五大網站實作題組。平台提供公開規格預覽頁（<code>#practical</code>）以及登入後可存取、支援個人雲端存檔與 35 項靜態自動檢驗的「術科互動學習中心（<code>#student/practical</code>）」。
                   </p>
 
                   {/* Interactive Preview: 5 Groups Selector */}
                   <div className="guide-ui-preview">
                     <div className="guide-ui-preview-bar">
                       <span>五大術科題組互動預覽（點選題組查看考題重心）</span>
-                      <span className="badge badge-gold" style={{ fontSize: '11px' }}>104301 – 104305</span>
+                      <span className="badge badge-gold" style={{ fontSize: '11px' }}>通用分類</span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
                       {PRACTICAL_GROUPS.map((grp, idx) => {
@@ -1015,7 +1015,7 @@ export const UserGuidePage: React.FC<UserGuidePageProps> = ({ onOpenTeacherApply
                         <li><strong>學生（<code>STUDENT</code>）</strong>：僅可存取個人學習歷程、公開教材與個人所屬班級任務，禁止查看他班資料。</li>
                         <li><strong>認證教師（<code>TEACHER</code>）</strong>：僅可管理自己授課班級的教學數據與個人教學檔案，無法更改全站帳號權限或系統維運設定。</li>
                         <li><strong>平台治理與維運（<code>ADMIN</code> / <code>PLATFORM_ADMIN</code> / <code>SYSTEM_OPERATOR</code>）</strong>：於獨立授權路由運作，不會混入一般學生／教師導覽列中；並依據角色職責限制各自可編輯的題庫、公告、設定或維運紀錄範圍。</li>
-                        <li><strong>公開聯絡與系統通知區分</strong>：網站公開諮詢與客服問題請來信 <a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: 'var(--color-brand-deep-slate)' }}>contact@codetoknow.edu</a>；註冊驗證、重設密碼與教師審核系統自動通知信則統一由專用通知信箱 <code>codetoknow.notification@gmail.com</code>（寄件名稱：CODE TO KNOW）寄出。</li>
+                        <li><strong>公開聯絡與系統通知區分</strong>：網站公開諮詢與客服問題請來信 <a href="mailto:contact@codetoknow.edu" style={{ textDecoration: 'underline', color: 'var(--color-brand-deep-slate)' }}>contact@codetoknow.edu</a>；註冊驗證、重設密碼與教師審核系統自動通知信則統一由專用通知信箱 <code>codetoknow.notification@gmail.com</code>（寄件名稱：知趣 ZHIQ）寄出。</li>
                       </ul>
                     </div>
                   </div>

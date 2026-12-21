@@ -124,7 +124,7 @@ export const AuthLoadingView: React.FC<AuthLoadingViewProps> = ({
         }}
       >
         <div style={{ width: '34px', height: '34px' }}>
-          <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="碼上學 Logo">
+          <svg viewBox="0 0 256 256" width="100%" height="100%" role="img" aria-label="知趣 Logo">
             <path fill="#526B7B" d="M 140 48 C 84 48 40 84 40 128 C 40 172 84 208 140 208 C 149 208 156 201 156 192 C 156 183 149 176 140 176 C 102 176 70 154 70 128 C 70 102 102 80 140 80 C 149 80 156 73 156 64 C 156 55 149 48 140 48 Z"/>
             <path fill="#8FA9B8" d="M 130 126 C 135 121 143 121 148 126 L 194 172 C 200 178 200 186 194 192 C 188 198 180 198 174 192 L 130 148 C 124 142 124 132 130 126 Z"/>
             <path fill="#BDA77E" d="M 126 114 L 176 64 C 181 59 189 59 194 64 C 199 69 199 77 194 82 L 144 132 C 139 137 131 137 126 132 C 121 127 121 119 126 114 Z"/>
@@ -198,7 +198,7 @@ export const AuthLoadingView: React.FC<AuthLoadingViewProps> = ({
               {steps[currentStep]}
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted, #6C7F8C)' }}>
-              碼上學 安全認證服務處理中
+              知趣 安全認證服務處理中
             </div>
           </div>
 

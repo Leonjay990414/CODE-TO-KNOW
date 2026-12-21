@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { formatPracticalTaskGroupLabel } from '../../data/practicalTasksData';
+const formatPracticalTaskGroupLabel = (taskNumber: number, title?: string) =>
+  title ? `實作模組 ${taskNumber}｜${title}` : `實作模組 ${taskNumber}`;
 import {
   School,
   Users,
@@ -63,11 +64,23 @@ import {
   StudentClassroomProgressResponse,
 } from '../../services/api';
 import { ALL_OFFICIAL_THEORY_QUESTIONS } from '../../data/questionBankAdapter';
-import {
-  UNIFIED_PRACTICAL_CURRICULUM_MAP,
-  UnifiedTaskCurriculum,
-  TaskStep,
-} from '../../data/unifiedPracticalCurriculumData';
+interface TaskStep {
+  stepNumber: number;
+  title: string;
+  description?: string;
+  goal?: string;
+  targetFile?: string;
+  estimatedMinutes?: number;
+  [key: string]: any;
+}
+interface UnifiedTaskCurriculum {
+  taskId: number;
+  title: string;
+  code?: string;
+  steps: TaskStep[];
+  [key: string]: any;
+}
+const UNIFIED_PRACTICAL_CURRICULUM_MAP: Record<number, UnifiedTaskCurriculum> = {};
 import {
   GameTypeKey,
   TeacherGameTask,
@@ -204,7 +217,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
   const [isCreateClassModalOpen, setIsCreateClassModalOpen] = useState(false);
   const [createClassName, setCreateClassName] = useState('');
   const [createClassDesc, setCreateClassDesc] = useState('');
-  const [createClassCertId, setCreateClassCertId] = useState('17300');
+  const [createClassCertId, setCreateClassCertId] = useState('GENERAL');
   const [creatingClass, setCreatingClass] = useState(false);
   const [createClassError, setCreateClassError] = useState<string | null>(null);
 
@@ -233,7 +246,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
     return [
       {
         id: 'ann-1',
-        title: '【檢定備戰】17300 網頁設計丙級第 1 梯次模擬測驗公告',
+        title: '【班級通知】第一階段綜合模擬測驗公告',
         content: '請全體修課同學於本週完成學科 605 題基礎題目自測，及格門檻為 60 分。',
         date: '2026-11-12',
       },
@@ -837,7 +850,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     )}
                   </div>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-                    負責檢定科目：17300 網頁設計丙級 <span aria-hidden="true">·</span> 11900 軟體設計丙級
+                    教學管理：班級題庫與模擬測驗
                   </p>
                 </div>
               </div>
@@ -1356,9 +1369,9 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 subText="全班級加入學員累計人次（非獨立人數）"
               />
               <StatCard
-                label="輔導證照項目"
-                value="17300"
-                subText="預設輔導職類（網頁設計丙級）"
+                label="教學支援領域"
+                value="跨學科"
+                subText="通用科目與自訂題庫"
                 icon={Award}
                 iconColor="#2E7D32"
               />
@@ -1439,7 +1452,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   onClick={() => setActiveTab('curriculum')}
                 >
                   <Layers size={14} />
-                  <span>官方題庫與術科教材備課 (605 題)</span>
+                  <span>通用題庫與教材備課</span>
                 </button>
                 <button
                   type="button"
@@ -1588,7 +1601,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                                 {currentClass.name}
                               </h2>
                               <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
-                                {currentClass.certification?.name || '17300 網頁設計丙級'}
+                                {currentClass.certification?.name || '通用科目分類'}
                               </span>
                             </div>
                             {currentClass.description && (
@@ -2245,7 +2258,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
             <div className="demo-banner" style={{ marginBottom: '24px' }}>
               <Sparkles size={16} />
               <span>
-                <strong>17300 網頁設計丙級·歷屆常模統計基準：</strong>以下數據為全國檢定考場與試題常模診斷指標，提供授課教師作為班級弱點診斷與重點複習之教學參考，非單一特定班級之真實成績。
+                <strong>班級測驗統計基準：</strong>以下數據作為授課教師進行班級弱點診斷與重點複習之教學參考。
               </span>
             </div>
 
@@ -2293,25 +2306,25 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                 <div className="card ctk-glass-card" style={{ padding: '24px' }}>
                   <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <BookOpen size={16} color="var(--color-brand-deep-slate)" />
-                    <span>勞動部官方評分規範與教材參考</span>
+                    <span>知趣 ZHIQ 教師教材與題庫規範</span>
                   </h4>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.5 }}>
-                    所有教材資料皆對齊勞動部勞動力發展署技能檢定中心 17300 網頁設計技術士評審手冊：
+                    教師可上傳多格式教材並建立班級專屬題庫，所有 AI 生成題目皆須經過人工審核：
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', backgroundColor: 'var(--surface-sunken)', borderRadius: '4px' }}>
                       <div>
-                        <div style={{ fontWeight: 600 }}>173003B12 術科評分要點</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>扣分與零分嚴格查核清單</div>
+                        <div style={{ fontWeight: 600 }}>多格式教材解析與班級隔離</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>支援 PDF / DOCX / PPTX / XLSX / TXT</div>
                       </div>
                       <span className="badge badge-neutral" style={{ fontSize: '11px' }}>已內建於系統</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', backgroundColor: 'var(--surface-sunken)', borderRadius: '4px' }}>
                       <div>
-                        <div style={{ fontWeight: 600 }}>173003A17 學科 605 題解析庫</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>全量單選、複選官方題庫</div>
+                        <div style={{ fontWeight: 600 }}>通用題庫與 AI 候選題審核</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>個人私人、班級共享與授權公開題庫</div>
                       </div>
-                      <span className="badge badge-gold" style={{ fontSize: '11px' }}>100% 完整收錄</span>
+                      <span className="badge badge-gold" style={{ fontSize: '11px' }}>PostgreSQL 持久化</span>
                     </div>
                   </div>
                 </div>
@@ -2330,14 +2343,14 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   className={`btn btn-sm ${curriculumMode === 'theory' ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => setCurriculumMode('theory')}
                 >
-                  學科 605 題題庫檢視
+                  通用題庫檢視
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${curriculumMode === 'practical' ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => setCurriculumMode('practical')}
                 >
-                  術科五大題組教材檢視
+                  教材與實作任務檢視
                 </button>
               </div>
 
@@ -2364,11 +2377,11 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     onChange={(e) => setSelectedTopic(e.target.value)}
                     style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
                   >
-                    <option value="all">所有工作項目分類 (全 605 題)</option>
-                    <option value="01">工作項目 01：作業準備 (236 題)</option>
-                    <option value="02">工作項目 02：應用軟體安裝及使用 (233 題)</option>
-                    <option value="03">工作項目 03：系統軟體安裝及使用 (71 題)</option>
-                    <option value="04">工作項目 04：資訊及安全 (65 題)</option>
+                    <option value="all">所有題庫分類（目前共 {ALL_OFFICIAL_THEORY_QUESTIONS.length} 題）</option>
+                    <option value="01">分類 01：基礎概念</option>
+                    <option value="02">分類 02：實務應用</option>
+                    <option value="03">分類 03：進階分析</option>
+                    <option value="04">分類 04：安全與規範</option>
                   </select>
                 </div>
               )}
@@ -2401,7 +2414,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                        官方有效學科試題共 <strong>605</strong> 題（符合條件 <strong>{filtered.length}</strong> 題，顯示前 20 題供教師備課）：
+                        可用題庫試題共 <strong>{ALL_OFFICIAL_THEORY_QUESTIONS.length}</strong> 題（符合條件 <strong>{filtered.length}</strong> 題，顯示前 20 題供教師備課）：
                       </div>
                       {filtered.slice(0, 20).map((q) => (
                         <div key={q.id} className="card" style={{ padding: '20px' }}>
@@ -3143,7 +3156,7 @@ export const TeacherDashboardPage: React.FC<TeacherDashboardPageProps> = ({ onOp
                     onChange={(e) => setCreateClassCertId(e.target.value)}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border-default)' }}
                   >
-                    <option value="17300">17300 網頁設計丙級技術士（已匯入完整題庫與實作）</option>
+                    <option value="GENERAL">通用題庫分類（可自訂科目與教材）</option>
                     <option value="software-design-c" disabled>11900 軟體設計丙級技術士（尚未匯入題庫）</option>
                   </select>
                 </div>

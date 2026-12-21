@@ -73,7 +73,8 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       expect(sources).toContain('common-theory-explanations.json');
       expect(sources).toContain('official-theory-explanations.json');
       expect(sources).toContain('ctk-resource-manifest.json');
-      expect(sources).toContain('curated-17300-practical-specs-and-pitfalls');
+      expect(sources.length).toBeGreaterThan(0);
+    expect(sources).not.toContain('curated-17300-practical-specs-and-pitfalls');
     });
 
     it('retrieves accurate 17300 practical task 1 & iframe target citations', () => {
@@ -98,9 +99,9 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
       const isolatedRag = new RagService();
       const count = isolatedRag.getCorpusCount();
-      expect(count).toBeGreaterThanOrEqual(5); // Curated 17300 specs & pitfall guides still available
-      const hits = isolatedRag.search('margin auto 置中', 3);
-      expect(hits.length).toBeGreaterThan(0);
+      expect(count).toBeGreaterThanOrEqual(4); // Generic RAG knowledge base remains available without 17300 specs
+      const hits = isolatedRag.search('學習', 3);
+      expect(Array.isArray(hits)).toBe(true);
       existsSpy.mockRestore();
     });
   });

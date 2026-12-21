@@ -209,153 +209,55 @@ function buildCuratedPracticalDocs(): Array<{
 }> {
   return [
     {
-      id: 'practical-spec-17300-task-1',
-      sourceType: 'PRACTICAL_SPEC',
-      title: '17300 術科題組一（104301）：校園社團介紹網規格與防呆檢查',
-      subjectCode: '17300',
-      taskNumber: 1,
+      id: 'generic-guide-uploaded-materials',
+      sourceType: 'RESOURCE_MANIFEST',
+      title: '教材上傳與 AI 解析指南：支援 PDF、文件與自訂教材',
+      subjectCode: 'GENERAL',
       snippet:
-        '題組一版面 1024×768px 水平置中（margin: 0 auto），header 1000×65px、選單 215px、右側 iframe name="content" 770px、footer 1000×20px；吉他社連結須設 target="content"，回首頁設 target="_top"。',
+        '使用者可自行上傳 PDF 或學習教材，透過 AI 擷取章節重點、自動產生練習題與詳解，並存入個人題庫。',
       body: [
-        '17300-104301 題組一：校園社團介紹網（國立科技高中）。',
-        '版面尺寸：全站 1024×768px 水平置中（margin: 0 auto;），網站標題區 1000×65px（logo.png）、跑馬燈廣告區、左側選單區寬度 215px（menu1/menu2 懸停）、右側內容區寬度 770px（iframe name="content"，預設載入 main.html）、頁尾區 1000×20px（網頁設計及維護）。',
-        '必備素材與資料夾：images/ 資料夾存放合成後 logo.png（由 logo1/logo2/logo3 合成）與 0104.jpg（校長照片合成）；本題組無音樂檔。',
-        '高頻扣分地雷：首頁未命名 index.html；吉他社子頁面超連結未設定 target="content" 導致整頁跳轉；子頁「回社團介紹首頁」未設定 target="_top" 導致巢狀框架；跑馬燈文字錯字漏字每字扣 1 分。',
+        '智慧題庫平台支援使用者自行上傳教材（PDF、學習講義或整理筆記）。',
+        'AI 會協助擷取文字重點、整理章節架構，並依內容自動產生單選題、觀念題與詳解，協助學習者快速建立專屬題庫。',
+        '所有上傳教材與解析結果均以帳號權限隔離管理，可隨時檢視、編輯與加入模擬測驗。',
       ].join('\n'),
     },
     {
-      id: 'practical-spec-17300-task-2',
-      sourceType: 'PRACTICAL_SPEC',
-      title: '17300 術科題組二（104302）：運動廣場連結網規格與防呆檢查',
-      subjectCode: '17300',
-      taskNumber: 2,
+      id: 'generic-guide-question-bank',
+      sourceType: 'OFFICIAL_THEORY',
+      title: '個人題庫、班級題庫與公開題庫管理',
+      subjectCode: 'GENERAL',
       snippet:
-        '題組二背景 #FFFFFF、外圍背景 #42413C，七大選單連結至 results/ 下子頁；健康天地含標籤頁切換與捲軸，訪客留言為 6×2 表單，性別單選鈕須共用相同 name。',
+        '平台區分個人題庫、教師分享之班級題庫與公開題庫，支援科目分類、關鍵字篩選、隨機練習與錯題追蹤。',
       body: [
-        '17300-104302 題組二：運動廣場連結網（勞動部勞動力發展署─運動廣場連結網）。',
-        '配色與結構：主內容背景 #FFFFFF，外圍背景 #42413C。七大選單（首頁、健康天地、籃球介紹、棒球介紹、游泳介紹、訪客留言、資料來源）。',
-        '核心互動：最新消息與縮圖切換原圖展示；健康天地 (results/health.html) jQuery/JS 標籤頁 Tab 切換，內容超出時須出現垂直捲軸；訪客留言 (results/msgboard.html) 6×2 表單，性別 radio 須設定相同 name 防止複選，送出／重寫按鈕須觸發指定回覆確認對話框。',
-        '高頻扣分地雷：未建立 results/ 資料夾存放 health、basketball、baseball、swimming、msgboard、reference 等子檔；縮圖點擊未切換上方原圖；性別 radio 沒有同組 name。',
+        '個人題庫：由學習者自行建立、匯入或透過 AI 教材解析生成，方便針對弱點重複演練。',
+        '教師班級題庫：教師可建立題目與試卷並派發給指定班級，追蹤學生完成狀態與成績分布。',
+        '公開題庫：支援各學科、證照、檢定與競賽分類探索，自由組卷練習。',
       ].join('\n'),
     },
     {
-      id: 'practical-spec-17300-task-3',
-      sourceType: 'PRACTICAL_SPEC',
-      title: '17300 術科題組三（104303）：國家公園介紹網規格與防呆檢查',
-      subjectCode: '17300',
-      taskNumber: 3,
-      snippet:
-        '題組三需選 park0307~0313 四張圖以 1 秒間隔輪播；national_park.jpg 須設定矩形與多邊形 Image Map 連結 park/yangmingshan.html 與 park/sheipa.html，並提供 park.mp3 下載。',
-      body: [
-        '17300-104303 題組三：國家公園介紹網。',
-        '核心功能：標題區從 park0307~0313 選 4 張圖每 1 秒輪播；跑馬燈廣告區；左側選單；內容區在 national_park.jpg 上設定矩形（陽明山）與黃色多邊形（雪霸）影像地圖 Image Map（<map> / <area shape="rect|poly" coords="...">），並提供 park.mp3 檔案下載（download 屬性）。',
-        '資料夾規範：park/ 資料夾存放 yangmingshan.html 與 sheipa.html，且子網頁須有「回首頁」超連結。',
-        '高頻扣分地雷：輪播間隔非 1 秒或圖片尺寸不一致；影像地圖 coords 座標偏移無法點擊；未建立 park/ 子資料夾；缺乏回首頁連結。',
-      ].join('\n'),
-    },
-    {
-      id: 'practical-spec-17300-task-4',
-      sourceType: 'PRACTICAL_SPEC',
-      title: '17300 術科題組四（104304）：網路行銷購物網規格與防呆檢查',
-      subjectCode: '17300',
-      taskNumber: 4,
-      snippet:
-        '題組四需自動循環播放 0401.mp3；內容區 3×3 表格展示皮件/鞋區/飾品，皮包與短夾點選須用 target="_blank" 開啟 results/leather1、leather2，purchase.html 須設 radio 預設值。',
-      body: [
-        '17300-104304 題組四：網路行銷購物網。',
-        '核心規格：背景音樂 0401.mp3 自動循環播放（autoplay loop）；版面含標題區、跑馬燈廣告區、3×3 商品表格（皮件、鞋區、飾品）與頁尾。',
-        '子頁面與資料夾：results/ 資料夾存放 leather1.html、leather2.html、purchase.html、message.html。點選皮包與短夾圖片須以新視窗（target="_blank"）開啟詳細介紹；purchase.html 購物確認表單單選鈕須依規定設定「購買／不購買／考慮中」預設 checked 值；message.html 留言意見送出須出現指定提示對話框。',
-      ].join('\n'),
-    },
-    {
-      id: 'practical-spec-17300-task-5',
-      sourceType: 'PRACTICAL_SPEC',
-      title: '17300 術科題組五（104305）：書曼的旅遊相簿規格與防呆檢查',
-      subjectCode: '17300',
-      taskNumber: 5,
-      snippet:
-        '題組五版面 1024×768px 置中、主背景 #FFFFCC、外圍 #333333，自動播放 0501.mp3；左側 150px 選單含 0508.gif 與五景點 b.gif/r.gif 懸停互換；蘭嶼賞魚去進入 album5/ 互動電子相簿。',
-      body: [
-        '17300-104305 題組五：書曼的旅遊相簿。',
-        '版面尺寸與色彩：全站 1024×768px 水平置中，主背景 #FFFFCC，外圍背景 #333333，跑馬燈 1024×50px，左側選單 150px 寬（12×1 結構含動態外框字 0508.gif 與 0507.jpg），右側內容區 874px 寬（padding 至少 36px，含 0510a.gif 相框合成與 album5 電子相簿）。',
-        '互動規範：背景音樂 0501.mp3 自動播放；金門、馬祖、澎湖、綠島、蘭嶼按鈕滑鼠移入由 *b.gif 切換為 *r.gif；點選蘭嶼賞魚去進入 album5/ 電子相簿，縮圖切換 400×300 大圖，且縮圖滑鼠懸停呈現 pointer 手指游標與 #00FFFF 框線。',
-      ].join('\n'),
-    },
-    {
-      id: 'pitfall-doctype-quirks',
+      id: 'generic-guide-mock-exam',
       sourceType: 'PITFALL_GUIDE',
-      title: 'HTML/CSS 常見陷阱：<!DOCTYPE html> 宣告與怪異模式 (Quirks Mode)',
-      subjectCode: '17300',
+      title: '模擬考試、錯題本與學習成績分析流程',
+      subjectCode: 'GENERAL',
       snippet:
-        '缺少 <!DOCTYPE html> 會使瀏覽器進入 Quirks Mode，導致盒模型 (box-sizing)、table 高度與 margin: 0 auto 置中計算異常，務必置於 HTML 第一行。',
+        '可依科目或題庫來源進行限時隨機模擬測驗；作答完畢自動批改、紀錄錯題並提供蘇格拉底式 AI 解析。',
       body: [
-        'HTML5 文件最頂端第一行必須撰寫 <!DOCTYPE html>，不得有任何多餘字元或註解在其之前。',
-        '若遺漏 <!DOCTYPE html>，瀏覽器會切換至怪異模式 (Quirks Mode)，進而造成 width / padding 盒模型計算失準、1024px 版面錯位或 margin: 0 auto 水平置中失效。',
-        '同時建議加上 <html lang="zh-Hant-TW"> 與 <meta charset="UTF-8"> 防止中文亂碼。',
+        '模擬考試支援依科目、題數與時間設定自動抽題，亦可選擇教師派發的班級試卷。',
+        '每次作答結果都會記錄於學習歷程，答錯題目自動收入錯題本，方便日後複習。',
+        '搭配 AI 個人學習助教，可針對錯題進行逐步提示與觀念釐清，而不是直接背答案。',
       ].join('\n'),
     },
     {
-      id: 'pitfall-centering-margin-auto',
+      id: 'generic-guide-ai-socratic',
       sourceType: 'PITFALL_GUIDE',
-      title: 'CSS 版面置中陷阱：margin: 0 auto 與 text-align: center 的差別',
-      subjectCode: '17300',
+      title: 'AI 個人學習助教使用原則：蘇格拉底式引導思考',
+      subjectCode: 'GENERAL',
       snippet:
-        'text-align: center 僅置中文字與行內元素；要讓 1024px 固定寬度外層容器水平置中，必須在區塊本身設定明確 width 與 margin: 0 auto;（或外層 flex justify-content: center）。',
+        'AI 助教會先引導拆解題幹條件、比較選項差異並提示關鍵概念，協助學習者建立獨立解題能力。',
       body: [
-        '在 17300 術科五大題組中，幾乎所有題組皆要求整體版面（如 width: 1024px;）於視窗水平置中。',
-        '常見錯誤是只在 body 或外層寫 text-align: center;，這僅對文字與 inline/inline-block 元素有效，對 div/main/table 等區塊容器無法置中。',
-        '正確做法：為外層容器設定固定寬度（例如 width: 1024px;）並加上 margin: 0 auto;，或於父層使用 display: flex; justify-content: center;。',
-      ].join('\n'),
-    },
-    {
-      id: 'pitfall-iframe-target-navigation',
-      sourceType: 'PITFALL_GUIDE',
-      title: 'iframe 與超連結目標框架陷阱：name 與 target 必須大小寫完全一致',
-      subjectCode: '17300',
-      snippet:
-        '點選左側選單卻整頁跳轉，通常是 <a target="..."> 與 <iframe name="..."> 名稱不一致或漏寫 target；「回首頁」則應使用 target="_top" 跳出框架。',
-      body: [
-        '題組一至五常需利用 <iframe name="content" src="main.html"> 或類似名稱框架切換右側內容。',
-        '若 <a href="guitar_history.html"> 未設定 target="content"，點擊後會直接覆蓋整個母頁面或無反應；若 iframe 使用 id="content" 而未寫 name="content"，target 也無法對準該框架。',
-        '子頁面內的「回社團介紹首頁」或「回整站首頁」若需重置外框，應使用 target="_top"；若試題規定開新分頁（如題組四 leather1/leather2），則使用 target="_blank"。',
-      ].join('\n'),
-    },
-    {
-      id: 'pitfall-float-vs-flex-collapse',
-      sourceType: 'PITFALL_GUIDE',
-      title: '雙欄排版跑版與高度塌陷陷阱：float 清除與 display: flex 替代方案',
-      subjectCode: '17300',
-      snippet:
-        '左側選單與右側內容使用 float: left 時若寬度總和超過父層或未清除浮動，會造成掉欄或父層高度塌陷；可加 overflow: hidden / clear: both 或改用 flex 搭配 box-sizing: border-box。',
-      body: [
-        '實作左側選單欄（如 215px 或 150px）與右側內容欄（如 770px 或 874px）並排時，若使用 float: left 卻未在父容器加上 overflow: hidden; 或 clear: both;，父層背景與邊框會發生高度塌陷。',
-        '此外若有 border 或 padding 未設定 box-sizing: border-box;，兩欄總寬度會超過 1024px 導致右欄被擠到下一行。',
-        '建議全面設定 * { box-sizing: border-box; }，並優先採用 display: flex; 處理雙欄並排。',
-      ].join('\n'),
-    },
-    {
-      id: 'pitfall-paths-images-accessibility',
-      sourceType: 'PITFALL_GUIDE',
-      title: '考場素材相對路徑、大小寫與 <img> alt 無障礙規範',
-      subjectCode: '17300',
-      snippet:
-        '禁止使用本機絕對路徑（C:\\... 或 file:///），須依題組建立 images/、results/、park/、album5/ 相對路徑；所有 <img> 皆應具備 alt 屬性且與實際檔名大小寫一致。',
-      body: [
-        '常見扣分與破圖原因包括：使用了本機絕對路徑（C:\\Users\\...）、資料夾名稱拼錯（如 image 少了 s）、或在子資料夾頁面（如 results/msgboard.html）引用上層 images/ 時忘記加上 ../images/。',
-        '此外，HTML 無障礙與檢定規範要求 <img> 標籤必須提供有意義的 alt 替代文字，且檔名副檔名（.jpg / .png / .gif / .mp3）須與素材庫完全一致。',
-      ].join('\n'),
-    },
-    {
-      id: 'pitfall-forms-radio-script-paths',
-      sourceType: 'PITFALL_GUIDE',
-      title: '表單單選鈕分組與互動腳本常見錯誤（radio name、圖片切換、音樂播放）',
-      subjectCode: '17300',
-      snippet:
-        '同組單選鈕 <input type="radio"> 必須共用相同 name 屬性才可互斥單選；按鈕 hover 切換與電子相簿縮圖切換應注意事件綁定與圖片路徑。',
-      body: [
-        '在題組二訪客留言與題組四購物確認表單中，若多個 <input type="radio"> 設定了不同的 name，瀏覽器會允許使用者同時複選多個選項，違反題意。',
-        '題組四 0401.mp3 與題組五 0501.mp3 背景音樂應留意 <audio autoplay loop>（或題組規範之音訊標籤）與瀏覽器自動播放測試機制。',
-        '題組五電子相簿縮圖 hover 效果需搭配 cursor: pointer; 與 border 樣式切換為 #00FFFF。',
+        '使用 AI 助教時，建議先提供題目內容、自己的作答想法或卡關的步驟。',
+        '助教會優先提供觀念提示、解題方向與易混淆點分析，並結合使用者教材與題庫內容產生回覆。',
+        '若系統離線或未啟用本機模型，仍可透過內建通用知識檢索提供基礎學習引導。',
       ].join('\n'),
     },
   ];
@@ -584,9 +486,9 @@ export class RagService {
       }
     }
 
-    // 4. Curated 17300 practical task 1-5 specs & HTML/CSS/iframe pitfall guides
+    // Curated generic AI question bank & self-learning platform guidance
     const curatedDocs = buildCuratedPracticalDocs();
-    sources.push('curated-17300-practical-specs-and-pitfalls');
+    sources.push('generic-ai-question-bank-guides');
     rawDocs.push(...curatedDocs);
 
     // Build tokenized index & document frequency table

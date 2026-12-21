@@ -205,7 +205,7 @@ export const GameAchievementsModal: React.FC<GameAchievementsModalProps> = ({
                 遊戲成就與榮譽徽章館
               </h2>
               <p style={{ fontSize: '12px', color: '#64748B', margin: '2px 0 0' }}>
-                透過五大互動遊戲挑戰解鎖專屬徽章，紀錄你的網頁設計丙級練習歷程。
+                透過互動遊戲挑戰解鎖專屬徽章，紀錄你的自主學習與練習歷程。
               </p>
             </div>
           </div>

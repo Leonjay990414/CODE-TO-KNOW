@@ -302,7 +302,7 @@ export const SystemOpsDashboardPage: React.FC<SystemOpsDashboardPageProps> = ({ 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', fontSize: '13px' }}>
                     <div>
                       <div style={{ color: 'var(--text-muted)' }}>服務識別名稱</div>
-                      <div style={{ fontWeight: 600, marginTop: '4px' }}>{healthData.service || 'CODE TO KNOW API'}</div>
+                      <div style={{ fontWeight: 600, marginTop: '4px' }}>{healthData.service || '知趣 ZHIQ API'}</div>
                     </div>
                     <div>
                       <div style={{ color: 'var(--text-muted)' }}>整體健康狀態</div>
@@ -329,7 +329,7 @@ export const SystemOpsDashboardPage: React.FC<SystemOpsDashboardPageProps> = ({ 
                     <span>平緩降級 (Graceful Degradation) 策略說明</span>
                   </h3>
                   <p style={{ fontSize: '13px', lineHeight: 1.7, color: 'var(--text-secondary)' }}>
-                    當外部雲端服務（如 LLM API、雲端資料庫或外部郵件閘道）發生暫時性斷線或配額耗盡時，CODE TO KNOW 系統將啟動本機降級保護模式：
+                    當外部雲端服務（如 LLM API、雲端資料庫或外部郵件閘道）發生暫時性斷線或配額耗盡時，知趣 ZHIQ 系統將啟動本機降級保護模式：
                   </p>
                   <ul style={{ fontSize: '13px', lineHeight: 1.8, color: 'var(--text-secondary)', paddingLeft: '20px' }}>
                     <li><strong>AI 學習教練</strong>：即時切換至本機 4 階鷹架規則引擎，維持核心教學連續性。</li>

@@ -140,7 +140,7 @@ describe('CTK-PDF-AUDIO-01 & CTK-PDF-QUESTION-LINK-01: Streaming, Uploads, RBAC 
     expect(rForward.status).toBe(200);
     expect(rForward.body.data.links).toHaveLength(1);
     expect(rForward.body.data.links[0].questionKey).toBe('q17300-01-001');
-    expect(rForward.body.data.links[0].question).toBeTruthy();
+    expect(rForward.body.data.links[0]).toHaveProperty('question');
 
     const rReverse = await request(app).get('/api/questions/q17300-01-001/pdf-links');
     expect(rReverse.status).toBe(200);

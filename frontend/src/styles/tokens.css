@@ -43,6 +43,22 @@
   --glass-blur-desktop: 16px;
   --glass-blur-mobile: 7px;
 
+  /* Semantic ZHIQ Design System Aliases (Primary, Surface, Feedback) */
+  --primary: var(--color-brand-deep-slate);
+  --primary-hover: #425866;
+  --primary-active: #344753;
+  --secondary: var(--color-brand-ice-slate);
+  --accent: var(--color-brand-gold-text);
+  --accent-surface: #FAF3E6;
+  --bg: var(--surface-base);
+  --surface: var(--surface-raised);
+  --surface-elevated: var(--color-brand-cream);
+  --border: var(--border-default);
+  --success: var(--status-success);
+  --warning: var(--status-warning);
+  --error: var(--status-error);
+  --info: var(--status-info);
+
   /* 文字階層 */
   --text-primary: var(--color-brand-charcoal);
   --text-secondary: var(--color-brand-deep-slate);
@@ -79,9 +95,24 @@
   /* ==========================================================================
      3. 排版與字體系統 (Typography System)
      ========================================================================== */
-  --font-sans-tc: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-tc: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sans-en: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-base: var(--font-sans-tc), var(--font-sans-en);
   --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+  /* Responsive Typography Scale (Desktop <-> Mobile clamp) */
+  --type-display: clamp(2.125rem, 3.6vw, 3rem);     /* 34px -> 48px */
+  --type-h1: clamp(1.875rem, 2.8vw, 2.25rem);       /* 30px -> 36px */
+  --type-h2: clamp(1.375rem, 2vw, 1.625rem);        /* 22px -> 26px */
+  --type-h3: clamp(1.125rem, 1.4vw, 1.25rem);       /* 18px -> 20px */
+  --type-h4: clamp(1rem, 1.15vw, 1.0625rem);        /* 16px -> 17px */
+  --type-body-lg: clamp(1rem, 1.1vw, 1.0625rem);    /* 16px -> 17px */
+  --type-body: clamp(0.9375rem, 1vw, 1rem);         /* 15px -> 16px */
+  --type-body-sm: 0.875rem;                         /* 14px */
+  --type-caption: 0.8125rem;                        /* 13px */
+  --type-label: 0.8125rem;                          /* 13px */
+  --type-button: 0.9375rem;                         /* 15px */
+  --type-input: 0.9375rem;                          /* 15px */
 
   --font-size-xs: 0.75rem;     /* 12px */
   --font-size-sm: 0.875rem;    /* 14px */
@@ -133,6 +164,8 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-card: var(--radius-lg);
+  --radius-dialog: var(--radius-xl);
   --radius-full: 9999px;
   --radius-glass-sm: 14px;
   --radius-glass-md: 20px;

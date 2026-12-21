@@ -221,7 +221,7 @@ export const AdminClassesAndLearningPanel: React.FC<AdminClassesAndLearningPanel
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <input
                 type="text"
-                placeholder="班級名稱（例：115 資訊二甲丙級實戰班）"
+                placeholder="班級名稱（例：115 跨學科智慧學習班）"
                 value={newClassName}
                 onChange={(e) => setNewClassName(e.target.value)}
                 required

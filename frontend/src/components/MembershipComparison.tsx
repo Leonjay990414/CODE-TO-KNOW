@@ -57,7 +57,7 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
       member: {
         access: true,
         text: '完整開放瀏覽',
-        note: '可直接前往 17300 數位教材與題庫頁面',
+        note: '可直接前往公開題庫與教材匯入頁面',
       },
       status: {
         label: '已實作',
@@ -67,7 +67,7 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
     {
       id: 'theory-practice',
       title: '2. 學科題庫（1,124 題）',
-      desc: '專業 605 題與共同 519 題練習解析',
+      desc: '公開題庫與個人自訂題庫練習解析',
       guest: {
         access: true,
         text: '開放練習與深度解析檢視',
@@ -281,7 +281,7 @@ export const MembershipComparison: React.FC<MembershipComparisonProps> = ({ onOp
                   <div>
                     <strong>學科題庫本機自主練習</strong>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      可直接練習 17300 專業（605 題）＋共同科目（519 題）與檢視解析
+                      可直接練習公開題庫、匯入個人教材與檢視 AI 深度解析
                     </div>
                   </div>
                 </li>

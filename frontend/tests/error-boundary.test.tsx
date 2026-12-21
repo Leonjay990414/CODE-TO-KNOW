@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 
-describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
+describe('知趣 ZHIQ System Error Resilience Suite (CTK-QUAL-001)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -13,14 +13,14 @@ describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
       const html = renderToStaticMarkup(
         <ErrorBoundary level="global">
           <div data-testid="healthy-child">
-            <h1>碼上學 系統正常運行</h1>
+            <h1>知趣 系統正常運行</h1>
             <p>獨立思考引導環境運作中</p>
           </div>
         </ErrorBoundary>
       );
 
       expect(html).toContain('data-testid="healthy-child"');
-      expect(html).toContain('碼上學 系統正常運行');
+      expect(html).toContain('知趣 系統正常運行');
       expect(html).toContain('獨立思考引導環境運作中');
       expect(html).not.toContain('role="alert"');
     });
@@ -49,9 +49,9 @@ describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
       expect(html).toContain('id="c2k-error-desc"');
 
       // Academic Brand Identity & Status
-      expect(html).toContain('學習環境遇到非預期狀況');
+      expect(html).toContain('知趣 ZHIQ｜學習環境暫時中斷');
       expect(html).toContain('系統環境安全防護中');
-      expect(html).toContain('碼上學，學無止境。｜Learn Beyond Limits.');
+      expect(html).toContain('問題有去處，學習更知趣。');
 
       // Global Recovery Action Buttons
       expect(html).toContain('重新嘗試');
@@ -82,13 +82,13 @@ describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
       const html = renderToStaticMarkup(boundary.render() as React.ReactElement);
 
       // Route-level heading and reassurance
-      expect(html).toContain('本頁面載入遇到非預期狀況');
+      expect(html).toContain('頁面暫時無法顯示');
       expect(html).toContain('學習狀態安全保存中');
       expect(html).toContain('本頁面因元件例外暫時中斷，您的資料不受影響');
 
       // Route-level Safe Navigation Header
-      expect(html).toContain('碼上學');
-      expect(html).toContain('CODE TO KNOW');
+      expect(html).toContain('知趣');
+      expect(html).toContain('知趣 ZHIQ');
       expect(html).toContain('返回平台首頁');
 
       // Buttons
@@ -114,7 +114,7 @@ describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
 
       const html = renderToStaticMarkup(boundary.render() as React.ReactElement);
 
-      expect(html).toContain('模組載入異常');
+      expect(html).toContain('知趣 ZHIQ｜區塊載入異常');
       expect(html).toContain('此學習區塊暫時無法正常顯示');
       expect(html).toContain('重新嘗試');
     });
@@ -203,7 +203,7 @@ describe('CODE TO KNOW System Error Resilience Suite (CTK-QUAL-001)', () => {
 
       expect(onErrorMock).toHaveBeenCalledWith(testError, testErrorInfo);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        '[CODE TO KNOW ErrorBoundary] Render exception intercepted safely:',
+        '[知趣 ZHIQ ErrorBoundary] Render exception intercepted safely:',
         'TypeError',
         'Cannot read property of undefined'
       );
