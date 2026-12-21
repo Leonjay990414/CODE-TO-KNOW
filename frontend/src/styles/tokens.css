@@ -258,4 +258,40 @@
   --z-index-popover: 1510;
   --z-index-toast: 1520;
   --z-index-tooltip: 1530;
+
+  /* ==========================================================================
+     11. ZHIQ Design System 2.0 學科語意色票 (WCAG AA >= 4.5:1)
+     ========================================================================== */
+  --subject-stem: #3D6580;
+  --subject-stem-bg: #EAF1F5;
+  --subject-humanities: #7C663D;
+  --subject-humanities-bg: #FAF3E6;
+  --subject-science: #3E7B62;
+  --subject-science-bg: #EAF3EF;
+  --subject-tech: #4F5D75;
+  --subject-tech-bg: #EDEFF4;
+  --subject-general: #7A5C61;
+  --subject-general-bg: #F5EFF0;
+}
+
+/* ZHIQ Slate Ink 深色護眼主題 (Design System 2.0) */
+[data-theme="dark"] {
+  --bg: #161E24;
+  --surface-base: #161E24;
+  --surface: #1D272E;
+  --surface-raised: #1D272E;
+  --surface-elevated: #243039;
+  --surface-sunken: #11171C;
+  --text-primary: #EEF2F5;
+  --text-secondary: #B8C7D1;
+  --text-muted: #8FA1AD;
+  --primary: #7E9EB2;
+  --primary-hover: #92B0C2;
+  --primary-active: #68889C;
+  --accent: #BDA77E;
+  --accent-surface: rgba(189, 167, 126, 0.16);
+  --border-subtle: rgba(217, 226, 234, 0.10);
+  --border-default: #2D3B45;
+  --border: #2D3B45;
+  --border-strong: #495C69;
 }

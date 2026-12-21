@@ -25,6 +25,7 @@ export type AppPage =
   | 'admin-dashboard'
   | 'system-ops'
   | 'import-system'
+  | 'question-bank'
   | 'legal'
   | 'game-center'
   | 'code-puzzle'
@@ -94,6 +95,7 @@ interface NavigationContextType {
   goToAdminDashboard: (section?: AdminSectionKey) => void;
   goToSystemOps: () => void;
   goToImportSystem: () => void;
+  goToQuestionBank: () => void;
   goToLegalNotice: (tab?: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' | 'cookies') => void;
   goToGameCenter: () => void;
   goToCodePuzzle: () => void;
@@ -357,7 +359,10 @@ export function parseHash(rawHash: string): RouteState {
   }
 
   // Route: question bank import & sources system
-  if (hash === 'sources' || hash === 'import-system' || hash === 'question-bank') {
+  if (hash === 'question-bank') {
+    return { page: 'question-bank', hash: rawHash };
+  }
+  if (hash === 'sources' || hash === 'import-system') {
     return { page: 'import-system', hash: rawHash };
   }
 
@@ -440,6 +445,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
 
   const goToSystemOps = useCallback(() => navigate('#ops'), [navigate]);
   const goToImportSystem = useCallback(() => navigate('#sources'), [navigate]);
+  const goToQuestionBank = useCallback(() => navigate('#question-bank'), [navigate]);
 
   const goToLegalNotice = useCallback((tab: 'privacy' | 'terms' | 'ethics' | 'faq' | 'security' | 'cookies' = 'privacy') => {
     if (tab === 'terms') {
@@ -485,6 +491,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       goToAdminDashboard,
       goToSystemOps,
       goToImportSystem,
+      goToQuestionBank,
       goToLegalNotice,
       goToGameCenter,
       goToCodePuzzle,
@@ -513,6 +520,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children
       goToAdminDashboard,
       goToSystemOps,
       goToImportSystem,
+      goToQuestionBank,
       goToLegalNotice,
       goToGameCenter,
       goToCodePuzzle,

@@ -22,6 +22,7 @@ import { AuthModalMode, useAuth } from '../context/AuthContext';
 import { AuthLoadingView } from './AuthLoadingView';
 import { SuccessCheckmark } from './motion/InteractiveControls';
 import { PasswordStrengthMeter } from './motion/ExtendedMotionKit';
+import { BRAND_CONFIG } from '../config/brand';
 
 export type RegistrationStepNumber = 1 | 2 | 3 | 4;
 
@@ -828,6 +829,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Modal Header */}
         <div style={{ textAlign: 'center', marginBottom: '16px', padding: '0 32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+            <img
+              src={BRAND_CONFIG.brandLogo}
+              alt={`${BRAND_CONFIG.brandName} Logo`}
+              style={{ height: '52px', width: 'auto', objectFit: 'contain' }}
+            />
+          </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
             <Sparkles size={14} color="var(--color-brand-gold)" />
             <span className="badge badge-gold">

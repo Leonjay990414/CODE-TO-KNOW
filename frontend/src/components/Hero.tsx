@@ -91,15 +91,17 @@ export const Hero: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: 'var(--space-4)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: 'var(--space-4)', flexWrap: 'wrap' }}>
               <img
                 src={BRAND_CONFIG.brandLogo}
                 alt={`${BRAND_CONFIG.brandName} 官方標誌`}
                 style={{
-                  height: '64px',
+                  height: '92px',
                   width: 'auto',
+                  maxWidth: '100%',
                   objectFit: 'contain',
                   backgroundColor: 'transparent',
+                  flexShrink: 0,
                 }}
               />
               <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>

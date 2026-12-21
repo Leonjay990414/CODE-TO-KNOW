@@ -145,7 +145,7 @@ export const GenericQuestionBankWorkspace: React.FC<{ onRequireLogin?: () => voi
   // Member create bank & AI form
   const [newTitle, setNewTitle] = useState('');
   const [newSubject, setNewSubject] = useState('');
-  const [newVisibility, setNewVisibility] = useState<'private' | 'public'>('private');
+  const newVisibility = 'private' as const;
   const [materialName, setMaterialName] = useState('');
   const [materialText, setMaterialText] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -467,15 +467,16 @@ export const GenericQuestionBankWorkspace: React.FC<{ onRequireLogin?: () => voi
 
   const handleCreateBank = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newSubject.trim()) return;
+    const resolvedTitle = newTitle.trim() || `我的教材題庫 ${new Date().toLocaleDateString('zh-TW')}`;
+    const resolvedSubject = newSubject.trim() || '未分類';
     setErrorMsg(null);
     setStatusMsg(null);
     const res = await apiJson<{ bank: BankItem }>('/api/question-banks', {
       method: 'POST',
       body: JSON.stringify({
-        title: newTitle.trim(),
-        subject: newSubject.trim(),
-        visibility: newVisibility,
+        title: resolvedTitle,
+        subject: resolvedSubject,
+        visibility: newVisibility || 'private',
       }),
     });
     if (res.status === 201 && res.data?.bank) {
@@ -763,30 +764,16 @@ export const GenericQuestionBankWorkspace: React.FC<{ onRequireLogin?: () => voi
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           <GlassPanel style={{ padding: '16px' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: '15px' }}>建立新題庫</h3>
+            <h3 style={{ margin: '0 0 12px', fontSize: '15px' }}>快速建立個人題庫</h3>
             <form onSubmit={handleCreateBank} style={{ display: 'grid', gap: '8px', marginBottom: '16px' }}>
               <input
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="題庫名稱（例如：資訊安全重點）"
+                placeholder="題庫名稱（選填，預設使用匯入檔案名稱）"
                 style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
               />
-              <input
-                value={newSubject}
-                onChange={(e) => setNewSubject(e.target.value)}
-                placeholder="科目分類（例如：資訊科技）"
-                style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-              />
-              <select
-                value={newVisibility}
-                onChange={(e) => setNewVisibility(e.target.value as 'private' | 'public')}
-                style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-              >
-                <option value="private">個人題庫（預設私人）</option>
-                <option value="public">公開共享題庫（需教師／管理員權限）</option>
-              </select>
               <GlassButton type="submit">
-                <Plus size={14} /> 新增題庫
+                <Plus size={14} /> 建立私人題庫
               </GlassButton>
             </form>
 

@@ -75,6 +75,10 @@ const QuestionBankImportSystemPage = lazyWithRetry(
   () => import('../pages/public/QuestionBankImportSystemPage').then((m) => ({ default: m.QuestionBankImportSystemPage })),
   'QuestionBankImportSystemPage'
 );
+const QuestionBankCenterPage = lazyWithRetry(
+  () => import('../pages/public/QuestionBankCenterPage').then((m) => ({ default: m.QuestionBankCenterPage })),
+  'QuestionBankCenterPage'
+);
 const ResourceCenterHubPage = lazyWithRetry(
   () => import('../pages/public/ResourceCenterHubPage').then((m) => ({ default: m.ResourceCenterHubPage })),
   'ResourceCenterHubPage'
@@ -792,15 +796,15 @@ export const AppContent: React.FC = () => {
         );
       case 'import-system':
         return (
-          <ProtectedRoute
-            requiredRoles={['ADMIN']}
-            pageTitle="官方證照題庫匯入與解析管理系統"
-            onOpenTeacherApply={handleOpenTeacherApply}
-          >
-            <Suspense fallback={<PageLoadingFallback />}>
-              <QuestionBankImportSystemPage onOpenTeacherApply={handleOpenTeacherApply} />
-            </Suspense>
-          </ProtectedRoute>
+          <Suspense fallback={<PageLoadingFallback />}>
+            <QuestionBankImportSystemPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
+        );
+      case 'question-bank':
+        return (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <QuestionBankCenterPage onOpenTeacherApply={handleOpenTeacherApply} />
+          </Suspense>
         );
       case 'legal':
         return (

@@ -65,34 +65,30 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       expect(tokens).toContain('margin');
     });
 
-    it('loads real local knowledge corpus (519 common + 605 official + manifest + 17300 curated specs)', () => {
+    it('loads generic local knowledge corpus without preloading legacy 17300 static specs', () => {
       const count = ragService.getCorpusCount();
-      expect(count).toBeGreaterThan(1100);
+      expect(count).toBeGreaterThan(500);
       const sources = ragService.getLoadedSources();
       expect(sources).toContain('common-theory-question-bank.json');
       expect(sources).toContain('common-theory-explanations.json');
-      expect(sources).toContain('official-theory-explanations.json');
-      expect(sources).toContain('ctk-resource-manifest.json');
-      expect(sources.length).toBeGreaterThan(0);
-    expect(sources).not.toContain('curated-17300-practical-specs-and-pitfalls');
+      expect(sources).toContain('generic-ai-question-bank-guides');
+      expect(sources).not.toContain('official-theory-explanations.json');
+      expect(sources).not.toContain('ctk-resource-manifest.json');
+      expect(sources).not.toContain('curated-17300-practical-specs-and-pitfalls');
     });
 
-    it('retrieves accurate 17300 practical task 1 & iframe target citations', () => {
-      const hits = ragService.search('校園社團介紹網 iframe target content 吉他社', 4);
+    it('retrieves grounded citations for generic learning & common theory queries', () => {
+      const hits = ragService.search('教材匯入 題庫 學習 錯誤分析', 4);
       expect(hits.length).toBeGreaterThan(0);
       expect(hits[0].score).toBeGreaterThan(0);
-      const hasTask1OrIframe = hits.some(
-        (h) => h.taskNumber === 1 || /iframe|target/i.test(`${h.title} ${h.snippet}`)
-      );
-      expect(hasTask1OrIframe).toBe(true);
     });
 
-    it('retrieves common theory (90006 最低工資) & official 17300 theory (World Wide Web) citations', () => {
+    it('retrieves common theory (90006 最低工資) citations and excludes 17300 static preload', () => {
       const commonHits = ragService.search('核計勞工所得有無低於最低工資 加班費', 3);
       expect(commonHits.some((h) => h.subjectCode === '90006')).toBe(true);
 
       const officialHits = ragService.search('全球資訊網 WWW World Wide Web', 3);
-      expect(officialHits.some((h) => h.subjectCode === '17300')).toBe(true);
+      expect(officialHits.some((h) => h.subjectCode === '17300')).toBe(false);
     });
 
     it('handles missing local JSON files gracefully without throwing', () => {
@@ -248,7 +244,7 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
         langflowConfigured: false,
         supportsPersistence: true,
       });
-      expect(res.body.data.ragCorpusCount).toBeGreaterThan(1100);
+      expect(res.body.data.ragCorpusCount).toBeGreaterThan(500);
       expect(typeof res.body.data.disclaimerZh).toBe('string');
     });
 
@@ -277,7 +273,7 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       const res = await request(app).get('/api/ai/rag-search').query({ q: 'iframe target content', limit: 3 });
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.corpusCount).toBeGreaterThan(1100);
+      expect(res.body.data.corpusCount).toBeGreaterThan(500);
       expect(res.body.data.results.length).toBeLessThanOrEqual(3);
       expect(res.body.data.results.length).toBeGreaterThan(0);
       expect(res.body.data.results[0]).toHaveProperty('sourceType');
@@ -462,7 +458,7 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
       expect(res.llmConnected).toBe(false);
       expect(res.citations.length).toBeGreaterThan(0);
       expect(res.userMessage.content).toContain('[已遮蔽電子信箱]');
-      expect(res.assistantMessage.content).toContain('題組一');
+      expect(res.assistantMessage.content).toContain('LOCAL_RAG_SOCRATIC');
     });
   });
 
@@ -913,7 +909,7 @@ describe('CODE TO KNOW 2.0 — Local AI Core, RAG Engine, Ollama/Qwen & Langflow
         langflowConfigured: false,
         aiEnabled: true,
       });
-      expect(statusRes.body.data.localLlm.ragCorpusCount).toBeGreaterThan(1100);
+      expect(statusRes.body.data.localLlm.ragCorpusCount).toBeGreaterThan(500);
       expect(JSON.stringify(statusRes.body)).not.toContain('11434');
 
       // STUDENT, TEACHER, ADMIN, SYSTEM_OPERATOR must be rejected with 403 on PATCH /api/admin/ai/config

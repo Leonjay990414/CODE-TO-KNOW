@@ -140,4 +140,99 @@ describe('ZHIQ Multi-Model AI Gateway (Real Local Ollama + Honest Provider Statu
     expect(aRead.status).toBe(200);
     expect(aRead.body.data.session.title).toBe('A 的私人對話');
   });
+
+  it('enforces CSRF, attachment magic-byte & size limits, rename/archive, and export isolation', async () => {
+    const tokenA = mockAuthUser({ userId: 'u-gw-a2', email: 'a2@test.local', roles: ['STUDENT'] });
+    const tokenB = mockAuthUser({ userId: 'u-gw-b2', email: 'b2@test.local', roles: ['STUDENT'] });
+
+    // Missing CSRF token on mutating request
+    const noCsrf = await request(app)
+      .post('/api/ai-gateway/sessions')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`])
+      .send({ mode: 'GENERAL_CHAT' });
+    expect(noCsrf.status).toBe(403);
+
+    // Valid TXT attachment
+    const okTxt = await request(app)
+      .post('/api/ai-gateway/attachments/parse')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`, `${CSRF_COOKIE_NAME}=${csrf}`])
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({
+        fileName: 'study-notes.txt',
+        contentBase64: Buffer.from('ZHIQ 智慧題庫筆記', 'utf8').toString('base64'),
+      });
+    expect(okTxt.status).toBe(200);
+    expect(okTxt.body.data.parseStatus).toBe('PARSED');
+
+    // Executable MZ header disguised as .txt
+    const badMz = await request(app)
+      .post('/api/ai-gateway/attachments/parse')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`, `${CSRF_COOKIE_NAME}=${csrf}`])
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({
+        fileName: 'disguised.txt',
+        contentBase64: Buffer.from('MZ\x90\x00not-a-text-file').toString('base64'),
+      });
+    expect(badMz.status).toBe(200);
+    expect(badMz.body.data.parseStatus).toBe('REJECTED_UNSAFE');
+    expect(badMz.body.data.detectedFormat).toBe('EXECUTABLE_BLOCKED');
+
+    // Oversized attachment (> 700 KB)
+    const oversized = await request(app)
+      .post('/api/ai-gateway/attachments/parse')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`, `${CSRF_COOKIE_NAME}=${csrf}`])
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({
+        fileName: 'huge.txt',
+        contentBase64: Buffer.alloc(720 * 1024, 0x41).toString('base64'),
+      });
+    expect(oversized.status).toBe(413);
+    expect(oversized.body.error.code).toBe('ATTACHMENT_TOO_LARGE');
+
+    // Session rename, archive, and export isolation
+    const sessionRow = {
+      id: 'sess-rename-a',
+      userId: 'u-gw-a2',
+      contextType: 'GENERAL_CHAT',
+      contextId: 'ollama:qwen3:1.7b',
+      title: '初始對話',
+      totalTokensUsed: 5,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    vi.spyOn(prisma.aIChatSession, 'findUnique').mockResolvedValue(sessionRow as any);
+    vi.spyOn(prisma.aIChatSession, 'update').mockImplementation(async (args: any) => ({
+      ...sessionRow,
+      title: args.data.title ?? sessionRow.title,
+      contextType: args.data.contextType ?? sessionRow.contextType,
+    }));
+    vi.spyOn(prisma.aIChatMessage, 'findMany').mockResolvedValue([]);
+
+    const bPatch = await request(app)
+      .patch('/api/ai-gateway/sessions/sess-rename-a')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenB}`, `${CSRF_COOKIE_NAME}=${csrf}`])
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({ title: '惡意竄改' });
+    expect(bPatch.status).toBe(403);
+
+    const aPatch = await request(app)
+      .patch('/api/ai-gateway/sessions/sess-rename-a')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`, `${CSRF_COOKIE_NAME}=${csrf}`])
+      .set(CSRF_HEADER_NAME, csrf)
+      .send({ title: '資料結構複習', archived: true });
+    expect(aPatch.status).toBe(200);
+    expect(aPatch.body.data.session.title).toBe('資料結構複習');
+    expect(aPatch.body.data.session.archived).toBe(true);
+
+    const bExport = await request(app)
+      .get('/api/ai-gateway/sessions/sess-rename-a/export')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenB}`]);
+    expect(bExport.status).toBe(403);
+
+    const aExport = await request(app)
+      .get('/api/ai-gateway/sessions/sess-rename-a/export')
+      .set('Cookie', [`${SESSION_COOKIE_NAME}=${tokenA}`]);
+    expect(aExport.status).toBe(200);
+    expect(aExport.body.data.session.id).toBe('sess-rename-a');
+  });
 });

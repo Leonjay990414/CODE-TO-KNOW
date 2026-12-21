@@ -248,7 +248,7 @@ describe('知趣 ZHIQ 2.0 Backend Auth, RBAC, Email & DB Integrity Hardening', (
       expect(ownershipSource).not.toContain('all 36 Prisma models');
 
       const byModel = new Map(PRISMA_MODEL_OWNERSHIP_INVENTORY.map((e) => [e.model, e]));
-      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(86);
+      expect(PRISMA_MODEL_OWNERSHIP_INVENTORY).toHaveLength(87);
 
       for (const modelName of ['UnitProgress', 'StudyTimeLog', 'StudentWeaknessAnalysis'] as const) {
         const entry = byModel.get(modelName);

@@ -7,12 +7,12 @@ interface WeaknessRadarChartProps {
   onSelectSubject?: (subjectId: string) => void;
 }
 
-// 4 official work items mapped to 4 cardinal directions (90 deg apart)
+// 4 generic learning dimensions mapped to 4 cardinal directions (90 deg apart)
 const AXIS_CONFIG = [
-  { code: '17300-01', label: '作業準備', short: '作業準備', angle: -Math.PI / 2, align: 'middle', dy: -14 },
-  { code: '17300-02', label: '應用軟體安裝及使用', short: '應用軟體', angle: 0, align: 'start', dx: 14, dy: 4 },
-  { code: '17300-03', label: '系統軟體安裝及使用', short: '系統軟體', angle: Math.PI / 2, align: 'middle', dy: 22 },
-  { code: '17300-04', label: '資訊及安全', short: '資訊安全', angle: Math.PI, align: 'end', dx: -14, dy: 4 },
+  { code: 'dim-01', label: '基礎觀念', short: '基礎觀念', angle: -Math.PI / 2, align: 'middle', dy: -14 },
+  { code: 'dim-02', label: '應用理解', short: '應用理解', angle: 0, align: 'start', dx: 14, dy: 4 },
+  { code: 'dim-03', label: '綜合分析', short: '綜合分析', angle: Math.PI / 2, align: 'middle', dy: 22 },
+  { code: 'dim-04', label: '複習穩定度', short: '複習穩定', angle: Math.PI, align: 'end', dx: -14, dy: 4 },
 ];
 
 export const WeaknessRadarChart: React.FC<WeaknessRadarChartProps> = ({

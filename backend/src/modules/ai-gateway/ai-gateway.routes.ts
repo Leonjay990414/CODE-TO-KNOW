@@ -100,13 +100,15 @@ aiGatewayRoutes.get('/sessions/:sessionId/export', authenticate, async (req: Req
   }
 });
 
+const MAX_ATTACHMENT_BYTES = 700 * 1024; // Fits safely inside express.json({ limit: '1mb' })
+
 aiGatewayRoutes.post('/attachments/parse', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = z
       .object({
         fileName: z.string().trim().min(1).max(200),
-        contentBase64: z.string().optional(),
-        textContent: z.string().optional(),
+        contentBase64: z.string().max(1_050_000).optional(),
+        textContent: z.string().max(MAX_ATTACHMENT_BYTES).optional(),
         pdfMeta: z
           .object({
             pageCount: z.number().int().nonnegative().optional(),
@@ -122,6 +124,17 @@ aiGatewayRoutes.post('/attachments/parse', authenticate, async (req: Request, re
       ? Buffer.from(body.contentBase64, 'base64')
       : Buffer.from(body.textContent || '', 'utf8');
 
+    if (buf.byteLength > MAX_ATTACHMENT_BYTES) {
+      res.status(413).json({
+        success: false,
+        error: {
+          code: 'ATTACHMENT_TOO_LARGE',
+          message: `附件大小超過上限（${Math.round(MAX_ATTACHMENT_BYTES / 1024)} KB），請上傳較小的檔案。`,
+        },
+      });
+      return;
+    }
+
     const parsed = parseMaterialBuffer(buf, body.fileName, { pdfMeta: body.pdfMeta });
     res.json({ success: true, data: parsed });
   } catch (err) {
@@ -135,7 +148,7 @@ aiGatewayRoutes.post(
   aiRateLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     const abortCtrl = new AbortController();
-    req.on('close', () => {
+    res.on('close', () => {
       if (!res.writableEnded) {
         abortCtrl.abort();
       }

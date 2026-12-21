@@ -41,7 +41,7 @@ export const TeacherQuestionBankPanel: React.FC<TeacherQuestionBankPanelProps> =
   const [bankData, setBankData] = useState<TeacherQuestionBankResponse | null>(null);
 
   // 12-dimension Filters
-  const [certificationCode, setCertificationCode] = useState<string>('17300');
+  const [certificationCode, setCertificationCode] = useState<string>('ALL');
   const [questionType, setQuestionType] = useState<string>('ALL');
   const [unit, setUnit] = useState<string>('ALL');
   const [chapter, setChapter] = useState<string>('ALL');

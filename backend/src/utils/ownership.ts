@@ -165,6 +165,7 @@ export const PRISMA_MODEL_OWNERSHIP_INVENTORY: readonly ModelOwnershipEntry[] = 
   { model: 'QuestionBank', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'ownerId (+ classroomId ClassEnrollment / public visibility)', adminOverride: 'ADMIN override; owner writes; private isolated; classroom requires ClassEnrollment', apiStatus: 'IMPLEMENTED', notes: 'Generic question bank supporting private, classroom, and published public scopes' },
   { model: 'QuestionBankItem', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'bankId -> QuestionBank.ownerId', adminOverride: 'ADMIN override; bank owner manages items in Prisma transaction', apiStatus: 'IMPLEMENTED', notes: 'Links QuestionBank to Question records' },
   { model: 'QuestionBankCandidate', strategy: 'NESTED_PARENT', ownerFieldOrPath: 'bankId -> QuestionBank.ownerId / createdBy', adminOverride: 'ADMIN override; PENDING_REVIEW candidates require explicit approval before entering QuestionBankItem', apiStatus: 'IMPLEMENTED', notes: 'Stores AI-generated candidates pending human review' },
+  { model: 'QuestionBankMaterial', strategy: 'DIRECT_USER_ID', ownerFieldOrPath: 'ownerId', adminOverride: 'ADMIN override; owner manages uploaded material metadata', apiStatus: 'IMPLEMENTED', notes: 'Persists uploaded member material metadata and parseStatus' },
 ] as const;
 
 /**

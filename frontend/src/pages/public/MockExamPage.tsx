@@ -52,7 +52,6 @@ import {
   calculateRemainingSeconds,
   syncMockExamWrongQuestions,
   clearActiveMockExam,
-  getMockExamHistory,
   saveMockExamToHistory,
   getLastFirstQuestionId,
   saveLastFirstQuestionId,
@@ -150,19 +149,29 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
   const userId = user?.id || 'guest-anonymous';
 
   // Config options for pre-exam setup (never auto-start exam until user clicks Start)
-  const [selectedDuration, setSelectedDuration] = useState<MockExamDurationMode>('official_100');
-  const [selectedStrategy, setSelectedStrategy] = useState<'stratified' | 'random'>('stratified');
+  const [selectedDuration, setSelectedDuration] = useState<MockExamDurationMode>('practice_60');
+  const [enableTimeLimit, setEnableTimeLimit] = useState<boolean>(true);
+  const [customMinutes, setCustomMinutes] = useState<number>(45);
+  const [selectedStrategy, setSelectedStrategy] = useState<'stratified' | 'random'>('random');
   const [selectedTopicScope, setSelectedTopicScope] = useState<MockExamTopicScope>('all');
-  const [selectedQuestionCount, setSelectedQuestionCount] = useState<80 | 40 | 20>(80);
+  const [selectedQuestionCount, setSelectedQuestionCount] = useState<number>(20);
+  const [pointsPerQuestion, setPointsPerQuestion] = useState<number>(5);
+  const [useUniformPoints, setUseUniformPoints] = useState<boolean>(true);
   const [selectedQuestionType, setSelectedQuestionType] = useState<MockExamQuestionTypeFilter>('single_choice');
   const [shuffleOptions, setShuffleOptions] = useState<boolean>(true);
 
-  const selectedDurationMinutes = selectedDuration === 'official_100' ? 100 : selectedDuration === 'practice_60' ? 60 : 30;
+  const selectedDurationMinutes = enableTimeLimit ? Math.max(1, customMinutes) : 0;
   const scopedAvailableCount = useMemo(() => {
     if (selectedTopicScope === 'all') return ALL_OFFICIAL_THEORY_QUESTIONS.length;
     return ALL_OFFICIAL_THEORY_QUESTIONS.filter((q) => q.officialSection === selectedTopicScope).length;
   }, [selectedTopicScope]);
-  const effectivePreviewCount = Math.min(selectedQuestionCount, scopedAvailableCount);
+  const effectivePreviewCount = Math.max(0, Math.min(Math.max(1, selectedQuestionCount), scopedAvailableCount));
+  const computedMaxScore = useUniformPoints
+    ? 100
+    : Math.round(effectivePreviewCount * Math.max(0.5, pointsPerQuestion) * 100) / 100;
+  const computedPerQuestionPoints = useUniformPoints
+    ? (effectivePreviewCount > 0 ? (100 / effectivePreviewCount).toFixed(2) : '0.00')
+    : Math.max(0.5, pointsPerQuestion).toFixed(2);
 
   // Exam session state (MUST stay null on entry until explicit user action)
   const [session, setSession] = useState<MockExamSession | null>(null);
@@ -542,9 +551,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     setIsSubmitting(false);
   }, [session, userId, secondsRemaining, isSubmitting]);
 
-  // Countdown timer based on actual expiry time
+  // Countdown timer based on actual expiry time (disabled when user opts for unlimited time)
   useEffect(() => {
-    if (!session || session.isSubmitted) return;
+    if (!session || session.isSubmitted || !enableTimeLimit) return;
 
     const interval = setInterval(() => {
       const remaining = calculateRemainingSeconds(session);
@@ -558,7 +567,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [session, handleSubmitExam]);
+  }, [session, handleSubmitExam, enableTimeLimit]);
 
   const handleResetExam = () => {
     const prevFirstId = session?.questions[0]?.id || getLastFirstQuestionId(userId);
@@ -607,9 +616,6 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
       return true;
     });
   }, [session, reviewFilter]);
-
-  // Exam history count
-  const examHistory = useMemo(() => getMockExamHistory(userId), [userId, session?.isSubmitted]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-base)' }}>
@@ -736,14 +742,14 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                 <div style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-brand-deep-slate)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                   <span>【本次考場即時規格預覽】</span>
                   <span style={{ color: '#7C663D' }}>
-                    實際將抽取 {effectivePreviewCount} 題 · 時限 {selectedDurationMinutes} 分鐘
+                    實際將抽取 {effectivePreviewCount} 題 · {enableTimeLimit ? `時限 ${selectedDurationMinutes} 分鐘` : '不限時間'}
                   </span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
-                  <div>• 題庫範圍：<strong>{selectedTopicScope === 'all' ? '全範圍 4 項目' : `工作項目 ${selectedTopicScope}`}</strong></div>
-                  <div>• 預計題數：<strong>{effectivePreviewCount} 題單選</strong></div>
-                  <div>• 每題配分：<strong>{(100 / Math.max(1, effectivePreviewCount)).toFixed(2)} 分</strong></div>
-                  <div>• 及格標準：<strong>60.00 分（不倒扣）</strong></div>
+                  <div>• 題庫範圍：<strong>{selectedTopicScope === 'all' ? '全部可用題庫' : `分類 ${selectedTopicScope}`}</strong></div>
+                  <div>• 預計題數：<strong>{effectivePreviewCount} 題（上限 {scopedAvailableCount} 題）</strong></div>
+                  <div>• 每題配分：<strong>{computedPerQuestionPoints} 分（滿分 {computedMaxScore} 分）</strong></div>
+                  <div>• 計時方式：<strong>{enableTimeLimit ? `限時 ${selectedDurationMinutes} 分鐘` : '自由作答（不限時）'}</strong></div>
                 </div>
               </div>
 
@@ -832,36 +838,48 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
 
                 <GlassCard interactive={false} style={{ padding: '16px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
-                    2. 考試題數：
+                    2. 考試題數與配分：
                   </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                      <span>題數：</span>
+                      <input
+                        type="number"
+                        aria-label="自訂考試題數"
+                        min={1}
+                        max={Math.max(1, scopedAvailableCount)}
+                        value={selectedQuestionCount}
+                        onChange={(e) => {
+                          const v = Math.max(1, Math.min(Math.max(1, scopedAvailableCount), Number(e.target.value) || 1));
+                          setSelectedQuestionCount(v);
+                        }}
+                        style={{ width: '90px', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-default)' }}
+                      />
+                      <span style={{ color: 'var(--text-muted)' }}>（可用 {scopedAvailableCount} 題）</span>
+                    </div>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
-                        type="radio"
-                        name="questionCount"
-                        checked={selectedQuestionCount === 80}
-                        onChange={() => setSelectedQuestionCount(80)}
+                        type="checkbox"
+                        checked={useUniformPoints}
+                        onChange={(e) => setUseUniformPoints(e.target.checked)}
                       />
-                      <span><strong>80 題</strong>（官方正式檢定題數 · 1.25 分/題）</span>
+                      <span>統一配分（滿分 100 分自動平均）</span>
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                      <input
-                        type="radio"
-                        name="questionCount"
-                        checked={selectedQuestionCount === 40}
-                        onChange={() => setSelectedQuestionCount(40)}
-                      />
-                      <span><strong>40 題</strong>（中階半程模擬 · 2.5 分/題）</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                      <input
-                        type="radio"
-                        name="questionCount"
-                        checked={selectedQuestionCount === 20}
-                        onChange={() => setSelectedQuestionCount(20)}
-                      />
-                      <span><strong>20 題</strong>（快速精選檢核 · 5.0 分/題）</span>
-                    </label>
+                    {!useUniformPoints && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                        <span>每題分數：</span>
+                        <input
+                          type="number"
+                          aria-label="每題分數"
+                          min={0.5}
+                          step={0.5}
+                          value={pointsPerQuestion}
+                          onChange={(e) => setPointsPerQuestion(Math.max(0.5, Number(e.target.value) || 1))}
+                          style={{ width: '80px', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-default)' }}
+                        />
+                        <span>分</span>
+                      </div>
+                    )}
                   </div>
                 </GlassCard>
 
@@ -869,34 +887,34 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   <label style={{ fontSize: '13px', fontWeight: 700, display: 'block', marginBottom: '8px', color: '#26343D' }}>
                     3. 考試時間配置：
                   </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
-                        type="radio"
-                        name="duration"
-                        checked={selectedDuration === 'official_100'}
-                        onChange={() => setSelectedDuration('official_100')}
+                        type="checkbox"
+                        checked={enableTimeLimit}
+                        onChange={(e) => setEnableTimeLimit(e.target.checked)}
                       />
-                      <span><strong>100 分鐘</strong>（官方標準檢定時限）</span>
+                      <span>啟用考試限時（取消勾選則不限時間）</span>
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                      <input
-                        type="radio"
-                        name="duration"
-                        checked={selectedDuration === 'practice_60'}
-                        onChange={() => setSelectedDuration('practice_60')}
-                      />
-                      <span><strong>60 分鐘</strong>（高效自修速測模式）</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                      <input
-                        type="radio"
-                        name="duration"
-                        checked={selectedDuration === 'sprint_30'}
-                        onChange={() => setSelectedDuration('sprint_30')}
-                      />
-                      <span><strong>30 分鐘</strong>（重點衝刺演練）</span>
-                    </label>
+                    {enableTimeLimit && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                        <span>限時分鐘數：</span>
+                        <input
+                          type="number"
+                          aria-label="自訂考試分鐘數"
+                          min={1}
+                          max={360}
+                          value={customMinutes}
+                          onChange={(e) => {
+                            const mins = Math.max(1, Math.min(360, Number(e.target.value) || 1));
+                            setCustomMinutes(mins);
+                            setSelectedDuration(mins >= 90 ? 'official_100' : mins >= 45 ? 'practice_60' : 'sprint_30');
+                          }}
+                          style={{ width: '90px', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-default)' }}
+                        />
+                        <span>分鐘</span>
+                      </div>
+                    )}
                   </div>
                 </GlassCard>
 
@@ -912,7 +930,7 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                         checked={selectedStrategy === 'stratified'}
                         onChange={() => setSelectedStrategy('stratified')}
                       />
-                      <span><strong>分層權重抽樣</strong>（依 4 大工作項目比例）</span>
+                      <span><strong>依分類比例抽樣</strong>（依題庫分類均勻抽題）</span>
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
@@ -974,50 +992,9 @@ export const MockExamPage: React.FC<MockExamPageProps> = ({ onOpenTeacherApply }
                   onClick={() => goToTheoryPractice('web-design-c')}
                 >
                   <BookOpen size={18} />
-                  <span>前往章節練習</span>
+                  <span>前往練習中心</span>
                 </button>
               </div>
-
-              {/* Past history quick summary */}
-              {examHistory.length > 0 && (
-                <div style={{ marginTop: '32px', borderTop: '1px solid var(--border-subtle)', paddingTop: '20px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <TrendingUp size={16} />
-                    <span>本機過往測驗紀錄 (最近 {examHistory.length} 場)</span>
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {examHistory.slice(0, 3).map((item, idx) => (
-                      <div
-                        key={item.sessionId || idx}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '10px 14px',
-                          backgroundColor: 'var(--surface-sunken)',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <div>
-                          <strong>{new Date(item.startedAt).toLocaleDateString()} {new Date(item.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
-                          <span style={{ marginLeft: '8px', color: 'var(--text-muted)' }}>
-                            ({item.durationMinutes || (item.mode === 'official_100' ? 100 : item.mode === 'practice_60' ? 60 : 30)} 分鐘 · {item.questions?.length || 80} 題 · {item.strategy === 'stratified' ? '分層' : '隨機'})
-                          </span>
-                        </div>
-                        <div>
-                          <span style={{ fontWeight: 700, color: item.isPassed ? '#2E7D32' : '#C62828', fontSize: '14px', marginRight: '12px' }}>
-                            {item.score} 分
-                          </span>
-                          <span className={`badge ${item.isPassed ? 'badge-primary' : 'badge-neutral'}`} style={{ fontSize: '11px' }}>
-                            {item.isPassed ? '及格' : '未達標'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
             </GlassSurface>
           </div>

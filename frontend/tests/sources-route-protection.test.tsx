@@ -76,7 +76,7 @@ describe('Frontend #sources / import-system Route Protection', () => {
   it('parses #sources, #import-system, and #question-bank to import-system page', () => {
     expect(parseHash('#sources').page).toBe('import-system');
     expect(parseHash('#import-system').page).toBe('import-system');
-    expect(parseHash('#question-bank').page).toBe('import-system');
+    expect(parseHash('#question-bank').page).toBe('question-bank');
   });
 
   it('expands ADMIN/PLATFORM_ADMIN compatibility while excluding SYSTEM_OPERATOR', () => {
@@ -84,17 +84,21 @@ describe('Frontend #sources / import-system Route Protection', () => {
     expect(expandCompatibleFrontendRoles(['ADMIN'])).not.toContain('SYSTEM_OPERATOR');
   });
 
-  it('blocks unauthenticated users from rendering QuestionBankImportSystemPage', () => {
+  it('blocks unauthenticated users from ProtectedRoute ADMIN pages', () => {
     mockAuthState.authStatus = 'unauthenticated';
     mockAuthState.user = null;
 
-    const html = renderToStaticMarkup(<AppContent />);
+    const html = renderToStaticMarkup(
+      <ProtectedRoute requiredRoles={['ADMIN']} pageTitle="管理員專區">
+        <div>Admin Only Content</div>
+      </ProtectedRoute>
+    );
     expect(html).toContain('管理員專區');
     expect(html).toContain('請先登入帳號以繼續使用');
-    expect(html).not.toContain('官方題庫管理引擎');
+    expect(html).not.toContain('Admin Only Content');
   });
 
-  it('returns 403 Access Denied view for authenticated STUDENT on #sources', () => {
+  it('returns 403 Access Denied view for authenticated STUDENT on ProtectedRoute ADMIN pages', () => {
     mockAuthState.authStatus = 'authenticated';
     mockAuthState.user = {
       id: 'student-1',
@@ -103,14 +107,18 @@ describe('Frontend #sources / import-system Route Protection', () => {
       roles: ['STUDENT'],
     };
 
-    const html = renderToStaticMarkup(<AppContent />);
+    const html = renderToStaticMarkup(
+      <ProtectedRoute requiredRoles={['ADMIN']} pageTitle="管理員專區">
+        <div>Admin Only Content</div>
+      </ProtectedRoute>
+    );
     expect(html).toContain('403 Forbidden');
     expect(html).toContain('權限受限 · 403 Access Denied');
     expect(html).toContain('平台管理員');
-    expect(html).not.toContain('官方題庫管理引擎');
+    expect(html).not.toContain('Admin Only Content');
   });
 
-  it('returns 403 Access Denied view for authenticated TEACHER on #sources', () => {
+  it('returns 403 Access Denied view for authenticated TEACHER on ProtectedRoute ADMIN pages', () => {
     mockAuthState.authStatus = 'authenticated';
     mockAuthState.user = {
       id: 'teacher-1',
@@ -119,12 +127,16 @@ describe('Frontend #sources / import-system Route Protection', () => {
       roles: ['TEACHER', 'STUDENT'],
     };
 
-    const html = renderToStaticMarkup(<AppContent />);
+    const html = renderToStaticMarkup(
+      <ProtectedRoute requiredRoles={['ADMIN']} pageTitle="管理員專區">
+        <div>Admin Only Content</div>
+      </ProtectedRoute>
+    );
     expect(html).toContain('權限受限 · 403 Access Denied');
-    expect(html).not.toContain('官方題庫管理引擎');
+    expect(html).not.toContain('Admin Only Content');
   });
 
-  it('returns 403 Access Denied view for SYSTEM_OPERATOR on #sources', () => {
+  it('returns 403 Access Denied view for SYSTEM_OPERATOR on ProtectedRoute ADMIN pages', () => {
     mockAuthState.authStatus = 'authenticated';
     mockAuthState.user = {
       id: 'ops-1',
@@ -133,12 +145,16 @@ describe('Frontend #sources / import-system Route Protection', () => {
       roles: ['SYSTEM_OPERATOR'],
     };
 
-    const html = renderToStaticMarkup(<AppContent />);
+    const html = renderToStaticMarkup(
+      <ProtectedRoute requiredRoles={['ADMIN']} pageTitle="管理員專區">
+        <div>Admin Only Content</div>
+      </ProtectedRoute>
+    );
     expect(html).toContain('權限受限 · 403 Access Denied');
-    expect(html).not.toContain('官方題庫管理引擎');
+    expect(html).not.toContain('Admin Only Content');
   });
 
-  it('allows authenticated ADMIN and PLATFORM_ADMIN to access QuestionBankImportSystemPage', () => {
+  it('allows authenticated users to access ZHIQ QuestionBankImportSystemPage and ADMIN to access ProtectedRoute', () => {
     for (const roles of [['ADMIN'], ['PLATFORM_ADMIN']]) {
       mockAuthState.authStatus = 'authenticated';
       mockAuthState.user = {
@@ -148,20 +164,13 @@ describe('Frontend #sources / import-system Route Protection', () => {
         roles,
       };
 
-      // Route guard must allow ADMIN / PLATFORM_ADMIN without 403 or login gate
       const appHtml = renderToStaticMarkup(<AppContent />);
       expect(appHtml).not.toContain('權限受限 · 403 Access Denied');
       expect(appHtml).not.toContain('請先登入帳號以繼續使用');
 
-      // Protected page renders official question bank import engine cleanly
-      const pageHtml = renderToStaticMarkup(
-        <ProtectedRoute requiredRoles={['ADMIN']} pageTitle="官方證照題庫匯入與解析管理系統">
-          <QuestionBankImportSystemPage />
-        </ProtectedRoute>
-      );
-      expect(pageHtml).toContain('官方題庫管理引擎');
-      expect(pageHtml).toContain('官方證照題庫匯入與解析管理系統');
-      expect(pageHtml).not.toContain('權限受限 · 403 Access Denied');
+      const pageHtml = renderToStaticMarkup(<QuestionBankImportSystemPage />);
+      expect(pageHtml).toContain('教材匯入與 AI 建題中心');
+      expect(pageHtml).toContain('前往題庫中心');
     }
   });
 });

@@ -70,16 +70,13 @@ interface ExportLogEntry {
   at: string;
 }
 
-type ExamCertSource = '17300' | 'COMMON_ALL' | '90006' | '90007' | '90008' | '90009' | '90011';
+type ExamCertSource = string;
 
 const CERT_SOURCE_OPTIONS: Array<{ value: ExamCertSource; label: string }> = [
-  { value: '17300', label: '通用題庫（可自訂科目）' },
-  { value: 'COMMON_ALL', label: '共同／共用科目 90006–90011 綜合（已入庫 519 題）' },
-  { value: '90006', label: '90006 職業安全衛生共同科目（已入庫 99 題）' },
-  { value: '90007', label: '90007 工作倫理與職業道德共同科目（已入庫 100 題）' },
-  { value: '90008', label: '90008 環境保護共同科目（已入庫 100 題）' },
-  { value: '90009', label: '90009 節能減碳共同科目（已入庫 100 題）' },
-  { value: '90011', label: '90011 資訊相關職類共用工作項目（已入庫 120 題）' },
+  { value: 'ALL', label: '全部可用題庫（依教師權限）' },
+  { value: 'PRIVATE', label: '我的個人匯入題庫' },
+  { value: 'CLASSROOM', label: '班級專用題庫' },
+  { value: 'PUBLIC', label: '平台公開題庫' },
 ];
 
 export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelProps> = ({
@@ -102,8 +99,8 @@ export const TeacherExamPaperCenterPanel: React.FC<TeacherExamPaperCenterPanelPr
 
   // Builder Form States (Step 1 - 4)
   const [title, setTitle] = useState<string>('班級階段模擬測驗卷');
-  const [paperCodeTag, setPaperCodeTag] = useState<string>(() => `CTK-17300-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`);
-  const [certSource, setCertSource] = useState<ExamCertSource>('17300');
+  const [paperCodeTag, setPaperCodeTag] = useState<string>(() => `ZHIQ-EXAM-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`);
+  const [certSource, setCertSource] = useState<ExamCertSource>('ALL');
   const [examCategory, setExamCategory] = useState<'QUIZ' | 'MIDTERM' | 'MOCK'>('MOCK');
   const [description, setDescription] = useState<string>('');
   const [drawStrategy, setDrawStrategy] = useState<'STRATIFIED' | 'RANDOM' | 'MANUAL'>(

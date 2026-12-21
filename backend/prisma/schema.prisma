@@ -1947,6 +1947,7 @@ model QuestionBank {
   classroom  Class?                  @relation(fields: [classroomId], references: [id], onDelete: SetNull)
   items      QuestionBankItem[]
   candidates QuestionBankCandidate[]
+  materials  QuestionBankMaterial[]
 
   @@index([ownerId, visibility])
   @@index([classroomId])
@@ -1990,4 +1991,24 @@ model QuestionBankCandidate {
   creator User         @relation("QuestionBankCandidateCreator", fields: [createdBy], references: [id], onDelete: Cascade)
 
   @@index([bankId, status])
+}
+
+model QuestionBankMaterial {
+  id            String   @id @default(uuid())
+  ownerId       String
+  bankId        String?
+  fileName      String
+  fileFormat    String
+  parseStatus   String   @default("PARSED") // PARSED | REQUIRES_PARSER_OR_OCR | REJECTED_UNSAFE | FAILED
+  storageKey    String?
+  extractedText String?  @db.Text
+  sizeBytes     Int      @default(0)
+  pageCount     Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  bank QuestionBank? @relation(fields: [bankId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+  @@index([bankId])
 }

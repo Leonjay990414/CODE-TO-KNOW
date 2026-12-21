@@ -231,8 +231,9 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
   const primaryNavLinks = [
     { label: '首頁', href: '#hero' },
     { label: '匯入題庫', href: '#resources' },
-    { label: '題庫中心', href: '#theory' },
-    { label: '練習中心', href: '#mock-exam' },
+    { label: '題庫中心', href: '#question-bank' },
+    { label: '練習中心', href: '#theory' },
+    { label: '模擬考', href: '#mock-exam' },
     { label: 'AI 助教', href: '#ai-coach' },
     { label: '學習中心', href: '#progress' },
   ];
@@ -385,7 +386,7 @@ const NavbarInner: React.FC<Omit<NavbarProps, 'isShellHost'>> = ({ onOpenTeacher
             className="brand-logo-lockup brand-logo-interactive"
             aria-label={`${BRAND_CONFIG.brandName} 首頁`}
           >
-            <div className="brand-logo-symbol" style={{ borderRadius: '8px', overflow: 'hidden', backgroundColor: 'transparent' }}>
+            <div className="brand-logo-symbol" style={{ width: '40px', height: '40px', borderRadius: '8px', overflow: 'hidden', backgroundColor: 'transparent', flexShrink: 0 }}>
               <img
                 src={BRAND_CONFIG.brandFavicon}
                 alt={`${BRAND_CONFIG.brandName} Logo`}

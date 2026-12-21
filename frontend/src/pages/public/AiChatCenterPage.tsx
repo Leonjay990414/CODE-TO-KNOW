@@ -3,15 +3,18 @@ import {
   Archive,
   BookOpen,
   Bot,
+  Check,
   Copy,
   Download,
   MessageSquarePlus,
   Paperclip,
+  Pencil,
   RefreshCw,
   Send,
   Square,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar';
 import { Footer } from '../../components/Footer';
@@ -122,7 +125,15 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
   const [mode, setMode] = useState<ChatMode>('GENERAL_CHAT');
 
   const [sessions, setSessions] = useState<SessionItem[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem('zhiq_active_chat_session_id');
+    } catch {
+      return null;
+    }
+  });
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -136,7 +147,19 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Preserve draft in localStorage
+  // Preserve activeSessionId and draft
+  useEffect(() => {
+    try {
+      if (activeSessionId) {
+        window.sessionStorage.setItem('zhiq_active_chat_session_id', activeSessionId);
+      } else {
+        window.sessionStorage.removeItem('zhiq_active_chat_session_id');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeSessionId]);
+
   useEffect(() => {
     const key = `zhiq_chat_draft_${activeSessionId || 'default'}`;
     const saved = window.localStorage.getItem(key);
@@ -175,7 +198,7 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
       if (sRes?.success) {
         const list: SessionItem[] = sRes.data.sessions || [];
         setSessions(list);
-        if (list.length > 0 && !activeSessionId) {
+        if (list.length > 0 && (!activeSessionId || !list.some((s) => s.id === activeSessionId))) {
           setActiveSessionId(list[0].id);
         }
       }
@@ -323,6 +346,20 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
       await loadGateway();
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
+        setStreamingText((partial) => {
+          if (partial.trim()) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `aborted-${Date.now()}`,
+                role: 'ASSISTANT',
+                content: `${partial}\n\n[已停止生成]`,
+                createdAt: new Date().toISOString(),
+              },
+            ]);
+          }
+          return '';
+        });
         setErrorMsg('已停止本次模型生成。');
       } else {
         setErrorMsg('連線至 AI Gateway 失敗，請確認本機模型服務狀態。');
@@ -333,8 +370,34 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
     }
   };
 
+  const handleRenameSession = async (sessionId: string) => {
+    const nextTitle = editingTitle.trim();
+    if (!nextTitle) {
+      setEditingSessionId(null);
+      return;
+    }
+    const res = await fetch(`/api/ai-gateway/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getCsrfToken() ? { 'x-csrf-token': getCsrfToken() } : {}),
+      },
+      body: JSON.stringify({ title: nextTitle }),
+    }).then((r) => r.json()).catch(() => null);
+    if (res?.success) {
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? { ...s, title: nextTitle } : s)));
+    }
+    setEditingSessionId(null);
+  };
+
   const handleUploadAttachment = async (file: File) => {
     setErrorMsg(null);
+    const MAX_FILE_BYTES = 700 * 1024;
+    if (file.size > MAX_FILE_BYTES) {
+      setErrorMsg(`附件大小超過上限（700 KB），目前檔案為 ${Math.round(file.size / 1024)} KB。`);
+      return;
+    }
     let pdfMeta: any;
     if (file.name.toLowerCase().endsWith('.pdf')) {
       try {
@@ -345,7 +408,7 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
       }
     }
     const contentBase64 = await fileToBase64(file);
-    const res = await fetch('/api/ai-gateway/attachments/parse', {
+    const httpRes = await fetch('/api/ai-gateway/attachments/parse', {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -353,12 +416,13 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
         ...(getCsrfToken() ? { 'x-csrf-token': getCsrfToken() } : {}),
       },
       body: JSON.stringify({ fileName: file.name, contentBase64, pdfMeta }),
-    }).then((r) => r.json());
+    });
+    const res = await httpRes.json().catch(() => null);
 
-    if (res?.success && res.data?.parseStatus === 'PARSED') {
+    if (httpRes.ok && res?.success && res.data?.parseStatus === 'PARSED') {
       setAttachment({ name: file.name, text: res.data.extractedText || '' });
     } else {
-      setErrorMsg(res?.data?.errorReason || '附件無法擷取文字內容。');
+      setErrorMsg(res?.error?.message || res?.data?.errorReason || '附件無法擷取文字內容。');
     }
   };
 
@@ -392,7 +456,7 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
         ) : loading ? (
           <LoadingState message="正在連線 AI Gateway 與查詢可用模型..." />
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) minmax(0, 1fr)', gap: 'var(--space-4)' }} className="hero-grid">
+          <div className="zhiq-chat-layout">
             {/* Sidebar: Conversations */}
             <Card style={{ padding: 'var(--space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
               <Button variant="primary" fullWidth onClick={() => void handleNewSession()}>
@@ -425,15 +489,45 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
                     }}
                     onClick={() => setActiveSessionId(s.id)}
                   >
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{s.title}</div>
+                    {editingSessionId === s.id ? (
+                      <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
+                        <Input
+                          value={editingTitle}
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void handleRenameSession(s.id);
+                            if (e.key === 'Escape') setEditingSessionId(null);
+                          }}
+                          aria-label="編輯對話標題"
+                        />
+                        <button type="button" title="儲存標題" onClick={() => void handleRenameSession(s.id)}>
+                          <Check size={13} />
+                        </button>
+                        <button type="button" title="取消編輯" onClick={() => setEditingSessionId(null)}>
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', wordBreak: 'break-word' }}>{s.title}</div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
                       <Badge tone={s.mode === 'ZHIQ_KB_QA' ? 'gold' : 'neutral'}>
                         {s.mode === 'ZHIQ_KB_QA' ? '知識庫' : '一般聊天'}
                       </Badge>
-                      <div style={{ display: 'flex', gap: '4px' }} onClick={(e) => e.stopPropagation()}>
+                      <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          title="封存"
+                          title="重新命名"
+                          onClick={() => {
+                            setEditingSessionId(s.id);
+                            setEditingTitle(s.title);
+                          }}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title={s.archived ? '恢復對話' : '封存'}
                           onClick={async () => {
                             await fetch(`/api/ai-gateway/sessions/${encodeURIComponent(s.id)}`, {
                               method: 'PATCH',
@@ -520,6 +614,12 @@ export const AiChatCenterPage: React.FC<{ onOpenTeacherApply?: () => void }> = (
                   )}
                 </div>
               </div>
+
+              {models.length === 0 && (
+                <Alert tone="warning">
+                  目前沒有可用的 AI 模型（NEEDS_USER_ACTION：請確認本機 Ollama 已啟動，或由環境管理員配置雲端供應商金鑰）。
+                </Alert>
+              )}
 
               {providers.some((p) => !p.configured) && (
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
