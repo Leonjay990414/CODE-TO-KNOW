@@ -5,13 +5,12 @@ import {
   FileText,
   Plus,
   RefreshCw,
-  ShieldAlert,
   Sparkles,
   Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
-import { GlassCard, GlassButton, GlassPanel } from '../common';
+import { Alert, GlassCard, GlassButton, GlassPanel } from '../common';
 import { extractPdfTextLayer } from '../../utils/pdfTextExtractor';
 
 interface BankItem {
@@ -642,14 +641,14 @@ export const GenericQuestionBankWorkspace: React.FC<{ onRequireLogin?: () => voi
       </div>
 
       {errorMsg && (
-        <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(220,38,38,0.08)', color: '#991b1b', marginBottom: '12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <ShieldAlert size={15} /> {errorMsg}
-        </div>
+        <Alert tone="error" style={{ marginBottom: '12px' }}>
+          {errorMsg}
+        </Alert>
       )}
       {statusMsg && (
-        <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(22,163,74,0.1)', color: '#166534', marginBottom: '12px', fontSize: '13px' }}>
+        <Alert tone="success" style={{ marginBottom: '12px' }}>
           {statusMsg}
-        </div>
+        </Alert>
       )}
 
       {authRequired ? (
