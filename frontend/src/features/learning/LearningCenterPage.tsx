@@ -1,17 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth, useRouter } from '../../app/providers';
 import { apiRequest } from '../../lib/api';
 import { Badge, Button, EmptyState, GlassCard, Input, Textarea } from '../../components/ui/Primitives';
+import { AnimatedStatNumber, useZhiqFadeUp } from '../../components/ui/MotionPrimitives';
 
 export const LearningCenterPage: React.FC = () => {
   const { user } = useAuth();
   const { navigate } = useRouter();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [dash, setDash] = useState<any | null>(null);
   const [notes, setNotes] = useState<any[]>([]);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [searchResult, setSearchResult] = useState<any | null>(null);
+
+  useZhiqFadeUp(rootRef, [user?.id]);
 
   const loadAll = async () => {
     const [d, n] = await Promise.all([
@@ -66,8 +70,8 @@ export const LearningCenterPage: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+    <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div data-animate="fade-up" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
         <div>
           <Badge tone="mint">個人學習中心</Badge>
           <h1 className="zhiq-page-title" style={{ marginTop: 6 }}>歡迎回來，{user.nickname}</h1>
@@ -75,26 +79,26 @@ export const LearningCenterPage: React.FC = () => {
         <Button size="sm" variant="secondary" onClick={exportLearningData}>匯出學習成果 JSON</Button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
-        <GlassCard>
-          <div className="zhiq-muted" style={{ fontSize: 12 }}>完成練習次數</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{dash?.practiceSessions ?? 0}</div>
+      <div className="bento-grid">
+        <GlassCard data-animate="fade-up" className="col-span-3" style={{ background: 'var(--brand-glacier)' }}>
+          <div className="zhiq-muted" style={{ fontSize: 13 }}>完成練習次數</div>
+          <AnimatedStatNumber value={dash?.practiceSessions ?? 0} />
         </GlassCard>
-        <GlassCard>
-          <div className="zhiq-muted" style={{ fontSize: 12 }}>累計答對題數</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{dash?.totalCorrectQuestions ?? 0}</div>
+        <GlassCard data-animate="fade-up" className="col-span-3" style={{ background: 'var(--brand-mint)' }}>
+          <div className="zhiq-muted" style={{ fontSize: 13 }}>累計答對題數</div>
+          <AnimatedStatNumber value={dash?.totalCorrectQuestions ?? 0} />
         </GlassCard>
-        <GlassCard>
-          <div className="zhiq-muted" style={{ fontSize: 12 }}>今日待複習錯題</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{dash?.wrongDueCount ?? 0}</div>
+        <GlassCard data-animate="fade-up" className="col-span-3" style={{ background: 'var(--accent-peach)' }}>
+          <div className="zhiq-muted" style={{ fontSize: 13 }}>今日待複習錯題</div>
+          <AnimatedStatNumber value={dash?.wrongDueCount ?? 0} />
         </GlassCard>
-        <GlassCard>
-          <div className="zhiq-muted" style={{ fontSize: 12 }}>個人筆記數</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{dash?.notesCount ?? 0}</div>
+        <GlassCard data-animate="fade-up" className="col-span-3" style={{ background: 'var(--brand-lavender)' }}>
+          <div className="zhiq-muted" style={{ fontSize: 13 }}>個人筆記數</div>
+          <AnimatedStatNumber value={dash?.notesCount ?? 0} />
         </GlassCard>
       </div>
 
-      <GlassCard>
+      <GlassCard data-animate="fade-up">
         <h3 style={{ margin: '0 0 10px' }}>全站個人內容搜尋</h3>
         <form onSubmit={runSearch} style={{ display: 'flex', gap: 8 }}>
           <Input placeholder="搜尋我的教材、題庫、筆記、知識節點" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} />
@@ -107,8 +111,8 @@ export const LearningCenterPage: React.FC = () => {
         )}
       </GlassCard>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-        <GlassCard>
+      <div className="bento-grid">
+        <GlassCard data-animate="fade-up" className="col-span-6">
           <h3 style={{ margin: '0 0 10px' }}>新增學習筆記</h3>
           <form onSubmit={addNote} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Input placeholder="筆記標題" required value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} />
@@ -117,11 +121,11 @@ export const LearningCenterPage: React.FC = () => {
           </form>
         </GlassCard>
 
-        <GlassCard>
+        <GlassCard data-animate="fade-up" className="col-span-6">
           <h3 style={{ margin: '0 0 10px' }}>我的筆記 ({notes.length})</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {notes.map((n) => (
-              <div key={n.id} style={{ padding: 10, borderRadius: 10, background: '#EFF5F8' }}>
+              <div key={n.id} style={{ padding: 12, borderRadius: 12, background: '#EFF5F8' }}>
                 <strong>{n.title}</strong>
                 <p className="zhiq-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{n.content}</p>
               </div>

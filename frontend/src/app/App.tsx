@@ -16,42 +16,25 @@ const RouteView: React.FC = () => {
   const { path } = useRouter();
   const normalized = path.replace(/\/+$/, '') || '/';
 
-  switch (normalized) {
-    case '/':
-      return <HomePage />;
-    case '/about':
-      return <AboutPage />;
-    case '/features':
-      return <FeaturesPage />;
-    case '/login':
-      return <AuthPage initialMode="login" />;
-    case '/register':
-      return <AuthPage initialMode="register" />;
-    case '/question-banks':
-      return <QuestionBanksPage />;
-    case '/practice':
-      return <PracticePage />;
-    case '/ai-assistant':
-      return <AiAssistantPage />;
-    case '/knowledge-map':
-      return <KnowledgeMapPage />;
-    case '/learning':
-      return <LearningCenterPage />;
-    case '/teacher':
-      return <TeacherCenterPage />;
-    case '/admin':
-      return <AdminCenterPage />;
-    case '/privacy':
-      return <PolicyPage kind="privacy" />;
-    case '/security':
-      return <PolicyPage kind="security" />;
-    case '/cookies':
-      return <PolicyPage kind="cookies" />;
-    case '/terms':
-      return <PolicyPage kind="terms" />;
-    default:
-      return <HomePage />;
+  if (normalized === '/') return <HomePage />;
+  if (normalized === '/about') return <AboutPage />;
+  if (normalized === '/features') return <FeaturesPage />;
+  if (normalized === '/login') return <AuthPage initialMode="login" />;
+  if (normalized === '/register' || normalized === '/verify-email' || normalized === '/forgot-password') {
+    return <AuthPage initialMode="register" />;
   }
+  if (normalized === '/question-banks' || normalized === '/materials') return <QuestionBanksPage />;
+  if (normalized === '/practice' || normalized === '/exams') return <PracticePage />;
+  if (normalized === '/ai-assistant') return <AiAssistantPage />;
+  if (normalized === '/knowledge-map') return <KnowledgeMapPage />;
+  if (normalized === '/learning' || normalized.startsWith('/learning/')) return <LearningCenterPage />;
+  if (normalized === '/teacher' || normalized.startsWith('/teacher/')) return <TeacherCenterPage />;
+  if (normalized === '/admin' || normalized.startsWith('/admin/')) return <AdminCenterPage />;
+  if (normalized === '/privacy') return <PolicyPage kind="privacy" />;
+  if (normalized === '/security') return <PolicyPage kind="security" />;
+  if (normalized === '/cookies') return <PolicyPage kind="cookies" />;
+  if (normalized === '/terms') return <PolicyPage kind="terms" />;
+  return <HomePage />;
 };
 
 export function App() {

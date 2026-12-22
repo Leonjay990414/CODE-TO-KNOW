@@ -1,6 +1,14 @@
 :root {
   color-scheme: light;
 
+  /* Widescreen Layout Tokens */
+  --page-gutter: clamp(18px, 2.8vw, 58px);
+  --page-max-width: 2400px;
+  --section-gap: clamp(28px, 3vw, 56px);
+  --card-gap: clamp(18px, 1.6vw, 30px);
+  --page-radius: 28px;
+  --card-radius: 20px;
+
   /* Soft Light Liquid Glass Palette */
   --bg-primary: #F7F9FB;
   --bg-secondary: #EFF5F8;
@@ -8,23 +16,26 @@
   --brand-glacier: #DCEAF3;
   --brand-lavender: #EAE6F7;
   --brand-mint: #DFF1E8;
+  --accent-peach: #FDECE4;
+  --accent-gold: #F9F2DE;
+  --accent-cyan: #E0F4F6;
   --text-primary: #344653;
   --text-secondary: #81919B;
 
   /* Liquid Glass Surfaces */
   --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(220, 234, 243, 0.9);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(220, 234, 243, 0.92);
   --glass-shadow: 0 12px 32px -8px rgba(52, 70, 83, 0.08), 0 2px 8px rgba(52, 70, 83, 0.04);
-  --glass-shadow-hover: 0 18px 40px -10px rgba(52, 70, 83, 0.13), 0 4px 12px rgba(52, 70, 83, 0.06);
+  --glass-shadow-hover: 0 20px 44px -10px rgba(52, 70, 83, 0.14), 0 6px 14px rgba(52, 70, 83, 0.06);
 
   /* Typography */
   --font-sans: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* Radii */
-  --radius-card: 18px;
-  --radius-panel: 26px;
+  --radius-card: 20px;
+  --radius-panel: 28px;
   --radius-btn: 14px;
   --radius-badge: 10px;
 }

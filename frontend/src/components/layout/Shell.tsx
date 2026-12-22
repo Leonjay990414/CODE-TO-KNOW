@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, X, LogOut, User as UserIcon } from 'lucide-react';
+import { Menu, X, LogOut, User as UserIcon, Search } from 'lucide-react';
 import { useAuth, useRouter } from '../../app/providers';
 import { ZhiqLogo } from '../ui/ZhiqLogo';
 import { Badge, Button, GlassCard } from '../ui/Primitives';
+import { CommandPaletteModal } from '../ui/MotionPrimitives';
 import { apiRequest } from '../../lib/api';
 
 const NAV_ITEMS = [
   { label: '首頁', path: '/' },
   { label: '功能介紹', path: '/features' },
   { label: '題庫中心', path: '/question-banks' },
+  { label: '教材中心', path: '/materials' },
   { label: '練習與模擬考', path: '/practice' },
-  { label: 'AI 學習助理', path: '/ai-assistant' },
+  { label: 'AI 工作室', path: '/ai-assistant' },
   { label: '知識地圖', path: '/knowledge-map' },
   { label: '學習中心', path: '/learning' },
 ];
@@ -19,14 +21,31 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const { path, navigate } = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [showCookieBanner, setShowCookieBanner] = useState(false);
   const [cookieAnalytics, setCookieAnalytics] = useState(false);
   const [cookieCustomOpen, setCookieCustomOpen] = useState(false);
 
   useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
-    const saved = window.localStorage.getItem('zhiq_cookie_consent');
-    if (!saved) {
+    if (!window.localStorage.getItem('zhiq_cookie_consent')) {
       setShowCookieBanner(true);
     }
   }, []);
@@ -57,25 +76,16 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
   return (
     <div className="zhiq-shell-bg" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 40,
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          backgroundColor: 'rgba(247, 249, 251, 0.82)',
-          borderBottom: '1px solid #DCEAF3',
-        }}
-      >
+      <header className={`zhiq-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div
-          className="zhiq-container"
+          className="page-container"
           style={{
-            height: 68,
+            height: scrolled ? 60 : 72,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 14,
+            transition: 'height 180ms ease',
           }}
         >
           <a
@@ -85,7 +95,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               handleLink('/');
             }}
           >
-            <ZhiqLogo size="md" />
+            <ZhiqLogo size={scrolled ? 'sm' : 'md'} />
           </a>
 
           <nav className="zhiq-desktop-nav" aria-label="主導覽列">
@@ -124,8 +134,9 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   padding: '7px 12px',
                   borderRadius: 12,
                   fontSize: 14,
-                  fontWeight: path === '/teacher' ? 700 : 500,
-                  backgroundColor: path === '/teacher' ? '#DCEAF3' : 'transparent',
+                  fontWeight: path.startsWith('/teacher') ? 700 : 500,
+                  backgroundColor: path.startsWith('/teacher') ? '#DCEAF3' : 'transparent',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 教師中心
@@ -142,8 +153,9 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   padding: '7px 12px',
                   borderRadius: 12,
                   fontSize: 14,
-                  fontWeight: path === '/admin' ? 700 : 500,
-                  backgroundColor: path === '/admin' ? '#EAE6F7' : 'transparent',
+                  fontWeight: path.startsWith('/admin') ? 700 : 500,
+                  backgroundColor: path.startsWith('/admin') ? '#EAE6F7' : 'transparent',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 管理後台
@@ -152,6 +164,16 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           </nav>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="全站快速搜尋"
+              onClick={() => setCmdOpen(true)}
+            >
+              <Search size={14} />
+              <span className="zhiq-desktop-only">搜尋 (Ctrl+K)</span>
+            </Button>
+
             {user ? (
               <>
                 <span className="zhiq-desktop-only">
@@ -198,7 +220,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           <div
             style={{
               padding: '12px 20px 18px',
-              background: 'rgba(255,255,255,0.96)',
+              background: 'rgba(255,255,255,0.97)',
               borderTop: '1px solid #DCEAF3',
               display: 'flex',
               flexDirection: 'column',
@@ -223,52 +245,41 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 {item.label}
               </a>
             ))}
-            <a
-              href="/about"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLink('/about');
-              }}
-              style={{ padding: '10px 12px', fontWeight: 600 }}
-            >
+            <a href="/about" onClick={(e) => { e.preventDefault(); handleLink('/about'); }} style={{ padding: '10px 12px', fontWeight: 600 }}>
               關於知趣
             </a>
-            <a
-              href="/teacher"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLink('/teacher');
-              }}
-              style={{ padding: '10px 12px', fontWeight: 600 }}
-            >
+            <a href="/teacher" onClick={(e) => { e.preventDefault(); handleLink('/teacher'); }} style={{ padding: '10px 12px', fontWeight: 600 }}>
               教師中心
+            </a>
+            <a href="/admin" onClick={(e) => { e.preventDefault(); handleLink('/admin'); }} style={{ padding: '10px 12px', fontWeight: 600 }}>
+              管理後台
             </a>
           </div>
         )}
       </header>
 
-      <main className="zhiq-container zhiq-fade-in" style={{ flex: 1, paddingTop: 28, paddingBottom: 56 }}>
+      <main className="page-container" style={{ flex: 1, paddingTop: 28, paddingBottom: 64 }}>
         {children}
       </main>
 
       <footer
         style={{
           borderTop: '1px solid #DCEAF3',
-          backgroundColor: 'rgba(239, 245, 248, 0.78)',
-          padding: '36px 0',
+          backgroundColor: 'rgba(239, 245, 248, 0.82)',
+          padding: '44px 0',
         }}
       >
         <div
-          className="zhiq-container"
+          className="page-container"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 24,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 28,
           }}
         >
           <div>
-            <ZhiqLogo size="sm" />
-            <p className="zhiq-muted" style={{ fontSize: 13, marginTop: 10 }}>
+            <ZhiqLogo size="md" />
+            <p className="zhiq-muted" style={{ fontSize: 13.5, marginTop: 12 }}>
               問題有去處，學習更知趣。
               <br />
               AI-Powered Personal Learning Platform
@@ -276,17 +287,18 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           </div>
           <div>
             <h4 style={{ margin: '0 0 10px', fontSize: 14 }}>核心功能</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13.5 }}>
               <a href="/question-banks" onClick={(e) => { e.preventDefault(); handleLink('/question-banks'); }}>題庫中心</a>
+              <a href="/materials" onClick={(e) => { e.preventDefault(); handleLink('/materials'); }}>教材中心</a>
               <a href="/practice" onClick={(e) => { e.preventDefault(); handleLink('/practice'); }}>練習與模擬考</a>
-              <a href="/ai-assistant" onClick={(e) => { e.preventDefault(); handleLink('/ai-assistant'); }}>AI 學習助理</a>
+              <a href="/ai-assistant" onClick={(e) => { e.preventDefault(); handleLink('/ai-assistant'); }}>AI 學習工作室</a>
               <a href="/knowledge-map" onClick={(e) => { e.preventDefault(); handleLink('/knowledge-map'); }}>知識地圖</a>
               <a href="/teacher" onClick={(e) => { e.preventDefault(); handleLink('/teacher'); }}>教師中心</a>
             </div>
           </div>
           <div>
             <h4 style={{ margin: '0 0 10px', fontSize: 14 }}>關於與政策</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13.5 }}>
               <a href="/about" onClick={(e) => { e.preventDefault(); handleLink('/about'); }}>關於知趣</a>
               <a href="/privacy" onClick={(e) => { e.preventDefault(); handleLink('/privacy'); }}>隱私權政策</a>
               <a href="/security" onClick={(e) => { e.preventDefault(); handleLink('/security'); }}>資訊安全與資料保護</a>
@@ -301,7 +313,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   padding: 0,
                   textAlign: 'left',
                   color: '#344653',
-                  fontSize: 13,
+                  fontSize: 13.5,
                   cursor: 'pointer',
                   textDecoration: 'underline',
                 }}
@@ -313,6 +325,8 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         </div>
       </footer>
 
+      <CommandPaletteModal open={cmdOpen} onClose={() => setCmdOpen(false)} />
+
       {showCookieBanner && (
         <div
           style={{
@@ -321,11 +335,11 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             left: 16,
             right: 16,
             zIndex: 60,
-            maxWidth: 680,
+            maxWidth: 720,
             margin: '0 auto',
           }}
         >
-          <GlassCard style={{ background: 'rgba(255,255,255,0.95)' }}>
+          <GlassCard style={{ background: 'rgba(255,255,255,0.96)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <strong style={{ fontSize: 15 }}>Cookie 與隱私偏好設定</strong>
               <p className="zhiq-muted" style={{ margin: 0, fontSize: 13 }}>
@@ -372,7 +386,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         .zhiq-mobile-toggle {
           display: none;
         }
-        @media (max-width: 960px) {
+        @media (max-width: 1080px) {
           .zhiq-desktop-nav, .zhiq-desktop-only {
             display: none !important;
           }

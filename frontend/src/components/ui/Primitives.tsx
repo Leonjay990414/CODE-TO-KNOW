@@ -60,7 +60,11 @@ export const Button: React.FC<
   };
 
   return (
-    <button {...rest} style={{ ...base, ...variants[variant], ...style }}>
+    <button
+      {...rest}
+      className={`${variant === 'primary' ? 'zhiq-btn-shine' : ''} ${rest.className || ''}`.trim()}
+      style={{ ...base, ...variants[variant], ...style }}
+    >
       {children}
     </button>
   );

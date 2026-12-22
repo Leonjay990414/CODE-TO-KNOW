@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 import { useAuth, useRouter } from '../../app/providers';
 import { apiRequest } from '../../lib/api';
 import { Badge, Button, EmptyState, GlassCard, Input } from '../../components/ui/Primitives';
@@ -7,12 +8,16 @@ export const KnowledgeMapPage: React.FC = () => {
   const { user } = useAuth();
   const { navigate } = useRouter();
   const [nodes, setNodes] = useState<any[]>([]);
+  const [edges, setEdges] = useState<any[]>([]);
   const [selected, setSelected] = useState<any | null>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [filter, setFilter] = useState('');
+  const [zoom, setZoom] = useState(1);
 
   const loadMap = async () => {
     const data = await apiRequest<{ nodes: any[]; edges: any[] }>('/api/v1/knowledge-map');
     setNodes(data.nodes);
+    setEdges(data.edges || []);
     if (data.nodes[0] && !selected) setSelected(data.nodes[0]);
   };
 
@@ -48,58 +53,81 @@ export const KnowledgeMapPage: React.FC = () => {
     return '#EFF5F8';
   };
 
+  const filteredNodes = nodes.filter((n) =>
+    n.title.toLowerCase().includes(filter.trim().toLowerCase())
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div>
-        <Badge tone="sky">AI 個人知識地圖</Badge>
-        <h1 className="zhiq-page-title" style={{ marginTop: 8 }}>知識節點與掌握度圖譜</h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div>
+          <Badge tone="sky">AI 個人知識地圖</Badge>
+          <h1 className="zhiq-page-title" style={{ marginTop: 6 }}>互動式知識節點與掌握度圖譜</h1>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button size="sm" variant="ghost" onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(1))))}><ZoomOut size={14} /></Button>
+          <Badge tone="neutral">{Math.round(zoom * 100)}%</Badge>
+          <Button size="sm" variant="ghost" onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(1))))}><ZoomIn size={14} /></Button>
+        </div>
       </div>
 
-      <form onSubmit={addNode} style={{ display: 'flex', gap: 8, maxWidth: 420 }}>
-        <Input placeholder="新增知識概念節點" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-        <Button type="submit" size="sm">新增</Button>
-      </form>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <form onSubmit={addNode} style={{ display: 'flex', gap: 8, flex: '1 1 300px', maxWidth: 420 }}>
+          <Input placeholder="新增知識概念節點" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          <Button type="submit" size="sm">新增</Button>
+        </form>
+        <Input style={{ maxWidth: 260 }} placeholder="篩選概念節點..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
-        <GlassCard style={{ minHeight: 300 }}>
-          {nodes.length === 0 ? (
-            <p className="zhiq-muted">目前尚無知識節點，請先建立題庫或手動新增節點。</p>
+      <div className="bento-grid">
+        <GlassCard className="col-span-8" style={{ minHeight: 340, overflow: 'auto' }}>
+          {filteredNodes.length === 0 ? (
+            <p className="zhiq-muted">目前尚無符合條件的知識節點，請先建立題庫或手動新增節點。</p>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              {nodes.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => setSelected(n)}
-                  style={{
-                    padding: '12px 16px',
-                    borderRadius: 16,
-                    border: selected?.id === n.id ? '2px solid #344653' : '1px solid #B9D8E8',
-                    backgroundColor: levelColor(n.mastery?.level || 'UNLEARNED'),
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{n.title}</div>
-                  <div className="zhiq-muted" style={{ fontSize: 12 }}>
-                    {n.mastery?.level || 'UNLEARNED'} · {Math.round(n.mastery?.score || 0)}%
-                  </div>
-                </button>
-              ))}
+            <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top left', transition: 'transform 150ms ease' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                {filteredNodes.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => setSelected(n)}
+                    style={{
+                      padding: '14px 18px',
+                      borderRadius: 18,
+                      border: selected?.id === n.id ? '2px solid #344653' : '1px solid #B9D8E8',
+                      backgroundColor: levelColor(n.mastery?.level || 'UNLEARNED'),
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      minWidth: 160,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>{n.title}</div>
+                    <div className="zhiq-muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                      {n.mastery?.level || 'UNLEARNED'} · {Math.round(n.mastery?.score || 0)}%
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {edges.length > 0 && (
+                <p className="zhiq-muted" style={{ fontSize: 12, marginTop: 16 }}>
+                  知識關聯連線數：{edges.length}
+                </p>
+              )}
             </div>
           )}
         </GlassCard>
 
-        <GlassCard>
+        <GlassCard className="col-span-4">
           <h3 style={{ margin: '0 0 10px' }}>節點詳細資訊</h3>
           {selected ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
-              <strong>{selected.title}</strong>
-              <Badge tone="neutral">{selected.category}</Badge>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
+              <strong style={{ fontSize: 17 }}>{selected.title}</strong>
+              <div><Badge tone="neutral">{selected.category}</Badge></div>
               <p className="zhiq-muted" style={{ margin: 0 }}>{selected.description || '暫無補充說明'}</p>
               <div>掌握程度：{selected.mastery?.level || 'UNLEARNED'} ({Math.round(selected.mastery?.score || 0)}%)</div>
+              <div>練習次數：{selected.mastery?.practiceCount || 0}</div>
               <Button size="sm" variant="secondary" onClick={() => navigate('/practice')}>
-                進入相關練習
+                一鍵進入練習
               </Button>
             </div>
           ) : (
