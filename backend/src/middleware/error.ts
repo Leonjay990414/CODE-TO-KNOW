@@ -10,6 +10,7 @@ declare global {
         email: string;
         role: 'LEARNER' | 'EDUCATOR' | 'ADMIN';
         educatorStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+        mustChangePassword: boolean;
         sessionId: string;
         csrfToken: string;
       };

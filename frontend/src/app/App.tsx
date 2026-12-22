@@ -1,9 +1,10 @@
 import React from 'react';
-import { AppProviders, useRouter } from './providers';
+import { AppProviders, useAuth, useRouter } from './providers';
 import { Shell } from '../components/layout/Shell';
 import { HomePage } from '../features/public/HomePage';
 import { AboutPage, FeaturesPage, PolicyPage } from '../features/public/PublicPages';
 import { AuthPage } from '../features/auth/AuthPage';
+import { ForceChangePasswordCard } from '../features/auth/ForceChangePasswordCard';
 import { QuestionBanksPage } from '../features/question-banks/QuestionBanksPage';
 import { PracticePage } from '../features/practice/PracticePage';
 import { AiAssistantPage } from '../features/ai-assistant/AiAssistantPage';
@@ -14,7 +15,12 @@ import { AdminCenterPage } from '../features/admin/AdminCenterPage';
 
 const RouteView: React.FC = () => {
   const { path } = useRouter();
+  const { user } = useAuth();
   const normalized = path.replace(/\/+$/, '') || '/';
+
+  if (user?.mustChangePassword) {
+    return <ForceChangePasswordCard />;
+  }
 
   if (normalized === '/') return <HomePage />;
   if (normalized === '/about') return <AboutPage />;

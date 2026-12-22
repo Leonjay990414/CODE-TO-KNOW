@@ -17,6 +17,7 @@
     "admin:provision-test": "tsx scripts/provision-test-admin.ts",
     "admin:reset-staging-platform-password": "tsx scripts/reset-staging-platform-admin-password.ts",
     "admin:provision-local": "tsx scripts/provision-local-admin.ts",
+    "admin:provision-zhiq-local": "tsx scripts/provision-zhiq-local-admin.ts",
     "verify:staging": "tsx scripts/verify-staging-deployment.ts",
     "verify:staging:smoke": "tsx scripts/verify-staging-smoke.ts",
     "verify:staging:db": "tsx scripts/verify-supabase-staging-db.ts",

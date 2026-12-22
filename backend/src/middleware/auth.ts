@@ -25,6 +25,7 @@ export async function resolveAuthSession(req: Request) {
     email: session.profile.email,
     role: session.profile.role,
     educatorStatus: session.profile.educatorStatus,
+    mustChangePassword: session.profile.mustChangePassword,
     sessionId: session.id,
     csrfToken: session.csrfToken,
   };
@@ -37,6 +38,24 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return fail(req, res, 401, 'UNAUTHENTICATED', '請先登入知趣 ZHIQ 帳號');
     }
     req.auth = auth;
+    if (auth.mustChangePassword) {
+      const cleanPath = req.originalUrl.split('?')[0].replace(/\/+$/, '');
+      const allowedWhenMustChange = new Set([
+        '/api/v1/auth/me',
+        '/api/v1/auth/session',
+        '/api/v1/auth/change-password',
+        '/api/v1/auth/logout',
+      ]);
+      if (!allowedWhenMustChange.has(cleanPath)) {
+        return fail(
+          req,
+          res,
+          403,
+          'PASSWORD_CHANGE_REQUIRED',
+          '首次登入請先變更初始密碼後方可存取系統功能'
+        );
+      }
+    }
     return next();
   } catch (err) {
     return next(err);

@@ -31,6 +31,7 @@ scratch/
 tmp/
 work/
 backend/storage/
+backend/storage_zhiq/
 !backend/src/services/storage/
 storage/
 !backend/src/services/storage/

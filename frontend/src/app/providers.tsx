@@ -8,6 +8,7 @@ export interface ZhiqProfile {
   legalName?: string | null;
   role: 'LEARNER' | 'EDUCATOR' | 'ADMIN';
   educatorStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  mustChangePassword?: boolean;
   emailVerified: boolean;
   preferences?: {
     dailyGoalMinutes: number;

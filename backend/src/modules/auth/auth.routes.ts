@@ -331,6 +331,7 @@ authRoutes.post('/login', requireRecaptcha('login'), async (req, res, next) => {
         legalName: profile.legalName,
         role: profile.role,
         educatorStatus: profile.educatorStatus,
+        mustChangePassword: profile.mustChangePassword,
         emailVerified: Boolean(profile.emailVerifiedAt),
         preferences: profile.preferences,
       },
@@ -374,6 +375,7 @@ authRoutes.get('/session', optionalAuth, async (req, res, next) => {
         legalName: profile.legalName,
         role: profile.role,
         educatorStatus: profile.educatorStatus,
+        mustChangePassword: profile.mustChangePassword,
         emailVerified: Boolean(profile.emailVerifiedAt),
         createdAt: profile.createdAt,
         preferences: profile.preferences,
@@ -401,11 +403,86 @@ authRoutes.get('/me', authenticate, async (req, res, next) => {
         legalName: profile.legalName,
         role: profile.role,
         educatorStatus: profile.educatorStatus,
+        mustChangePassword: profile.mustChangePassword,
         emailVerified: Boolean(profile.emailVerifiedAt),
         createdAt: profile.createdAt,
         preferences: profile.preferences,
       },
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRoutes.post('/change-password', authenticate, verifyCsrf, async (req, res, next) => {
+  try {
+    const schema = z.object({
+      currentPassword: z.string().min(1),
+      newPassword: z
+        .string()
+        .min(12, '新密碼長度至少需 12 個字元')
+        .max(128)
+        .refine((v) => /[A-Z]/.test(v), '新密碼須包含大寫英文字母')
+        .refine((v) => /[a-z]/.test(v), '新密碼須包含小寫英文字母')
+        .refine((v) => /[0-9]/.test(v), '新密碼須包含數字')
+        .refine((v) => /[^A-Za-z0-9]/.test(v), '新密碼須包含特殊符號'),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(req, res, 400, 'VALIDATION_ERROR', parsed.error.issues[0]?.message || '密碼格式不符安全要求');
+    }
+
+    const { currentPassword, newPassword } = parsed.data;
+    if (currentPassword === newPassword) {
+      return fail(req, res, 400, 'SAME_PASSWORD', '新密碼不可與目前密碼相同');
+    }
+
+    const profile = await prisma.profile.findUnique({ where: { id: req.auth!.profileId } });
+    if (!profile || !profile.passwordHash) {
+      return fail(req, res, 404, 'NOT_FOUND', '找不到密碼設定資料');
+    }
+
+    const valid = await verifyPassword(currentPassword, profile.passwordHash);
+    if (!valid) {
+      return fail(req, res, 401, 'INVALID_CURRENT_PASSWORD', '目前密碼不正確');
+    }
+
+    const nextHash = await hashPassword(newPassword);
+    await prisma.$transaction([
+      prisma.profile.update({
+        where: { id: profile.id },
+        data: {
+          passwordHash: nextHash,
+          mustChangePassword: false,
+        },
+      }),
+      prisma.userSession.updateMany({
+        where: {
+          profileId: profile.id,
+          id: { not: req.auth!.sessionId },
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      }),
+      prisma.userSecurityEvent.create({
+        data: {
+          profileId: profile.id,
+          eventType: 'PASSWORD_CHANGED',
+          ipAddress: req.ip || null,
+          userAgent: req.headers['user-agent'] || null,
+        },
+      }),
+    ]);
+
+    await writeAuditLog({
+      actorId: profile.id,
+      action: 'USER_PASSWORD_CHANGED',
+      targetType: 'Profile',
+      targetId: profile.id,
+      ipAddress: req.ip,
+    });
+
+    return ok(req, res, { changed: true, mustChangePassword: false }, 200, '密碼已安全更新');
   } catch (err) {
     return next(err);
   }
