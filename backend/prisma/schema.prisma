@@ -1,2014 +1,1016 @@
-datasource db {
-  provider = "postgresql"
-}
-
 generator client {
   provider = "prisma-client-js"
 }
 
-// ==========================================
-// 1. 既有核心模型 (Core Identity & Security - 9 Models)
-// ==========================================
-
-model User {
-  id                 String    @id @default(uuid())
-  email              String    @unique
-  passwordHash       String?
-  displayName        String
-  gender             String?   @default("UNDISCLOSED") // MALE, FEMALE, UNDISCLOSED
-  birthday           DateTime? @db.Date
-  avatarUrl          String?
-  avatarType         String    @default("PRESET") // PRESET, UPLOAD, URL
-  avatarPresetId     String?   @default("preset-scholar")
-  status             String    @default("ACTIVE") // ACTIVE, PENDING_VERIFICATION, SUSPENDED, DISABLED
-  emailVerifiedAt    DateTime?
-  mustChangePassword Boolean   @default(false)
-  syncVersion        Int       @default(1)
-  lastOriginEnv      String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  deletedAt          DateTime?
-
-  // 既有關聯 (Existing Relations)
-  roles                   UserRole[]
-  profile                 UserProfile?
-  sessions                Session[]
-  teacherApplications     TeacherApplication[]
-  auditLogs               AuditLog[]
-  emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens     PasswordResetToken[]
-
-  // 新增業務關聯 (New Business Relations)
-  announcements            Announcement[]            @relation("UserAnnouncements")
-  announcementReads        AnnouncementRead[]
-  certificationEnrollments CertificationEnrollment[]
-  unitProgresses           UnitProgress[]
-  wrongQuestions           WrongQuestionRecord[]
-  questionBookmarks        QuestionBookmark[]
-  studyTimeLogs            StudyTimeLog[]
-  teacherProfile           TeacherProfile?
-  createdClasses           Class[]                   @relation("ClassTeacher")
-  classEnrollments         ClassEnrollment[]
-  practicalProgresses      PracticalProgress[]
-  examAttempts             ExamAttempt[]
-  aiChatSessions           AIChatSession[]
-  weaknessAnalyses         StudentWeaknessAnalysis[]
-
-  // 郵件與通知關聯 (CTK-EMAIL-01 Additive Relations)
-  notificationPreference   NotificationPreference?
-  emailNotifications       EmailNotification[]
-
-  // 教師審核進階關聯 (CTK-TEACHER-VERIFICATION BATCH 02 Additive Relations)
-  reviewedTeacherApplications   TeacherApplication[]          @relation("TeacherApplicationReviewer")
-  uploadedVerificationDocuments TeacherVerificationDocument[]
-  teacherReviewLogs             TeacherApplicationReviewLog[]
-
-  // 教材資源庫與音訊配對稽核關聯 (CTK-RESOURCE-01 Additive Relations)
-  reviewedResourcePairings      ResourceAudioPairing[]        @relation("ResourcePairingReviewer")
-  resourceAccessLogs            ResourceAccessLog[]
-
-  // 管理治理與資安監控關聯 (CTK-ADMIN-01 Additive Relations)
-  acknowledgedSystemAlerts      SystemAlert[]                 @relation("SystemAlertAcknowledger")
-  resolvedSystemAlerts          SystemAlert[]                 @relation("SystemAlertResolver")
-  securityEvents                SecurityEvent[]
-  updatedSystemSettings         SystemSetting[]
-
-  // 數位教材中心個人標註、獨立檢核清單與管理員教材管理 (Additive Relations)
-  resourceAnnotations           UserResourceAnnotation[]
-  practicalChecklists           UserPracticalChecklist[]
-  managedResources              AdminManagedResource[]
-  verifiedQuestionExplanations  QuestionExplanationRecord[]   @relation("ExplanationVerifier")
-  updatedQuestionExplanations   QuestionExplanationRecord[]   @relation("ExplanationEditor")
-
-  // 全平台管理後台擴充關聯 (CTK-ADMIN-CORE-01 Additive Relations)
-  createdHtmlMaterials          HtmlMaterial[]                @relation("HtmlMaterialCreator")
-  updatedHtmlMaterials          HtmlMaterial[]                @relation("HtmlMaterialUpdater")
-  htmlMaterialRevisions         HtmlMaterialRevision[]
-  updatedGameConfigs            GameConfigSetting[]
-  gamePlaySessions              GamePlaySession[]
-  backupRecords                 BackupRecord[]
-  deploymentLogs                DeploymentLog[]
-  questionRevisions             QuestionRevision[]
-  createdExamPapers             ExamPaper[]                   @relation("ExamPaperCreator")
-  createdPaperVersions          ExamPaperVersion[]            @relation("ExamPaperVersionCreator")
-  questionCurations             TeacherQuestionCuration[]
-
-  // 全站 PDF 智慧閱讀與題目雙向連結 (CTK-PDF-AUDIO-01 & CTK-PDF-QUESTION-LINK-01 Additive Relations)
-  ownedPdfResources             PdfResource[]
-  pdfBookmarks                  PdfBookmark[]
-  pdfReadingProgresses          PdfReadingProgress[]
-  pdfUploadRecords              PdfUploadRecord[]
-  createdPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkCreator")
-  updatedPdfQuestionLinks       PdfQuestionLink[]             @relation("PdfQuestionLinkUpdater")
-
-  // 會員驗證與雙向同步稽核關聯 (CTK-MEMBER-SYNC Additive Relations)
-  verificationChallenges        VerificationChallenge[]
-  profileChangeLogs             ProfileChangeLog[]
-  privateIdentity               UserPrivateIdentity?
-  identities                    UserIdentity[]
-  ownedQuestionBanks            QuestionBank[]                @relation("QuestionBankOwner")
-  createdBankCandidates         QuestionBankCandidate[]       @relation("QuestionBankCandidateCreator")
-
-  @@index([email])
-  @@index([status])
-  @@index([deletedAt])
-  @@index([updatedAt])
+datasource db {
+  provider = "postgresql"
 }
 
-model Role {
-  id          String     @id @default(uuid())
-  name        String     @unique // STUDENT, TEACHER, PLATFORM_ADMIN, SYSTEM_OPERATOR (legacy compatibility: ADMIN)
-  description String?
-  users       UserRole[]
+enum UserRole {
+  LEARNER
+  EDUCATOR
+  ADMIN
 }
 
-model UserRole {
-  id        String   @id @default(uuid())
-  userId    String
-  roleId    String
-  createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, roleId])
-  @@index([userId])
-  @@index([roleId])
-}
-
-model UserProfile {
-  id             String   @id @default(uuid())
-  userId         String   @unique
-  nickname       String?
-  timezone       String   @default("Asia/Taipei")
-  language       String   @default("zh-TW")
-  educationLevel String?
-  bio            String?
-  syncVersion    Int      @default(1)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Session {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  ipAddress String?
-  userAgent String?
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
-  revokedAt DateTime?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([tokenHash])
-  @@index([userId, revokedAt])
-  @@index([expiresAt])
-}
-
-model TeacherApplication {
-  id            String    @id @default(uuid())
-  userId        String
-  schoolName    String
-  subject       String
-  reason        String
-  proofUrl      String?
-  status        String    @default("PENDING") // PENDING, NEEDS_REVISION, RESUBMITTED, APPROVED, REJECTED
-  reviewedBy    String?
-  reviewedAt    DateTime?
-  reviewNote    String?
-  revisionDueAt DateTime?
-  revisionCount Int       @default(0)
-  syncVersion   Int       @default(1)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  user       User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewer   User?                         @relation("TeacherApplicationReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
-  documents  TeacherVerificationDocument[]
-  reviewLogs TeacherApplicationReviewLog[]
-
-  @@index([userId])
-  @@index([status])
-  @@index([reviewedBy])
-}
-
-model TeacherVerificationDocument {
-  id               String    @id @default(uuid())
-  applicationId    String
-  uploaderUserId   String
-  storageBucket    String    @default("teacher-verification-docs")
-  storageKey       String    @unique
-  originalFileName String
-  mimeType         String    // application/pdf, image/jpeg, image/png, image/webp
-  fileSizeBytes    Int       // <= 5242880 (5 MB)
-  sha256Hash       String    // 64-char hex SHA-256
-  status           String    @default("ACTIVE") // ACTIVE, SUPERSEDED, PURGED
-  expiresAt        DateTime? // Set to closedAt + 30 days ONLY when APPROVED/REJECTED
-  purgedAt         DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-
-  application TeacherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  uploader    User               @relation(fields: [uploaderUserId], references: [id], onDelete: Cascade)
-
-  @@index([applicationId, status])
-  @@index([expiresAt, status])
-  @@index([uploaderUserId])
-}
-
-model TeacherApplicationReviewLog {
-  id             String   @id @default(uuid())
-  applicationId  String
-  actorUserId    String?
-  actorRole      String   // STUDENT, TEACHER, ADMIN, PLATFORM_ADMIN, SYSTEM
-  action         String   // SUBMITTED, REQUEST_REVISION, RESUBMITTED, APPROVED, REJECTED, ROLE_GRANTED, ROLE_REVOKED, DOCUMENT_UPLOADED, DOCUMENT_VIEWED, DOCUMENT_PURGED
-  previousStatus String?
-  nextStatus     String?
-  note           String?
-  metadataJson   Json?
-  createdAt      DateTime @default(now())
-
-  application TeacherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  actor       User?              @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-
-  @@index([applicationId, createdAt])
-  @@index([actorUserId, createdAt])
-  @@index([action, createdAt])
-}
-
-model EmailVerificationToken {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
-  usedAt    DateTime?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([tokenHash])
-  @@index([userId, usedAt])
-  @@index([expiresAt])
-}
-
-model PasswordResetToken {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
-  usedAt    DateTime?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([tokenHash])
-  @@index([userId, usedAt])
-  @@index([expiresAt])
-}
-
-model AuditLog {
-  id        String   @id @default(uuid())
-  userId    String?
-  action    String
-  details   String?
-  ipAddress String?
-  userAgent String?
-  createdAt DateTime @default(now())
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([userId])
-  @@index([action])
-  @@index([createdAt])
-}
-
-// ==========================================
-// 2. 第一層：公告與宣傳管理 (Announcements - 2 Models)
-// ==========================================
-
-enum AnnouncementStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
-
-model Announcement {
-  id          String             @id @default(uuid())
-  title       String
-  content     String             @db.Text
-  category    String             @default("GENERAL") // GENERAL, EXAM_NEWS, MAINTENANCE
-  targetRole  String             @default("ALL") // ALL, STUDENT, TEACHER
-  status      AnnouncementStatus @default(DRAFT)
-  isPinned    Boolean            @default(false)
-  scheduledAt DateTime?
-  publishedAt DateTime?
-  expiresAt   DateTime?
-  classId     String?
-  authorId    String
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
-
-  author   User               @relation("UserAnnouncements", fields: [authorId], references: [id], onDelete: Restrict)
-  classRef Class?             @relation(fields: [classId], references: [id], onDelete: Cascade)
-  reads    AnnouncementRead[]
-
-  @@index([publishedAt])
-  @@index([scheduledAt])
-  @@index([targetRole])
-  @@index([status])
-  @@index([isPinned])
-  @@index([category])
-  @@index([classId])
-  @@index([authorId])
-}
-
-model AnnouncementRead {
-  id             String   @id @default(uuid())
-  announcementId String
-  userId         String
-  readAt         DateTime @default(now())
-
-  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([announcementId, userId])
-  @@index([userId])
-  @@index([announcementId])
-}
-
-// ==========================================
-// 3. 第四層：證照與題庫管理 (Certifications & Question Bank - 6 Models)
-// ==========================================
-
-model Certification {
-  id              String   @id @default(uuid())
-  code            String   @unique // e.g. "17300", "web-design-c"
-  name            String // e.g. "勞動部技能檢定 17300 網頁設計丙級"
-  level           String // LEVEL_C, LEVEL_B, LEVEL_A
-  category        String // WEB_DESIGN, COMPUTER_APPLICATIONS, PROGRAMMING
-  officialVersion String // e.g. "113/114年版"
-  status          String   @default("ACTIVE") // ACTIVE, PREVIEW
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  subjects    Subject[]
-  classes     Class[]
-  examPapers  ExamPaper[]
-  enrollments CertificationEnrollment[]
-
-  @@index([code])
-  @@index([status])
-}
-
-model Subject {
-  id              String   @id @default(uuid())
-  certificationId String
-  code            String // e.g. "17300-01", "17300-02"
-  title           String // 工作項目名稱
-  examType        String   @default("THEORY") // THEORY, PRACTICAL
-  displayOrder    Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  certification    Certification             @relation(fields: [certificationId], references: [id], onDelete: Cascade)
-  questions        Question[]
-  unitProgresses   UnitProgress[]
-  weaknessAnalyses StudentWeaknessAnalysis[]
-
-  @@unique([certificationId, code])
-  @@index([certificationId])
-}
-
-model Question {
-  id             String   @id @default(uuid())
-  subjectId      String
-  officialNumber Int? // 官方考卷題號 (如 24, 58)
-  questionText   String   @db.Text
-  codeSnippet    String?  @db.Text
-  imageUrl       String?
-  questionType   String   @default("SINGLE_CHOICE") // SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE
-  difficulty     String   @default("MEDIUM") // EASY, MEDIUM, HARD
-  correctAnswer  String // "B" or "A,C"
-  explanation    String   @db.Text
-  sourceName     String // e.g. "勞動部技能檢定中心 173003A17 測試參考資料"
-  sourceUrl      String?
-  sourceVersion  String // e.g. "113/114年版"
-  sourceOrigin   String   @default("OFFICIAL_SOURCE") // OFFICIAL_SOURCE | PLATFORM_SUPPLEMENT
-  reviewStatus      String   @default("APPROVED") // DRAFT | PENDING_REVIEW | APPROVED
-  version           Int      @default(1)
-  status            String   @default("ACTIVE") // ACTIVE, DEPRECATED
-  chapter           String?
-  categoryTag       String?
-  explanationStatus String   @default("VERIFIED") // VERIFIED | NEEDS_REVIEW | MISSING | DRAFT
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  subject          Subject                   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  options          QuestionOption[]
-  tagRelations     QuestionTagRelation[]
-  wrongRecords     WrongQuestionRecord[]
-  bookmarks        QuestionBookmark[]
-  answerSnapshots  ExamAnswerSnapshot[]
-  revisions        QuestionRevision[]
-  paperItems       ExamPaperItem[]
-  teacherCurations TeacherQuestionCuration[]
-  questionBankItems QuestionBankItem[]
-
-  @@index([subjectId, status])
-  @@index([difficulty])
-  @@index([sourceVersion])
-  @@index([sourceOrigin])
-  @@index([reviewStatus])
-}
-
-model QuestionRevision {
-  id           String   @id @default(uuid())
-  questionId   String
-  version      Int
-  note         String?  @db.Text
-  snapshotJson Json
-  editedById   String?
-  createdAt    DateTime @default(now())
-
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  editedBy User?    @relation(fields: [editedById], references: [id], onDelete: SetNull)
-
-  @@index([questionId, version])
-}
-
-model QuestionOption {
-  id           String @id @default(uuid())
-  questionId   String
-  key          String // "A", "B", "C", "D"
-  text         String @db.Text
-  displayOrder Int    @default(0)
-
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([questionId, key])
-  @@index([questionId])
-}
-
-model QuestionTag {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  color     String? // e.g. "#BDA77E"
-  createdAt DateTime @default(now())
-
-  questionRelations QuestionTagRelation[]
-}
-
-model QuestionTagRelation {
-  questionId String
-  tagId      String
-  createdAt  DateTime @default(now())
-
-  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  tag      QuestionTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
-
-  @@id([questionId, tagId])
-  @@index([tagId])
-  @@index([questionId])
-}
-
-// ==========================================
-// 4. 第二層：學生學習歷程 (Student Learning Progress - 5 Models)
-// ==========================================
-
-model CertificationEnrollment {
-  id              String    @id @default(uuid())
-  userId          String
-  certificationId String
-  targetExamDate  DateTime?
-  targetScore     Int       @default(80)
-  status          String    @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED, PAUSED
-  enrolledAt      DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, certificationId])
-  @@index([userId])
-  @@index([certificationId])
-  @@index([status])
-}
-
-model UnitProgress {
-  id                 String   @id @default(uuid())
-  userId             String
-  subjectId          String
-  status             String   @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, MASTERED
-  completedQuestions Int      @default(0)
-  accuracyRate       Float    @default(0.0) // 0.0 ~ 1.0
-  lastStudiedAt      DateTime @default(now())
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, subjectId])
-  @@index([userId])
-  @@index([subjectId])
-}
-
-model WrongQuestionRecord {
-  id                      String    @id @default(uuid())
-  userId                  String
-  questionId              String
-  wrongCount              Int       @default(1)
-  consecutiveCorrectCount Int       @default(0)
-  masteryStatus           String    @default("UNRESOLVED") // UNRESOLVED, REVIEWING, MASTERED
-  lastUserAnswer          String // e.g. 'A'
-  isResolved              Boolean   @default(false)
-  resolvedAt              DateTime?
-  firstWrongAt            DateTime  @default(now())
-  lastAttemptAt           DateTime  @default(now())
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, questionId])
-  @@index([userId, isResolved])
-  @@index([userId, masteryStatus])
-  @@index([questionId])
-}
-
-model QuestionBookmark {
-  id         String   @id @default(uuid())
-  userId     String
-  questionId String
-  note       String?  @db.Text
-  createdAt  DateTime @default(now())
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, questionId])
-  @@index([userId])
-  @@index([questionId])
-}
-
-model StudyTimeLog {
-  id              String   @id @default(uuid())
-  userId          String
-  studyDate       String // format: "YYYY-MM-DD"
-  moduleType      String // "THEORY", "PRACTICAL", "MOCK_EXAM", "AI_COACH"
-  durationSeconds Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, studyDate, moduleType])
-  @@index([userId, studyDate])
-}
-
-// ==========================================
-// 5. 第三層：教師與班級管理 (Teacher & Class Management - 4 Models)
-// ==========================================
-
-model TeacherProfile {
-  id         String   @id @default(uuid())
-  userId     String   @unique // 1:1 with User
-  schoolName String
-  department String
-  title      String?
-  isVerified Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Class {
-  id              String   @id @default(uuid())
-  name            String
-  joinCode        String   @unique // 大寫英數 8 碼
-  description     String?  @db.Text
-  certificationId String
-  creatorId       String
-  status          String   @default("ACTIVE") // ACTIVE, ARCHIVED
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  creator           User              @relation("ClassTeacher", fields: [creatorId], references: [id], onDelete: Restrict)
-  certification     Certification     @relation(fields: [certificationId], references: [id], onDelete: Restrict)
-  enrollments       ClassEnrollment[]
-  assignments       ClassAssignment[]
-  announcements     Announcement[]
-  examPaperVersions ExamPaperVersion[]
-  questionBanks     QuestionBank[]
-
-  @@index([creatorId])
-  @@index([certificationId])
-  @@index([status])
-}
-
-model ClassEnrollment {
-  id         String   @id @default(uuid())
-  classId    String
-  studentId  String
-  seatNumber String?
-  status     String   @default("JOINED") // JOINED, DROPPED
-  joinedAt   DateTime @default(now())
-
-  class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
-  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@unique([classId, studentId])
-  @@index([studentId])
-  @@index([classId])
-}
-
-model ClassAssignment {
-  id                 String   @id @default(uuid())
-  classId            String
-  title              String
-  type               String // MOCK_EXAM, PRACTICAL_TASK
-  examPaperId        String? // FK to ExamPaper.id
-  examPaperVersionId String? // FK to ExamPaperVersion.id
-  practicalTaskId    String? // FK to PracticalTask.id
-  deadline           DateTime
-  passingScore       Int      @default(60)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  class            Class             @relation(fields: [classId], references: [id], onDelete: Cascade)
-  examPaper        ExamPaper?        @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
-  examPaperVersion ExamPaperVersion? @relation(fields: [examPaperVersionId], references: [id], onDelete: SetNull)
-  practicalTask    PracticalTask?    @relation(fields: [practicalTaskId], references: [id], onDelete: Restrict)
-  attempts         ExamAttempt[]
-
-  @@index([classId])
-  @@index([examPaperId])
-  @@index([examPaperVersionId])
-  @@index([practicalTaskId])
-  @@index([deadline])
-}
-
-// ==========================================
-// 6. 術科練習系統 (Practical Exam System - 4 Models)
-// ==========================================
-
-model PracticalTask {
-  id               String   @id @default(uuid())
-  taskCode         String   @unique // e.g. "17300-104301"
-  taskNumber       Int      @unique // 1 ~ 5 (官方五大題組)
-  title            String // 官方正式試題名稱 (104301 校園社團介紹網...)
-  theme            String
-  canvasWidth      String   @default("1024px")
-  estimatedMinutes Int      @default(120)
-  materialPath     String
-  defaultHtmlCode  String   @db.Text
-  defaultCssCode   String   @db.Text
-  defaultJsCode    String?  @db.Text
-  status           String   @default("AVAILABLE") // AVAILABLE, MAINTENANCE
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  steps       PracticalStep[]
-  progresses  PracticalProgress[]
-  assignments ClassAssignment[]
-
-  @@index([status])
-}
-
-model PracticalStep {
-  id                String   @id @default(uuid())
-  taskId            String
-  version           String // VERSION_A, VERSION_B
-  stepNumber        Int
-  title             String
-  description       String   @db.Text
-  videoUrl          String?
-  videoStartSeconds Int?
-  pitfallWarning    String?  @db.Text
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  task           PracticalTask           @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  stepProgresses PracticalStepProgress[]
-
-  @@unique([taskId, version, stepNumber])
-  @@index([taskId])
-  @@index([version])
-}
-
-model PracticalProgress {
-  id              String    @id @default(uuid())
-  userId          String
-  taskId          String
-  version         String // VERSION_A, VERSION_B
-  status          String    @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED
-  practiceCount   Int       @default(1)
-  savedHtmlCode   String?   @db.Text
-  savedCssCode    String?   @db.Text
-  savedJsCode     String?   @db.Text
-  lastPracticedAt DateTime  @default(now())
-  completedAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  task           PracticalTask           @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  stepProgresses PracticalStepProgress[]
-
-  @@unique([userId, taskId, version])
-  @@index([userId, taskId])
-  @@index([status])
-}
-
-model PracticalStepProgress {
-  id          String    @id @default(uuid())
-  progressId  String
-  stepId      String
-  isCompleted Boolean   @default(false)
-  completedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-
-  progress PracticalProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
-  step     PracticalStep     @relation(fields: [stepId], references: [id], onDelete: Cascade)
-
-  @@unique([progressId, stepId])
-  @@index([progressId])
-  @@index([stepId])
-}
-
-// ==========================================
-// 7. 模擬測驗系統 (Mock Exam System - 3 Models)
-// ==========================================
-
-model ExamPaper {
-  id                 String    @id @default(uuid())
-  title              String
-  description        String?   @db.Text
-  certificationId    String
-  creatorId          String?
-  paperMode          String    @default("OFFICIAL_MOCK") // OFFICIAL_MOCK | TEACHER_CUSTOM | FIXED_SNAPSHOT
-  drawStrategy       String    @default("STRATIFIED") // STRATIFIED | RANDOM | MANUAL
-  questionOrderMode  String    @default("RANDOM") // OFFICIAL_ORDER | NUMBER_ASC | NUMBER_DESC | RANDOM | CUSTOM
-  optionOrderMode    String    @default("RANDOM") // ORIGINAL_ORDER | RANDOM
-  sectionRatioJson   Json?
-  typeRatioJson      Json?
-  pointsPerQuestion  Float     @default(1.25)
-  timeLimitMinutes   Int       @default(60)
-  totalQuestions     Int       @default(80)
-  passingScore       Int       @default(60)
-  randomizeDraw      Boolean   @default(true)
-  randomizeQuestions Boolean   @default(true)
-  randomizeOptions   Boolean   @default(true)
-  showCorrectAnswer  Boolean   @default(true)
-  showExplanation    Boolean   @default(true)
-  allowRetry         Boolean   @default(true)
-  availableFrom      DateTime?
-  availableUntil     DateTime?
-  version            String    @default("1.0")
-  status             String    @default("ACTIVE") // ACTIVE, ARCHIVED
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  certification Certification      @relation(fields: [certificationId], references: [id], onDelete: Restrict)
-  creator       User?              @relation("ExamPaperCreator", fields: [creatorId], references: [id], onDelete: SetNull)
-  items         ExamPaperItem[]
-  versions      ExamPaperVersion[]
-  attempts      ExamAttempt[]
-  assignments   ClassAssignment[]
-
-  @@index([certificationId])
-  @@index([creatorId])
-  @@index([status])
-}
-
-model ExamAttempt {
-  id                  String    @id @default(uuid())
-  userId              String
-  examPaperId         String
-  paperVersionId      String?
-  assignmentId        String?
-  randomSeed          String?
-  questionOrderMode   String    @default("RANDOM")
-  optionOrderMode     String    @default("RANDOM")
-  assignedQuestionIds String?   @db.Text
-  optionOrderMapJson  String?   @db.Text
-  draftAnswersJson    String?   @db.Text
-  draftMarkedJson     String?   @db.Text
-  startedAt           DateTime  @default(now())
-  submittedAt         DateTime?
-  durationSeconds     Int?
-  score               Float?
-  isPassed            Boolean?
-  correctCount        Int?
-  wrongCount          Int?
-  status              String    @default("IN_PROGRESS") // IN_PROGRESS, SUBMITTED, ABANDONED
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
-
-  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  examPaper       ExamPaper            @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
-  paperVersion    ExamPaperVersion?    @relation(fields: [paperVersionId], references: [id], onDelete: SetNull)
-  assignment      ClassAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
-  answerSnapshots ExamAnswerSnapshot[]
-
-  @@index([userId, startedAt])
-  @@index([examPaperId])
-  @@index([paperVersionId])
-  @@index([assignmentId])
-  @@index([status])
-}
-
-model ExamAnswerSnapshot {
-  id                    String   @id @default(uuid())
-  attemptId             String
-  questionId            String? // FK to Question.id (Nullable, SetNull 解耦題庫)
-  questionOrder         Int // 考卷內題號 (1 ~ 80)
-  questionTypeSnapshot  String   @default("SINGLE_CHOICE")
-  questionTextSnapshot  String   @db.Text // 交卷當下的題幹完整文字
-  optionsSnapshot       String   @db.Text // 交卷當下的選項集合快照 (JSON 字串，保留 optionId, originalKey, displayLabel, text)
-  correctAnswerSnapshot String // 交卷當下的正確答案代碼 (如 'B' 或 'A,C')
-  correctOptionIds      String? // 交卷當下的正確原始選項 ID 集合 (逗號分隔)
-  explanationSnapshot   String?  @db.Text // 交卷當下的解析文字
-  userAnswer            String? // 學生選填之標準代碼 (未答為 NULL)
-  selectedOptionIds     String? // 學生實際點選之原始選項 ID 集合 (逗號分隔)
-  isCorrect             Boolean // 系統核算之是否答對
-  scoreWeight           Float    @default(1.25) // 單題配分
-  scoreObtained         Float    @default(0.0) // 實得分數
-  timeSpentSeconds      Int      @default(0) // 單題思考秒數
-  answeredAt            DateTime @default(now())
-
-  attempt  ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  question Question?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
-
-  @@unique([attemptId, questionOrder])
-  @@index([attemptId, isCorrect])
-  @@index([questionId])
-}
-
-model ExamPaperItem {
-  id           String   @id @default(uuid())
-  examPaperId  String
-  questionId   String
-  displayOrder Int
-  points       Float?
-  customNote   String?  @db.Text
-  createdAt    DateTime @default(now())
-
-  examPaper ExamPaper @relation(fields: [examPaperId], references: [id], onDelete: Cascade)
-  question  Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([examPaperId, questionId])
-  @@index([examPaperId, displayOrder])
-  @@index([questionId])
-}
-
-model ExamPaperVersion {
-  id                 String   @id @default(uuid())
-  examPaperId        String
-  versionNumber      Int
-  versionLabel       String
-  versionType        String   @default("FIXED_ORDER") // FIXED_ORDER | RANDOM_QUESTION_ORDER | RANDOM_OPTION_ORDER | CLASS_SCOPED
-  randomSeed         String
-  questionOrderJson  Json
-  optionOrderMapJson Json
-  configSnapshotJson Json
-  targetClassId      String?
-  createdById        String?
-  createdAt          DateTime @default(now())
-
-  examPaper   ExamPaper         @relation(fields: [examPaperId], references: [id], onDelete: Cascade)
-  targetClass Class?            @relation(fields: [targetClassId], references: [id], onDelete: SetNull)
-  createdBy   User?             @relation("ExamPaperVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  attempts    ExamAttempt[]
-  assignments ClassAssignment[]
-
-  @@unique([examPaperId, versionNumber])
-  @@index([examPaperId])
-  @@index([targetClassId])
-}
-
-model TeacherQuestionCuration {
-  id               String   @id @default(uuid())
-  teacherId        String
-  questionId       String
-  isExcluded       Boolean  @default(false)
-  customCategory   String?
-  customDifficulty String?
-  teacherNote      String?  @db.Text
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  teacher  User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([teacherId, questionId])
-  @@index([teacherId, isExcluded])
-  @@index([questionId])
-}
-
-// ==========================================
-// 8. 第五層：AI 學習與智慧分析 (AI Coach & Scaffolding - 3 Models)
-// ==========================================
-
-model AIChatSession {
-  id              String   @id @default(uuid())
-  userId          String
-  contextType     String // THEORY_QUESTION, PRACTICAL_STEP, CODE_DEBUG
-  contextId       String?
-  title           String   @default("新學習對話")
-  totalTokensUsed Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages AIChatMessage[]
-
-  @@index([userId, createdAt])
-}
-
-model AIChatMessage {
-  id               String   @id @default(uuid())
-  sessionId        String
-  role             String // USER, ASSISTANT, SYSTEM
-  content          String   @db.Text
-  scaffoldingStage Int? // 鷹架階段 (1:觀念聚焦, 2:破題思路, 3:邊界提示, 4:架構解構)
-  tokensUsed       Int      @default(0)
-  createdAt        DateTime @default(now())
-
-  session AIChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@index([sessionId, createdAt])
-}
-
-model StudentWeaknessAnalysis {
-  id              String   @id @default(uuid())
-  userId          String
-  subjectId       String
-  masteryLevel    Float    @default(0.0) // 掌握程度 (0.00 ~ 1.00)
-  weaknessTags    String?  @db.Text // 診斷出的主要盲點標籤清單 (JSON 字串)
-  suggestedAction String?  @db.Text // AI 推薦強化學習指引
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, subjectId])
-  @@index([userId])
-  @@index([subjectId])
-}
-
-// ==========================================
-// 9. 第六層：平台郵件通知與派送稽核 (CTK-EMAIL-01 - 5 Models, Additive)
-//    複用既有 EmailVerificationToken / PasswordResetToken / Announcement / AuditLog
-// ==========================================
-
-enum EmailNotificationCategory {
-  EMAIL_VERIFICATION
-  PASSWORD_RESET
-  SECURITY_ALERT
-  TEACHER_REVIEW
-  SYSTEM_ANNOUNCEMENT
-  EXAM_REMINDER
-  PRACTICAL_REMINDER
-  LEARNING_TASK
-}
-
-enum EmailNotificationStatus {
+enum EducatorStatus {
+  NONE
   PENDING
-  QUEUED
-  SENDING
-  SENT_TO_GAS
+  APPROVED
+  REJECTED
+}
+
+enum Visibility {
+  PRIVATE
+  CLASS
+  PUBLIC
+}
+
+enum MaterialSourceType {
+  PDF
+  DOCX
+  PPTX
+  XLSX
+  TXT
+  IMAGE
+}
+
+enum MaterialStatus {
+  UPLOADED
+  PROCESSING
+  PARSED
   FAILED
-  SUPPRESSED
-  DEAD_LETTER
 }
 
-enum EmailQueueStatus {
-  QUEUED
-  LOCKED
-  RETRYING
-  COMPLETED
-  DEAD_LETTER
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_BLANK
+  SHORT_ANSWER
 }
 
-enum EmailDeliveryAttemptStatus {
-  ACCEPTED_BY_GAS
-  RETRY_SCHEDULED
-  FAILED
-  QUOTA_EXCEEDED
-  REJECTED_SIGNATURE
-  SUPPRESSED
-  MOCKED
-  DISABLED
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
 }
 
-model EmailTemplate {
-  id              String                    @id @default(uuid())
-  code            String                    @unique // 與 GAS 白名單對齊，如 VERIFY_EMAIL, PASSWORD_RESET
-  name            String
-  category        EmailNotificationCategory
-  isMandatory     Boolean                   @default(false)
-  subjectTemplate String
-  previewText     String?
-  version         Int                       @default(1)
-  isActive        Boolean                   @default(true)
-  createdAt       DateTime                  @default(now())
-  updatedAt       DateTime                  @updatedAt
-
-  notifications   EmailNotification[]
-
-  @@index([category, isActive])
+enum ReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
 }
 
-model NotificationPreference {
-  id                     String   @id @default(uuid())
-  userId                 String   @unique
-  emailAnnouncement      Boolean  @default(true)
-  emailExamReminder      Boolean  @default(true)
-  emailPracticalReminder Boolean  @default(true)
-  emailLearningTask      Boolean  @default(true)
-  emailTeacherNotice     Boolean  @default(true)
-  isGloballyMuted        Boolean  @default(false)
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
-
-  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+enum MasteryLevel {
+  UNLEARNED
+  LEARNING
+  NEEDS_REVIEW
+  BASIC
+  PROFICIENT
 }
 
-model EmailNotification {
-  id               String                    @id @default(uuid())
-  userId           String?
-  templateId       String?
-  templateCode     String
-  category         EmailNotificationCategory
-  isMandatory      Boolean                   @default(false)
-  recipientEmail   String
-  recipientMasked  String
-  subject          String
-  payloadJson      Json                      // 嚴禁保存明文驗證/重設 Token、密碼或任何 Secret
-  referenceType    String?
-  referenceId      String?
-  dedupeKey        String                    @unique
-  status           EmailNotificationStatus   @default(PENDING)
-  suppressedReason String?
-  sentAt           DateTime?
-  readAt           DateTime?
-  createdAt        DateTime                  @default(now())
-  updatedAt        DateTime                  @updatedAt
+model Profile {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  passwordHash    String?        @map("password_hash")
+  legalName       String?        @map("legal_name")
+  nickname        String
+  role            UserRole       @default(LEARNER)
+  educatorStatus  EducatorStatus @default(NONE) @map("educator_status")
+  emailVerifiedAt DateTime?      @map("email_verified_at")
+  birthDate       DateTime?      @map("birth_date")
+  gender          String?
+  avatarUrl       String?        @map("avatar_url")
+  isActive        Boolean        @default(true) @map("is_active")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
 
-  user             User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  template         EmailTemplate?            @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  queueItem        EmailQueue?
-  deliveryLogs     EmailDeliveryLog[]
+  preferences           UserPreference?
+  sessions              UserSession[]
+  oauthAccounts         OAuthAccount[]
+  emailVerifications    EmailVerificationRequest[]
+  passwordResets        PasswordResetRequest[]
+  securityEvents        UserSecurityEvent[]
+  learningMaterials     LearningMaterial[]
+  materialPermissions   MaterialPermission[]
+  questionBanks         QuestionBank[]
+  questionImportJobs    QuestionImportJob[]
+  practiceSessions      PracticeSession[]
+  mockExams             MockExam[]
+  examAttempts          ExamAttempt[]
+  wrongQuestions        WrongQuestionRecord[]
+  bookmarks             Bookmark[]
+  aiConversations       AiConversation[]
+  aiUsageLogs           AiUsageLog[]
+  knowledgeNodes        KnowledgeNode[]
+  knowledgeMastery      UserKnowledgeMastery[]
+  studyPlans            StudyPlan[]
+  learningEvents        LearningEvent[]
+  userNotes             UserNote[]
+  learningAchievements  LearningAchievement[]
+  calendarEvents        LearningCalendarEvent[]
+  taughtClasses         Classroom[]
+  classMemberships      ClassMember[]
+  assignments           Assignment[]
+  assignmentSubmissions AssignmentSubmission[]
+  classAnnouncements    ClassAnnouncement[]
+  auditLogs             AuditLog[]
+  notifications         NotificationRecord[]
+  storageRecords        StorageRecord[]
+  dataExports           DataExportRequest[]
+  dataDeletions         DataDeletionRequest[]
 
-  @@index([userId, createdAt])
-  @@index([userId, readAt])
-  @@index([status, createdAt])
-  @@index([category, createdAt])
-  @@index([referenceType, referenceId])
+  @@index([role])
+  @@index([educatorStatus])
+  @@map("profiles")
 }
 
-model EmailQueue {
-  id             String            @id @default(uuid())
-  notificationId String            @unique
-  jobId          String            @unique // UUID，傳給 GAS 作為防重放鍵
-  priority       Int               @default(50) // 10=P0必寄, 30=P1教師審核, 50=P2提醒, 80=P3摘要
-  status         EmailQueueStatus  @default(QUEUED)
-  attempts       Int               @default(0)
-  maxAttempts    Int               @default(3)
-  nextRetryAt    DateTime          @default(now())
-  lockedAt       DateTime?
-  lockedBy       String?
-  lastErrorCode  String?
-  lastError      String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+model UserPreference {
+  id                   String    @id @default(uuid())
+  profileId            String    @unique @map("profile_id")
+  dailyGoalMinutes     Int       @default(30) @map("daily_goal_minutes")
+  preferredAiModel     String?   @map("preferred_ai_model")
+  theme                String    @default("light")
+  notificationsEnabled Boolean   @default(true) @map("notifications_enabled")
+  cookieFunctional     Boolean   @default(true) @map("cookie_functional")
+  cookieAnalytics      Boolean   @default(false) @map("cookie_analytics")
+  cookieConsentAt      DateTime? @map("cookie_consent_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
-  notification   EmailNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-  @@index([status, nextRetryAt, priority])
-  @@index([lockedAt])
+  @@map("user_preferences")
 }
 
-model EmailDeliveryLog {
-  id                  String                     @id @default(uuid())
-  notificationId      String
-  queueId             String?
-  jobId               String
-  provider            String                     // GAS_GMAIL | MOCK | CONSOLE | DISABLED
-  attemptNumber       Int
-  status              EmailDeliveryAttemptStatus
-  gasExecutionId      String?
-  httpStatus          Int?
-  remainingDailyQuota Int?
-  latencyMs           Int?
-  errorCode           String?
-  errorMessage        String?                    // 脫敏且限制 <= 500 字元，嚴禁記錄 Header/Secret
-  createdAt           DateTime                   @default(now())
-
-  notification        EmailNotification          @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-
-  @@index([notificationId, attemptNumber])
-  @@index([createdAt])
-  @@index([status, createdAt])
-}
-
-// ==========================================
-// 7. CTK-RESOURCE-01 官方與教師教材資源模組
-// ==========================================
-
-enum LearningResourceScope {
-  PRACTICAL_HANDOUT
-  PRACTICAL_REFERENCE
-  PRACTICAL_STARTER
-  THEORY_BANK
-  OFFICIAL_EXAM_PDF
-  AUDIO_TRACK
-  OTHER_CERT
-}
-
-enum ResourcePairingStatus {
-  CONFIRMED
-  PROBABLE
-  UNMATCHED
-  MANUAL_REVIEW
-}
-
-model LearningResourceAsset {
-  id                   String                @id @default(uuid())
-  assetKey             String                @unique
-  scope                LearningResourceScope
-  taskNumber           Int?
-  subjectCode          String?
-  title                String
-  description          String?
-  originalRelPath      String
-  originalFileName     String
-  extension            String
-  mimeType             String
-  mimeMismatchDetected Boolean               @default(false)
-  mimeMismatchNote     String?
-  fileSizeBytes        Int
-  sha256               String
-  storageBucket        String?
-  storageKey           String?
-  websiteTargetPage    String?
-  versionTag           String?
-  verificationStatus   String                @default("VERIFIED")
-  isTeacherEdition     Boolean               @default(false)
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-
-  accessLogs           ResourceAccessLog[]
-
-  @@index([scope, taskNumber])
-  @@index([subjectCode])
-  @@index([verificationStatus])
-}
-
-model ResourceAudioPairing {
-  id                   String                @id @default(uuid())
-  pairingKey           String                @unique
-  domain               String                // THEORY | PRACTICAL | OTHER_CERT
-  subjectCode          String
-  subjectTitle         String
-  taskNumber           Int?
-  pdfFile              String?
-  pdfVersionTag        String?
-  audioFile            String?
-  publishedAudioRel    String?
-  audioVersionTag      String?
-  status               ResourcePairingStatus @default(MANUAL_REVIEW)
-  manualReviewRequired Boolean               @default(true)
-  evidence             String
-  audioDurationSec     Float?
-  sourceSha256         String?
-  publishedSha256      String?
-  reviewedById         String?
-  reviewedAt           DateTime?
-  reviewNote           String?
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-
-  reviewedBy           User?                 @relation("ResourcePairingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-
-  @@index([domain, status])
-  @@index([subjectCode])
-}
-
-model PracticalEditionChange {
-  id             String   @id @default(uuid())
-  changeKey      String   @unique
-  taskNumber     Int
-  filePath       String
-  changeCategory String
-  beforeSummary  String
-  afterSummary   String
-  reason         String
-  specRef        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@index([taskNumber])
-}
-
-// Append-Only 資源存取稽核軌跡 (僅允許 INSERT + SELECT)
-model ResourceAccessLog {
-  id         String                 @id @default(uuid())
-  userId     String?
-  assetId    String?
-  assetKey   String
-  action     String                 // VIEW_PDF | STREAM_AUDIO | DOWNLOAD_STARTER | DOWNLOAD_B13 | PREVIEW_CODE | REVIEW_PAIRING
-  ipAddress  String?
-  userAgent  String?
-  createdAt  DateTime               @default(now())
-
-  user       User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
-  asset      LearningResourceAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
-
-  @@index([userId, createdAt])
-  @@index([assetKey, createdAt])
-  @@index([action, createdAt])
-}
-
-// ==========================================
-// 8. CTK-ADMIN-01 管理總覽、資安事件、系統警示與平台設定
-// ==========================================
-
-enum SystemAlertStatus {
-  OPEN
-  ACKNOWLEDGED
-  RESOLVED
-}
-
-enum SystemAlertSeverity {
-  INFO
-  WARNING
-  CRITICAL
-}
-
-model SystemAlert {
-  id               String              @id @default(uuid())
-  alertKey         String?             @unique
-  category         String              // API | DATABASE | GAS | STORAGE | SECURITY | QUEUE
-  severity         SystemAlertSeverity @default(WARNING)
-  status           SystemAlertStatus   @default(OPEN)
-  title            String
-  message          String
-  source           String
-  detailsJson      Json?
-  acknowledgedById String?
-  acknowledgedAt   DateTime?
-  resolvedById     String?
-  resolvedAt       DateTime?
-  resolutionNote   String?
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-
-  acknowledgedBy   User?               @relation("SystemAlertAcknowledger", fields: [acknowledgedById], references: [id], onDelete: SetNull)
-  resolvedBy       User?               @relation("SystemAlertResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@index([category, status])
-  @@index([severity, createdAt])
-}
-
-// Append-Only 資安事件稽核軌跡 (僅允許 INSERT + SELECT，禁止儲存明文密碼/Token/Cookie/Secret)
-model SecurityEvent {
-  id               String   @id @default(uuid())
-  eventType        String   // LOGIN_SUCCESS | LOGIN_FAILED | LOGOUT | CSRF_FAILED | RBAC_FORBIDDEN | RATE_LIMITED | SESSION_ANOMALY | SENSITIVE_ADMIN_ACTION
-  severity         String   @default("INFO") // INFO | WARNING | HIGH | CRITICAL
-  userId           String?
-  actorEmailMasked String?
-  ipAddress        String?
-  userAgent        String?
-  requestPath      String?
-  requestMethod    String?
-  requestId        String?
-  detailsJson      Json?
-  createdAt        DateTime @default(now())
-
-  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([eventType, createdAt])
-  @@index([userId, createdAt])
-  @@index([severity, createdAt])
-}
-
-model SystemSetting {
-  id          String   @id @default(uuid())
-  key         String   @unique
-  category    String   // AI | SECURITY | EMAIL | MAINTENANCE | GENERAL
-  valueJson   Json
-  description String?
-  isPublic    Boolean  @default(false)
-  updatedById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@index([category])
-}
-
-// ==========================================
-// 9. 學科與術科整合式數位教材中心 (個人標註、獨立檢核與教材治理)
-// ==========================================
-
-model UserResourceAnnotation {
-  id              String   @id @default(uuid())
-  userId          String
-  assetKey        String
-  pageNumber      Int      @default(1)
-  annotationsJson Json     @default("[]")
-  personalNote    String?  @db.Text
-  readingPage     Int      @default(1)
-  bookmarked      Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, assetKey, pageNumber])
-  @@index([userId, assetKey])
-  @@index([userId, bookmarked])
-}
-
-model UserPracticalChecklist {
-  id         String   @id @default(uuid())
-  userId     String
-  taskNumber Int
-  itemKey    String
-  isChecked  Boolean  @default(false)
-  note       String?  @db.Text
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, taskNumber, itemKey])
-  @@index([userId, taskNumber])
-}
-
-model AdminManagedResource {
-  id            String   @id @default(uuid())
-  resourceKey   String   @unique
-  domain        String   // THEORY | PRACTICAL
-  subjectCode   String?
-  taskNumber    Int?
-  title         String
-  category      String   // OFFICIAL_PDF | HANDOUT_PDF | THEORY_AUDIO | PRACTICAL_AUDIO | STARTER_ZIP | GUIDE_IMAGE | CHECKLIST_ITEM
-  fileName      String
-  mimeType      String   @default("application/pdf")
-  fileSizeBytes Int      @default(0)
-  versionTag    String?
-  isActive      Boolean  @default(true)
-  storageKey    String?
-  notes         String?  @db.Text
-  updatedById   String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@index([domain, isActive])
-  @@index([taskNumber])
-}
-
-// ==========================================
-// 10. 學科題庫深度教學解析與管理員審核版本控管 (QuestionExplanationRecord)
-// ==========================================
-
-model QuestionExplanationRecord {
-  id                       String    @id @default(uuid())
-  questionKey              String    @unique // e.g. "q17300-01-001"
-  officialNumber           Int?
-  officialSection          String?
-  conceptTag               String
-  examPoint                String    @db.Text
-  correctAnalysis          String    @db.Text
-  distractorAnalysisJson   Json      @default("[]")
-  practicalApplication     String    @db.Text
-  memoryTip                String    @db.Text
-  relatedConceptsJson      Json      @default("[]")
-  officialSource           String?   @db.Text
-  status                   String    @default("VERIFIED") // VERIFIED | NEEDS_REVIEW | DRAFT
-  reviewReason             String?   @db.Text
-  source                   String    @default("CURATED_KNOWLEDGE_BASE") // CURATED_KNOWLEDGE_BASE | ADMIN_EDITED | AI_DRAFT
-  version                  Int       @default(1)
-  verifiedById             String?
-  verifiedAt               DateTime?
-  updatedById              String?
-  createdAt                DateTime  @default(now())
-  updatedAt                DateTime  @updatedAt
-
-  verifiedBy User? @relation("ExplanationVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
-  updatedBy  User? @relation("ExplanationEditor", fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@index([officialSection, status])
-  @@index([status, updatedAt])
-}
-
-// ==========================================
-// 11. 全平台管理後台擴充模型 (CTK-ADMIN-CORE-01)
-// ==========================================
-
-model HtmlMaterial {
-  id                String   @id @default(uuid())
-  slug              String   @unique
-  title             String
-  category          String   @default("PRACTICAL_REF") // PRACTICAL_REF | LESSON | INTERACTIVE | GENERAL
-  description       String?  @db.Text
-  entryFile         String   @default("index.html")
-  status            String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
-  accessLevel       String   @default("PUBLIC") // PUBLIC | AUTHENTICATED
-  version           Int      @default(1)
-  totalBytes        Int      @default(0)
-  fileCount         Int      @default(0)
-  filesManifestJson Json     @default("[]")
-  createdById       String?
-  updatedById       String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  createdBy User?                  @relation("HtmlMaterialCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy User?                  @relation("HtmlMaterialUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
-  files     HtmlMaterialFile[]
-  revisions HtmlMaterialRevision[]
-
-  @@index([status, category])
-  @@index([updatedAt])
-}
-
-model HtmlMaterialFile {
-  id           String   @id @default(uuid())
-  materialId   String
-  relativePath String
-  mimeType     String
-  encoding     String   @default("utf8") // utf8 | base64
-  contentText  String   @db.Text
-  sizeBytes    Int      @default(0)
-  sha256Hash   String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  material HtmlMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
-
-  @@unique([materialId, relativePath])
-  @@index([materialId])
-}
-
-model HtmlMaterialRevision {
-  id                String   @id @default(uuid())
-  materialId        String
-  version           Int
-  title             String
-  entryFile         String
-  status            String
-  summaryNote       String?  @db.Text
-  filesSnapshotJson Json     @default("[]")
-  createdById       String?
-  createdAt         DateTime @default(now())
-
-  material  HtmlMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
-  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
-
-  @@index([materialId, version])
-}
-
-model GameConfigSetting {
-  id                  String   @id @default(uuid())
-  gameType            String   @unique // puzzle | css | bug-hunter | quiz-rush | web-builder
-  gameName            String
-  isEnabled           Boolean  @default(true)
-  timeLimitSeconds    Int      @default(0)
-  tolerancePercentage Int      @default(0)
-  scoreMultiplier     Float    @default(1.0)
-  levelCount          Int      @default(4)
-  questionCount       Int      @default(10)
-  paramsJson          Json     @default("{}")
-  updatedById         String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@index([isEnabled])
-}
-
-model GamePlaySession {
-  id              String   @id @default(uuid())
-  userId          String?
-  gameType        String
-  level           Int      @default(1)
-  score           Int      @default(0)
-  accuracyPct     Int?
-  durationSeconds Int      @default(0)
-  completed       Boolean  @default(true)
-  createdAt       DateTime @default(now())
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([gameType, createdAt])
-  @@index([userId, createdAt])
-}
-
-model BackupRecord {
-  id             String   @id @default(uuid())
-  backupType     String   // CURRICULUM_SNAPSHOT | QUESTION_BANK_SNAPSHOT | CONFIG_SNAPSHOT | MANUAL_RECORD
-  scope          String   @default("LOCAL_DEV")
-  status         String   @default("COMPLETED") // COMPLETED | VERIFIED | FAILED
-  targetLabel    String   // Sanitized identifier only (zero connection strings or secrets)
-  sizeBytes      Int      @default(0)
-  checksumSha256 String?
-  summaryJson    Json?
-  createdById    String?
-  createdAt      DateTime @default(now())
-
-  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
-
-  @@index([createdAt])
-  @@index([backupType])
-}
-
-model DeploymentLog {
-  id           String   @id @default(uuid())
-  environment  String   // local | staging | production
-  serviceName  String
-  gitBranch    String?
-  gitSha       String?
-  status       String   // SUCCESS | FAILED | PENDING | RECORDED
-  notes        String?  @db.Text
-  metadataJson Json?
-  recordedById String?
-  createdAt    DateTime @default(now())
-
-  recordedBy User? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
-
-  @@index([environment, createdAt])
-}
-
-// ==========================================
-// 12. 全站 PDF 智慧閱讀、題目雙向連結、書籤、進度與私有上傳 (CTK-PDF-AUDIO-01 & CTK-PDF-QUESTION-LINK-01)
-// ==========================================
-
-model PdfResource {
-  id                String   @id @default(uuid())
-  resourceKey       String   @unique
-  title             String
-  domain            String   @default("THEORY") // THEORY | PRACTICAL | OFFICIAL | HANDOUT | GUIDE | USER_UPLOAD
-  certificationCode String?
-  subjectCode       String?
-  taskNumber        Int?
-  fileName          String
-  mimeType          String   @default("application/pdf")
-  fileSizeBytes     Int      @default(0)
-  sha256            String?
-  versionNumber     Int      @default(1)
-  versionTag        String?
-  pageCount         Int      @default(0)
-  hasTextLayer      Boolean  @default(false)
-  isScanned         Boolean  @default(false)
-  ocrStatus         String   @default("NOT_NEEDED") // NOT_NEEDED | NEEDS_OCR_OR_MANUAL | COMPLETED | FAILED
-  ocrTextJson       Json?
-  visibility        String   @default("PUBLIC") // PUBLIC | AUTHENTICATED | PRIVATE
-  storageType       String   @default("BUNDLE") // BUNDLE | UPLOAD_LOCAL | SUPABASE_PRIVATE
-  storageKey        String?
-  ownerUserId       String?
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  ownerUser       User?                @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
-  questionLinks   PdfQuestionLink[]
-  bookmarks       PdfBookmark[]
-  readingProgress PdfReadingProgress[]
-  uploadRecords   PdfUploadRecord[]
-
-  @@index([domain, isActive])
-  @@index([subjectCode])
-  @@index([taskNumber])
-  @@index([ownerUserId, visibility])
-}
-
-model PdfQuestionLink {
-  id                 String   @id @default(uuid())
-  pdfResourceId      String
-  questionId         String?
-  questionKey        String
-  officialNumber     Int?
-  pageNumber         Int
-  x                  Float
-  y                  Float
-  width              Float
-  height             Float
-  coordinateSystem   String   @default("NORMALIZED_TOP_LEFT_V1")
-  pdfVersion         Int      @default(1)
-  textExcerpt        String?  @db.Text
-  linkType           String   @default("QUESTION_REGION") // QUESTION_REGION | EXPLANATION_REF | PRACTICAL_SPEC
-  matchMethod        String   @default("MANUAL") // TEXT_LAYER_AUTO | OCR_AUTO | MANUAL
-  confidence         Float    @default(1.0)
-  verificationStatus String   @default("NEEDS_REVIEW") // VERIFIED | NEEDS_REVIEW | UNMATCHED | REJECTED
-  sourceLabel        String?
-  createdById        String?
-  updatedById        String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  pdfResource PdfResource @relation(fields: [pdfResourceId], references: [id], onDelete: Cascade)
-  createdBy   User?       @relation("PdfQuestionLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy   User?       @relation("PdfQuestionLinkUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@unique([pdfResourceId, questionKey, pageNumber, pdfVersion, x, y])
-  @@index([pdfResourceId, pageNumber, pdfVersion])
-  @@index([questionId])
-  @@index([questionKey])
-  @@index([verificationStatus])
-}
-
-model PdfBookmark {
-  id            String   @id @default(uuid())
-  userId        String
-  pdfResourceId String?
-  assetKey      String
-  pageNumber    Int
-  label         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pdfResource PdfResource? @relation(fields: [pdfResourceId], references: [id], onDelete: SetNull)
-
-  @@unique([userId, assetKey, pageNumber])
-  @@index([userId, updatedAt])
-}
-
-model PdfReadingProgress {
-  id            String   @id @default(uuid())
-  userId        String
-  pdfResourceId String?
-  assetKey      String
-  lastPage      Int      @default(1)
-  totalPages    Int      @default(0)
-  zoomScale     Float    @default(1.0)
-  fitMode       String   @default("FIT_WIDTH") // FIT_WIDTH | FIT_PAGE | CUSTOM
-  lastOpenedAt  DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pdfResource PdfResource? @relation(fields: [pdfResourceId], references: [id], onDelete: SetNull)
-
-  @@unique([userId, assetKey])
-  @@index([userId, lastOpenedAt])
-}
-
-model PdfUploadRecord {
-  id               String   @id @default(uuid())
-  userId           String
-  pdfResourceId    String
-  assetKey         String   @unique
-  originalFileName String
-  mimeType         String   @default("application/pdf")
-  fileSizeBytes    Int
-  sha256           String
-  storagePath      String
-  visibility       String   @default("PRIVATE") // PRIVATE | CLASSROOM | PUBLIC_RESOURCE
-  isDeleted        Boolean  @default(false)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pdfResource PdfResource @relation(fields: [pdfResourceId], references: [id], onDelete: Cascade)
-
-  @@index([userId, isDeleted, createdAt])
-}
-
-// ==========================================
-// 會員升級與雙向資料同步模型 (Additive Only)
-// ==========================================
-
-model VerificationChallenge {
-  id          String    @id @default(uuid())
-  userId      String?
-  purpose     String    // REGISTER | PASSWORD_RESET | PASSWORD_CHANGE | PROFILE_UPDATE | EMAIL_CHANGE_OLD | EMAIL_CHANGE_NEW
-  targetEmail String
-  codeHash    String
-  expiresAt   DateTime
-  usedAt      DateTime?
-  attempts    Int       @default(0)
-  maxAttempts Int       @default(5)
-  ipAddress   String?
-  createdAt   DateTime  @default(now())
-
-  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([targetEmail, purpose, usedAt])
-  @@index([userId, purpose, usedAt])
+model UserSession {
+  id        String    @id @default(uuid())
+  profileId String    @map("profile_id")
+  tokenHash String    @unique @map("token_hash")
+  csrfToken String    @map("csrf_token")
+  userAgent String?   @map("user_agent")
+  ipAddress String?   @map("ip_address")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
   @@index([expiresAt])
+  @@map("user_sessions")
 }
 
-model ProfileChangeLog {
-  id               String   @id @default(uuid())
-  userId           String
-  changedFields    Json
-  verificationId   String?
-  previousSnapshot Json?
-  newSnapshot      Json?
-  originEnv        String   @default("local")
-  ipAddress        String?
-  createdAt        DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-}
-
-model SyncOutboxEvent {
-  id           String    @id @default(uuid())
-  eventId      String    @unique
-  entityType   String    // USER_PROFILE | USER_ROLE | TEACHER_APPLICATION | LEARNING_PROGRESS
-  entityId     String
-  opType       String    // UPSERT | SOFT_DELETE
-  baseVersion  Int
-  newVersion   Int
-  payloadJson  Json
-  originEnv    String
-  status       String    @default("PENDING") // PENDING | DISPATCHED | CONFLICT | FAILED
-  attempts     Int       @default(0)
-  maxAttempts  Int       @default(5)
-  nextRetryAt  DateTime?
-  lastError    String?
-  createdAt    DateTime  @default(now())
-  dispatchedAt DateTime?
-
-  @@index([status, nextRetryAt, createdAt])
-  @@index([entityType, entityId])
-}
-
-model SyncInboxReceipt {
-  id         String   @id @default(uuid())
-  eventId    String   @unique
-  sourceEnv  String
-  entityType String
-  entityId   String
-  status     String   // APPLIED | DUPLICATE_SKIPPED | CONFLICT_QUEUED
-  appliedAt  DateTime @default(now())
-
-  @@index([sourceEnv, appliedAt])
-  @@index([entityType, entityId])
-}
-
-model SyncConflictQueue {
-  id                String    @id @default(uuid())
-  eventId           String    @unique
-  sourceEnv         String
-  entityType        String
-  entityId          String
-  localVersion      Int
-  remoteBaseVersion Int
-  remoteNewVersion  Int
-  localSnapshot     Json
-  remotePayload     Json
-  conflictFields    Json
-  resolution        String    @default("PENDING") // PENDING | RESOLVED_LOCAL | RESOLVED_REMOTE | RESOLVED_MERGED
-  resolvedBy        String?
-  resolvedAt        DateTime?
-  createdAt         DateTime  @default(now())
-
-  @@index([resolution, createdAt])
-  @@index([entityType, entityId])
-}
-
-model SyncWatermark {
-  id              String    @id @default(uuid())
-  peerEnv         String    @unique
-  lastPulledAt    DateTime?
-  lastPushedAt    DateTime?
-  lastPullEventId String?
-  lastPushEventId String?
-  lastSyncStatus  String    @default("IDLE") // IDLE | DRY_RUN_OK | SYNCED | PARTIAL_CONFLICT | FAILED
-  lastError       String?
-  updatedAt       DateTime  @updatedAt
-}
-
-model SyncAuditLog {
+model OAuthAccount {
   id                String   @id @default(uuid())
-  direction         String   // PUSH | PULL | DRY_RUN | ROLLBACK
-  peerEnv           String
-  mode              String   // DRY_RUN | APPLY
-  eventsExamined    Int      @default(0)
-  eventsApplied     Int      @default(0)
-  duplicatesSkipped Int      @default(0)
-  conflictsDetected Int      @default(0)
-  failedCount       Int      @default(0)
-  summaryJson       Json
-  actorUserId       String?
-  createdAt         DateTime @default(now())
+  profileId         String   @map("profile_id")
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  email             String
+  createdAt         DateTime @default(now()) @map("created_at")
 
-  @@index([peerEnv, createdAt])
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([profileId])
+  @@map("oauth_accounts")
 }
 
-// ---------------------------------------------------------------------------
-// First-Party Cookie Consent & Privacy-Preserving Usage Analytics (CTK-COOKIE-01)
-// ---------------------------------------------------------------------------
+model EmailVerificationRequest {
+  id          String    @id @default(uuid())
+  profileId   String?   @map("profile_id")
+  email       String
+  purpose     String
+  codeHash    String    @map("code_hash")
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5) @map("max_attempts")
+  expiresAt   DateTime  @map("expires_at")
+  consumedAt  DateTime? @map("consumed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
 
-model CookieConsent {
-  id                       String   @id @default(uuid())
-  consentClientId          String?  @db.VarChar(64)
-  userId                   String?  @db.VarChar(64)
-  consentVersion           String   @db.VarChar(32)
-  essentialAccepted        Boolean  @default(true)
-  analyticsAccepted        Boolean  @default(false)
-  preferenceAccepted       Boolean  @default(false)
-  learningInsightsAccepted Boolean  @default(false)
-  status                   String   @default("GRANTED") @db.VarChar(24) // GRANTED | PARTIAL | ESSENTIAL_ONLY | WITHDRAWN
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-  @@index([userId, updatedAt])
-  @@index([consentVersion, createdAt])
-  @@index([status, createdAt])
-  @@map("cookie_consents")
+  @@index([email, purpose])
+  @@map("email_verification_requests")
 }
 
-model AnalyticsEvent {
-  id              String   @id @default(uuid())
-  eventType       String   @db.VarChar(48) // page_view | feature_use | navigation_flow | operation_outcome | audio_playback | system_error | learning_trend
-  consentCategory String   @db.VarChar(32) // CTK_ANALYTICS | CTK_LEARNING_INSIGHTS
-  featureKey      String   @db.VarChar(96)
-  pagePath        String   @db.VarChar(160)
-  outcome         String   @default("SUCCESS") @db.VarChar(16) // SUCCESS | FAILURE
-  deviceCategory  String   @default("desktop") @db.VarChar(16) // desktop | mobile | tablet
-  durationMs      Int?
-  errorCode       String?  @db.VarChar(64)
-  anonymousHash   String?  @db.VarChar(64)
-  retentionUntil  DateTime
-  createdAt       DateTime @default(now())
+model PasswordResetRequest {
+  id         String    @id @default(uuid())
+  profileId  String    @map("profile_id")
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
-  @@index([createdAt])
-  @@index([eventType, createdAt])
-  @@index([pagePath, createdAt])
-  @@index([retentionUntil])
-  @@map("analytics_events")
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("password_reset_requests")
 }
 
-model AnalyticsDailySummary {
-  id             String   @id @default(uuid())
-  summaryDate    DateTime @db.Date
-  eventType      String   @db.VarChar(48)
-  featureKey     String   @db.VarChar(96)
-  pagePath       String   @db.VarChar(160)
-  deviceCategory String   @db.VarChar(16)
-  successCount   Int      @default(0)
-  failureCount   Int      @default(0)
-  totalCount     Int      @default(0)
-  updatedAt      DateTime @updatedAt
+model UserSecurityEvent {
+  id        String   @id @default(uuid())
+  profileId String?  @map("profile_id")
+  eventType String   @map("event_type")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
 
-  @@unique([summaryDate, eventType, featureKey, pagePath, deviceCategory])
-  @@index([summaryDate])
-  @@map("analytics_daily_summaries")
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, createdAt])
+  @@map("user_security_events")
 }
 
-model AnalyticsRetentionLog {
-  id                 String   @id @default(uuid())
-  deletedEventsCount Int      @default(0)
-  cutoffDate         DateTime
-  executedBy         String   @db.VarChar(64)
-  note               String?  @db.VarChar(255)
-  createdAt          DateTime @default(now())
+model LearningMaterial {
+  id             String             @id @default(uuid())
+  ownerId        String             @map("owner_id")
+  title          String
+  description    String?
+  subject        String             @default("一般學科")
+  sourceType     MaterialSourceType @map("source_type")
+  visibility     Visibility         @default(PRIVATE)
+  status         MaterialStatus     @default(UPLOADED)
+  extractedText  String?            @map("extracted_text")
+  pageCount      Int                @default(1) @map("page_count")
+  currentVersion Int                @default(1) @map("current_version")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
 
-  @@index([createdAt])
-  @@map("analytics_retention_logs")
+  owner          Profile                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  files          MaterialFile[]
+  versions       MaterialVersion[]
+  processingJobs MaterialProcessingJob[]
+  permissions    MaterialPermission[]
+  questions      Question[]
+  questionSource QuestionSource[]
+  importJobs     QuestionImportJob[]
+  ragSources     RagSource[]
+  notes          UserNote[]
+
+  @@index([ownerId, visibility])
+  @@map("learning_materials")
 }
 
-model UserPrivateIdentity {
-  id                  String    @id @default(uuid())
-  userId              String    @unique
-  legalName           String?   @db.VarChar(80)
-  legalNameVerifiedAt DateTime?
-  legalNameSource     String?   @db.VarChar(48) // SELF_DECLARED, TEACHER_VERIFICATION, ADMIN_VERIFIED
-  updatedByUserId     String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+model MaterialFile {
+  id           String   @id @default(uuid())
+  materialId   String   @map("material_id")
+  storageKey   String   @map("storage_key")
+  bucketName   String   @default("zhiq-private") @map("bucket_name")
+  mimeType     String   @map("mime_type")
+  originalName String   @map("original_name")
+  sizeBytes    Int      @map("size_bytes")
+  sha256       String
+  createdAt    DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
 
-  @@index([legalNameVerifiedAt])
-  @@map("user_private_identities")
+  @@index([materialId])
+  @@map("material_files")
 }
 
-model UserIdentity {
-  id                    String    @id @default(uuid())
-  userId                String
-  provider              String    @db.VarChar(32) // GOOGLE (extensible for future OIDC providers)
-  providerSubject       String    @db.VarChar(255) // Immutable external OIDC sub claim
-  providerEmail         String?   @db.VarChar(320)
-  providerEmailVerified Boolean   @default(false)
-  displayName           String?   @db.VarChar(120)
-  avatarUrl             String?   @db.Text
-  linkedAt              DateTime  @default(now())
-  lastLoginAt           DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+model MaterialVersion {
+  id            String   @id @default(uuid())
+  materialId    String   @map("material_id")
+  versionNumber Int      @map("version_number")
+  changeNote    String?  @map("change_note")
+  extractedText String?  @map("extracted_text")
+  createdById   String   @map("created_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
 
-  @@unique([provider, providerSubject])
-  @@unique([userId, provider])
-  @@index([userId])
-  @@index([providerEmail])
-  @@map("user_identities")
+  @@unique([materialId, versionNumber])
+  @@map("material_versions")
+}
+
+model MaterialProcessingJob {
+  id                     String    @id @default(uuid())
+  materialId             String    @map("material_id")
+  status                 String    @default("QUEUED")
+  ocrUsed                Boolean   @default(false) @map("ocr_used")
+  extractedQuestionCount Int       @default(0) @map("extracted_question_count")
+  errorMessage           String?   @map("error_message")
+  startedAt              DateTime? @map("started_at")
+  completedAt            DateTime? @map("completed_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([materialId, status])
+  @@map("material_processing_jobs")
+}
+
+model MaterialPermission {
+  id         String   @id @default(uuid())
+  materialId String   @map("material_id")
+  profileId  String   @map("profile_id")
+  permission String   @default("VIEW")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  profile  Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, profileId])
+  @@map("material_permissions")
 }
 
 model QuestionBank {
-  id          String   @id @default(uuid())
-  title       String
-  description String   @default("") @db.Text
-  subject     String
-  visibility  String   @default("private") // private | classroom | public
-  classroomId String?
-  ownerId     String
-  tagsJson    Json     @default("[]")
-  isPublished Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String     @id @default(uuid())
+  ownerId         String     @map("owner_id")
+  classId         String?    @map("class_id")
+  title           String
+  description     String?
+  subject         String     @default("綜合學科")
+  category        String     @default("自建題庫")
+  visibility      Visibility @default(PRIVATE)
+  shareToken      String?    @unique @map("share_token")
+  sharePermission String?    @map("share_permission")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  owner      User                    @relation("QuestionBankOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  classroom  Class?                  @relation(fields: [classroomId], references: [id], onDelete: SetNull)
-  items      QuestionBankItem[]
-  candidates QuestionBankCandidate[]
-  materials  QuestionBankMaterial[]
+  owner            Profile             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom        Classroom?          @relation(fields: [classId], references: [id], onDelete: SetNull)
+  questions        Question[]
+  importJobs       QuestionImportJob[]
+  practiceSessions PracticeSession[]
+  mockExams        MockExam[]
+  ragSources       RagSource[]
+  assignments      Assignment[]
 
   @@index([ownerId, visibility])
-  @@index([classroomId])
+  @@index([classId])
+  @@map("question_banks")
 }
 
-model QuestionBankItem {
+model Question {
+  id            String       @id @default(uuid())
+  bankId        String       @map("bank_id")
+  materialId    String?      @map("material_id")
+  type          QuestionType @default(SINGLE_CHOICE)
+  stem          String
+  chapter       String       @default("核心概念")
+  difficulty    Difficulty   @default(MEDIUM)
+  sourcePage    Int?         @map("source_page")
+  sourceExcerpt String?      @map("source_excerpt")
+  reviewStatus  ReviewStatus @default(APPROVED) @map("review_status")
+  contentHash   String?      @map("content_hash")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  bank            QuestionBank          @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  material        LearningMaterial?     @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  options         QuestionOption[]
+  answer          QuestionAnswer?
+  explanation     QuestionExplanation?
+  tags            QuestionTag[]
+  sources         QuestionSource[]
+  practiceAnswers PracticeAnswer[]
+  mockExamItems   MockExamQuestion[]
+  examAnswers     ExamAnswer[]
+  wrongRecords    WrongQuestionRecord[]
+  bookmarks       Bookmark[]
+  notes           UserNote[]
+
+  @@index([bankId, reviewStatus])
+  @@index([chapter])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String  @id @default(uuid())
+  questionId String  @map("question_id")
+  label      String
+  text       String
+  isCorrect  Boolean @default(false) @map("is_correct")
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_options")
+}
+
+model QuestionAnswer {
+  id            String  @id @default(uuid())
+  questionId    String  @unique @map("question_id")
+  correctAnswer String  @map("correct_answer")
+  rubric        String?
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_answers")
+}
+
+model QuestionExplanation {
+  id          String   @id @default(uuid())
+  questionId  String   @unique @map("question_id")
+  explanation String
+  keyConcept  String?  @map("key_concept")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_explanations")
+}
+
+model QuestionTag {
+  id         String @id @default(uuid())
+  questionId String @map("question_id")
+  name       String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@index([name])
+  @@map("question_tags")
+}
+
+model QuestionSource {
+  id         String  @id @default(uuid())
+  questionId String  @map("question_id")
+  materialId String  @map("material_id")
+  pageNumber Int?    @map("page_number")
+  quote      String?
+
+  question Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_sources")
+}
+
+model QuestionImportJob {
+  id             String   @id @default(uuid())
+  bankId         String   @map("bank_id")
+  materialId     String   @map("material_id")
+  ownerId        String   @map("owner_id")
+  status         String   @default("PENDING_REVIEW")
+  candidateCount Int      @default(0) @map("candidate_count")
+  approvedCount  Int      @default(0) @map("approved_count")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  bank     QuestionBank     @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  owner    Profile          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status])
+  @@map("question_import_jobs")
+}
+
+model PracticeSession {
+  id           String    @id @default(uuid())
+  profileId    String    @map("profile_id")
+  bankId       String?   @map("bank_id")
+  mode         String    @default("INSTANT")
+  totalCount   Int       @default(0) @map("total_count")
+  correctCount Int       @default(0) @map("correct_count")
+  status       String    @default("IN_PROGRESS")
+  startedAt    DateTime  @default(now()) @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+
+  profile Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  bank    QuestionBank?    @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  answers PracticeAnswer[]
+
+  @@index([profileId, startedAt])
+  @@map("practice_sessions")
+}
+
+model PracticeAnswer {
+  id         String   @id @default(uuid())
+  sessionId  String   @map("session_id")
+  questionId String   @map("question_id")
+  userAnswer String   @map("user_answer")
+  isCorrect  Boolean  @map("is_correct")
+  answeredAt DateTime @default(now()) @map("answered_at")
+
+  session  PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("practice_answers")
+}
+
+model MockExam {
+  id               String   @id @default(uuid())
+  creatorId        String   @map("creator_id")
+  bankId           String   @map("bank_id")
+  title            String
+  durationMinutes  Int      @default(30) @map("duration_minutes")
+  passingScore     Int      @default(60) @map("passing_score")
+  totalPoints      Int      @default(100) @map("total_points")
+  shuffleQuestions Boolean  @default(true) @map("shuffle_questions")
+  shuffleOptions   Boolean  @default(true) @map("shuffle_options")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  creator   Profile            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  bank      QuestionBank       @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  questions MockExamQuestion[]
+  attempts  ExamAttempt[]
+
+  @@index([creatorId])
+  @@map("mock_exams")
+}
+
+model MockExamQuestion {
+  id         String @id @default(uuid())
+  examId     String @map("exam_id")
+  questionId String @map("question_id")
+  points     Int    @default(10)
+  sortOrder  Int    @default(0) @map("sort_order")
+
+  exam     MockExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
+  @@map("mock_exam_questions")
+}
+
+model ExamAttempt {
+  id              String    @id @default(uuid())
+  examId          String    @map("exam_id")
+  profileId       String    @map("profile_id")
+  status          String    @default("IN_PROGRESS")
+  score           Int       @default(0)
+  accuracy        Float     @default(0)
+  durationSeconds Int       @default(0) @map("duration_seconds")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  submittedAt     DateTime? @map("submitted_at")
+
+  exam    MockExam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  profile Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  answers ExamAnswer[]
+
+  @@index([profileId, startedAt])
+  @@map("exam_attempts")
+}
+
+model ExamAnswer {
+  id           String  @id @default(uuid())
+  attemptId    String  @map("attempt_id")
+  questionId   String  @map("question_id")
+  userAnswer   String  @map("user_answer")
+  isCorrect    Boolean @default(false) @map("is_correct")
+  pointsEarned Int     @default(0) @map("points_earned")
+
+  attempt  ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@map("exam_answers")
+}
+
+model WrongQuestionRecord {
   id           String   @id @default(uuid())
-  bankId       String
-  questionId   String
-  displayOrder Int      @default(0)
-  createdAt    DateTime @default(now())
+  profileId    String   @map("profile_id")
+  questionId   String   @map("question_id")
+  wrongCount   Int      @default(1) @map("wrong_count")
+  lastWrongAt  DateTime @default(now()) @map("last_wrong_at")
+  nextReviewAt DateTime @default(now()) @map("next_review_at")
+  masteryLevel Int      @default(0) @map("mastery_level")
+  isResolved   Boolean  @default(false) @map("is_resolved")
 
-  bank     QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
-  question Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  profile  Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
-  @@unique([bankId, questionId])
+  @@unique([profileId, questionId])
+  @@index([profileId, isResolved, nextReviewAt])
+  @@map("wrong_question_records")
 }
 
-model QuestionBankCandidate {
-  id               String    @id @default(uuid())
-  bankId           String
-  content          String    @db.Text
-  questionType     String    @default("SHORT_ANSWER")
-  optionsJson      Json      @default("[]")
-  correctAnswer    String    @db.Text
-  explanation      String    @default("") @db.Text
-  category         String    @default("未分類")
-  difficulty       String    @default("medium")
-  sourceMaterial   String
-  sourcePage       Int?
-  sourceSegment    String?   @db.Text
-  confidence       Float     @default(0.5)
-  status           String    @default("PENDING_REVIEW") // PENDING_REVIEW | APPROVED | REJECTED
-  providerCategory String    @default("LOCAL_RAG_FALLBACK")
-  createdBy        String
-  reviewedBy       String?
-  reviewedAt       DateTime?
-  createdAt        DateTime  @default(now())
+model Bookmark {
+  id         String   @id @default(uuid())
+  profileId  String   @map("profile_id")
+  questionId String   @map("question_id")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
 
-  bank    QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
-  creator User         @relation("QuestionBankCandidateCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  profile  Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
-  @@index([bankId, status])
+  @@unique([profileId, questionId])
+  @@map("bookmarks")
 }
 
-model QuestionBankMaterial {
-  id            String   @id @default(uuid())
-  ownerId       String
-  bankId        String?
-  fileName      String
-  fileFormat    String
-  parseStatus   String   @default("PARSED") // PARSED | REQUIRES_PARSER_OR_OCR | REJECTED_UNSAFE | FAILED
-  storageKey    String?
-  extractedText String?  @db.Text
-  sizeBytes     Int      @default(0)
-  pageCount     Int?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+model AiProvider {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  displayName String   @map("display_name")
+  isEnabled   Boolean  @default(false) @map("is_enabled")
+  baseUrl     String?  @map("base_url")
+  statusText  String   @default("NEEDS_USER_ACTION") @map("status_text")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  bank QuestionBank? @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  models AiModel[]
 
-  @@index([ownerId, createdAt])
+  @@map("ai_providers")
+}
+
+model AiModel {
+  id          String  @id @default(uuid())
+  providerId  String  @map("provider_id")
+  modelId     String  @map("model_id")
+  displayName String  @map("display_name")
+  isEnabled   Boolean @default(true) @map("is_enabled")
+  isDefault   Boolean @default(false) @map("is_default")
+
+  provider AiProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, modelId])
+  @@map("ai_models")
+}
+
+model AiConversation {
+  id         String   @id @default(uuid())
+  profileId  String   @map("profile_id")
+  title      String   @default("新對話")
+  modelId    String   @default("qwen3:1.7b") @map("model_id")
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  profile  Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([profileId, isArchived, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  role           String
+  content        String
+  citationsJson  Json?    @map("citations_json")
+  tokenCount     Int      @default(0) @map("token_count")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiUsageLog {
+  id               String   @id @default(uuid())
+  profileId        String   @map("profile_id")
+  providerKey      String   @map("provider_key")
+  modelId          String   @map("model_id")
+  promptTokens     Int      @default(0) @map("prompt_tokens")
+  completionTokens Int      @default(0) @map("completion_tokens")
+  latencyMs        Int      @default(0) @map("latency_ms")
+  success          Boolean  @default(true)
+  errorMessage     String?  @map("error_message")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@map("ai_usage_logs")
+}
+
+model RagSource {
+  id         String   @id @default(uuid())
+  materialId String?  @map("material_id")
+  bankId     String?  @map("bank_id")
+  chunkIndex Int      @default(0) @map("chunk_index")
+  content    String
+  pageNumber Int?     @map("page_number")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  material LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  bank     QuestionBank?     @relation(fields: [bankId], references: [id], onDelete: Cascade)
+
+  @@index([materialId])
   @@index([bankId])
+  @@map("rag_sources")
+}
+
+model KnowledgeNode {
+  id               String   @id @default(uuid())
+  profileId        String   @map("profile_id")
+  title            String
+  description      String?
+  category         String   @default("核心概念")
+  sourceBankId     String?  @map("source_bank_id")
+  sourceMaterialId String?  @map("source_material_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  profile      Profile                @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  outgoing     KnowledgeEdge[]        @relation("FromNode")
+  incoming     KnowledgeEdge[]        @relation("ToNode")
+  masteryItems UserKnowledgeMastery[]
+
+  @@index([profileId, category])
+  @@map("knowledge_nodes")
+}
+
+model KnowledgeEdge {
+  id           String @id @default(uuid())
+  fromNodeId   String @map("from_node_id")
+  toNodeId     String @map("to_node_id")
+  relationType String @default("RELATED") @map("relation_type")
+
+  fromNode KnowledgeNode @relation("FromNode", fields: [fromNodeId], references: [id], onDelete: Cascade)
+  toNode   KnowledgeNode @relation("ToNode", fields: [toNodeId], references: [id], onDelete: Cascade)
+
+  @@unique([fromNodeId, toNodeId])
+  @@map("knowledge_edges")
+}
+
+model UserKnowledgeMastery {
+  id            String       @id @default(uuid())
+  profileId     String       @map("profile_id")
+  nodeId        String       @map("node_id")
+  level         MasteryLevel @default(UNLEARNED)
+  score         Float        @default(0)
+  practiceCount Int          @default(0) @map("practice_count")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  profile Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  node    KnowledgeNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, nodeId])
+  @@map("user_knowledge_mastery")
+}
+
+model StudyPlan {
+  id           String   @id @default(uuid())
+  profileId    String   @map("profile_id")
+  title        String
+  goal         String
+  targetDate   DateTime @map("target_date")
+  dailyMinutes Int      @default(30) @map("daily_minutes")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  profile Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tasks   StudyPlanTask[]
+
+  @@index([profileId])
+  @@map("study_plans")
+}
+
+model StudyPlanTask {
+  id          String    @id @default(uuid())
+  planId      String    @map("plan_id")
+  title       String
+  dueDate     DateTime  @map("due_date")
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+
+  plan StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("study_plan_tasks")
+}
+
+model LearningEvent {
+  id              String   @id @default(uuid())
+  profileId       String   @map("profile_id")
+  eventType       String   @map("event_type")
+  durationSeconds Int      @default(0) @map("duration_seconds")
+  metadata        Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@map("learning_events")
+}
+
+model UserNote {
+  id         String   @id @default(uuid())
+  profileId  String   @map("profile_id")
+  title      String
+  content    String
+  tags       String[] @default([])
+  isStarred  Boolean  @default(false) @map("is_starred")
+  materialId String?  @map("material_id")
+  questionId String?  @map("question_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  profile  Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  material LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  question Question?         @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, updatedAt])
+  @@map("user_notes")
+}
+
+model LearningAchievement {
+  id          String   @id @default(uuid())
+  profileId   String   @map("profile_id")
+  code        String
+  title       String
+  description String
+  unlockedAt  DateTime @default(now()) @map("unlocked_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, code])
+  @@map("learning_achievements")
+}
+
+model LearningCalendarEvent {
+  id              String   @id @default(uuid())
+  profileId       String   @map("profile_id")
+  title           String
+  eventType       String   @default("REVIEW") @map("event_type")
+  scheduledAt     DateTime @map("scheduled_at")
+  durationMinutes Int      @default(30) @map("duration_minutes")
+  isCompleted     Boolean  @default(false) @map("is_completed")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, scheduledAt])
+  @@map("learning_calendar_events")
+}
+
+model Classroom {
+  id          String   @id @default(uuid())
+  teacherId   String   @map("teacher_id")
+  name        String
+  description String?
+  subject     String   @default("綜合學科")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  teacher       Profile             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  members       ClassMember[]
+  invites       ClassInvite[]
+  questionBanks QuestionBank[]
+  assignments   Assignment[]
+  announcements ClassAnnouncement[]
+
+  @@index([teacherId])
+  @@map("classes")
+}
+
+model ClassMember {
+  id        String   @id @default(uuid())
+  classId   String   @map("class_id")
+  profileId String   @map("profile_id")
+  role      String   @default("STUDENT")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  profile   Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, profileId])
+  @@map("class_members")
+}
+
+model ClassInvite {
+  id          String   @id @default(uuid())
+  classId     String   @map("class_id")
+  code        String   @unique
+  maxUses     Int      @default(50) @map("max_uses")
+  usedCount   Int      @default(0) @map("used_count")
+  expiresAt   DateTime @map("expires_at")
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+  @@map("class_invites")
+}
+
+model Assignment {
+  id             String    @id @default(uuid())
+  classId        String    @map("class_id")
+  teacherId      String    @map("teacher_id")
+  bankId         String?   @map("bank_id")
+  title          String
+  description    String?
+  assignmentType String    @default("PRACTICE") @map("assignment_type")
+  dueAt          DateTime? @map("due_at")
+  maxScore       Int       @default(100) @map("max_score")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  classroom   Classroom              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher     Profile                @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  bank        QuestionBank?          @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  submissions AssignmentSubmission[]
+
+  @@index([classId])
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id           String    @id @default(uuid())
+  assignmentId String    @map("assignment_id")
+  studentId    String    @map("student_id")
+  score        Int?
+  status       String    @default("PENDING")
+  submittedAt  DateTime? @map("submitted_at")
+  feedback     String?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    Profile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@map("assignment_submissions")
+}
+
+model ClassAnnouncement {
+  id        String   @id @default(uuid())
+  classId   String   @map("class_id")
+  authorId  String   @map("author_id")
+  title     String
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  author    Profile   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([classId, createdAt])
+  @@map("class_announcements")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model NotificationRecord {
+  id        String    @id @default(uuid())
+  profileId String    @map("profile_id")
+  type      String
+  title     String
+  body      String
+  channel   String    @default("IN_APP")
+  status    String    @default("SENT")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, status, createdAt])
+  @@map("notification_records")
+}
+
+model StorageRecord {
+  id        String   @id @default(uuid())
+  ownerId   String   @map("owner_id")
+  bucket    String   @default("zhiq-private")
+  objectKey String   @map("object_key")
+  mimeType  String   @map("mime_type")
+  sizeBytes Int      @map("size_bytes")
+  sha256    String
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status])
+  @@map("storage_records")
+}
+
+model DataExportRequest {
+  id          String    @id @default(uuid())
+  profileId   String    @map("profile_id")
+  status      String    @default("COMPLETED")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  completedAt DateTime? @map("completed_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("data_export_requests")
+}
+
+model DataDeletionRequest {
+  id        String   @id @default(uuid())
+  profileId String   @map("profile_id")
+  reason    String?
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("data_deletion_requests")
 }
