@@ -74,8 +74,10 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await apiRequest<{ profile: ZhiqProfile }>('/api/v1/auth/me');
-      setUser(data.profile);
+      const data = await apiRequest<{ authenticated: boolean; profile: ZhiqProfile | null }>(
+        '/api/v1/auth/session'
+      );
+      setUser(data.authenticated ? data.profile : null);
     } catch {
       setUser(null);
     } finally {

@@ -29,6 +29,7 @@ export const Button: React.FC<
     fontWeight: 600,
     fontSize: size === 'sm' ? 13 : 14,
     padding: size === 'sm' ? '7px 13px' : '10px 18px',
+    whiteSpace: 'nowrap',
     cursor: rest.disabled ? 'not-allowed' : 'pointer',
     opacity: rest.disabled ? 0.6 : 1,
     border: '1px solid transparent',

@@ -332,11 +332,11 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           style={{
             position: 'fixed',
             bottom: 16,
-            left: 16,
             right: 16,
+            left: 16,
             zIndex: 60,
-            maxWidth: 720,
-            margin: '0 auto',
+            maxWidth: 440,
+            marginLeft: 'auto',
           }}
         >
           <GlassCard style={{ background: 'rgba(255,255,255,0.96)' }}>

@@ -1,0 +1,298 @@
+{
+  "timestamp": "2026-12-22T13:00:24.217Z",
+  "baseUrl": "http://localhost:3000",
+  "viewports": [
+    {
+      "name": "1440x900",
+      "width": 1440,
+      "height": 900,
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "containerWidth": 1359,
+      "bodyBg": "rgb(247, 249, 251)",
+      "bodyColor": "rgb(52, 70, 83)",
+      "logoResults": [
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        }
+      ],
+      "canvasCount": 1
+    },
+    {
+      "name": "1600x900",
+      "width": 1600,
+      "height": 900,
+      "innerWidth": 1600,
+      "scrollWidth": 1600,
+      "horizontalOverflow": false,
+      "containerWidth": 1510,
+      "bodyBg": "rgb(247, 249, 251)",
+      "bodyColor": "rgb(52, 70, 83)",
+      "logoResults": [
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        }
+      ],
+      "canvasCount": 1
+    },
+    {
+      "name": "1920x1080",
+      "width": 1920,
+      "height": 1080,
+      "innerWidth": 1920,
+      "scrollWidth": 1920,
+      "horizontalOverflow": false,
+      "containerWidth": 1812,
+      "bodyBg": "rgb(247, 249, 251)",
+      "bodyColor": "rgb(52, 70, 83)",
+      "logoResults": [
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        }
+      ],
+      "canvasCount": 1
+    },
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844,
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "containerWidth": 354,
+      "bodyBg": "rgb(247, 249, 251)",
+      "bodyColor": "rgb(52, 70, 83)",
+      "logoResults": [
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        }
+      ],
+      "canvasCount": 1
+    },
+    {
+      "name": "360x800",
+      "width": 360,
+      "height": 800,
+      "innerWidth": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "containerWidth": 324,
+      "bodyBg": "rgb(247, 249, 251)",
+      "bodyColor": "rgb(52, 70, 83)",
+      "logoResults": [
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        },
+        {
+          "src": "/brand/zhiq-logo.png",
+          "complete": true,
+          "naturalWidth": 1536,
+          "naturalHeight": 1024
+        }
+      ],
+      "canvasCount": 1
+    }
+  ],
+  "logoChecks": {
+    "desktopHome": [
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      },
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      },
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      }
+    ],
+    "mobileHome": [
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      },
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      },
+      {
+        "src": "/brand/zhiq-logo.png",
+        "complete": true,
+        "naturalWidth": 1536,
+        "naturalHeight": 1024
+      }
+    ]
+  },
+  "lightThemeCheck": {
+    "prefersDarkMatches": true,
+    "prefersReducedMotionMatches": true,
+    "bodyBg": "rgb(247, 249, 251)",
+    "bodyColor": "rgb(52, 70, 83)",
+    "canvasCountUnderReducedMotion": 1
+  },
+  "interactions": {
+    "headerScrolled": true,
+    "cmdOpen": true,
+    "cmdClosed": true
+  },
+  "loggedOutRoutes": [
+    {
+      "route": "/features",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 643,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/login",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 400,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/register",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 500,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/question-banks",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 390,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/materials",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 390,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/practice",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 384,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/ai-assistant",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 398,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/knowledge-map",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 388,
+      "overflow": false,
+      "logosLoaded": true
+    },
+    {
+      "route": "/learning",
+      "title": "知趣 ZHIQ — 問題有去處，學習更知趣。",
+      "textLen": 385,
+      "overflow": false,
+      "logosLoaded": true
+    }
+  ],
+  "authenticatedFlow": {
+    "registerStatus": 201,
+    "postLoginPath": "/learning",
+    "questionBanks": {
+      "previewBtnVisible": true,
+      "lightboxVisible": true
+    },
+    "aiStudioMobileTabs": true,
+    "qaEmail": "qa-browser-1797944449744@zhiq.test"
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": []
+}

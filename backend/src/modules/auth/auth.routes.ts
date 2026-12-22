@@ -7,6 +7,7 @@ import { ok, fail } from '../../middleware/error.js';
 import {
   authenticate,
   CSRF_COOKIE_NAME,
+  optionalAuth,
   SESSION_COOKIE_NAME,
   verifyCsrf,
   writeAuditLog,
@@ -348,6 +349,36 @@ authRoutes.post('/logout', authenticate, verifyCsrf, async (req, res, next) => {
     res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
     res.clearCookie(CSRF_COOKIE_NAME, { path: '/' });
     return ok(req, res, { loggedOut: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRoutes.get('/session', optionalAuth, async (req, res, next) => {
+  try {
+    if (!req.auth) {
+      return ok(req, res, { authenticated: false, profile: null });
+    }
+    const profile = await prisma.profile.findUnique({
+      where: { id: req.auth.profileId },
+      include: { preferences: true },
+    });
+    if (!profile) return ok(req, res, { authenticated: false, profile: null });
+    return ok(req, res, {
+      authenticated: true,
+      csrfToken: req.auth.csrfToken,
+      profile: {
+        id: profile.id,
+        email: profile.email,
+        nickname: profile.nickname,
+        legalName: profile.legalName,
+        role: profile.role,
+        educatorStatus: profile.educatorStatus,
+        emailVerified: Boolean(profile.emailVerifiedAt),
+        createdAt: profile.createdAt,
+        preferences: profile.preferences,
+      },
+    });
   } catch (err) {
     return next(err);
   }
