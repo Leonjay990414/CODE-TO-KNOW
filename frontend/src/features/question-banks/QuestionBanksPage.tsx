@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth, useRouter } from '../../app/providers';
 import { apiRequest } from '../../lib/api';
 import { Badge, Button, EmptyState, ErrorState, GlassCard, Input, LoadingState, Textarea } from '../../components/ui/Primitives';
+import { LightboxModal, StepProgressBar, useZhiqFadeUp } from '../../components/ui/MotionPrimitives';
 
 export const QuestionBanksPage: React.FC = () => {
   const { user } = useAuth();
   const { navigate } = useRouter();
+  const gridRef = useRef<HTMLDivElement>(null);
   const [banks, setBanks] = useState<any[]>([]);
+  const [visibilityFilter, setVisibilityFilter] = useState<'ALL' | 'PRIVATE' | 'CLASS' | 'PUBLIC'>('ALL');
+  const [previewMaterial, setPreviewMaterial] = useState<any | null>(null);
   const [materials, setMaterials] = useState<any[]>([]);
   const [selectedBank, setSelectedBank] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +41,8 @@ export const QuestionBanksPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useZhiqFadeUp(gridRef, [banks.length, visibilityFilter]);
 
   useEffect(() => {
     if (user) void loadAll();
@@ -117,11 +123,19 @@ export const QuestionBanksPage: React.FC = () => {
     await openBankDetail(selectedBank.id);
   };
 
+  const filteredBanks = banks.filter((b) =>
+    visibilityFilter === 'ALL' ? true : b.visibility === visibilityFilter
+  );
+  const importStep = selectedBank ? 2 : materials.length > 0 ? 1 : 0;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div>
-        <Badge tone="sky">教材與題庫中心</Badge>
-        <h1 className="zhiq-page-title" style={{ marginTop: 8 }}>個人題庫與教材匯入</h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div>
+          <Badge tone="sky">教材與題庫中心</Badge>
+          <h1 className="zhiq-page-title" style={{ marginTop: 8 }}>個人題庫與教材匯入</h1>
+        </div>
+        <StepProgressBar steps={['匯入教材', '審核候選題', '管理正式題庫']} currentStep={importStep} />
       </div>
 
       {error && <ErrorState message={error} onRetry={loadAll} />}
@@ -156,15 +170,37 @@ export const QuestionBanksPage: React.FC = () => {
             <Input placeholder="科目分類（如：資訊科學、英文）" value={newBankSubject} onChange={(e) => setNewBankSubject(e.target.value)} />
             <Button type="submit" variant="secondary">建立私人題庫</Button>
           </form>
-          <p className="zhiq-muted" style={{ fontSize: 12, marginBottom: 0, marginTop: 12 }}>
+          <p className="zhiq-muted" style={{ fontSize: 12, marginBottom: 8, marginTop: 12 }}>
             已匯入教材數：{materials.length} 份
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {materials.slice(0, 6).map((m) => (
+              <Button key={m.id} size="sm" variant="ghost" onClick={() => setPreviewMaterial(m)}>
+                預覽：{m.title}
+              </Button>
+            ))}
+          </div>
         </GlassCard>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-        {banks.map((b) => (
-          <GlassCard key={b.id} hover>
+      {/* #208 Filterable Grid Controls */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <span className="zhiq-muted" style={{ fontSize: 13 }}>篩選題庫：</span>
+        {(['ALL', 'PRIVATE', 'CLASS', 'PUBLIC'] as const).map((f) => (
+          <Button
+            key={f}
+            size="sm"
+            variant={visibilityFilter === f ? 'primary' : 'ghost'}
+            onClick={() => setVisibilityFilter(f)}
+          >
+            {f === 'ALL' ? '全部' : f}
+          </Button>
+        ))}
+      </div>
+
+      <div ref={gridRef} className="bento-grid">
+        {filteredBanks.map((b) => (
+          <GlassCard key={b.id} data-animate="fade-up" hover className="col-span-4">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Badge tone="neutral">{b.visibility}</Badge>
               <span className="zhiq-muted" style={{ fontSize: 12 }}>{b._count?.questions || 0} 題</span>
@@ -214,6 +250,21 @@ export const QuestionBanksPage: React.FC = () => {
           </div>
         </GlassCard>
       )}
+      <LightboxModal
+        open={Boolean(previewMaterial)}
+        title={previewMaterial ? `教材預覽：${previewMaterial.title}` : ''}
+        onClose={() => setPreviewMaterial(null)}
+        content={
+          previewMaterial && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Badge tone="sky">{previewMaterial.sourceType} · {previewMaterial.subject}</Badge>
+              <pre style={{ whiteSpace: 'pre-wrap', background: '#F7F9FB', padding: 14, borderRadius: 12, fontSize: 13.5, margin: 0 }}>
+                {previewMaterial.extractedText || '（無文字摘要內容）'}
+              </pre>
+            </div>
+          )
+        }
+      />
     </div>
   );
 };

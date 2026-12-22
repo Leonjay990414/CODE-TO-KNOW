@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth, useRouter } from '../../app/providers';
 import { apiRequest } from '../../lib/api';
 import { Badge, Button, ErrorState, GlassCard, Input } from '../../components/ui/Primitives';
+import { StepProgressBar } from '../../components/ui/MotionPrimitives';
 import { ZhiqLogo } from '../../components/ui/ZhiqLogo';
 
 export const AuthPage: React.FC<{ initialMode: 'login' | 'register' }> = ({ initialMode }) => {
@@ -106,6 +107,13 @@ export const AuthPage: React.FC<{ initialMode: 'login' | 'register' }> = ({ init
             {mode === 'login' ? '會員登入' : mode === 'register' ? '建立帳號' : mode === 'verify' ? '信箱驗證' : '重設密碼'}
           </Badge>
         </div>
+
+        {(mode === 'register' || mode === 'verify') && (
+          <StepProgressBar
+            steps={['填寫註冊資料', '信箱驗證碼確認', '開始使用 ZHIQ']}
+            currentStep={mode === 'register' ? 0 : 1}
+          />
+        )}
 
         {error && <ErrorState message={error} />}
         {notice && (

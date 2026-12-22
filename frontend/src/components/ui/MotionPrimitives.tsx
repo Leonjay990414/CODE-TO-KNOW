@@ -144,6 +144,143 @@ const QUICK_COMMANDS = [
   { label: '功能介紹', path: '/features' },
 ];
 
+export function useChatMessagePop(
+  listRef: React.RefObject<HTMLElement | null>,
+  messageCount: number
+) {
+  useGSAP(
+    () => {
+      if (!listRef.current || messageCount === 0) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const last = listRef.current?.querySelector('[data-chat-msg]:last-child');
+        if (last) {
+          gsap.fromTo(
+            last,
+            { opacity: 0, scale: 0.96, y: 10 },
+            { opacity: 1, scale: 1, y: 0, duration: 0.28, ease: 'back.out(1.4)', clearProps: 'transform' }
+          );
+        }
+      });
+      return () => mm.revert();
+    },
+    { scope: listRef, dependencies: [messageCount] }
+  );
+}
+
+export const StepProgressBar: React.FC<{ steps: string[]; currentStep: number }> = ({
+  steps,
+  currentStep,
+}) => (
+  <div
+    role="progressbar"
+    aria-valuenow={currentStep + 1}
+    aria-valuemin={1}
+    aria-valuemax={steps.length}
+    style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
+  >
+    {steps.map((label, idx) => {
+      const done = idx < currentStep;
+      const active = idx === currentStep;
+      return (
+        <div
+          key={label}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 12px',
+            borderRadius: 999,
+            fontSize: 12.5,
+            fontWeight: active || done ? 700 : 500,
+            backgroundColor: done ? '#DFF1E8' : active ? '#DCEAF3' : '#EFF5F8',
+            color: '#344653',
+            border: active ? '1px solid #B9D8E8' : '1px solid transparent',
+            transition: 'background-color 180ms ease, border-color 180ms ease',
+          }}
+        >
+          <span>{idx + 1}.</span>
+          <span>{label}</span>
+        </div>
+      );
+    })}
+  </div>
+);
+
+export const LightboxModal: React.FC<{
+  open: boolean;
+  title: string;
+  content: React.ReactNode;
+  onClose: () => void;
+}> = ({ open, title, content, onClose }) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!open || !cardRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          cardRef.current,
+          { opacity: 0, scale: 0.94 },
+          { opacity: 1, scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform' }
+        );
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [open] }
+  );
+
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 90,
+        backgroundColor: 'rgba(52, 70, 83, 0.32)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+      }}
+    >
+      <div
+        ref={cardRef}
+        className="zhiq-panel"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: 780,
+          maxHeight: '85vh',
+          overflowY: 'auto',
+          padding: 24,
+          background: 'rgba(255,255,255,0.97)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <strong style={{ fontSize: 17 }}>{title}</strong>
+          <button
+            type="button"
+            aria-label="關閉預覽"
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#344653' }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {content}
+      </div>
+    </div>
+  );
+};
+
 export const CommandPaletteModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
   onClose,

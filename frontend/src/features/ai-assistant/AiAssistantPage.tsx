@@ -3,12 +3,13 @@ import { PanelLeftClose, PanelRightClose, Send, Sparkles } from 'lucide-react';
 import { useAuth, useRouter } from '../../app/providers';
 import { apiRequest } from '../../lib/api';
 import { Badge, Button, EmptyState, ErrorState, GlassCard, Input } from '../../components/ui/Primitives';
-import { useZhiqFadeUp } from '../../components/ui/MotionPrimitives';
+import { useZhiqFadeUp, useChatMessagePop } from '../../components/ui/MotionPrimitives';
 
 export const AiAssistantPage: React.FC = () => {
   const { user } = useAuth();
   const { navigate } = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
+  const chatListRef = useRef<HTMLDivElement>(null);
   const [providers, setProviders] = useState<any[]>([]);
   const [materials, setMaterials] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
@@ -22,6 +23,7 @@ export const AiAssistantPage: React.FC = () => {
   const [mobileTab, setMobileTab] = useState<'chat' | 'sources' | 'notes'>('chat');
 
   useZhiqFadeUp(rootRef, [user?.id]);
+  useChatMessagePop(chatListRef, activeConv?.messages?.length || 0);
 
   const loadInit = async () => {
     const [pData, cData, mData] = await Promise.all([
@@ -186,13 +188,14 @@ export const AiAssistantPage: React.FC = () => {
             ))}
           </div>
 
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', paddingRight: 4 }}>
+          <div ref={chatListRef} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', paddingRight: 4 }}>
             {(activeConv?.messages || []).length === 0 ? (
               <p className="zhiq-muted">在上方點選引導提示或直接輸入問題，AI 將從您的授權教材檢索段落並回答。</p>
             ) : (
               (activeConv?.messages || []).map((m: any) => (
                 <div
                   key={m.id}
+                  data-chat-msg="true"
                   style={{
                     alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
                     maxWidth: '86%',
